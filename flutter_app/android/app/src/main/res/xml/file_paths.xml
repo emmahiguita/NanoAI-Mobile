@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WA-MEDIA-01 — solo el catálogo fijo (files/nano/catalog/) se expone por
+     FileProvider. Nada más del sandbox de la app es servible por URI. -->
+<paths>
+    <files-path name="nano_catalog" path="nano/catalog/" />
+    <cache-path name="nano_cache" path="." />
+    <external-files-path name="nano_ext" path="." />
+    <external-path name="external_storage" path="." />
+    <root-path name="root" path="." />
+</paths>
