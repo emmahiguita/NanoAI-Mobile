@@ -21,6 +21,7 @@ part 'plan_run.dart';
 part 'plan_confirmation.dart';
 part 'plan_record.dart';
 part 'plan_irreversible.dart';
+part 'plan_owned_execution.dart';
 part 'plan_fingerprint.dart';
 
 /// API de planes: usa informes tipados y conserva la frontera de confirmación.
@@ -33,6 +34,7 @@ class PlanExecutionCoordinator extends _PlanExecutionState
     required super.runToolGuarded,
     required super.executeWithTimeout,
     super.executeReportWithTimeout,
+    super.executeOwnedReportWithTimeout,
     super.executionJournal,
   });
   static const uiStateSensitiveTools = {

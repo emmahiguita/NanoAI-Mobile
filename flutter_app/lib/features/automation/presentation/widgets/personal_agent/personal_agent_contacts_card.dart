@@ -113,10 +113,7 @@ class PersonalAgentContactsCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: visual.accentSoft,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: visual.outline,
-          width: 0.8,
-        ),
+        border: Border.all(color: visual.outline, width: 0.8),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

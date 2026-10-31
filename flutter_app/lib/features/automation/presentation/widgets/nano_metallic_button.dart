@@ -47,7 +47,12 @@ class _NanoMetallicButtonState extends State<NanoMetallicButton> {
     final isEnabled = widget.onPressed != null && !widget.isLoading;
 
     // Configuración de paleta según el estilo visual
-    final (bgGradient, borderColor, textColor, iconColor) = switch (widget.style) {
+    final (
+      bgGradient,
+      borderColor,
+      textColor,
+      iconColor,
+    ) = switch (widget.style) {
       NanoMetallicButtonStyle.danger => (
         LinearGradient(
           begin: Alignment.topCenter,
@@ -116,14 +121,19 @@ class _NanoMetallicButtonState extends State<NanoMetallicButton> {
                   ],
           ),
           child: Row(
-            mainAxisSize: widget.isExpanded ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisSize: widget.isExpanded
+                ? MainAxisSize.max
+                : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (widget.isLoading) ...[
                 SizedBox(
                   width: 15,
                   height: 15,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: textColor),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: textColor,
+                  ),
                 ),
                 const SizedBox(width: 8),
               ] else if (widget.icon != null) ...[

@@ -20,6 +20,16 @@ class NanoFloatingNavigationFrame extends ConsumerStatefulWidget {
     this.initialDockMode = NanoNavDockMode.bottom,
     this.allowSideDock = true,
   });
+
+  /// Abre el editor existente desde un menú descendiente. No crea otro campo
+  /// ni cambia de módulo: mantiene controlador, borrador y callbacks del scope.
+  static bool openInput(BuildContext context) {
+    final state = context
+        .findAncestorStateOfType<_NanoFloatingNavigationFrameState>();
+    state?._showNavigation(directSearch: true);
+    return state != null;
+  }
+
   final Widget child;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;

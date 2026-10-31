@@ -86,7 +86,11 @@ class _SpotlightFlipAdCardState extends State<SpotlightFlipAdCard>
     // Una transición breve y espaciada conserva el carácter animado, pero
     // permite que raster/GPU duerman entre movimientos.
     _turntableTimer = Timer.periodic(_ambientInterval, (_) {
-      if (!mounted || _rotation.isAnimating || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      if (!mounted ||
+          _rotation.isAnimating ||
+          !(ModalRoute.of(context)?.isCurrent ?? true)) {
+        return;
+      }
       _rotation.animateTo(
         _rotation.value + math.pi * 2,
         duration: const Duration(milliseconds: 1600),
@@ -146,9 +150,13 @@ class _SpotlightFlipAdCardState extends State<SpotlightFlipAdCard>
       return;
     }
     try {
-      await _rotation.animateWith(FrictionSimulation(_friction, _rotation.value, angVel)).orCancel;
+      await _rotation
+          .animateWith(FrictionSimulation(_friction, _rotation.value, angVel))
+          .orCancel;
       if (mounted) _scheduleTurntableResume();
-    } on TickerCanceled { /* Cierre, otro gesto o pausa: cancelación esperada. */ }
+    } on TickerCanceled {
+      /* Cierre, otro gesto o pausa: cancelación esperada. */
+    }
   }
 
   void _flipCard() async {
@@ -161,10 +169,17 @@ class _SpotlightFlipAdCardState extends State<SpotlightFlipAdCard>
       return;
     }
     try {
-      await _rotation.animateTo(_rotation.value + math.pi,
-        duration: const Duration(milliseconds: 650), curve: Curves.easeInOutCubic).orCancel;
+      await _rotation
+          .animateTo(
+            _rotation.value + math.pi,
+            duration: const Duration(milliseconds: 650),
+            curve: Curves.easeInOutCubic,
+          )
+          .orCancel;
       if (mounted) _scheduleTurntableResume();
-    } on TickerCanceled { /* Un gesto nuevo sustituye el giro anterior. */ }
+    } on TickerCanceled {
+      /* Un gesto nuevo sustituye el giro anterior. */
+    }
   }
 
   void _openCard() {

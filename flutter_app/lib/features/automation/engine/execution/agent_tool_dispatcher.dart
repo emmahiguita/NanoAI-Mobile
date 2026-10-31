@@ -1,4 +1,5 @@
 import 'agent_dispatcher_dependencies.dart';
+import '../../ledger/automation_command_audit.dart';
 export 'agent_dispatcher_exports.dart';
 
 part 'agent_tool_command_router.dart';

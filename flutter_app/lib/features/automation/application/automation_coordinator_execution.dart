@@ -438,8 +438,15 @@ extension AutomationCoordinatorExecution on AutomationCoordinator {
     }
   }
 
-  Future<String> runCommandInternal(String command) async {
-    final run = AutomationRun(executionId: _newId(), goal: command);
+  Future<String> runCommandInternal(
+    String command, {
+    String? executionId,
+  }) async {
+    // Conserva el identificador del módulo para que Detener cancele su tarea.
+    final run = AutomationRun(
+      executionId: executionId ?? _newId(),
+      goal: command,
+    );
     _activeRuns[run.executionId] = run;
     try {
       run.beginPlanning();

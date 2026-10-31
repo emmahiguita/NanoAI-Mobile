@@ -30,6 +30,7 @@ abstract class _PlanExecutionState {
       ToolExecutionBudget,
     )?
     executeReportWithTimeout,
+    OwnedToolReport? executeOwnedReportWithTimeout,
     ExecutionJournal? executionJournal,
   }) : _policy = policy,
        _router = router,
@@ -37,6 +38,7 @@ abstract class _PlanExecutionState {
        _runToolGuarded = runToolGuarded,
        _executeWithTimeout = executeWithTimeout,
        _executeReportWithTimeout = executeReportWithTimeout,
+       _executeOwnedReportWithTimeout = executeOwnedReportWithTimeout,
        _executionJournal = executionJournal;
 
   final PolicyEngine _policy;
@@ -66,6 +68,7 @@ abstract class _PlanExecutionState {
     ToolExecutionBudget,
   )?
   _executeReportWithTimeout;
+  final OwnedToolReport? _executeOwnedReportWithTimeout;
   final ExecutionJournal? _executionJournal;
   Future<void>? _journalRecovery;
 

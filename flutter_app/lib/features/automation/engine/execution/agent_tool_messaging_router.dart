@@ -2,14 +2,19 @@ part of 'agent_tool_dispatcher.dart';
 
 /// Enruta mensajes hacia sus adaptadores existentes, conservando las confirmaciones.
 extension _AgentMessagingRouter on AgentToolDispatcher {
-  Future<String> _executeMessagingTool(ToolCall call) async {
+  /// Texto y archivos WhatsApp reciben el mismo token del coordinador; no
+  /// se crea otro token ni se cancela trabajo de una ejecución diferente.
+  Future<String> _executeMessagingTool(
+    ToolCall call, {
+    ExecutionCancellationToken? cancellation,
+  }) async {
     switch (call.tool) {
       case 'whatsapp.open_chat' || 'whatsapp_open':
-        return _whatsAppHandler.openChat(call);
+        return _whatsAppHandler.openChat(call, cancellation: cancellation);
       case 'whatsapp.send_message' || 'whatsapp_send':
-        return _whatsAppHandler.sendMessage(call);
+        return _whatsAppHandler.sendMessage(call, cancellation: cancellation);
       case 'whatsapp.share_file' || 'whatsapp.send_file' || 'whatsapp_share':
-        return _whatsAppHandler.shareFile(call);
+        return _whatsAppHandler.shareFile(call, cancellation: cancellation);
       case 'whatsapp.contacts' || 'whatsapp_contacts':
         return _whatsAppHandler.listContacts(call);
       case 'telegram.open_chat' || 'telegram_open' || 'tg_open':

@@ -134,7 +134,9 @@ class _VoiceNotePlayerCardState extends State<VoiceNotePlayerCard> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accentBlue = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+    final accentBlue = isDark
+        ? const Color(0xFF60A5FA)
+        : const Color(0xFF2563EB);
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -204,14 +206,18 @@ class _VoiceNotePlayerCardState extends State<VoiceNotePlayerCard> {
                         Text(
                           _formatTime(_currentSeconds),
                           style: TextStyle(
-                            color: isDark ? Colors.white70 : const Color(0xFF475569),
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF475569),
                             fontSize: 11,
                           ),
                         ),
                         Text(
                           _formatTime(_totalSeconds),
                           style: TextStyle(
-                            color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
+                            color: isDark
+                                ? Colors.white54
+                                : const Color(0xFF94A3B8),
                             fontSize: 11,
                           ),
                         ),

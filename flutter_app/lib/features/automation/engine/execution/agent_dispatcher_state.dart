@@ -122,6 +122,13 @@ abstract class _AgentDispatcherBase implements _AgentDispatcherOperations {
         executeWithTimeout: _executeWithTimeout,
         executeReportWithTimeout: (call, tool, budget) =>
             _executeReportWithTimeout(call, tool, budget),
+        executeOwnedReportWithTimeout: (call, tool, budget, {cancellation}) =>
+            _executeReportWithTimeout(
+              call,
+              tool,
+              budget,
+              cancellation: cancellation,
+            ),
         executionJournal: _executionJournal,
       );
   final ActionPathRouter _router;

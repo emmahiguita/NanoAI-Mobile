@@ -37,6 +37,9 @@ class NanoUniversalInputNotifier
     NanoUniversalInputConfig a,
     NanoUniversalInputConfig b,
   ) =>
+      a.toolControls == b.toolControls &&
+      a.toolContext == b.toolContext &&
+      a.submitLabel == b.submitLabel &&
       a.hint == b.hint &&
       a.initialText == b.initialText &&
       a.isGenerating == b.isGenerating &&

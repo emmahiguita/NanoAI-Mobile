@@ -43,12 +43,23 @@ mixin _AgentDispatcherCommands on _AgentDispatcherBase {
         .toLowerCase();
     final rest = space < 0 ? '' : t.substring(space + 1).trim();
 
-    return (this as AgentToolDispatcher)._dispatchCommandVerb(
-      verb,
-      rest,
-      executionId: executionId,
-      cancellation: cancellation,
-    );
+    final audit = AutomationCommandAudit(t, executionId);
+    audit.started();
+    try {
+      final result = await (this as AgentToolDispatcher)._dispatchCommandVerb(
+        verb,
+        rest,
+        executionId: audit.runId,
+        cancellation:
+            cancellation ??
+            ExecutionCancellationToken(executionId: audit.runId),
+      );
+      audit.finished(result);
+      return result;
+    } on Object catch (error) {
+      audit.failed(error);
+      rethrow;
+    }
   }
 
   // ── Tool-calling LLM ──────────────────────────────────────────────────────

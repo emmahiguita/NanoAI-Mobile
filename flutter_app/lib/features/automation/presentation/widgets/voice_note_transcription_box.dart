@@ -25,7 +25,9 @@ class VoiceNoteTranscriptionBox extends StatelessWidget {
   Widget build(BuildContext context) {
     if (text.isEmpty) return const SizedBox.shrink();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accentColor = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+    final accentColor = isDark
+        ? const Color(0xFF60A5FA)
+        : const Color(0xFF2563EB);
 
     return Container(
       margin: const EdgeInsets.only(top: 8),

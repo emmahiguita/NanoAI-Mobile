@@ -65,6 +65,10 @@ class NanoProvider {
     required this.name,
     required this.kind,
     this.ask,
+    this.cancel,
+    this.isReady,
+    this.isOnDevice,
+    this.unavailableReason,
     this.androidPackage,
   });
 
@@ -72,8 +76,19 @@ class NanoProvider {
   final String name;
   final NanoProviderKind kind;
 
+  /// Hecho consultado al despachar, no inferido del nombre del proveedor.
+  /// El runtime seleccionado también puede apuntar a un servidor remoto.
+  final bool Function()? isOnDevice;
+
   /// Callback de consulta programática; null si el proveedor es una app nativa.
   final NanoAsk? ask;
+
+  /// Cancela únicamente la generación propiedad de este proveedor.
+  final Future<void> Function()? cancel;
+
+  /// Consulta estado al despachar; no recrea el controlador por cada token.
+  final bool Function()? isReady;
+  final String Function()? unavailableReason;
 
   /// Paquete Android para handoff con Intent.ACTION_SEND (ej: com.openai.chatgpt).
   final String? androidPackage;
@@ -126,4 +141,9 @@ abstract interface class NanoNativeAiPort {
 abstract interface class NanoActionPort {
   /// Valida permisos, ejecuta y verifica el objetivo con el motor real.
   Future<String> executeAuthorizedGoal(String goal);
+}
+
+/// Cancelación cooperativa del dueño de una acción, sin cancelar otras tareas.
+abstract interface class NanoCancellableActionPort implements NanoActionPort {
+  void cancelActiveAction();
 }

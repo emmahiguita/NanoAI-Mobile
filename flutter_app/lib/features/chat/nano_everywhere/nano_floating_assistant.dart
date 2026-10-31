@@ -1,16 +1,19 @@
-// nano_floating_assistant.dart — Asistente flotante bajo demanda (no permanente).
-// QUÉ HACE: Despliega al Búho Nano únicamente cuando el usuario lo invoca explícitamente.
-// CÓMO FUNCIONA: Mantiene `isVisible = false` por defecto; al cerrarse se oculta por completo sin dejar orbes fijos.
-// POR QUÉ: Erradica la presencia permanente e intrusiva del personaje sobre el contenido de la pantalla.
+// Flotante dentro de Nano: posee editor, posicion, acople y apertura del panel.
+// Comparte el controlador de acciones; no crea otro motor de automatizacion.
 library;
 
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'nano_3d_flip_transition.dart';
 import 'nano_ai_controller.dart';
 import 'nano_assistant_panel.dart';
 import 'nano_floating_orb.dart';
-import 'nano_motion.dart';
+import 'nano_animation_policy.dart';
+import 'nano_floating_system.dart';
+part 'nano_floating_assistant_policy.dart';
+part 'nano_floating_assistant_view.dart';
 
 class NanoFloatingAssistant extends StatefulWidget {
   const NanoFloatingAssistant({
@@ -18,57 +21,102 @@ class NanoFloatingAssistant extends StatefulWidget {
     required this.controller,
     required this.audioLevel,
     this.onVoice,
+    this.onSpeak,
+    this.onStopVoice,
     this.initiallyExpanded = false,
+    this.inputController,
   });
 
   final NanoAiController controller;
   final ValueListenable<double> audioLevel;
   final VoidCallback? onVoice;
+  final VoidCallback? onStopVoice;
+  final ValueChanged<String>? onSpeak;
   final bool initiallyExpanded;
+  final TextEditingController? inputController;
 
   @override
   State<NanoFloatingAssistant> createState() => _NanoFloatingAssistantState();
 }
 
-class _NanoFloatingAssistantState extends State<NanoFloatingAssistant> {
+class _NanoFloatingAssistantState extends State<NanoFloatingAssistant>
+    with SingleTickerProviderStateMixin, NanoAnimationPolicy {
   late final TextEditingController input;
   late bool expanded;
   bool isVisible = false;
   bool _dragging = false;
   Offset position = const Offset(12, 300);
 
-  // BUG-07 FIX: Detecta rotaciones para reanclar el orbe.
-  // position = Offset(12, 300) en portrait queda fuera de pantalla en landscape
-  // (height < 300). didChangeDependencies se llama en cada cambio de MediaQuery,
-  // incluyendo rotaciones, sin necesitar listener externo.
+  // Animador magnético iOS (snap-to-edge)
+  late final AnimationController _snapController;
+  Animation<Offset>? _snapAnimation;
+  Offset? _snapDestination;
+
+  // Atenuación sutil tras inactividad (iOS AssistiveTouch idle dimming)
+  Timer? _idleTimer;
+  double _opacity = 1.0;
+
   Orientation? _lastOrientation;
 
+  /// Owns input, controller subscription and the original 320 ms snap clock.
   @override
   void initState() {
     super.initState();
     expanded = widget.initiallyExpanded;
     isVisible = widget.controller.isVisible;
-    input = TextEditingController();
+    input = widget.inputController ?? TextEditingController();
     widget.controller.addListener(_sync);
+
+    _snapController =
+        AnimationController(
+            vsync: this,
+            duration: const Duration(milliseconds: 320),
+          )
+          ..addListener(() {
+            if (_snapAnimation != null) {
+              setState(() {
+                position = _snapAnimation!.value;
+              });
+            }
+          })
+          ..addStatusListener((status) {
+            if (status == AnimationStatus.completed && _snapAnimation != null) {
+              setState(() => _snapAnimation = null);
+            }
+          });
+
+    _startIdleTimer();
   }
 
-  // QUÉ: Reancla el orbe a una posición segura al cambiar orientación.
-  // CÓMO: Compara la orientación actual con la última conocida; si cambió,
-  //       reposiciona a (12, altura*0.35) que es seguro en portrait y landscape.
-  // POR QUÉ: Sin esto, el orbe "salta" o queda invisible al rotar el dispositivo.
+  /// Stops hidden/reduced motion and restarts idle timing only when allowed.
+  @override
+  void onMotionPolicyChanged() {
+    if (!motionEnabled) {
+      _settleSnap();
+      _idleTimer?.cancel();
+      _opacity = 1;
+    } else {
+      _startIdleTimer();
+    }
+  }
+
+  /// Repositions only on orientation changes and cancels the old snap target.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final ori = MediaQuery.orientationOf(context);
     if (_lastOrientation != null && _lastOrientation != ori) {
+      _snapController.stop();
+      _snapAnimation = null;
       final size = MediaQuery.sizeOf(context);
       setState(() {
-        position = Offset(12, size.height * 0.35);
+        position = Offset(10, size.height * 0.35);
       });
     }
     _lastOrientation = ori;
   }
 
+  /// Rebinds the external assistant without retaining the replaced listener.
   @override
   void didUpdateWidget(covariant NanoFloatingAssistant oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -78,32 +126,57 @@ class _NanoFloatingAssistantState extends State<NanoFloatingAssistant> {
     _sync();
   }
 
+  /// Applies external visibility and pending input, then cancels hidden clocks.
   void _sync() {
     if (!mounted) return;
     if (widget.controller.checkAndClearExpandRequest()) {
       expanded = true;
       isVisible = true;
+      _wakeUp();
     }
     if (widget.controller.isVisible != isVisible) {
       isVisible = widget.controller.isVisible;
+      _wakeUp();
     }
-    final pending = widget.controller.takePendingPrompt();
+    final pending = widget.controller.takePendingPrompt(
+      currentText: input.text,
+    );
     if (pending != null) {
       input.text = pending;
+      input.selection = TextSelection.collapsed(offset: pending.length);
       expanded = true;
       isVisible = true;
+      _wakeUp();
+    }
+    // Un retorno restaura el orbe compacto, no un panel que quedó abierto.
+    if (!isVisible) {
+      expanded = false;
+      _settleSnap();
     }
     setState(() {});
   }
 
   @override
   void dispose() {
+    _idleTimer?.cancel();
+    _snapController.dispose();
     widget.controller.removeListener(_sync);
-    input.dispose();
+    if (widget.inputController == null) input.dispose();
     super.dispose();
   }
 
+  /// La X cierra ambos accesos de la sesión y su voz. Minimizar sigue siendo
+  /// otra acción: conserva el acceso externo y el borrador compartido.
   void _dismissAssistant() {
+    widget.onStopVoice?.call();
+    final owner = widget.controller;
+    unawaited(
+      const NanoFloatingSystem().hide().catchError((Object error) {
+        if (error is! MissingPluginException && !owner.isDisposed) {
+          owner.reportStatus('No se confirmó el cierre del acceso externo.');
+        }
+      }),
+    );
     HapticFeedback.lightImpact();
     setState(() {
       expanded = false;
@@ -112,70 +185,7 @@ class _NanoFloatingAssistantState extends State<NanoFloatingAssistant> {
     widget.controller.hide();
   }
 
+  /// Delegates layout while retaining this State as the sole clock owner.
   @override
-  Widget build(BuildContext context) {
-    if (!isVisible) return const SizedBox.shrink();
-
-    final window = MediaQuery.sizeOf(context);
-    final reduce = MediaQuery.disableAnimationsOf(context);
-
-    return LayoutBuilder(
-      builder: (_, box) {
-        // QUÉ HACE: Calcula dimensiones adaptativas para retrato y modo horizontal (landscape).
-        // CÓMO FUNCIONA: Si el ancho supera el alto (`isLandscape`), reduce el tamaño del
-        //   orbe (62px) y limita el panel expandido a una ventana compacta lateral (máx 310px alto).
-        // POR QUÉ: Evita que el asistente flotante tape toda la pantalla o se solape con el dock en horizontal.
-        final w = box.maxWidth.isFinite ? box.maxWidth : window.width;
-        final h = box.maxHeight.isFinite ? box.maxHeight : window.height;
-        final isLandscape = w > h;
-        final orbSize = isLandscape ? 62.0 : 76.0;
-        final double width = expanded
-            ? (isLandscape ? (w * 0.48).clamp(280.0, 410.0) : (w - 24).clamp(0.0, 390.0)).toDouble()
-            : orbSize;
-        final double height = expanded
-            ? (isLandscape ? (h - 20).clamp(190.0, 310.0) : (h - 24).clamp(0.0, 560.0)).toDouble()
-            : orbSize;
-        final maxX = (w - width - 8).clamp(0.0, w).toDouble();
-        final maxY = (h - height - 12).clamp(0.0, h).toDouble();
-        final x = position.dx.clamp(8.0, maxX > 8.0 ? maxX : 8.0).toDouble();
-        final y = position.dy.clamp(8.0, maxY > 8.0 ? maxY : 8.0).toDouble();
-
-        return Stack(
-          children: [
-            AnimatedPositioned(
-              key: ValueKey(expanded),
-              duration: reduce || _dragging ? Duration.zero : NanoMotion.morph,
-              curve: NanoMotion.smooth,
-              left: x,
-              top: y,
-              width: width,
-              height: height,
-              child: expanded
-                  ? NanoAssistantPanel(
-                      controller: widget.controller,
-                      input: input,
-                      audioLevel: widget.audioLevel,
-                      onVoice: widget.onVoice,
-                      onCollapse: _dismissAssistant,
-                    )
-                  : NanoFloatingOrb(
-                      activity: widget.controller.activity,
-                      onTap: () => setState(() => expanded = true),
-                      onDismiss: _dismissAssistant,
-                      onPanStart: (_) => setState(() => _dragging = true),
-                      onPanCancel: () => setState(() => _dragging = false),
-                      onPanUpdate: (d) => setState(() {
-                        position = Offset(
-                          (x + d.delta.dx).clamp(0.0, maxX),
-                          (y + d.delta.dy).clamp(0.0, maxY),
-                        );
-                      }),
-                      onPanEnd: (_) => setState(() => _dragging = false),
-                    ),
-            ),
-          ],
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => buildView(context);
 }

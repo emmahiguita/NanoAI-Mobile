@@ -2,13 +2,19 @@ part of 'agent_tool_dispatcher.dart';
 
 /// [AgentToolExecutionRouter] — Despacho y ejecución de llamadas de herramientas (< 200 líneas).
 extension AgentToolExecutionRouter on AgentToolDispatcher {
-  Future<String> _executeTool(ToolCall call) async {
+  /// Propaga el token propietario hasta mensajería; cerrar la UI no basta
+  /// para cancelar un intento de envío ya preparado por el mismo run.
+  Future<String> _executeTool(
+    ToolCall call, {
+    ExecutionCancellationToken? cancellation,
+  }) async {
     if (_dynamicRegistry != null && _dynamicRegistry.supportsTool(call.tool)) {
       return await _dynamicRegistry.dispatchCall(call);
     }
 
-    if (_agentMessagingAliases.contains(call.tool))
-      return _executeMessagingTool(call);
+    if (_agentMessagingAliases.contains(call.tool)) {
+      return _executeMessagingTool(call, cancellation: cancellation);
+    }
     switch (call.tool) {
       case 'screen':
         return (call.args?['readText'] == true || call.args?['mode'] == 'text')
@@ -129,9 +135,7 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
       case 'grant_specific_permission':
         final pkgArg3 = (call.textArg ?? call.selectorArg ?? '').trim();
         final permArg = ((call.args?['permission'] as String?) ?? '').trim();
-        if (pkgArg3.isEmpty || permArg.isEmpty) {
-          return '[tool] grant_specific_permission requiere <packageName> y permission.';
-        }
+        if (pkgArg3.isEmpty || permArg.isEmpty) return '[tool] grant_specific_permission requiere <packageName> y permission.';
         return _shizukuHandler.grantPermission(pkgArg3, permArg);
       case 'reply_notification':
         return _handleReplyNotification(call);

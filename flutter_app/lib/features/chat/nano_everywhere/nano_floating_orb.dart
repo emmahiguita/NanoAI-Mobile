@@ -1,16 +1,17 @@
-// nano_floating_orb.dart — Componente de orbe flotante interactivo para el asistente Búho.
-// QUÉ HACE: Renderiza la esfera animada del Búho con anillo orbital y botón de cierre rápido.
-// CÓMO FUNCIONA: Captura gestos de arrastre (Pan) y toques (Tap) para reposicionar o desplegar el panel.
-// POR QUÉ: Desacopla la lógica gestual del orbe cerrado de la ventana expandida, respetando Single Responsibility (<200 líneas).
+// nano_floating_orb.dart — Botón Búho flotante iOS Liquid Glass con personaje 3D interactivo.
+// QUÉ HACE: Renderiza la esfera interactiva del Búho con cristal líquido, halo orbital y rotación 3D.
+// CÓMO FUNCIONA: Captura gestos (tap, pan, long-press) con respuesta háptica y micro-escala táctil.
+// POR QUÉ: Diseño unificado iOS profesional con experiencia volumétrica de producto.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'nano_ai_models.dart';
-import 'nano_owl_alive.dart';
+import 'nano_animation_policy.dart';
+import 'nano_owl_3d_turntable.dart';
 import 'nano_owl_orbital_ring.dart';
 
-class NanoFloatingOrb extends StatelessWidget {
+class NanoFloatingOrb extends StatefulWidget {
   const NanoFloatingOrb({
     super.key,
     required this.activity,
@@ -20,6 +21,7 @@ class NanoFloatingOrb extends StatelessWidget {
     required this.onPanUpdate,
     required this.onPanEnd,
     required this.onPanCancel,
+    this.size = 76,
   });
 
   final NanoActivity activity;
@@ -29,56 +31,66 @@ class NanoFloatingOrb extends StatelessWidget {
   final GestureDragUpdateCallback onPanUpdate;
   final GestureDragEndCallback onPanEnd;
   final GestureDragCancelCallback onPanCancel;
+  final double size;
 
   @override
+  State<NanoFloatingOrb> createState() => _NanoFloatingOrbState();
+}
+
+class _NanoFloatingOrbState extends State<NanoFloatingOrb>
+    with NanoAnimationPolicy {
+  bool _isPressed = false;
+
+  /// Keeps press feedback but settles it immediately when motion is disabled.
+  @override
   Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          onPanStart: onPanStart,
-          onPanCancel: onPanCancel,
-          onPanUpdate: onPanUpdate,
-          onPanEnd: onPanEnd,
+    return Semantics(
+      label: 'Asistente Búho AI flotante 3D',
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) => setState(() => _isPressed = false),
+        onTapCancel: () => setState(() => _isPressed = false),
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          widget.onTap();
+        },
+        onLongPress: () {
+          HapticFeedback.heavyImpact();
+          widget.onDismiss();
+        },
+        onPanStart: (details) {
+          setState(() => _isPressed = true);
+          widget.onPanStart(details);
+        },
+        onPanCancel: () {
+          setState(() => _isPressed = false);
+          widget.onPanCancel();
+        },
+        onPanUpdate: widget.onPanUpdate,
+        onPanEnd: (details) {
+          setState(() => _isPressed = false);
+          widget.onPanEnd(details);
+        },
+        child: AnimatedScale(
+          key: ValueKey(motionEnabled),
+          scale: _isPressed ? 0.92 : 1.0,
+          duration: motionEnabled
+              ? const Duration(milliseconds: 160)
+              : Duration.zero,
+          curve: Curves.easeOutBack,
           child: NanoOwlOrbitalRing(
-            size: 76,
-            activity: activity,
-            child: NanoOwlAlive(
-              size: 64,
-              activity: activity,
+            size: widget.size,
+            activity: widget.activity,
+            child: NanoOwl3dTurntable(
+              size: widget.size - 14,
+              activity: widget.activity,
+              interactive: false,
             ),
           ),
         ),
-        Positioned(
-          top: 0,
-          right: 0,
-          child: GestureDetector(
-            onTap: onDismiss,
-            child: Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                color: const Color(0xEE090D16),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0xFF22D3EE).withValues(alpha: 0.5),
-                  width: 1.2,
-                ),
-              ),
-              child: const Icon(
-                Icons.close_rounded,
-                size: 13,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

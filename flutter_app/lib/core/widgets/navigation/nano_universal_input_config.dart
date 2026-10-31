@@ -4,6 +4,9 @@ part of 'nano_universal_input.dart';
 class NanoUniversalInputConfig {
   const NanoUniversalInputConfig({
     this.hint,
+    this.toolContext,
+    this.toolControls,
+    this.submitLabel = 'Enviar',
     this.initialText,
     this.onSubmit,
     this.onChanged,
@@ -20,6 +23,9 @@ class NanoUniversalInputConfig {
   });
 
   final String? hint;
+  final NanoInputToolContext? toolContext;
+  final NanoInputToolControls? toolControls;
+  final String submitLabel;
   final String? initialText;
   final UniversalInputSubmitHandler? onSubmit;
   final ValueChanged<String>? onChanged;
@@ -53,6 +59,10 @@ class NanoUniversalInputConfig {
 
   NanoUniversalInputConfig copyWith({
     String? hint,
+    NanoInputToolContext? toolContext,
+    NanoInputToolControls? toolControls,
+    bool clearToolContext = false,
+    String? submitLabel,
     String? initialText,
     UniversalInputSubmitHandler? onSubmit,
     ValueChanged<String>? onChanged,
@@ -69,6 +79,9 @@ class NanoUniversalInputConfig {
   }) {
     return NanoUniversalInputConfig(
       hint: hint ?? this.hint,
+      toolControls: toolControls ?? this.toolControls,
+      toolContext: clearToolContext ? null : toolContext ?? this.toolContext,
+      submitLabel: submitLabel ?? this.submitLabel,
       initialText: initialText ?? this.initialText,
       onSubmit: onSubmit ?? this.onSubmit,
       onChanged: onChanged ?? this.onChanged,
@@ -91,6 +104,9 @@ class NanoUniversalInputConfig {
       other is NanoUniversalInputConfig &&
           runtimeType == other.runtimeType &&
           hint == other.hint &&
+          toolContext == other.toolContext &&
+          toolControls == other.toolControls &&
+          submitLabel == other.submitLabel &&
           initialText == other.initialText &&
           onSubmit == other.onSubmit &&
           onChanged == other.onChanged &&
@@ -108,6 +124,9 @@ class NanoUniversalInputConfig {
   @override
   int get hashCode => Object.hash(
     hint,
+    toolContext,
+    toolControls,
+    submitLabel,
     initialText,
     onSubmit,
     onChanged,

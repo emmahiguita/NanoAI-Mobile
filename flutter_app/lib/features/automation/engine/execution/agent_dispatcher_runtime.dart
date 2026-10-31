@@ -38,7 +38,7 @@ mixin _AgentDispatcherRuntime on _AgentDispatcherBase {
         operation = _mcpHandler.executeReport(call, cancellation: token);
       } else {
         operation = (this as AgentToolDispatcher)
-            ._executeTool(call)
+            ._executeTool(call, cancellation: token)
             .then(ToolExecutionReport.legacy);
       }
       return await operation.timeout(

@@ -2,6 +2,8 @@ part of 'agent_tool_dispatcher.dart';
 
 /// Ayudas del dispositivo: comprueba identidad de app y contexto de notificación.
 extension _AgentDeviceHelpers on AgentToolDispatcher {
+  /// Valida el paquete antes de abrir; una modalidad explícita no se descarta
+  /// ni se presenta como flotante si Android solo acepta la solicitud.
   Future<String> _handleLaunchApp(ToolCall call) async {
     var packageName = call.packageNameArg?.trim() ?? '';
     if (packageName.isEmpty) {
@@ -18,6 +20,13 @@ extension _AgentDeviceHelpers on AgentToolDispatcher {
             .join(', ');
         return '[ambiguousApp] Múltiples aplicaciones coinciden con "$packageName": $candidates.';
       }
+    }
+    final windowMode = call.args?['windowMode'];
+    if (windowMode != null && windowMode != 'floating') {
+      return '[unsupported] Modalidad de ventana no reconocida.';
+    }
+    if (windowMode == 'floating') {
+      return WhatsAppWindowLauncher.open(packageName);
     }
     final launched = await _launchPackage(packageName);
     if (!launched) {

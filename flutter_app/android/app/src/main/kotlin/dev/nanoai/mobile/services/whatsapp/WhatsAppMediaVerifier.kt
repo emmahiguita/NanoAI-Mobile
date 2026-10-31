@@ -65,28 +65,11 @@ object WhatsAppMediaVerifier {
             }
         }
 
-        // WhatsApp ofusca IDs en algunas versiones. Como respaldo solo se acepta
-        // coincidencia exacta dentro del tercio superior, nunca texto del cuerpo.
-        val rootBounds = Rect().also(root::getBoundsInScreen)
-        for (candidate in listOfNotNull(expectedAlias, targetContact)) {
-            val expected = normalizeIdentity(candidate)
-            val nodes = root.findAccessibilityNodeInfosByText(candidate).orEmpty()
-            try {
-                if (nodes.any { node ->
-                        val bounds = Rect().also(node::getBoundsInScreen)
-                        !node.isEditable && rootBounds.height() > 0 &&
-                            bounds.centerY() <= rootBounds.top + (rootBounds.height() * 0.35f) &&
-                            listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
-                                .any { normalizeIdentity(it) == expected }
-                    }) {
-                    Log.i(TAG, "Destinatario confirmado en el área de encabezado de WhatsApp")
-                    return true
-                }
-            } finally {
-                nodes.forEach(AccessibilityNodeInfo::recycle)
-            }
-        }
+        // El PDF usa un chip de destinatario, no la cabecera de conversación.
+        if (WhatsAppDocumentPreview.matchesRecipient(root, listOfNotNull(targetContact, expectedAlias))) return true
 
+        // Sin una cabecera reconocible se requiere intervención. Un porcentaje
+        // de altura no acredita identidad: una burbuja puede ocupar esa zona.
         Log.w(TAG, "Fail-closed: el encabezado no confirmó la identidad solicitada")
         return false
     }
@@ -95,7 +78,7 @@ object WhatsAppMediaVerifier {
     private fun normalizeIdentity(value: String): String {
         val trimmed = value.trim()
         val digits = trimmed.filter(Char::isDigit)
-        return if (digits.length >= 7) digits else trimmed.lowercase().replace(Regex("\\s+"), " ")
+        return if (digits.length in 7..15 && Regex("^[+0-9 ().-]+$").matches(trimmed)) digits else trimmed.lowercase().replace(Regex("\\s+"), " ")
     }
 
     /**
@@ -165,7 +148,7 @@ object WhatsAppMediaVerifier {
     private fun performClickOnNode(node: AccessibilityNodeInfo?): Boolean {
         var current = node
         while (current != null) {
-            if (current.isClickable) {
+            if (current.isClickable && current.isEnabled && current.isVisibleToUser) {
                 val clicked = current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 if (current !== node) current.recycle()
                 return clicked

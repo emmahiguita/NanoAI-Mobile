@@ -12,6 +12,7 @@ mixin _PlanIrreversible on _PlanExecutionState {
     ExecutionCancellationToken? cancellation,
     void Function()? onPhysicalEffectDispatched,
   }) async {
+    if (cancellation?.isCancelled == true) return _cancelledBeforeDispatch;
     final journal = _executionJournal;
     if (journal == null) {
       return const ToolOutcome(
@@ -95,6 +96,7 @@ mixin _PlanIrreversible on _PlanExecutionState {
       timestamp: DateTime.now().toUtc(),
     );
 
+    if (cancellation?.isCancelled == true) return _cancelledBeforeDispatch;
     try {
       final claimed = await journal.tryBeginIrreversible(
         executingEntry,
@@ -116,13 +118,23 @@ mixin _PlanIrreversible on _PlanExecutionState {
         executionStatus: ToolExecutionStatus.notExecuted,
       );
     }
-    onPhysicalEffectDispatched?.call();
-    final typed = _executeReportWithTimeout;
-    final report = typed == null
-        ? ToolExecutionReport.legacy(
-            await _executeWithTimeout(call, tool, budget),
-          )
-        : await typed(call, tool, budget);
+    final report = await _ownedIrreversibleReport(
+      this,
+      call,
+      tool,
+      budget,
+      journal: journal,
+      executingEntry: executingEntry,
+      cancellation: cancellation,
+      onPhysicalEffectDispatched: onPhysicalEffectDispatched,
+    );
+    if (report.status == ToolExecutionStatus.notExecuted) {
+      return ToolOutcome(
+        verdict: PolicyVerdict.denied,
+        feedback: report.feedback,
+        executionStatus: ToolExecutionStatus.notExecuted,
+      );
+    }
     final feedback = report.feedback;
     final status = report.status;
     final executedEntry = executingEntry.copyWith(

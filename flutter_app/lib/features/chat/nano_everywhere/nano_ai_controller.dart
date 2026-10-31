@@ -1,17 +1,19 @@
-// nano_ai_controller.dart — Cerebro del asistente flotante.
-// QUÉ: ChangeNotifier que gestiona el ciclo consulta→respuesta→sugerencias.
-// CÓMO: 1° Evalúa rutas conversacionales locales ultrarrápidas (0ms) sin LLM.
-//       2° Consulta providers remotos serializados con invalidación por token.
-//       3° Deriva opciones interactivas para responder mediante ChatSuggestionEngine.
-// POR QUÉ: Comprende desde un simple "hola" hasta párrafos extensos sin respuestas
-//          robóticas o estáticas, proveyendo opciones de respuesta interactivas.
+import 'dart:async';
+// Controlador del flotante: enruta consultas, acciones y descargas.
+// Los tokens invalidan resultados sustituidos; una respuesta del motor no
+// acredita por si sola que una accion externa haya cumplido su objetivo.
 import 'package:flutter/foundation.dart';
 import '../domain/chat_suggestion_engine.dart';
 import 'nano_ai_models.dart';
+import 'nano_turn_receipt.dart';
+import 'nano_prepared_attachment.dart';
 import 'nano_media_detector.dart';
 import 'nano_media_downloader.dart';
 
 part 'nano_ai_controller_submission.dart';
+part 'nano_ai_query.dart';
+part 'nano_ai_downloads.dart';
+part 'nano_ai_panel_state.dart';
 
 class NanoAiController extends ChangeNotifier {
   NanoAiController({
@@ -25,14 +27,21 @@ class NanoAiController extends ChangeNotifier {
     //          Notifica al widget cuándo se requiere acción, con el providerId
     //          sugerido. El widget puede abrir el sheet, un dialog, etc.
     this.onLoginRequired,
-  }) : _mediaDetector = mediaDetector ?? const NanoMediaDetector(),
+    this.observeScreen,
+  }) : _ownsMediaDownloader = mediaDownloader == null,
+       _mediaDetector = mediaDetector ?? const NanoMediaDetector(),
        _mediaDownloader = mediaDownloader ?? NanoMediaDownloader();
 
   final List<NanoProvider> providers;
   final NanoNativeAiPort nativeApps;
   final NanoActionPort actions;
+
+  /// Captura solicitada por el usuario; se inyecta sin acoplar el controlador
+  /// a una ventana. Solo se utiliza con el proveedor local seleccionado.
+  final Future<String> Function()? observeScreen;
   final NanoMediaDetector _mediaDetector;
   final NanoMediaDownloader _mediaDownloader;
+  final bool _ownsMediaDownloader;
 
   /// Callback opcional: invocado cuando la gateway necesita login del usuario.
   /// Recibe el [providerId] sugerido (el que falló). El widget debe mostrar UI.
@@ -41,63 +50,63 @@ class NanoAiController extends ChangeNotifier {
 
   NanoActivity activity = NanoActivity.idle;
   NanoMode mode = NanoMode.quick;
+  String panelTool = 'Chat';
   List<NanoAnswer> answers = const [];
   List<String> suggestions = const [];
   List<NanoMediaResource> detectedMedia = const [];
   String status = '';
+  NanoPreparedAttachment? attachment;
+
+  /// Preparar o retirar archivo actualiza la vista sin abrir ni enviar WhatsApp.
+  void setAttachment(NanoPreparedAttachment? value) {
+    attachment = value;
+    _emit();
+  }
+
   int _requestId = 0;
   bool _disposed = false;
-  Future<void> _lastQuery = Future<void>.value();
+  bool get isDisposed => _disposed;
+  bool _turnActive = false;
+  bool _preparingFile = false;
+  NanoProvider? _activeProvider;
+
+  /// El bloqueo dura hasta liberar el dueño, aunque se haya pedido detener.
+  bool get isBusy =>
+      _turnActive || _preparingFile || activity == NanoActivity.listening;
   String? _pendingPrompt;
+  bool _pendingIsDictation = false;
   bool _requestExpand = false;
+  // Arrancar Nano no abre el búho: solo una entrada explícita lo revela.
   bool isVisible = false;
-
-  void queuePrompt(String prompt) {
-    if (prompt.trim().isNotEmpty) {
-      _pendingPrompt = prompt;
-      isVisible = true;
-      _emit();
-    }
-  }
-
-  void expand([String? prompt]) {
-    _requestExpand = true;
-    isVisible = true;
-    if (prompt != null && prompt.trim().isNotEmpty) {
-      _pendingPrompt = prompt.trim();
-    }
-    _emit();
-  }
-
-  void hide() {
-    isVisible = false;
-    _requestExpand = false;
-    _emit();
-  }
-
-  void toggle() {
-    isVisible ? hide() : expand();
-  }
-
-  bool checkAndClearExpandRequest() {
-    final r = _requestExpand;
-    _requestExpand = false;
-    return r;
-  }
-
-  String? takePendingPrompt() {
-    final r = _pendingPrompt;
-    _pendingPrompt = null;
-    return r;
-  }
 
   // Comparar/debatir quedan fuera del flujo: un mensaje conversacional genera una única respuesta.
   void selectMode(NanoMode value) {
+    if (_turnActive) return;
     mode = switch (value) {
       NanoMode.action => NanoMode.action,
       NanoMode.media => NanoMode.media,
       _ => NanoMode.quick,
     };
+    _emit();
+  }
+
+  /// El selector comparte admisión con el motor; no permite otro envío mientras
+  /// el archivo se copia. El dueño debe terminar la preparación en finally.
+  bool beginFilePreparation() {
+    if (_disposed || isBusy || activity == NanoActivity.acting) return false;
+    _preparingFile = true;
+    _emit();
+    return true;
+  }
+
+  void endFilePreparation() {
+    _preparingFile = false;
+    _emit();
+  }
+
+  /// Publica información de una operación propia sin fabricar éxito.
+  void reportStatus(String text) {
+    status = text;
     _emit();
   }
 
@@ -116,27 +125,26 @@ class NanoAiController extends ChangeNotifier {
     return nativeApps.sharePrompt(pkg, prompt.trim());
   }
 
-  Future<int> downloadMedia(List<NanoMediaResource> items) async {
-    if (items.isEmpty) return 0;
-    activity = NanoActivity.acting;
-    status = 'Descargando ${items.length} archivos…';
-    _emit();
-    final downloaded = await _mediaDownloader.downloadBatch(items);
-    activity = downloaded.isNotEmpty
-        ? NanoActivity.success
-        : NanoActivity.error;
-    status = downloaded.isNotEmpty
-        ? 'Guardados ${downloaded.length}/${items.length} en Download/NanoAI/'
-        : 'Error al descargar.';
-    _emit();
-    return downloaded.length;
-  }
-
+  /// Cancela los recursos propios e invalida resultados pendientes del turno.
+  /// Una descarga nativa ya entregada a Android puede continuar fuera de Dart.
   void cancel() {
+    _mediaDownloader.cancelActive();
+    _cancelQuery();
+    final port = actions;
+    if (port is NanoCancellableActionPort) port.cancelActiveAction();
+    final wasAction = activity == NanoActivity.acting;
     ++_requestId;
     activity = NanoActivity.idle;
-    status = 'Consulta descartada';
+    status = wasAction
+        ? 'Detención solicitada; revisa el resultado de cualquier acción iniciada.'
+        : 'Consulta descartada';
     _emit();
+  }
+
+  /// Cancelación cooperativa del request propio; nunca apaga el motor compartido.
+  void _cancelQuery() {
+    final cancel = _activeProvider?.cancel;
+    if (cancel != null) unawaited(cancel().catchError((Object _) {}));
   }
 
   bool _current(int id) => !_disposed && id == _requestId;
@@ -145,7 +153,13 @@ class NanoAiController extends ChangeNotifier {
   }
 
   @override
+  /// Libera el descargador creado aquí; un descargador inyectado conserva dueño.
   void dispose() {
+    _mediaDownloader.cancelActive();
+    _cancelQuery();
+    if (_ownsMediaDownloader) _mediaDownloader.dispose();
+    final port = actions;
+    if (port is NanoCancellableActionPort) port.cancelActiveAction();
     _disposed = true;
     ++_requestId;
     super.dispose();

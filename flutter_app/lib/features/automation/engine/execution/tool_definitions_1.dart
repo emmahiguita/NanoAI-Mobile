@@ -12,7 +12,8 @@ const _toolDefinitions1 = <ToolDefinition>[
   ),
   ToolDefinition(
     name: 'whatsapp.send_message',
-    timeout: Duration(seconds: 20),
+    // Incluye resolución, intento nativo y verificación acotada del regreso.
+    timeout: Duration(seconds: 35),
     description: 'Enviar un mensaje por WhatsApp a un contacto o número',
     promptSyntax:
         '{"tool":"whatsapp.send_message","contact":"<contacto_o_numero>","text":"<texto>"}',
@@ -25,7 +26,7 @@ const _toolDefinitions1 = <ToolDefinition>[
   ),
   ToolDefinition(
     name: 'whatsapp.share_file',
-    timeout: Duration(seconds: 25),
+    timeout: Duration(seconds: 35),
     description: 'Compartir un documento, archivo, foto o video por WhatsApp',
     promptSyntax:
         '{"tool":"whatsapp.share_file","contact":"<contacto_o_numero>","path":"<ruta_archivo>","caption":"<texto_opcional>"}',

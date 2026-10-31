@@ -97,6 +97,13 @@ final class BusinessFactsNotifier extends StateNotifier<BusinessFacts> {
     );
   }
 
+  /// QUÉ HACE:
+  /// Importa un lote de productos al catálogo comercial de Nano.
+  /// CÓMO FUNCIONA:
+  /// Si [replaceAll] es true, reemplaza todo el catálogo; si es false, fusiona
+  /// o actualiza los productos existentes por ID o nombre.
+  /// POR QUÉ:
+  /// Permite sincronizar inventarios masivos desde Excel/CSV/SQL de forma transaccional.
   Future<bool> removeProduct(String id) {
     return _persist(
       (current) => current.copyWith(
@@ -166,6 +173,8 @@ final class BusinessFactsNotifier extends StateNotifier<BusinessFacts> {
     }
     return List.unmodifiable(merged);
   }
+
+  /// Fusiona por ID o nombre canónico para impedir productos visualmente duplicados.
 }
 
 final businessFactsNotifierProvider =

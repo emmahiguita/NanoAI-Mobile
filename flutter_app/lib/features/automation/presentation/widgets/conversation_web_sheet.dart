@@ -40,9 +40,11 @@ class _WebBrowserSheetState extends State<WebBrowserSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+    final isLandscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
     final size = MediaQuery.of(context).size;
-    final validUrl = widget.url.startsWith('http://') || widget.url.startsWith('https://')
+    final validUrl =
+        widget.url.startsWith('http://') || widget.url.startsWith('https://')
         ? widget.url
         : 'https://${widget.url}';
 
@@ -67,7 +69,11 @@ class _WebBrowserSheetState extends State<WebBrowserSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Row(
               children: [
-                const Icon(Icons.language_rounded, color: Color(0xFF60A5FA), size: 20),
+                const Icon(
+                  Icons.language_rounded,
+                  color: Color(0xFF60A5FA),
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -86,7 +92,10 @@ class _WebBrowserSheetState extends State<WebBrowserSheet> {
                       ),
                       Text(
                         Uri.tryParse(validUrl)?.host ?? validUrl,
-                        style: const TextStyle(color: Colors.white54, fontSize: 10.5),
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 10.5,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -96,14 +105,22 @@ class _WebBrowserSheetState extends State<WebBrowserSheet> {
                 Semantics(
                   label: 'Recargar',
                   child: IconButton(
-                    icon: const Icon(Icons.refresh_rounded, color: Colors.white70, size: 18),
+                    icon: const Icon(
+                      Icons.refresh_rounded,
+                      color: Colors.white70,
+                      size: 18,
+                    ),
                     onPressed: () => _controller?.reload(),
                   ),
                 ),
                 Semantics(
                   label: 'Copiar enlace',
                   child: IconButton(
-                    icon: const Icon(Icons.copy_rounded, color: Colors.white70, size: 18),
+                    icon: const Icon(
+                      Icons.copy_rounded,
+                      color: Colors.white70,
+                      size: 18,
+                    ),
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: validUrl));
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -119,12 +136,23 @@ class _WebBrowserSheetState extends State<WebBrowserSheet> {
                 Semantics(
                   label: 'Abrir en navegador',
                   child: IconButton(
-                    icon: const Icon(Icons.open_in_new_rounded, color: Colors.white70, size: 18),
-                    onPressed: () => launchUrl(Uri.parse(validUrl), mode: LaunchMode.externalApplication),
+                    icon: const Icon(
+                      Icons.open_in_new_rounded,
+                      color: Colors.white70,
+                      size: 18,
+                    ),
+                    onPressed: () => launchUrl(
+                      Uri.parse(validUrl),
+                      mode: LaunchMode.externalApplication,
+                    ),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Colors.white70,
+                    size: 20,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],

@@ -203,7 +203,7 @@ internal object WhatsAppSharePickerController {
     private fun normalizeIdentity(value: String): String {
         val clean = value.replace(Regex("\\p{Cf}"), "").trim()
         val digits = clean.filter(Char::isDigit)
-        return if (digits.length >= 7) digits else normalizeLabel(clean)
+        return if (digits.length in 7..15 && Regex("^[+0-9 ().-]+$").matches(clean)) digits else normalizeLabel(clean)
     }
 
     private fun normalizeLabel(value: String): String = value

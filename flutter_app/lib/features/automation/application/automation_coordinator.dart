@@ -366,7 +366,8 @@ class AutomationCoordinator {
     String? executionId,
   }) => runToolInternal(call, confirmed: confirmed, executionId: executionId);
 
-  Future<String> runCommand(String command) => runCommandInternal(command);
+  Future<String> runCommand(String command, {String? executionId}) =>
+      runCommandInternal(command, executionId: executionId);
 
   /// Resetea el estado del turno del dispatcher (ciclo de vida de una ronda).
   void reset() => _dispatcher.resetTurn();
@@ -573,8 +574,9 @@ class AutomationCoordinator {
                 (targetTool == 'whatsapp.send_message' ||
                     targetTool == 'whatsapp.open_chat')) {
               extra['text'] = intent.message!;
-              if (targetTool == 'whatsapp.send_message')
+              if (targetTool == 'whatsapp.send_message') {
                 extra['autoSend'] = true;
+              }
             }
             return ToolCall(
               tool: targetTool,

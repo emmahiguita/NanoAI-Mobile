@@ -45,7 +45,10 @@ class _NanoInputScopeState extends ConsumerState<NanoInputScope> {
     // notificación → reconstrucción de la barra entera por cada token de
     // streaming. Las closures frescas se recogen en _applyConfig cuando
     // algún dato SÍ cambia.
-    if (oldWidget.hint != widget.hint ||
+    if (oldWidget.toolControls != widget.toolControls ||
+        oldWidget.toolContext != widget.toolContext ||
+        oldWidget.submitLabel != widget.submitLabel ||
+        oldWidget.hint != widget.hint ||
         oldWidget.initialText != widget.initialText ||
         oldWidget.isGenerating != widget.isGenerating ||
         oldWidget.isListening != widget.isListening ||
@@ -62,6 +65,9 @@ class _NanoInputScopeState extends ConsumerState<NanoInputScope> {
     if (!mounted) return;
     final config = NanoUniversalInputConfig(
       hint: widget.hint,
+      toolContext: widget.toolContext,
+      toolControls: widget.toolControls,
+      submitLabel: widget.submitLabel,
       initialText: widget.initialText,
       onSubmit: widget.onSubmit,
       onChanged: widget.onChanged,

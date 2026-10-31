@@ -11,13 +11,15 @@ import 'nano_media_html_extractor.dart';
 
 class NanoMediaDetector {
   const NanoMediaDetector({http.Client? client, MethodChannel? channel})
-      : _client = client,
-        _channel = channel;
+    : _client = client,
+      _channel = channel;
   final http.Client? _client;
   final MethodChannel? _channel;
   final NanoMediaHtmlExtractor _htmlExtractor = const NanoMediaHtmlExtractor();
 
-  static const MethodChannel _defaultChannel = MethodChannel('dev.nanoai/floating');
+  static const MethodChannel _defaultChannel = MethodChannel(
+    'dev.nanoai/floating',
+  );
 
   static const List<String> _socialDomains = [
     'youtube.com',
@@ -33,7 +35,10 @@ class NanoMediaDetector {
 
   /// Extrae el primer enlace http/https presente en cualquier texto o prompt.
   static String? extractFirstUrl(String text) {
-    final match = RegExp(r'https?://[^\s<>"]+', caseSensitive: false).firstMatch(text);
+    final match = RegExp(
+      r'https?://[^\s<>"]+',
+      caseSensitive: false,
+    ).firstMatch(text);
     return match?.group(0);
   }
 
@@ -81,9 +86,13 @@ class NanoMediaDetector {
     try {
       // 1. Verificación rápida de cabecera HTTP HEAD para enlaces directos
       final headReq = http.Request('HEAD', uri)..followRedirects = true;
-      final headRes = await client.send(headReq).timeout(const Duration(seconds: 4));
+      final headRes = await client
+          .send(headReq)
+          .timeout(const Duration(seconds: 4));
       final contentType = headRes.headers['content-type']?.toLowerCase() ?? '';
-      final contentLength = int.tryParse(headRes.headers['content-length'] ?? '');
+      final contentLength = int.tryParse(
+        headRes.headers['content-length'] ?? '',
+      );
 
       if (_isDirectMedia(contentType)) {
         return [
@@ -99,7 +108,9 @@ class NanoMediaDetector {
 
       // 2. Si es una página web (HTML), hacer GET con timeout
       final getReq = http.Request('GET', uri)..followRedirects = true;
-      final getRes = await client.send(getReq).timeout(const Duration(seconds: 6));
+      final getRes = await client
+          .send(getReq)
+          .timeout(const Duration(seconds: 6));
       final resp = await http.Response.fromStream(getRes);
       final html = resp.body;
 
@@ -143,10 +154,23 @@ class NanoMediaDetector {
           .timeout(const Duration(seconds: 14));
       if (raw != null && raw['ok'] == true) {
         final streamUrl = (raw['downloadUrl'] as String?) ?? uri.toString();
-        final service = (raw['sourceService'] as String?) ?? _serviceLabel(uri.host);
+        final service =
+            (raw['sourceService'] as String?) ?? _serviceLabel(uri.host);
         return [
-          NanoMediaResource(url: streamUrl, type: NanoMediaType.video, title: 'Video MP4 ($service)', quality: 'MP4 · Stream directo', sourceUrl: uri.toString()),
-          NanoMediaResource(url: streamUrl, type: NanoMediaType.audio, title: 'Audio MP3 ($service)', quality: 'MP3 · Solo audio', sourceUrl: uri.toString()),
+          NanoMediaResource(
+            url: streamUrl,
+            type: NanoMediaType.video,
+            title: 'Video MP4 ($service)',
+            quality: 'MP4 · Stream directo',
+            sourceUrl: uri.toString(),
+          ),
+          NanoMediaResource(
+            url: streamUrl,
+            type: NanoMediaType.audio,
+            title: 'Audio MP3 ($service)',
+            quality: 'MP3 · Solo audio',
+            sourceUrl: uri.toString(),
+          ),
         ];
       }
     } catch (_) {
@@ -159,8 +183,20 @@ class NanoMediaDetector {
     final service = _serviceLabel(uri.host);
     final u = uri.toString();
     return [
-      NanoMediaResource(url: u, type: NanoMediaType.video, title: 'Video MP4 ($service)', quality: 'MP4 · Extractor NanoSnaptube', sourceUrl: u),
-      NanoMediaResource(url: u, type: NanoMediaType.audio, title: 'Audio MP3 ($service)', quality: 'MP3 · Solo audio', sourceUrl: u),
+      NanoMediaResource(
+        url: u,
+        type: NanoMediaType.video,
+        title: 'Video MP4 ($service)',
+        quality: 'MP4 · Extractor NanoSnaptube',
+        sourceUrl: u,
+      ),
+      NanoMediaResource(
+        url: u,
+        type: NanoMediaType.audio,
+        title: 'Audio MP3 ($service)',
+        quality: 'MP3 · Solo audio',
+        sourceUrl: u,
+      ),
     ];
   }
 
@@ -190,16 +226,26 @@ class NanoMediaDetector {
 
   NanoMediaType? _classifyExtension(String path) {
     final lower = path.toLowerCase();
-    if (lower.endsWith('.mp4') || lower.endsWith('.webm') || lower.endsWith('.mkv')) {
+    if (lower.endsWith('.mp4') ||
+        lower.endsWith('.webm') ||
+        lower.endsWith('.mkv')) {
       return NanoMediaType.video;
     }
-    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.png') || lower.endsWith('.webp')) {
+    if (lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.png') ||
+        lower.endsWith('.webp')) {
       return NanoMediaType.image;
     }
-    if (lower.endsWith('.mp3') || lower.endsWith('.m4a') || lower.endsWith('.wav') || lower.endsWith('.ogg')) {
+    if (lower.endsWith('.mp3') ||
+        lower.endsWith('.m4a') ||
+        lower.endsWith('.wav') ||
+        lower.endsWith('.ogg')) {
       return NanoMediaType.audio;
     }
-    if (lower.endsWith('.pdf') || lower.endsWith('.doc') || lower.endsWith('.docx')) {
+    if (lower.endsWith('.pdf') ||
+        lower.endsWith('.doc') ||
+        lower.endsWith('.docx')) {
       return NanoMediaType.document;
     }
     return null;

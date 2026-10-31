@@ -39,12 +39,14 @@ class _VideoPlayerSheetState extends State<VideoPlayerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+    final isLandscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
     final size = MediaQuery.of(context).size;
     final isYouTube = widget.youTubeId != null && widget.youTubeId!.isNotEmpty;
     final source = ConversationMediaSource(widget.urlOrPath);
     final playbackUrl = source.playbackUrl;
-    final displayTitle = widget.title ?? (isYouTube ? 'YouTube Video' : source.displayName);
+    final displayTitle =
+        widget.title ?? (isYouTube ? 'YouTube Video' : source.displayName);
 
     return Container(
       height: isLandscape ? size.height * 0.95 : size.height * 0.75,
@@ -68,8 +70,12 @@ class _VideoPlayerSheetState extends State<VideoPlayerSheet> {
             child: Row(
               children: [
                 Icon(
-                  isYouTube ? Icons.smart_display_rounded : Icons.play_circle_fill_rounded,
-                  color: isYouTube ? const Color(0xFFFF0000) : const Color(0xFF3B82F6),
+                  isYouTube
+                      ? Icons.smart_display_rounded
+                      : Icons.play_circle_fill_rounded,
+                  color: isYouTube
+                      ? const Color(0xFFFF0000)
+                      : const Color(0xFF3B82F6),
                   size: 22,
                 ),
                 const SizedBox(width: 8),
@@ -88,7 +94,11 @@ class _VideoPlayerSheetState extends State<VideoPlayerSheet> {
                 Semantics(
                   label: 'Copiar enlace',
                   child: IconButton(
-                    icon: const Icon(Icons.copy_rounded, color: Colors.white70, size: 18),
+                    icon: const Icon(
+                      Icons.copy_rounded,
+                      color: Colors.white70,
+                      size: 18,
+                    ),
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: widget.urlOrPath));
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -104,15 +114,25 @@ class _VideoPlayerSheetState extends State<VideoPlayerSheet> {
                 Semantics(
                   label: 'Abrir en app externa',
                   child: IconButton(
-                    icon: const Icon(Icons.open_in_new_rounded, color: Colors.white70, size: 18),
+                    icon: const Icon(
+                      Icons.open_in_new_rounded,
+                      color: Colors.white70,
+                      size: 18,
+                    ),
                     onPressed: () {
                       final uri = source.launchUri;
-                      if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
+                      if (uri != null) {
+                        launchUrl(uri, mode: LaunchMode.externalApplication);
+                      }
                     },
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Colors.white70,
+                    size: 20,
+                  ),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -122,7 +142,9 @@ class _VideoPlayerSheetState extends State<VideoPlayerSheet> {
             LinearProgressIndicator(
               value: _progress > 0 ? _progress : null,
               backgroundColor: Colors.white10,
-              color: isYouTube ? const Color(0xFFFF0000) : const Color(0xFF3B82F6),
+              color: isYouTube
+                  ? const Color(0xFFFF0000)
+                  : const Color(0xFF3B82F6),
               minHeight: 2,
             ),
           Expanded(
@@ -140,7 +162,8 @@ class _VideoPlayerSheetState extends State<VideoPlayerSheet> {
                 ),
                 initialData: isYouTube
                     ? InAppWebViewInitialData(
-                        data: '''
+                        data:
+                            '''
                           <!DOCTYPE html>
                           <html>
                           <head>
@@ -157,10 +180,11 @@ class _VideoPlayerSheetState extends State<VideoPlayerSheet> {
                         ''',
                       )
                     : (source.isRemote
-                        ? null
-                        : InAppWebViewInitialData(
-                            baseUrl: WebUri('file:///'),
-                            data: '''
+                          ? null
+                          : InAppWebViewInitialData(
+                              baseUrl: WebUri('file:///'),
+                              data:
+                                  '''
                               <!DOCTYPE html>
                               <html>
                               <head>
@@ -175,7 +199,7 @@ class _VideoPlayerSheetState extends State<VideoPlayerSheet> {
                               </body>
                               </html>
                             ''',
-                          )),
+                            )),
                 initialUrlRequest: !isYouTube && source.isRemote
                     ? URLRequest(url: WebUri(source.value))
                     : null,

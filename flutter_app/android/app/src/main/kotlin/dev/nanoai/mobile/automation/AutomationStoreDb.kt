@@ -1119,6 +1119,8 @@ class AutomationStoreDb(context: Context) {
         /** Secciones válidas — espejo de las secciones Dart (jamás crecer
          *  desde un canal sin revisión: whitelist explícita). */
         private val VALID_SECTIONS = setOf(
+            // Índices pequeños del búho. Originales y evidencias viven en archivos privados.
+            "owl_exports_v1", "owl_qa_scenarios_v1", "owl_qa_runs_v1",
             "dedupe", "rate", "memory", "business", "tone", "convstate",
             // PERSONA-HANDOFF-03 — ownership por conversación (bot/humano).
             "ownership",
@@ -1132,6 +1134,8 @@ class AutomationStoreDb(context: Context) {
             "business_durable_outbox",
             // Metadata de ráfagas: rechazarla impedía recuperar turnos tras un cierre.
             "burst_shadow_v1",
+            // Historial de llamadas del m?dulo y overlay; no concede autorizaci?n.
+            "automation_action_history_v1",
         )
 
         /** Kinds de bitácora aceptados (espejo Dart, whitelist explícita). */

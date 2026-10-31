@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.Settings
 import dev.nanoai.mobile.services.NanoFloatingService
 import dev.nanoai.mobile.services.NanoMediaDownloader
+import dev.nanoai.mobile.services.whatsapp.NanoWhatsAppWindowRequest
 import dev.nanoai.mobile.services.NanoMediaResolver
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -21,6 +22,7 @@ import io.flutter.plugin.common.MethodChannel
  */
 class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMessenger) {
 
+    private val whatsAppWindow = NanoWhatsAppWindowRequest(activity)
     private val channel = MethodChannel(messenger, "dev.nanoai/floating")
     private val mediaResolver by lazy { NanoMediaResolver(activity) }
     private val mediaDownloader by lazy { NanoMediaDownloader(activity) }
@@ -28,6 +30,9 @@ class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMesse
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                // Apertura explícita, sin envíos; el resultado distingue soporte y observación.
+                "openWhatsAppWindow" -> whatsAppWindow.open(
+                    call.argument<String>("packageName") ?: "com.whatsapp", result)
 
                 // Kit v2: devuelve {prompt, mode} como mapa; null si no hay prompt.
                 "takePendingEntry" -> {
@@ -140,6 +145,7 @@ class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMesse
     /** Llamar en cleanupFlutterEngine para evitar leaks de canal. */
     fun detach() {
         channel.setMethodCallHandler(null)
+        whatsAppWindow.close()
         mediaResolver.destroy()
         mediaDownloader.detach()
     }

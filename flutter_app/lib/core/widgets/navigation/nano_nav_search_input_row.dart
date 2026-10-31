@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'nano_input_tool_controls.dart';
 
 class NanoNavSearchInputRow extends StatelessWidget {
   const NanoNavSearchInputRow({
@@ -22,12 +23,16 @@ class NanoNavSearchInputRow extends StatelessWidget {
     this.transparent = false,
     this.processing = false,
     this.onStop,
+    this.submitLabel = 'Enviar',
+    this.toolControls,
   });
 
   final Brightness brightness;
   final TextEditingController controller;
   final FocusNode focusNode;
   final String hint;
+  final String submitLabel;
+  final NanoInputToolControls? toolControls;
   final bool hasText;
   final bool listening;
   final bool compact;
@@ -54,9 +59,29 @@ class NanoNavSearchInputRow extends StatelessWidget {
       ),
       child: Row(
         children: [
+          // El + permanece separado del componente activo en todos los estados.
+          if (onAttach != null && (!hasText || toolControls != null))
+            Builder(
+              builder: (anchor) => _action(
+                anchor,
+                Icons.add_rounded,
+                'Adjuntos y complementos',
+                processing
+                    ? null
+                    : toolControls != null
+                    ? () => (toolControls!.onAdd ?? toolControls!.onOptions)(
+                        anchor,
+                      )
+                    : onAttach,
+              ),
+            ),
+          if (toolControls case final tools? when tools.selected)
+            NanoInputToolButton(controls: tools, enabled: !processing),
           Expanded(
             child: TextField(
               controller: controller,
+              autofocus: toolControls != null,
+              readOnly: processing,
               focusNode: focusNode,
               onSubmitted: processing ? null : onSubmitted,
               textInputAction: TextInputAction.send,
@@ -84,9 +109,9 @@ class NanoNavSearchInputRow extends StatelessWidget {
               ),
             ),
           ),
-          if (!hasText && onAttach != null)
-            _action(context, Icons.add_rounded, 'Opciones de entrada', onAttach)
-          else if (hasText)
+          if (hasText &&
+              toolControls == null &&
+              MediaQuery.sizeOf(context).width >= 340)
             _action(context, Icons.clear_rounded, 'Borrar texto', onClear),
           if (processing)
             _action(context, Icons.stop_rounded, 'Detener ejecución', onStop)
@@ -94,7 +119,7 @@ class NanoNavSearchInputRow extends StatelessWidget {
             _action(
               context,
               Icons.arrow_upward_rounded,
-              'Enviar',
+              submitLabel,
               onSubmitted == null ? null : () => onSubmitted!(controller.text),
             )
           else

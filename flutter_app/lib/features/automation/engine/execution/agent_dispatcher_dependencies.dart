@@ -10,6 +10,7 @@ export '../mcp/mcp_connection_registry.dart';
 export '../orchestration/execution_journal.dart';
 export '../perception/current_situation.dart';
 export '../platform/linux_tool_adapter.dart';
+export '../platform/whatsapp_window_launcher.dart';
 export '../system/installed_app_catalog.dart';
 export '../system/system_graph.dart' show SystemGraph;
 export '../system/system_intent_launcher.dart' show SystemIntentLauncher;

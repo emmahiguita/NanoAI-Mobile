@@ -96,7 +96,8 @@ class ModelsPortraitView extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         if (activeTab == ModelsCatalogTab.descargas ||
-            activeTab == ModelsCatalogTab.instalados) ...[
+            activeTab == ModelsCatalogTab.instalados ||
+            activeFilter == 'SD / Local') ...[
           ModelStorageSummaryCard(
             totalInstalledGb: totalInstalledGb,
             totalInstalledCount: totalInstalledCount,

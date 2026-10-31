@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../theme/design_tokens.dart';
 
@@ -15,6 +16,7 @@ class NanoScreenShell extends StatelessWidget {
     this.hideHeaderInPortrait = false,
     this.hideHeader = false,
     this.showBack,
+    this.onBack,
     this.resizeToAvoidBottomInset = false,
     this.backgroundColor,
   });
@@ -29,10 +31,13 @@ class NanoScreenShell extends StatelessWidget {
   final Color? backgroundColor;
 
   /// Muestra botón de retroceso. Por defecto (null): automático — visible
-  /// solo si hay una ruta a la que volver (`Navigator.canPop`). Las rutas
+  /// solo si hay una ruta a la que volver (`Navigator.canPop` o `context.canPop`). Las rutas
   /// top-level empujadas (p.ej. /automation, /terminal/shell) lo muestran;
   /// las pestañas del shell no (el back del sistema cambia de pestaña).
   final bool? showBack;
+
+  /// Callback opcional para manejar la navegación atrás de forma explícita.
+  final VoidCallback? onBack;
 
   /// Si el body se encoge cuando el teclado abre (viewInsets). Chat pasa
   /// `false`: su Scaffold exterior (donde vive la barra universal) ya se
@@ -50,7 +55,8 @@ class NanoScreenShell extends StatelessWidget {
     final isCompactLandscape = isLandscape && screenSize.height < 520;
 
     final showHeader = !hideHeader && (isLandscape || !hideHeaderInPortrait);
-    final back = showBack ?? Navigator.of(context).canPop();
+    final canGoBack = Navigator.of(context).canPop() || context.canPop();
+    final back = showBack ?? canGoBack;
 
     return Scaffold(
       backgroundColor: backgroundColor ?? Colors.transparent,
@@ -77,7 +83,17 @@ class NanoScreenShell extends StatelessWidget {
                         button: true,
                         child: IconButton(
                           visualDensity: VisualDensity.compact,
-                          onPressed: () => Navigator.of(context).maybePop(),
+                          onPressed: () {
+                            if (onBack != null) {
+                              onBack!();
+                            } else if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            } else if (context.canPop()) {
+                              context.pop();
+                            } else {
+                              context.go('/dashboard');
+                            }
+                          },
                           icon: Icon(
                             Icons.arrow_back_rounded,
                             size: isCompactLandscape ? 18 : 20,

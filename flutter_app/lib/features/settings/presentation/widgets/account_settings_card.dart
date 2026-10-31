@@ -10,6 +10,7 @@ import '../../../account/presentation/widgets/nano_support_banner.dart';
 import '../../../automation/presentation/automation_visual_theme.dart';
 
 part 'account_profile_card.part.dart';
+part 'account_guest_card.part.dart';
 
 /// Tarjeta ejecutiva de perfil de usuario para los Ajustes de Nano AI estilo Apple ID / iOS.
 ///
@@ -48,3 +49,4 @@ class AccountSettingsSection extends ConsumerWidget {
     );
   }
 }
+

@@ -1,6 +1,5 @@
 package dev.nanoai.mobile.services.whatsapp
 
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -44,6 +43,7 @@ class WhatsAppShareMediaBackend(private val context: Context) {
         requestedPackage: String = "com.whatsapp",
         autoSend: Boolean = false
     ): Boolean {
+        if (AgentAccessibilityBridge.isAutoSendArmed || WhatsAppReturnController.isReturning) return false
         val resolved = try { File(filePath).canonicalFile } catch (_: Exception) { File(filePath) }
         val file = if (resolved.isFile) resolved else File(filePath)
         if (!file.isFile) {
@@ -85,10 +85,6 @@ class WhatsAppShareMediaBackend(private val context: Context) {
                 } catch (_: Exception) {}
             }
 
-            // Aplicar la estrategia de ventana óptima según el dispositivo (ColorOS, Freeform, Overlay)
-            val windowStrategy = WindowStrategySelector.resolveBest(context)
-            windowStrategy.applyToIntent(intent, context)
-
             val targetPackage = resolveTargetPackage(intent, requestedPackage)
             if (targetPackage == null) {
                 Log.e(TAG, "Ninguna versión compatible de WhatsApp puede recibir el archivo")
@@ -103,7 +99,7 @@ class WhatsAppShareMediaBackend(private val context: Context) {
                 recipientVerified &&
                 !targetAlias.isNullOrBlank()
             ) {
-                armAccessibilityMediaSend(targetContact, targetAlias, recipientKind, targetPackage)
+                armAccessibilityMediaSend(targetContact, targetAlias, recipientKind, targetPackage, if (mimeType == "application/pdf") file.name else null)
             } else {
                 if (autoSend) {
                     Log.w(TAG, "Autoenvío no disponible; se usará el selector nativo de WhatsApp")
@@ -112,7 +108,7 @@ class WhatsAppShareMediaBackend(private val context: Context) {
             }
 
             // Sin autoenvío, Android Sharesheet expone los Direct Share de WhatsApp.
-            return launchWithFallback(intent, targetPackage, useChooser = !autoSendArmed)
+            return WhatsAppShareLauncher(context).launch(intent, targetPackage, useChooser = !autoSendArmed)
 
         } catch (e: Exception) {
             Log.e(TAG, "Error fatal durante la preparación de envío multimedia: ${e.message}", e)
@@ -129,6 +125,7 @@ class WhatsAppShareMediaBackend(private val context: Context) {
         targetAlias: String,
         recipientKind: String,
         pkg: String,
+        documentName: String?,
     ): Boolean {
         val digits = if (recipientKind == "group") null else targetContact
             ?.takeUnless { it.startsWith("shortcut:", ignoreCase = true) }
@@ -139,6 +136,7 @@ class WhatsAppShareMediaBackend(private val context: Context) {
             targetContact = digits,
             expectedAlias = targetAlias,
             timeoutMs = 25_000L,
+            documentName = documentName,
         )
     }
 
@@ -149,39 +147,6 @@ class WhatsAppShareMediaBackend(private val context: Context) {
         ).distinct()
         return candidates.firstOrNull { pkg ->
             Intent(intent).setPackage(pkg).resolveActivity(context.packageManager) != null
-        }
-    }
-
-    /**
-     * QUÉ HACE: Ejecuta el Intent con manejo de excepciones y conmutación entre WhatsApp y WhatsApp Business.
-     */
-    private fun launchWithFallback(intent: Intent, primaryPkg: String, useChooser: Boolean): Boolean {
-        fun launchFor(pkg: String, chooser: Boolean = useChooser) {
-            val targeted = Intent(intent).setPackage(pkg)
-            val launchIntent = if (chooser) {
-                Intent.createChooser(targeted, null).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            } else {
-                targeted
-            }
-            context.startActivity(launchIntent)
-        }
-        return try {
-            launchFor(primaryPkg)
-            true
-        } catch (e: ActivityNotFoundException) {
-            val fallbackPkg = if (primaryPkg == "com.whatsapp") "com.whatsapp.w4b" else "com.whatsapp"
-            try {
-                Log.w(TAG, "Paquete $primaryPkg no disponible. Intentando fallback: $fallbackPkg")
-                AgentAccessibilityBridge.disarmAutoSend("El paquete objetivo cambió antes de abrir WhatsApp.")
-                launchFor(fallbackPkg, chooser = true)
-                true
-            } catch (fallbackEx: ActivityNotFoundException) {
-                Log.e(TAG, "Ninguna versión de WhatsApp está instalada en el dispositivo")
-                AgentAccessibilityBridge.disarmAutoSend()
-                false
-            }
         }
     }
 

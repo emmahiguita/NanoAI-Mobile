@@ -1,10 +1,3 @@
-// nano_providers.dart — Riverpod providers del asistente flotante.
-// QUÉ: Expone los recursos que NanoFloatingWrapper necesita inyectados:
-//      webProviders (lista de NanoProvider incluyendo modelo local LiteRT),
-//      actions (NanoActionPort), y audioLevel (ValueNotifier<double> silencioso).
-// CÓMO: Lee runtimeEngineProvider para el modelo local y browserAiGatewayProvider para la web.
-// POR QUÉ: Un solo lugar de composición (DIP / composition root). Permite al Búho
-//          responder offline y ultra-rápido usando Qwen3 LiteRT antes de intentar la web.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -12,45 +5,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../browser_ai/application/browser_ai_gateway.dart';
 import '../../browser_ai/domain/browser_ai_query.dart';
 import '../../automation/engine/agent_dependencies.dart';
+import '../../automation/application/automation_engine_provider.dart';
 import '../../../core/services/runtime_engine.dart';
 import 'nano_ai_models.dart';
+import 'nano_local_provider.dart';
 import 'nano_action_port_adapter.dart';
+import 'nano_automation_goal_runner.dart';
+import '../../automation/application/whatsapp_ui_goal_preparer.dart';
+import 'nano_workspace_commands.dart';
+import 'nano_floating_wrapper.dart';
+import '../../automation/application/whatsapp_contacts_provider.dart';
+import '../../automation/engine/execution/handlers/whatsapp_contact_resolver.dart';
+import '../../automation/engine/execution/handlers/whatsapp_command_input.dart';
 
 /// Nivel de audio del micrófono 0..1 compartido por toda la sesión.
-final nanoAudioLevelProvider = Provider<ValueNotifier<double>>(
-  (ref) => ValueNotifier(0.0),
-);
+final nanoAudioLevelProvider = Provider<ValueNotifier<double>>((ref) {
+  final level = ValueNotifier(0.0);
+  ref.onDispose(level.dispose);
+  return level;
+});
 
-/// Inyecta rutas locales y web; prioriza el modelo LiteRT local cuando está disponible.
+/// Inyecta rutas existentes; consulta disponibilidad del modelo seleccionado.
 final nanoWebProvidersProvider = Provider<List<NanoProvider>>((ref) {
   final gateway = ref.watch(browserAiGatewayProvider);
   final engineNotifier = ref.watch(runtimeEngineProvider.notifier);
 
-  // Proveedor Local LiteRT-LM (Qwen3 / Gemma) para inferencia nativa en el dispositivo.
-  final localProvider = NanoProvider(
-    id: 'local_litert',
-    name: 'Nano Local (LiteRT)',
-    kind: NanoProviderKind.local,
-    ask: (prompt) async {
-      try {
-        final client = engineNotifier.client;
-        final handle = client.generateStream(
-          prompt: prompt,
-          maxTokens: 512,
-          temperature: 0.3,
-        );
-        final buffer = StringBuffer();
-        await for (final token in handle.stream) {
-          buffer.write(token.content);
-        }
-        final result = buffer.toString().trim();
-        if (result.isNotEmpty) return result;
-      } catch (e) {
-        debugPrint('[NanoFloating] Inferencia local LiteRT falló: $e');
-      }
-      throw Exception('El modelo local no está listo o no generó respuesta.');
-    },
-  );
+  // Readiness se consulta al despachar, sin recrear el controlador por cada fase.
+  final localProvider = buildNanoRuntimeProvider(engineNotifier);
 
   NanoProvider buildWebProvider(String id, String name) => NanoProvider(
     id: id,
@@ -82,8 +63,45 @@ final nanoWebProvidersProvider = Provider<List<NanoProvider>>((ref) {
   ];
 });
 
-/// Adapta AgentToolDispatcher al contrato NanoActionPort (modo Acción).
+/// Une órdenes y objetivos del búho al motor público y su cancelación propia.
 final nanoActionPortProvider = Provider<NanoActionPort>((ref) {
   final dispatcher = ref.watch(agentDispatcherProvider);
-  return NanoActionPortAdapter(dispatcher);
+  final goals = NanoAutomationGoalRunner(
+    () => ref.read(automationEngineProvider),
+    prepare: WhatsAppUiGoalPreparer(
+      () => ref.read(agentExecutorProvider),
+    ).prepare,
+  );
+  ref.onDispose(goals.cancel);
+  final workspace = NanoWorkspaceCommands(
+    executor: () => ref.read(agentExecutorProvider),
+    localProvider: () => ref
+        .read(nanoWebProvidersProvider)
+        .firstWhere((p) => p.kind == NanoProviderKind.local),
+    modelKey: () => ref.read(runtimeEngineProvider).modelPath ?? 'sin_modelo',
+    progress: (text) =>
+        NanoFloatingWrapper.activeController?.reportStatus(text),
+    resolveContact: (text) async {
+      if (WhatsAppCommandInput.isUsername(text)) return text;
+      if (RegExp(r'^\+?[\d\s()\-]{7,22}$').hasMatch(text)) {
+        final digits = text.replaceAll(RegExp(r'\D'), '');
+        return digits.length >= 7 && digits.length <= 15 ? digits : null;
+      }
+      final value = await WhatsAppContactResolver(
+        ref.read(whatsappContactsServiceProvider),
+      ).resolve(text);
+      return value == null || value.isGroup ? null : value.number;
+    },
+  );
+  ref.onDispose(workspace.cancel);
+  return NanoActionPortAdapter(
+    dispatcher,
+    workspace: workspace,
+    runOwnedGoal: goals.run,
+    cancelGoal: goals.cancel,
+    runOwnedCommand: (command, id) =>
+        ref.read(automationEngineProvider).runCommand(command, executionId: id),
+    cancelOwnedCommand: (id) =>
+        ref.read(automationEngineProvider).cancelExecution(id),
+  );
 });

@@ -10,8 +10,10 @@ import 'package:flutter/material.dart';
 
 import '../../services/nano_runtime_api.dart';
 import 'nano_nav_search_input_row.dart';
+import 'nano_input_context_bar.dart';
 import 'nano_search_dispatcher.dart';
 import 'nano_universal_input.dart';
+part 'nano_nav_search_panel_view.dart';
 
 class NanoNavSearchPanel extends StatefulWidget {
   const NanoNavSearchPanel({
@@ -164,19 +166,5 @@ class _NanoNavSearchPanelState extends State<NanoNavSearchPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => NanoNavSearchInputRow(
-    brightness: widget.brightness,
-    controller: _controller,
-    focusNode: _focusNode,
-    hint: widget.inputConfig?.hint ?? widget.searchHint,
-    hasText: _hasText,
-    onAttach: widget.inputConfig?.onAttach,
-    onSubmitted: _submit,
-    onClear: _controller.clear,
-    onVoice: _voiceAction,
-    listening: (widget.inputConfig?.isListening ?? false) || _dictating,
-    compact: widget.compact,
-    processing: widget.inputConfig?.isGenerating ?? false,
-    onStop: widget.inputConfig?.onStop,
-  );
+  Widget build(BuildContext context) => buildEditor(context);
 }

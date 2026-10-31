@@ -12,6 +12,8 @@
 library;
 
 import 'package:flutter/services.dart';
+import 'whatsapp_automation_failure.dart';
+export 'whatsapp_automation_failure.dart';
 
 class WhatsAppMediaShare {
   const WhatsAppMediaShare();
@@ -77,7 +79,8 @@ class WhatsAppMediaShare {
         if (packageName != null) 'packageName': packageName,
       });
       return ok == true;
-    } on PlatformException {
+    } on PlatformException catch (error) {
+      if (autoSend) throw WhatsAppAutomationFailure.fromPlatform(error);
       return false;
     } on MissingPluginException {
       return false;
@@ -93,6 +96,7 @@ class WhatsAppMediaShare {
     String text = '',
     String? packageName,
     bool autoSend = false,
+    String? expectedAlias,
   }) async {
     try {
       final ok = await _channel.invokeMethod<bool>('openChat', {
@@ -100,9 +104,11 @@ class WhatsAppMediaShare {
         'text': text,
         'autoSend': autoSend,
         if (packageName != null) 'packageName': packageName,
+        if (expectedAlias != null) 'expectedAlias': expectedAlias,
       });
       return ok == true;
-    } on PlatformException {
+    } on PlatformException catch (error) {
+      if (autoSend) throw WhatsAppAutomationFailure.fromPlatform(error);
       return false;
     } on MissingPluginException {
       return false;

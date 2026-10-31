@@ -189,7 +189,7 @@ void main() {
     });
   });
 
-  group('WhatsAppToolHandler integration with ContactMatcher', () {
+  group('WhatsAppToolHandler con dobles explícitos (sin dispositivo)', () {
     late _FakeContactsService contactsService;
     late _FakeMediaShare mediaShare;
     late WhatsAppToolHandler handler;
@@ -244,7 +244,7 @@ void main() {
       },
     );
 
-    test('sendMessage to "poke suela" resolves to A Pokevzla phone', () async {
+    test('sendMessage no autoriza una sugerencia fonética', () async {
       final res = await handler.sendMessage(
         const ToolCall(
           tool: 'whatsapp.send_message',
@@ -252,12 +252,13 @@ void main() {
         ),
       );
 
-      expect(res, contains('Flujo local abierto para "A Pokevzla"'));
-      expect(mediaShare.lastContact, '+573105913746');
-      expect(mediaShare.lastText, 'Mensaje de prueba');
+      // La búsqueda puede sugerir; un envío exige identidad exacta y única.
+      expect(res, startsWith('[error]'));
+      expect(mediaShare.lastContact, isNull);
+      expect(mediaShare.lastText, isNull);
     });
 
-    test('shareFile sends file to resolved contact', () async {
+    test('shareFile no prepara un archivo para una sugerencia fonética', () async {
       final res = await handler.shareFile(
         const ToolCall(
           tool: 'whatsapp.share_file',
@@ -269,16 +270,10 @@ void main() {
         ),
       );
 
-      expect(
-        res,
-        anyOf(
-          contains('Archivo listo para "A Pokevzla"'),
-          contains('Flujo de archivo abierto para "A Pokevzla"'),
-        ),
-      );
-      expect(mediaShare.lastContact, '+573105913746');
-      expect(mediaShare.lastPath, '/storage/emulated/0/documento.pdf');
-      expect(mediaShare.lastCaption, 'Aquí tienes el PDF');
+      expect(res, startsWith('[error]'));
+      expect(mediaShare.lastContact, isNull);
+      expect(mediaShare.lastPath, isNull);
+      expect(mediaShare.lastCaption, isNull);
     });
 
     // ── Pruebas solicitadas por el usuario para contacto 'Emm' ─────────────────

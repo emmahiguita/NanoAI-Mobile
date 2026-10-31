@@ -11,16 +11,21 @@ import '../../../../core/providers/chat_provider.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/services/nano_runtime_api.dart';
 import '../../../../core/widgets/navigation/nano_universal_input.dart';
+import '../../../../core/widgets/navigation/nano_navigation_panel.dart'
+    show NanoFloatingNavigationFrame;
 import '../../../browser_ai/presentation/sheets/ai_web_sessions_sheet.dart';
 import '../whatsapp_web/whatsapp_web_screen.dart';
 import '../../application/automation_coordinator_provider.dart'
     show ruleRegistryProvider;
 import '../../application/automation_diagnostics.dart';
 import '../../application/automation_engine.dart';
+import '../../application/whatsapp_ui_goal_preparer.dart';
+import '../../domain/prepared_automation_goal.dart';
+import '../../engine/planning/whatsapp_component_requests.dart';
+import '../../engine/agent_dependencies.dart' show agentExecutorProvider;
 import '../../application/automation_engine_provider.dart';
 import '../../application/automation_feedback_presenter.dart';
 import '../../domain/automation_result.dart';
-import '../../engine/agent_dependencies.dart';
 import '../../engine/execution/agent_tool_dispatcher.dart'
     show AgentToolDispatcher;
 import '../../engine/business/business_facts_providers.dart';
@@ -28,6 +33,13 @@ import '../../engine/governance/action_confirmation.dart';
 import '../../engine/messaging/messaging_package.dart';
 import '../../engine/voice/voice_runtime.dart';
 import 'automation_dashboard_content.dart';
+import 'automation_input_context_controller.dart';
+import '../../application/automation_access_controller.dart';
+import '../../ledger/automation_activity_store.dart';
+import 'whatsapp_automation_menu.dart';
+import 'automation_input_menu.dart';
+import 'automation_input_attachment.dart';
+import 'automation_attachment_picker.dart';
 import 'automation_dashboard_dialogs.dart';
 import 'automation_dashboard_runner.dart';
 import 'automation_dashboard_voice.dart';
@@ -35,6 +47,10 @@ import 'automation_dashboard_voice_controller.dart';
 import 'automation_command_feedback.dart';
 export 'automation_engine_status_provider.dart';
 part 'automation_dashboard_execution.dart';
+part 'automation_dashboard_goal_execution.dart';
+part 'automation_dashboard_view.dart';
+part 'automation_dashboard_lifecycle.dart';
+part 'automation_dashboard_input.dart';
 
 class AutomationDashboard extends ConsumerStatefulWidget {
   const AutomationDashboard({
@@ -59,6 +75,13 @@ class AutomationDashboard extends ConsumerStatefulWidget {
 
 class _AutomationDashboardState extends ConsumerState<AutomationDashboard> {
   late final AutomationVoiceController _voiceCtrl;
+  final _inputContext = AutomationInputContextController();
+  final _access = AutomationAccessController();
+  final _commandController = TextEditingController();
+  final _commandFocus = FocusNode();
+  bool _cancelRequested = false;
+  Future<void>? _inputMenu;
+  AutomationInputAttachment? _attachment;
   StreamSubscription<VoiceSessionState>? _voiceSub;
   StreamSubscription<String>? _confirmSub;
   AutomationResultStatus? _lastStatus;
@@ -68,38 +91,31 @@ class _AutomationDashboardState extends ConsumerState<AutomationDashboard> {
   String? _activeExecutionId;
   AutomationEngine? _activeEngine;
   ActionConfirmation? _lastConfirmation;
+  ({
+    String original,
+    String command,
+    String id,
+    PreparedAutomationGoal goal,
+    bool usesAttachment,
+  })?
+  _pendingGoal;
 
   @override
   void initState() {
     super.initState();
-    final vs = ref.read(chatProvider.notifier).voiceSession;
-    _voiceCtrl = AutomationVoiceController(
-      voiceSession: vs,
-      isRunning: () => _running,
-      isSensing: () =>
-          vs.state == VoiceSessionState.listening ||
-          vs.state == VoiceSessionState.processing,
-      onFeedback: (fb) {
-        if (mounted) setState(() {});
-      },
-    );
-    _voiceSub = vs.states.listen((_) {
-      if (mounted) setState(() {});
-    });
-    _confirmSub = NanoRuntimeApi.instance.automationConfirmationActions.listen((
-      action,
-    ) {
-      if (action == 'confirm' &&
-          mounted &&
-          !_running &&
-          _lastConfirmation != null) {
-        unawaited(_runTask(_lastGoal, confirmation: _lastConfirmation));
-      }
-    });
+    _initializeDashboard();
   }
 
   @override
   void dispose() {
+    _stopActiveTask();
+    _voiceCtrl.dispose();
+    _access.removeListener(_refreshInputContext);
+    _access.dispose();
+    _commandController.dispose();
+    _commandFocus.dispose();
+    _inputContext.removeListener(_refreshInputContext);
+    _inputContext.dispose();
     _voiceSub?.cancel();
     _confirmSub?.cancel();
     super.dispose();
@@ -111,70 +127,5 @@ class _AutomationDashboardState extends ConsumerState<AutomationDashboard> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final settings = ref.watch(settingsProvider);
-    final rules = ref.watch(ruleRegistryProvider);
-    final isW4b = rules.isWhatsAppRuleActive(MessagingPackage.whatsappBusiness);
-
-    return NanoInputScope(
-      scopeId: 'automation',
-      hint: 'Describe qué quieres automatizar en Nano AI...',
-      onSubmit: (t) => _runTask(t),
-      onVoice: () => _voiceCtrl.activateVoice(
-        onGoalRecognized: (g) => _runTask(g, fromVoice: true),
-      ),
-      onAttach: () => _voiceCtrl.observeScreen(
-        situationSource: () => ref.read(currentSituationSourceProvider).call(),
-      ),
-      isGenerating: _running,
-      onStop: _running && _activeExecutionId != null
-          ? () => _activeEngine?.cancelExecution(_activeExecutionId!)
-          : null,
-      child: AutomationDashboardContent(
-        settings: settings,
-        running: _running,
-        lastStatus: _lastStatus,
-        lastGoal: _lastGoal,
-        lastReason: _lastReason,
-        conversationActive: _voiceCtrl.conversationActive,
-        rulesCount: rules.rules.where((r) => r.enabled).length,
-        businessProductsCount: ref
-            .watch(businessFactsNotifierProvider)
-            .products
-            .length,
-        isW4bActive: isW4b,
-        onPickMode: () => AutomationDashboardDialogs.pickMode(
-          context: context,
-          currentMode: settings.agentAutomationMode,
-          onSelected: (m) =>
-              ref.read(settingsProvider.notifier).setAgentAutomationMode(m),
-        ),
-        onToggleVoiceOutput: () => AutomationVoiceHandler.toggleVoiceOutput(
-          settingsNotifier: ref.read(settingsProvider.notifier),
-          currentEnabled: settings.voiceEnabled,
-          onFeedback: (_) => setState(() {}),
-        ),
-        onActivateConversation: () => _voiceCtrl.activateConversation(
-          onTurn: (t) => _runTask(t, fromVoice: true, speakResult: false),
-        ),
-        onRunTask: (goal) => _runTask(goal),
-        onConfirmTask: _lastStatus == AutomationResultStatus.paused
-            ? () => _runTask(_lastGoal, confirmation: _lastConfirmation)
-            : null,
-        onDevTap: widget.onDevTap,
-        onMessagesTap: widget.onMessagesTap,
-        onPersonalAgentTap: widget.onPersonalAgentTap,
-        onBusinessTap: widget.onBusinessTap,
-        onRulesTap: widget.onRulesTap,
-        onSettingsTap: widget.onSettingsTap,
-        onMcpTap: () => context.push('/automation/skills-mcp'),
-        onModelsTap: () => context.push('/models'),
-        onAiWebTap: () => AiWebSessionsSheet.show(context),
-        onBrowserTap: () => context.push('/browser'),
-        onChatTap: () => context.push('/chat'),
-        onTerminalTap: () => context.push('/terminal'),
-        onWhatsAppWebTap: () => WhatsAppWebScreen.navigateTo(context),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _buildDashboard(context);
 }

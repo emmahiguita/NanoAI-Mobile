@@ -1,7 +1,6 @@
 package dev.nanoai.mobile.services
 
 import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Bitmap
@@ -90,9 +89,8 @@ class AgentAccessibilityService : AccessibilityService() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
-                serviceInfo = serviceInfo.apply {
-                    flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON
-                }
+                // flagRequestAccessibilityButton ya viene del XML. Reasignar
+                // serviceInfo aquí puede desvincular el bridge durante un envío.
                 releaseAccessibilityButtonCallback()
                 val callback =
                     object : android.accessibilityservice.AccessibilityButtonController.AccessibilityButtonCallback() {
@@ -143,13 +141,13 @@ class AgentAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         Log.i(TAG, "onUnbind — service se desvincula, bridge null temporal")
         releaseAccessibilityButtonCallback()
-        AgentAccessibilityBridge.onDisconnected()
+        AgentAccessibilityBridge.onDisconnected(this)
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
         releaseAccessibilityButtonCallback()
-        AgentAccessibilityBridge.onDisconnected()
+        AgentAccessibilityBridge.onDisconnected(this)
         NanoAtomicSnapshotter.shutdown()
         executor.shutdownNow()
         super.onDestroy()
@@ -306,7 +304,7 @@ class AgentAccessibilityService : AccessibilityService() {
         val currentIndex = out.size
         out.add(
             if (withDepth) {
-                nodeToMap(
+                NanoAccessibilityNodeSnapshot.toMap(
                     node,
                     depth,
                     windowId,
@@ -317,7 +315,7 @@ class AgentAccessibilityService : AccessibilityService() {
                     siblingIndex,
                 )
             } else {
-                nodeToMap(node)
+                NanoAccessibilityNodeSnapshot.toMap(node)
             },
         )
         for (i in 0 until node.childCount) {
@@ -336,62 +334,6 @@ class AgentAccessibilityService : AccessibilityService() {
                 i,
             )
             child?.recycle()
-        }
-    }
-
-    private fun nodeToMap(
-        node: AccessibilityNodeInfo,
-        depth: Int? = null,
-        windowId: Int = 0,
-        windowType: Int = AccessibilityWindowInfo.TYPE_APPLICATION,
-        displayId: Int = Display.DEFAULT_DISPLAY,
-        rootIdentity: String = "",
-        parentIndex: Int? = null,
-        siblingIndex: Int = 0,
-    ): Map<String, Any?> {
-        val bounds = Rect()
-        node.getBoundsInScreen(bounds)
-        return buildMap {
-            put("id", node.viewIdResourceName ?: "")
-            put("type", node.className?.toString() ?: "")
-            put("text", node.text?.toString() ?: "")
-            put("desc", node.contentDescription?.toString() ?: "")
-            put("clickable", node.isClickable)
-            put("editable", node.isEditable)
-            put("scrollable", node.isScrollable)
-            put("checkable", node.isCheckable)
-            put("checked", node.isChecked)
-            put("selected", node.isSelected)
-            put("focusable", node.isFocusable)
-            put("focused", node.isFocused)
-            put("visible", node.isVisibleToUser)
-            put("enabled", node.isEnabled)
-            put("longClickable", node.isLongClickable)
-            put("password", node.isPassword)
-            put("drawingOrder", node.drawingOrder)
-            put("hint", node.hintText?.toString() ?: "")
-            put("error", node.error?.toString() ?: "")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                put("heading", node.isHeading)
-                put("screenReaderFocusable", node.isScreenReaderFocusable)
-                put("paneTitle", node.paneTitle?.toString() ?: "")
-                put("tooltip", node.tooltipText?.toString() ?: "")
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                put("stateDescription", node.stateDescription?.toString() ?: "")
-            }
-            put("package", node.packageName?.toString() ?: "")
-            put("bounds", intArrayOf(bounds.left, bounds.top, bounds.right, bounds.bottom))
-            // Solo dumpSnapshot incluye depth; dumpScreen conserva su contrato.
-            if (depth != null) {
-                put("depth", depth)
-                put("windowId", windowId)
-                put("windowType", windowType)
-                put("displayId", displayId)
-                put("rootIdentity", rootIdentity)
-                put("parentIndex", parentIndex)
-                put("siblingIndex", siblingIndex)
-            }
         }
     }
 
@@ -415,7 +357,7 @@ class AgentAccessibilityService : AccessibilityService() {
             val text = node.text?.toString()?.lowercase() ?: ""
             val desc = node.contentDescription?.toString()?.lowercase() ?: ""
             if (text.contains(q) || desc.contains(q)) {
-                hits.add(nodeToMap(node))
+                hits.add(NanoAccessibilityNodeSnapshot.toMap(node))
             }
             for (i in 0 until node.childCount) {
                 node.getChild(i)?.let { stack.add(it) }
@@ -533,18 +475,8 @@ class AgentAccessibilityService : AccessibilityService() {
      * bounds deben seguir coincidiendo en el instante de ACTION_SET_TEXT;
      * cualquier cambio de pantalla/foco aborta en vez de escribir en otro campo.
      */
-    fun inputText(text: String, targetResourceId: String, targetBounds: IntArray): Boolean {
-        val node = findFocusedEditable(targetResourceId, targetBounds) ?: return false
-        val args = Bundle().apply {
-            putCharSequence(
-                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                text,
-            )
-        }
-        val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        node.recycle()
-        return ok
-    }
+    fun inputText(text: String, targetResourceId: String, targetBounds: IntArray): Boolean =
+        NanoAccessibilityInput.write(this, text, targetResourceId, targetBounds)
 
     /**
      * Ejecuta la acción Enter declarada por el IME sobre el único campo
@@ -734,42 +666,6 @@ class AgentAccessibilityService : AccessibilityService() {
         return found
     }
 
-    private fun findFocusedEditable(
-        targetResourceId: String,
-        targetBounds: IntArray,
-    ): AccessibilityNodeInfo? {
-        val root = rootInActiveWindow ?: return null
-        var found: AccessibilityNodeInfo? = null
-        val stack = ArrayDeque<AccessibilityNodeInfo>()
-        stack.add(root)
-        while (stack.isNotEmpty() && found == null) {
-            val node = stack.removeLast()
-            val bounds = Rect()
-            node.getBoundsInScreen(bounds)
-            val idMatches = targetResourceId.isBlank() ||
-                node.viewIdResourceName == targetResourceId
-            // BUG-09 FIX: Usar tolerancia ±8px igual que TargetMatchPolicy.
-            // La comparación exacta (==) nunca coincide en dispositivos con DPI
-            // fraccionario donde los bounds difieren ±1px entre frames.
-            val tol = 8
-            val boundsMatch = targetBounds.size == 4 &&
-                Math.abs(bounds.left   - targetBounds[0]) <= tol &&
-                Math.abs(bounds.top    - targetBounds[1]) <= tol &&
-                Math.abs(bounds.right  - targetBounds[2]) <= tol &&
-                Math.abs(bounds.bottom - targetBounds[3]) <= tol
-            if (node.isEditable && node.isFocused && idMatches && boundsMatch) {
-                found = node
-                break
-            }
-            for (i in 0 until node.childCount) {
-                node.getChild(i)?.let { stack.add(it) }
-            }
-        }
-        // Mismo guard que findFirstClickableByText: no reciclar el nodo devuelto.
-        if (found !== root) root.recycle()
-        return found
-    }
-
     private fun gestureTap(x: Int, y: Int, durationMs: Int = 60): Boolean {
         if (x < 0 || y < 0) return false
         val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
@@ -786,10 +682,12 @@ class AgentAccessibilityService : AccessibilityService() {
     fun performAutoSendAndReturn(
         targetPkg: String? = null,
         targetContact: String? = null,
-        expectedAlias: String? = null
+        expectedAlias: String? = null,
+        expectedText: String? = null,
+        documentName: String? = null
     ): Boolean {
         return dev.nanoai.mobile.services.whatsapp.WhatsAppAutoSendController.performAutoSendAndReturn(
-            this, targetPkg, targetContact, expectedAlias
+            this, targetPkg, targetContact, expectedAlias, expectedText, documentName
         )
     }
 }
@@ -818,156 +716,3 @@ fun interface AccessibilityEventListener {
  * una referencia estática es suficiente y evita IPC. Se limpia en onUnbind/
  * onDestroy para no colgar el GC.
  */
-object AgentAccessibilityBridge {
-    @Volatile
-    var service: AgentAccessibilityService? = null
-        private set
-
-    @Volatile
-    var lastEvent: WindowEventSnapshot? = null
-        private set
-
-    @Volatile
-    var isAutoSendArmed: Boolean = false
-        private set
-
-    @Volatile
-    private var autoSendDeadlineMs: Long = 0L
-
-    @Volatile
-    private var autoSendTargetPkg: String? = null
-
-    @Volatile
-    private var autoSendTargetContact: String? = null
-
-    @Volatile
-    private var autoSendExpectedAlias: String? = null
-
-    // Devuelve el resultado del click a quien program?? el env??o; abrir WhatsApp no basta.
-    private var autoSendResult: ((Boolean, String) -> Unit)? = null
-
-    private val autoSendRunnable = object : Runnable {
-        override fun run() {
-            if (!isAutoSendArmed) return
-            val s = service
-            if (s == null || System.currentTimeMillis() > autoSendDeadlineMs) {
-                completeAutoSend(false, if (s == null) "Accesibilidad se desconect??." else "No se confirm?? el click de env??o.")
-                return
-            }
-
-            val executed = s.performAutoSendAndReturn(autoSendTargetPkg, autoSendTargetContact, autoSendExpectedAlias)
-            if (executed) {
-                completeAutoSend(true, "Acci??n de env??o pulsada; entrega no confirmada por WhatsApp.")
-            } else {
-                // Intervalo acotado para que WhatsApp monte la vista sin consultar el árbol cada 120 ms.
-                s.mainThreadHandler.postDelayed(this, 220)
-            }
-        }
-    }
-
-    private val listeners = java.util.concurrent.CopyOnWriteArrayList<AccessibilityEventListener>()
-
-    fun addListener(listener: AccessibilityEventListener) {
-        listeners.add(listener)
-    }
-
-    fun removeListener(listener: AccessibilityEventListener) {
-        listeners.remove(listener)
-    }
-
-    fun onConnected(s: AgentAccessibilityService) {
-        service = s
-    }
-
-    fun onDisconnected() {
-        // BUG-01 FIX: Cancelar el runnable ANTES de nulificar service.
-        // El Handler pertenece al main looper y vive después del Service.
-        // Sin removeCallbacks aquí, autoSendRunnable sigue disparándose cada 120ms
-        // con service=null → loop zombi en main looper → degradación de ANR.
-        val s = service
-        if (s != null) {
-            s.mainThreadHandler.removeCallbacks(autoSendRunnable)
-        }
-        completeAutoSend(false, "Accesibilidad se desconect?? antes del env??o.")
-        service = null
-        lastEvent = null
-        listeners.clear()
-    }
-
-    fun armAutoSendAndReturn(
-        targetPkg: String? = null,
-        targetContact: String? = null,
-        expectedAlias: String? = null,
-        timeoutMs: Long = 5000L,
-        onResult: ((Boolean, String) -> Unit)? = null,
-    ): Boolean {
-        val s = service ?: return false
-        if (isAutoSendArmed && autoSendResult != null && autoSendResult !== onResult) {
-            completeAutoSend(false, "Env??o reemplazado por otra solicitud.")
-        }
-        isAutoSendArmed = true
-        dev.nanoai.mobile.services.whatsapp.WhatsAppAutoSendController.resetSession()
-        autoSendDeadlineMs = System.currentTimeMillis() + timeoutMs
-        autoSendTargetPkg = targetPkg
-        autoSendTargetContact = targetContact
-        autoSendExpectedAlias = expectedAlias
-        autoSendResult = onResult
-        s.mainThreadHandler.removeCallbacks(autoSendRunnable)
-        // Revisar tras un breve lapso para que la ventana de WhatsApp inicie
-        s.mainThreadHandler.postDelayed(autoSendRunnable, 150)
-        return true
-    }
-
-    // Cierra una sola vez el ciclo y libera Handler/destinatario incluso ante timeout.
-    private fun completeAutoSend(success: Boolean, message: String) {
-        val wasArmed = isAutoSendArmed
-        val s = service
-        s?.mainThreadHandler?.removeCallbacks(autoSendRunnable)
-        isAutoSendArmed = false
-        val callback = autoSendResult
-        autoSendResult = null
-        autoSendTargetContact = null
-        autoSendExpectedAlias = null
-        autoSendTargetPkg = null
-        dev.nanoai.mobile.services.whatsapp.WhatsAppAutoSendController.resetSession()
-        if (wasArmed) {
-            val levelMessage = "Autoenvío finalizado: success=$success, detalle=$message"
-            if (success) Log.i("nanoagent_autosend", levelMessage)
-            else Log.w("nanoagent_autosend", levelMessage)
-        }
-        if (wasArmed && callback != null) {
-            try {
-                callback(success, message)
-            } catch (error: Exception) {
-                Log.e("nanoagent", "No se pudo registrar el resultado de autoenvío", error)
-            }
-        }
-    }
-
-    fun disarmAutoSend(reason: String = "Env??o cancelado antes del click.") {
-        completeAutoSend(false, reason)
-    }
-
-    fun notifyEvent(eventType: Int, packageName: String, className: String, timestamp: Long) {
-        val snapshot = WindowEventSnapshot(eventType, packageName, className, timestamp)
-        lastEvent = snapshot
-
-        if (isAutoSendArmed && packageName.contains("whatsapp", ignoreCase = true)) {
-            service?.let { s ->
-                s.mainThreadHandler.post {
-                    if (isAutoSendArmed && s.performAutoSendAndReturn(autoSendTargetPkg, autoSendTargetContact, autoSendExpectedAlias)) {
-                        completeAutoSend(true, "Acci??n de env??o pulsada; entrega no confirmada por WhatsApp.")
-                    }
-                }
-            }
-        }
-
-        for (listener in listeners) {
-            try {
-                listener.onEvent(snapshot)
-            } catch (e: Exception) {
-                Log.w("nanoagent", "Error notificando listener de a11y: ${e.message}")
-            }
-        }
-    }
-}

@@ -8,6 +8,16 @@ import '../../engine/execution/plan_execution_coordinator.dart';
 
 class AutomationCommandFeedback {
   const AutomationCommandFeedback._();
+
+  /// Los marcadores son del protocolo del ejecutor, no texto de producto.
+  /// Solo se eliminan en la vista; clasificación y bitácora conservan el original.
+  static String displayReason(String feedback) => feedback.replaceFirst(
+    RegExp(
+      r'^\[(?:completed|completedUnverified|error|cancelled|timeoutOutcomeUnknown|outcomeUnknown)\]\s*',
+    ),
+    '',
+  );
+
   static AutomationResultStatus statusFor(String feedback) {
     final text = feedback.trim();
     if (text.isEmpty || text.startsWith('Comando desconocido')) {

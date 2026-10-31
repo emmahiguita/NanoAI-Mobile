@@ -19,12 +19,14 @@ class NanoMediaHtmlExtractor {
       caseSensitive: false,
     ).firstMatch(html)?.group(1);
     if (ogVideo != null) {
-      resources.add(NanoMediaResource(
-        url: resolveUrl(ogVideo, baseUri),
-        type: NanoMediaType.video,
-        title: 'Vídeo principal (${baseUri.host})',
-        sourceUrl: baseUri.toString(),
-      ));
+      resources.add(
+        NanoMediaResource(
+          url: resolveUrl(ogVideo, baseUri),
+          type: NanoMediaType.video,
+          title: 'Vídeo principal (${baseUri.host})',
+          sourceUrl: baseUri.toString(),
+        ),
+      );
     }
 
     // 2. Detección OpenGraph Image (og:image)
@@ -33,12 +35,14 @@ class NanoMediaHtmlExtractor {
       caseSensitive: false,
     ).firstMatch(html)?.group(1);
     if (ogImage != null) {
-      resources.add(NanoMediaResource(
-        url: resolveUrl(ogImage, baseUri),
-        type: NanoMediaType.image,
-        title: 'Imagen destacada (${baseUri.host})',
-        sourceUrl: baseUri.toString(),
-      ));
+      resources.add(
+        NanoMediaResource(
+          url: resolveUrl(ogImage, baseUri),
+          type: NanoMediaType.image,
+          title: 'Imagen destacada (${baseUri.host})',
+          sourceUrl: baseUri.toString(),
+        ),
+      );
     }
 
     // 3. Enlaces directos a PDFs embebidos (<a href="...pdf">)
@@ -53,12 +57,14 @@ class NanoMediaHtmlExtractor {
         if (resources.every((r) => r.url != full)) {
           final uri = Uri.tryParse(full);
           final title = uri != null ? extractFilename(uri) : 'Documento PDF';
-          resources.add(NanoMediaResource(
-            url: full,
-            type: NanoMediaType.document,
-            title: title,
-            sourceUrl: baseUri.toString(),
-          ));
+          resources.add(
+            NanoMediaResource(
+              url: full,
+              type: NanoMediaType.document,
+              title: title,
+              sourceUrl: baseUri.toString(),
+            ),
+          );
         }
       }
     }
@@ -73,12 +79,14 @@ class NanoMediaHtmlExtractor {
       if (src != null) {
         final full = resolveUrl(src, baseUri);
         if (resources.every((r) => r.url != full)) {
-          resources.add(NanoMediaResource(
-            url: full,
-            type: NanoMediaType.video,
-            title: 'Vídeo detectado (${resources.length + 1})',
-            sourceUrl: baseUri.toString(),
-          ));
+          resources.add(
+            NanoMediaResource(
+              url: full,
+              type: NanoMediaType.video,
+              title: 'Vídeo detectado (${resources.length + 1})',
+              sourceUrl: baseUri.toString(),
+            ),
+          );
         }
       }
     }

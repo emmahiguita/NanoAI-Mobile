@@ -1,142 +1,125 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'nano_voice_wave.dart';
-import '../../../../core/widgets/effects/nano_voice_beam.dart';
+export 'nano_assistant_header.dart';
 
-/// Identifica al asistente con una cabecera Material 3 compacta, sin overlays decorativos.
-class NanoAssistantHeader extends StatelessWidget {
-  const NanoAssistantHeader({
-    super.key,
-    required this.isMedia,
-    required this.onClose,
-    this.compact = false,
-  });
-  final bool isMedia;
-  final VoidCallback onClose;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      CircleAvatar(
-        radius: compact ? 17 : 22,
-        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-        child: Icon(
-          Icons.auto_awesome_rounded,
-          size: compact ? 18 : 22,
-          color: Theme.of(context).colorScheme.onPrimaryContainer,
-        ),
-      ),
-      SizedBox(width: compact ? 8 : 10),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Nano',
-              style: compact
-                  ? Theme.of(context).textTheme.labelLarge
-                  : Theme.of(context).textTheme.titleMedium,
-            ),
-            Text(
-              isMedia ? 'Archivos multimedia' : 'Asistente personal',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-      ),
-      Semantics(
-        label: 'Cerrar asistente Nano',
-        button: true,
-        child: IconButton(
-          visualDensity: compact
-              ? VisualDensity.compact
-              : VisualDensity.standard,
-          onPressed: onClose,
-          icon: Icon(Icons.close_rounded, size: compact ? 18 : 22),
-        ),
-      ),
-    ],
-  );
-}
-
-/// Captura mensajes cortos, párrafos largos y voz en una entrada adaptable.
-/// QUÉ HACE: Captura desde un saludo corto ("Hola") hasta párrafos extensos o dictado por voz.
-/// CÓMO FUNCIONA: Ajusta su densidad vertical en modo horizontal (`compact`) y elimina `Tooltip`
-///   en el botón de micrófono, reemplazándolo por `Semantics` seguro.
-/// POR QUÉ: Evita cajas rojas de error "No Overlay" y mantiene el formulario usable en horizontal.
+/// Editor único del flotante. La acción se habilita con texto, salvo lectura de
+/// pantalla. Detener ocupa su mismo lugar; no se duplican acciones inferiores.
 class NanoAssistantComposer extends StatelessWidget {
   const NanoAssistantComposer({
     super.key,
     required this.input,
-    required this.isMedia,
     required this.isListening,
     required this.audioLevel,
     required this.onVoice,
     required this.onSend,
+    required this.onCancel,
+    this.onAdd,
+    this.hintText,
     this.compact = false,
+    this.busy = false,
+    this.screenReaderMode = false,
+    this.actionLabel = 'Ejecutar',
   });
   final TextEditingController input;
-  final bool isMedia, isListening, compact;
+  final bool isListening, compact, busy, screenReaderMode;
   final ValueListenable<double> audioLevel;
   final VoidCallback? onVoice;
-  final VoidCallback onSend;
+  final VoidCallback onSend, onCancel;
+  final ValueChanged<BuildContext>? onAdd;
+  final String? hintText;
+  final String actionLabel;
 
+  /// Usa la paleta compartida y un fondo ligero, sin otro filtro de desenfoque.
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      NanoVoiceBeam(
-        isListening: isListening,
-        audioLevel: audioLevel,
-        borderRadius: compact ? 14 : 16,
-        child: TextField(
-          controller: input,
-          minLines: 1,
-          maxLines: compact ? 2 : 4,
-          textInputAction: TextInputAction.send,
-          onSubmitted: (_) => onSend(),
-          style: Theme.of(context).textTheme.bodyMedium,
-          decoration: InputDecoration(
-            isDense: compact,
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: compact ? 12 : 16,
-              vertical: compact ? 8 : 12,
-            ),
-            hintText: isMedia
-                ? 'Pega un enlace multimedia…'
-                : 'Escribe desde un "Hola" hasta un párrafo completo…',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(compact ? 14 : 16),
-            ),
-            suffixIcon: onVoice == null
-                ? null
-                : Semantics(
-                    label: 'Dictar por voz',
-                    button: true,
-                    child: IconButton(
-                      visualDensity: compact
-                          ? VisualDensity.compact
-                          : VisualDensity.standard,
-                      onPressed: onVoice,
-                      icon: Icon(
-                        isListening
-                            ? Icons.mic_rounded
-                            : Icons.mic_none_rounded,
-                        size: compact ? 18 : 22,
-                        color: isListening ? const Color(0xFF22D3EE) : null,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface.withValues(alpha: .35),
+        borderRadius: BorderRadius.circular(25),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .55)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 5, 4),
+        child: Row(
+          children: [
+            if (onAdd != null && !screenReaderMode)
+              Builder(
+                builder: (anchor) => IconButton(
+                  tooltip: 'Adjuntos y complementos',
+                  onPressed: busy || isListening ? null : () => onAdd!(anchor),
+                  icon: const Icon(Icons.add_rounded, size: 22),
+                ),
+              ),
+            Expanded(
+              child: screenReaderMode
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'Texto accesible de la app activa',
+                        style: TextStyle(color: colors.onSurfaceVariant),
+                      ),
+                    )
+                  : TextField(
+                      controller: input,
+                      readOnly: busy || isListening,
+                      minLines: 1,
+                      maxLines: compact ? 2 : 4,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: busy || isListening ? null : (_) => onSend(),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: colors.onSurface),
+                      decoration: InputDecoration(
+                        hintText: hintText ?? 'Escribe una instrucción…',
+                        hintMaxLines: 2,
+                        hintStyle: TextStyle(color: colors.onSurfaceVariant),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                       ),
                     ),
-                  ),
-          ),
+            ),
+            if (onVoice != null && !screenReaderMode)
+              IconButton(
+                tooltip: isListening ? 'Detener dictado' : 'Dictar por voz',
+                onPressed: busy ? null : onVoice,
+                icon: Icon(
+                  isListening ? Icons.mic_rounded : Icons.mic_none_rounded,
+                  size: 22,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: input,
+              builder: (context, value, _) => IconButton.filled(
+                tooltip: busy ? 'Solicitar detención' : actionLabel,
+                onPressed: isListening
+                    ? null
+                    : busy
+                    ? onCancel
+                    : screenReaderMode || value.text.trim().isNotEmpty
+                    ? onSend
+                    : null,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  backgroundColor: colors.primary,
+                  foregroundColor: colors.onPrimary,
+                ),
+                icon: Icon(
+                  busy ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+                  size: 22,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-      if (isListening) ...[
-        const SizedBox(height: 4),
-        NanoVoiceWave(audioLevel: audioLevel),
-      ],
-    ],
-  );
+    );
+  }
 }

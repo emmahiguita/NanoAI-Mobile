@@ -11,6 +11,9 @@ class NanoInputScope extends ConsumerStatefulWidget {
     required this.child,
     this.scopeId,
     this.hint,
+    this.toolContext,
+    this.toolControls,
+    this.submitLabel = 'Enviar',
     this.initialText,
     this.onSubmit,
     this.onChanged,
@@ -33,6 +36,9 @@ class NanoInputScope extends ConsumerStatefulWidget {
   /// activo; sin id, comportamiento global (pantallas empujadas).
   final String? scopeId;
   final String? hint;
+  final NanoInputToolContext? toolContext;
+  final NanoInputToolControls? toolControls;
+  final String submitLabel;
   final String? initialText;
   final UniversalInputSubmitHandler? onSubmit;
   final ValueChanged<String>? onChanged;

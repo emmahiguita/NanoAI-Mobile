@@ -15,24 +15,28 @@ final class WhatsAppContactResolver {
   final WhatsAppContactsService _contacts;
 
   Future<WhatsAppContact?> resolve(String query) async {
-    final normalized = query.trim().toLowerCase();
+    var normalized = query.trim().toLowerCase();
+    normalized = normalized.replaceFirst(
+      RegExp(r'^(?:(?:este|el|al)\s+)?n[uú]mero\s+', caseSensitive: false),
+      '',
+    ).trim();
     if (normalized.isEmpty || _genericTerms.contains(normalized)) return null;
 
     if (!await _contacts.hasPermission()) {
       await _contacts.requestPermission();
     }
     final contacts = await _contacts.getContacts();
-    if (contacts.isEmpty) return null;
 
     final digits = normalized.replaceAll(RegExp(r'\D'), '');
-    if (digits.length >= 7) {
+    if (RegExp(r'^[+0-9 ().-]+$').hasMatch(normalized) &&
+        digits.length >= 7 &&
+        digits.length <= 15) {
       final saved = contacts.where((contact) {
         final savedDigits = contact.number.replaceAll(RegExp(r'\D'), '');
-        return savedDigits == digits ||
-            savedDigits.endsWith(digits) ||
-            digits.endsWith(savedDigits);
-      }).firstOrNull;
-      if (saved != null) return saved;
+        // Coincidencias por sufijo podían sustituir país/número solicitado.
+        return savedDigits == digits;
+      }).toList();
+      if (saved.isNotEmpty) return _uniqueNumber(saved);
 
       // Un número explícito sirve para una apertura manual, pero no prueba que
       // WhatsApp haya publicado una cuenta ni autoriza autoenvío verificado.
@@ -47,7 +51,43 @@ final class WhatsAppContactResolver {
       );
     }
 
-    return ContactMatcher.findBest(query, contacts);
+    // La fonética sirve para sugerir, nunca para autorizar un envío. Un nombre
+    // exacto con varios teléfonos exige aclaración; filas duplicadas de la
+    // misma cuenta/número se consolidan sin fabricar verificación de WhatsApp.
+    final exact = contacts
+        .where(
+          (c) =>
+              ContactMatcher.normalize(c.name) ==
+              ContactMatcher.normalize(query),
+        )
+        .toList();
+    // Conserva los grupos de cuenta ya verificados para compartir archivos.
+    // Su JID no se convierte en un teléfono ni se mezcla con personas homónimas.
+    final groups = {
+      for (final c in exact.where(
+        (c) => c.isGroup && c.isWhatsAppVerified && c.jid.endsWith('@g.us'),
+      ))
+        c.jid: c,
+    };
+    final people = exact.where((c) => !c.isGroup).toList();
+    if (groups.isNotEmpty) {
+      return people.isEmpty && groups.length == 1 ? groups.values.single : null;
+    }
+    return _uniqueNumber(people);
+  }
+
+  WhatsAppContact? _uniqueNumber(List<WhatsAppContact> contacts) {
+    final byNumber = <String, WhatsAppContact>{};
+    for (final contact in contacts) {
+      final number = contact.number.replaceAll(RegExp(r'\D'), '');
+      if (number.length < 7 || contact.isGroup) continue;
+      final previous = byNumber[number];
+      if (previous == null ||
+          (!previous.isWhatsAppVerified && contact.isWhatsAppVerified)) {
+        byNumber[number] = contact;
+      }
+    }
+    return byNumber.length == 1 ? byNumber.values.single : null;
   }
 }
 

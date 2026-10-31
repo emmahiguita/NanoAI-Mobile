@@ -17,9 +17,9 @@ class _NanoKeyboardDockGateState extends State<NanoKeyboardDockGate> {
   @override
   void initState() {
     super.initState();
-    // FocusScopeNode con canRequestFocus: false contiene el subárbol del dock,
-    // detectando cuando cualquier control hijo (TextField, botones) tiene el foco.
-    _focus = FocusScopeNode(canRequestFocus: false)..addListener(_onFocus);
+    // El scope observa el foco de los hijos. canRequestFocus=false bloquearía
+    // también los TextField descendientes: se excluye solo del recorrido Tab.
+    _focus = FocusScopeNode(skipTraversal: true)..addListener(_onFocus);
   }
 
   /// El cambio de foco reconstruye solo el límite del dock, no el módulo.

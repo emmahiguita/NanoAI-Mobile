@@ -1,16 +1,20 @@
+// QUÉ: Coordina el ciclo de vida del WebView y eventos de navegación y errores.
+// CÓMO: Delega la seguridad en navigation guard, JS handlers y sincronizador de carga.
+// POR QUÉ: Permite modularidad, sin cuellos de botella ni procesos zombis (< 160 líneas).
+
 import 'package:flutter/material.dart';
-import 'package:nanoai/main.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/features/browser/application/browser_external_app_behavior.dart';
 import 'package:nanoai/features/browser/application/browser_tab_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_webview_registry.dart';
 import 'package:nanoai/features/browser/domain/browser_tab_model.dart';
+import 'package:nanoai/features/browser/presentation/widgets/browser_web_identity_coordinator.dart';
+import 'package:nanoai/features/browser/presentation/widgets/browser_webview_js_handlers.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_webview_load_synchronizer.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_webview_navigation_guard.dart';
-import 'package:nanoai/features/browser/presentation/widgets/browser_web_identity_coordinator.dart';
+import 'package:nanoai/main.dart';
 
-/// Coordina carga/JS; [navigation] aísla seguridad e [isAlive] protege Riverpod.
 class BrowserWebViewLifecycleHandler {
   final BuildContext Function() getContext;
   final WidgetRef ref;
@@ -22,12 +26,10 @@ class BrowserWebViewLifecycleHandler {
   double currentZoom;
   final void Function(double scale) onZoomChanged;
   final void Function(String domain, String username, String password)
-  onPromptSaveCredential;
+      onPromptSaveCredential;
   final VoidCallback onRenderProcessLost;
   final ValueChanged<InAppWebViewController>? onControllerCreated;
   final void Function(String url)? onExternalPrompt;
-
-  /// Retorna true si el widget padre sigue montado. Previene ref-after-disposed.
   final bool Function() isAlive;
   late final BrowserWebViewNavigationGuard navigation;
 
@@ -51,8 +53,7 @@ class BrowserWebViewLifecycleHandler {
       isAlive: isAlive,
       identity: identity,
       onExternalPrompt: onExternalPrompt,
-      externalAppBehavior: () =>
-          ref.read(browserExternalAppBehaviorProvider),
+      externalAppBehavior: () => ref.read(browserExternalAppBehaviorProvider),
     );
   }
 
@@ -60,37 +61,14 @@ class BrowserWebViewLifecycleHandler {
     if (!isAlive()) return;
     ref.read(browserWebViewRegistryProvider).attachController(tab.id, ctrl);
     onControllerCreated?.call(ctrl);
-    ctrl.addJavaScriptHandler(
-      handlerName: 'nanoZoomUpdate',
-      callback: (args) {
-        // El WebView puede emitir eventos después de que su tarjeta desaparece.
-        // Se ignoran para no actualizar estado ni widgets ya desmontados.
-        if (!isAlive()) return null;
-        if (args.isNotEmpty && args[0] is num) {
-          final value = (args[0] as num).toDouble();
-          if (!value.isFinite) return null;
-          final z = value.clamp(0.1, 3.0);
-          onZoomChanged(z);
-          ref
-              .read(browserTabProvider.notifier)
-              .updateTabById(tab.id, zoomLevel: z);
-        }
-      },
+    BrowserWebViewJsHandlers.attachHandlers(
+      ctrl: ctrl,
+      tabId: tab.id,
+      ref: ref,
+      isAlive: isAlive,
+      onZoomChanged: onZoomChanged,
+      onPromptSaveCredential: onPromptSaveCredential,
     );
-    ctrl.addJavaScriptHandler(
-      handlerName: 'nanoSaveCredential',
-      callback: (args) {
-        if (!isAlive()) return null;
-        if (args.length >= 3 && (args[2]?.toString().isNotEmpty ?? false)) {
-          onPromptSaveCredential(
-            args[0]?.toString() ?? '',
-            args[1]?.toString() ?? '',
-            args[2]!.toString(),
-          );
-        }
-      },
-    );
-    // La sesión pertenece al WebView, que sigue vivo al salir de esta pantalla.
     audioHandler.attachSource(tab.id, ctrl);
   }
 
@@ -100,9 +78,7 @@ class BrowserWebViewLifecycleHandler {
     ++_loadGeneration;
     final urlStr = reportedUrl = url.toString();
     if (!navigation.allowsLoad(ctrl, urlStr)) return;
-    ref
-        .read(browserTabProvider.notifier)
-        .updateTabById(
+    ref.read(browserTabProvider.notifier).updateTabById(
           tab.id,
           url: urlStr,
           isLoading: true,
@@ -129,9 +105,7 @@ class BrowserWebViewLifecycleHandler {
     WebResourceError error,
   ) {
     if (!isAlive() || !(request.isForMainFrame ?? true)) return;
-    ref
-        .read(browserTabProvider.notifier)
-        .updateTabById(
+    ref.read(browserTabProvider.notifier).updateTabById(
           tab.id,
           hasError: true,
           errorMessage: error.description,
@@ -148,9 +122,7 @@ class BrowserWebViewLifecycleHandler {
     if (!isAlive() || !(request.isForMainFrame ?? true)) return;
     final code = res.statusCode ?? 0;
     if (code >= 400) {
-      ref
-          .read(browserTabProvider.notifier)
-          .updateTabById(
+      ref.read(browserTabProvider.notifier).updateTabById(
             tab.id,
             hasError: true,
             errorCode: code,
@@ -171,9 +143,7 @@ class BrowserWebViewLifecycleHandler {
       final canBack = await ctrl.canGoBack();
       final canFwd = await ctrl.canGoForward();
       if (!isAlive()) return;
-      ref
-          .read(browserTabProvider.notifier)
-          .updateTabById(
+      ref.read(browserTabProvider.notifier).updateTabById(
             tab.id,
             url: urlStr,
             canGoBack: canBack,
@@ -188,9 +158,7 @@ class BrowserWebViewLifecycleHandler {
   ) {
     audioHandler.clearSource(tab.id);
     if (isAlive()) {
-      ref
-          .read(browserTabProvider.notifier)
-          .updateTabById(
+      ref.read(browserTabProvider.notifier).updateTabById(
             tab.id,
             hasError: true,
             errorMessage: detail.didCrash
@@ -199,8 +167,6 @@ class BrowserWebViewLifecycleHandler {
             isLoading: false,
           );
     }
-    // Un renderer terminado no admite reload: el dueño debe retirar la vista,
-    // incluso si su widget está oculto; la activa además montará una nueva.
     onRenderProcessLost();
   }
 }

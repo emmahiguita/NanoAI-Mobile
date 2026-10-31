@@ -103,11 +103,7 @@ class ModelsLandscapeView extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     state.scanError!,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 10.5,
-                      color: colors.error,
-                    ),
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 10.5, color: colors.error),
                   ),
                 ],
               ],
