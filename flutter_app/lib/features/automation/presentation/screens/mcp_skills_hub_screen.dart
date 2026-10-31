@@ -15,6 +15,7 @@ import '../widgets/mcp/mcp_tool_test_dialog.dart';
 import '../widgets/mcp/mcp_connected_servers_section.dart';
 import '../widgets/mcp/mcp_registry_catalog_section.dart';
 import 'skill_manager_screen.dart';
+import '../../../browser/presentation/widgets/nano_plugin_center_sheet.dart';
 import 'mcp_platform_status.dart';
 
 part 'mcp_hub_chrome.dart';

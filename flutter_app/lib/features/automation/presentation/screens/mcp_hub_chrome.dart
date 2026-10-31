@@ -2,6 +2,9 @@ part of 'mcp_skills_hub_screen.dart';
 
 /// Presentación MCP: chrome; no ejecuta herramientas.
 extension _McpHubChrome on _McpSkillsHubScreenState {
+  /// QUÉ HACE: Construye el encabezado superior del Hub MCP con acceso al Centro de Plugins.
+  /// CÓMO FUNCIONA: Expone botón de regreso, título contextual, acceso a `NanoPluginCenterSheet` y recarga.
+  /// POR QUÉ: Permite habilitar/deshabilitar dominios de plugins de Nano sin salir del Hub.
   Widget _buildHeader(BuildContext context, AutomationVisualPalette visual) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -37,6 +40,12 @@ extension _McpHubChrome on _McpSkillsHubScreenState {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Centro de plugins',
+            icon: const Icon(Icons.extension_rounded, size: 20),
+            color: visual.accent,
+            onPressed: () => NanoPluginCenterSheet.show(context),
           ),
           Semantics(
             label: 'Refrescar Catálogo & Tools',
@@ -115,7 +124,4 @@ extension _McpHubChrome on _McpSkillsHubScreenState {
       ),
     ],
   );
-
-  // ---------------------------------------------------------------------------
-  // TAB 1: GRAFO VIVO INTERACTIVO (Detección de Servidores y Herramientas Reales)
 }
