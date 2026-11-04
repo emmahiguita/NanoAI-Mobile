@@ -28,6 +28,7 @@ class BusinessLibraryGridCard extends StatelessWidget {
     required this.onDelete,
   });
 
+  /// Separa nombre, categoria y vista previa dentro de la tarjeta.
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -35,13 +36,15 @@ class BusinessLibraryGridCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: selected
             ? colors.primaryContainer.withValues(alpha: .5)
-            : colors.surfaceContainerHighest.withValues(alpha: .30),
+            : colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: selected ? colors.primary : colors.outlineVariant),
-        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 2))],
+        border: Border.all(
+          color: selected ? colors.primary : colors.outlineVariant,
+        ),
       ),
       child: CupertinoButton(
-        onPressed: () => isSelectionMode ? onSelect(document) : onOpen(document),
+        onPressed: () =>
+            isSelectionMode ? onSelect(document) : onOpen(document),
         minimumSize: Size.zero,
         padding: const EdgeInsets.all(8),
         child: Column(
@@ -55,14 +58,23 @@ class BusinessLibraryGridCard extends StatelessWidget {
                     minimumSize: const Size.square(32),
                     padding: EdgeInsets.zero,
                     child: Icon(
-                      selected ? CupertinoIcons.check_mark_circled_solid : CupertinoIcons.circle,
+                      selected
+                          ? CupertinoIcons.check_mark_circled_solid
+                          : CupertinoIcons.circle,
                       size: 20,
-                      color: selected ? colors.primary : colors.onSurfaceVariant,
+                      color: selected
+                          ? colors.primary
+                          : colors.onSurfaceVariant,
                     ),
                   )
                 else
-                  _sizeBadge(colors),
-                const Spacer(),
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _sizeBadge(colors),
+                    ),
+                  ),
+                if (isSelectionMode) const Spacer(),
                 BusinessLibraryGridActions(
                   document: document,
                   onOpen: onOpen,
@@ -77,16 +89,27 @@ class BusinessLibraryGridCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               document.name,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: colors.onSurface, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: -0.1),
+              style: TextStyle(
+                color: colors.onSurface,
+                fontSize: 14,
+                height: 1.25,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.1,
+              ),
             ),
             const SizedBox(height: 2),
             Text(
               _title(document.category),
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                color: colors.onSurfaceVariant,
+                fontSize: 12,
+                height: 1.25,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),
@@ -97,17 +120,28 @@ class BusinessLibraryGridCard extends StatelessWidget {
   /// La etiqueta mantiene el tamaño fuera del bloque de nombre y categoría.
   Widget _sizeBadge(ColorScheme colors) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-    decoration: BoxDecoration(color: colors.surface.withValues(alpha: .4), borderRadius: BorderRadius.circular(5)),
+    decoration: BoxDecoration(
+      color: colors.surface.withValues(alpha: .4),
+      borderRadius: BorderRadius.circular(5),
+    ),
     child: Text(
       _formatSize(document.sizeBytes),
-      style: TextStyle(color: colors.onSurfaceVariant, fontSize: 9, fontWeight: FontWeight.w600),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: colors.onSurfaceVariant,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+      ),
     ),
   );
 
   /// Usa miniatura real cuando existe; conserva fallback para otros formatos.
   Widget _thumbnail() {
     if (document.isPdf) {
-      return Center(child: PdfDocumentThumbnail(document: document, width: 72, height: 96));
+      return Center(
+        child: PdfDocumentThumbnail(document: document, width: 72, height: 96),
+      );
     }
     if (document.isImage && File(document.file.path).existsSync()) {
       return ClipRRect(
@@ -124,9 +158,11 @@ class BusinessLibraryGridCard extends StatelessWidget {
     return _fallback();
   }
 
-  Widget _fallback() => Business3dFilePreview(document: document, isDark: isDark);
+  Widget _fallback() =>
+      Business3dFilePreview(document: document, isDark: isDark);
 
-  String _title(String value) => value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}';
+  String _title(String value) =>
+      value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}';
   String _formatSize(int bytes) => bytes < 1024
       ? '$bytes B'
       : bytes < 1048576

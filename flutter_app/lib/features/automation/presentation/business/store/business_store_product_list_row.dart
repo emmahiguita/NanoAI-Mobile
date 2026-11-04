@@ -35,7 +35,7 @@ class BusinessStoreProductListRow extends StatelessWidget {
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final cardBorder = isDark
         ? Colors.white.withValues(alpha: 0.09)
-        : const Color(0xFFE2E8F0);
+        : const Color(0xFFE2DDF1);
     final category = product.category?.trim() ?? '';
     final sku = product.sku?.trim() ?? '';
     final secondaryInfo = [
@@ -82,31 +82,37 @@ class BusinessStoreProductListRow extends StatelessWidget {
                     children: [
                       Text(
                         product.name,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.2,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
                         ),
                       ),
                       if (secondaryInfo.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
                           secondaryInfo,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                            color: isDark
+                                ? Colors.white60
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ],
                       const SizedBox(height: 6),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             product.priceLabel,
@@ -114,15 +120,14 @@ class BusinessStoreProductListRow extends StatelessWidget {
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.3,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Flexible(
-                            child: BusinessStoreStockStatus(
-                              product: product,
-                              compact: true,
-                            ),
+                          BusinessStoreStockStatus(
+                            product: product,
+                            compact: true,
                           ),
                         ],
                       ),

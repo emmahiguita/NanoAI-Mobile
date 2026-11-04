@@ -1,20 +1,8 @@
-// business_library_header.dart
-//
-// QUÉ HACE:
-// Encabezado iOS adaptable de la biblioteca comercial y catálogo.
-// Muestra acciones contextuales según la sección activa (Archivos vs Tienda).
-//
-// CÓMO FUNCIONA:
-// - En modo Documentos: ofrece botones para 'Nueva carpeta' e 'Importar'.
-// - En modo Tienda: botón '+' esmeralda para nuevo producto y subtítulo dinámico.
-//
-// POR QUÉ:
-// Mantiene coherencia visual y evita saturación de controles (< 175 líneas).
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'whatsapp_media_library.dart';
 
+/// Encabezado compartido de archivos y catalogo con acciones identificables.
 class BusinessLibraryHeader extends StatelessWidget {
   final bool isDark;
   final bool isChatPicker;
@@ -37,152 +25,91 @@ class BusinessLibraryHeader extends StatelessWidget {
     required this.onClose,
   });
 
+  /// Separa identidad y acciones para que el texto pueda crecer en ventanas estrechas.
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final colors = Theme.of(context).colorScheme;
-      final compact = constraints.maxWidth < 430;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                _glyph(colors),
-                const SizedBox(width: 10),
-                Expanded(child: _titleBlock(compact, colors)),
-                if (!compact && !isStore) ...[
-                  _btn(colors, CupertinoIcons.folder_badge_plus, 'Nueva carpeta', onCreateFolder),
-                  const SizedBox(width: 6),
-                  _btn(colors, CupertinoIcons.cloud_upload, 'Importar', onImport),
-                  const SizedBox(width: 6),
-                ],
-                if (!isStore)
-                  IconButton(
-                    tooltip: 'Multimedia autorizada de WhatsApp',
-                    onPressed: () => WhatsAppMediaLibrary.show(context),
-                    icon: Icon(Icons.perm_media_outlined, color: colors.onSurfaceVariant),
-                  ),
-                if (isStore && onAddProduct != null) ...[
-                  _addButton(colors, onAddProduct!),
-                  const SizedBox(width: 6),
-                ],
-                _closeButton(colors),
-              ],
-            ),
-            if (compact && !isStore) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(child: _btn(colors, CupertinoIcons.folder_badge_plus, 'Nueva carpeta', onCreateFolder)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _btn(colors, CupertinoIcons.cloud_upload, 'Importar archivos', onImport)),
-                ],
-              ),
-            ],
-          ],
-        ),
-      );
-    },
-  );
-
-  Widget _glyph(ColorScheme colors) => Container(
-    width: 36,
-    height: 36,
-    decoration: BoxDecoration(
-      color: colors.primary.withValues(alpha: isDark ? .18 : .10),
-      borderRadius: BorderRadius.circular(11),
-    ),
-    child: Icon(isStore ? CupertinoIcons.bag_fill : CupertinoIcons.book, color: colors.primary, size: 20),
-  );
-
-  Widget _titleBlock(bool compact, ColorScheme colors) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(
-        isStore ? 'Catálogo y tienda' : 'Biblioteca',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: colors.onSurface, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.4),
-      ),
-      const SizedBox(height: 1.5),
-      Text(
-        isStore
-            ? (isChatPicker
-                  ? 'Selecciona productos para enviar'
-                  : '$productsCount ${productsCount == 1 ? 'producto' : 'productos'} · Inventario actualizado')
-            : (isChatPicker ? 'Selecciona archivos para enviar' : 'Carpetas y documentos para compartir'),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11.5, fontWeight: FontWeight.w500),
-      ),
-    ],
-  );
-
-  Widget _addButton(ColorScheme colors, VoidCallback onTap) => CupertinoButton(
-    onPressed: onTap,
-    minimumSize: const Size.square(34),
-    padding: EdgeInsets.zero,
-    child: Container(
-      width: 34,
-      height: 34,
-      decoration: BoxDecoration(
-        color: const Color(0xFF10B981), // Verde esmeralda sobrio
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF10B981).withValues(alpha: 0.28),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: const Icon(CupertinoIcons.plus, size: 18, color: Colors.white),
-    ),
-  );
-
-  Widget _btn(ColorScheme colors, IconData icon, String label, VoidCallback onTap) => CupertinoButton(
-    onPressed: onTap,
-    minimumSize: const Size.square(34),
-    padding: EdgeInsets.zero,
-    child: Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest.withValues(alpha: .30),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final title = isStore ? 'Tienda' : 'Biblioteca';
+    final subtitle = isChatPicker
+        ? (isStore ? 'Selecciona productos' : 'Selecciona archivos para enviar')
+        : (isStore
+              ? '$productsCount ${productsCount == 1 ? 'producto' : 'productos'}'
+              : 'Archivos y documentos');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: colors.onSurfaceVariant),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: colors.onSurface, fontSize: 11, fontWeight: FontWeight.w600),
-            ),
+          Row(
+            children: [
+              Icon(
+                isStore ? CupertinoIcons.bag : CupertinoIcons.book,
+                size: 24,
+                color: colors.primary,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!isStore)
+                IconButton(
+                  tooltip: 'Multimedia autorizada de WhatsApp',
+                  onPressed: () => WhatsAppMediaLibrary.show(context),
+                  icon: const Icon(Icons.perm_media_outlined),
+                ),
+              CloseButton(onPressed: onClose),
+            ],
           ),
+          if (!isStore || onAddProduct != null) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                if (isStore)
+                  FilledButton.tonalIcon(
+                    onPressed: onAddProduct,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Nuevo producto'),
+                  )
+                else ...[
+                  FilledButton.tonalIcon(
+                    onPressed: onImport,
+                    icon: const Icon(Icons.file_upload_outlined, size: 18),
+                    label: const Text('Importar archivos'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: onCreateFolder,
+                    icon: const Icon(
+                      Icons.create_new_folder_outlined,
+                      size: 18,
+                    ),
+                    label: const Text('Nueva carpeta'),
+                  ),
+                ],
+              ],
+            ),
+          ],
         ],
       ),
-    ),
-  );
-
-  Widget _closeButton(ColorScheme colors) => CupertinoButton(
-    onPressed: onClose,
-    minimumSize: const Size.square(34),
-    padding: EdgeInsets.zero,
-    child: Container(
-      width: 34,
-      height: 34,
-      decoration: BoxDecoration(color: colors.surfaceContainerHighest.withValues(alpha: .4), shape: BoxShape.circle),
-      child: Icon(CupertinoIcons.xmark, size: 14, color: colors.onSurface),
-    ),
-  );
+    );
+  }
 }
