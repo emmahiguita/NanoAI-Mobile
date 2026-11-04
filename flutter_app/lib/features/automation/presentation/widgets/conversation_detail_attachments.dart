@@ -1,142 +1,74 @@
-// conversation_detail_attachments.dart
-//
-// QUÉ HACE:
-// Menú flotante de adjuntos con diseño iOS Context Menu sobre GlassSurface: compacto,
-// profesional y con opciones completas y legibles.
-//
-// CÓMO FUNCIONA:
-// - Despliega showNanoGlassWindow con ancho compacto (300px) y divisores iOS.
-// - Cada opción es una fila compacta de 42px con tipografía nítida y respuesta táctil inmediata.
-// - Conecta con FilePicker y WhatsAppMediaShare para despachar fotos, videos, PDFs y catálogos.
-//
-// POR QUÉ:
-// Optimiza el espacio visual eliminando tarjetas opacas redundantes (< 200 líneas).
-
 part of 'conversation_detail_sheet.dart';
 
+/// Mantiene todos los accesos del FAB en el menú de cristal compartido.
 extension ConversationDetailAttachments on _ConversationDetailSheetState {
-  void _showAttachmentMenu() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  /// Abre una lista adaptable y ejecuta una opción al cerrar el menú.
+  Future<void> _showAttachmentMenu() async {
+    if (!mounted || _busy || _attachmentMenuOpen) return;
+    _attachmentMenuOpen = true;
+    FocusScope.of(context).unfocus();
 
-    showNanoGlassWindow(
-      context: context,
-      useRootNavigator: true,
-      constraints: const BoxConstraints(maxWidth: 310),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _menuRow(
-              ctx,
-              isDark,
-              Icons.photo_library_outlined,
-              'Fotos e imágenes',
-              _attachImage,
-            ),
-            _separator(isDark),
-            _menuRow(
-              ctx,
-              isDark,
-              Icons.videocam_outlined,
-              'Videos',
-              _attachVideo,
-            ),
-            _separator(isDark),
-            _menuRow(
-              ctx,
-              isDark,
-              Icons.picture_as_pdf_outlined,
-              'Documentos PDF',
-              _attachPdf,
-            ),
-            _separator(isDark),
-            _menuRow(
-              ctx,
-              isDark,
-              Icons.folder_open_rounded,
-              'Biblioteca de Nano',
-              _showNanoLibrary,
-            ),
-            _separator(isDark),
-            _menuRow(
-              ctx,
-              isDark,
-              Icons.description_outlined,
-              'Plantillas de texto',
-              _showFormPicker,
-            ),
-            _separator(isDark),
-            _menuRow(
-              ctx,
-              isDark,
-              Icons.attach_file_rounded,
-              'Otros archivos',
-              _attachAndShareFile,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+    final options = <(IconData, String, VoidCallback)>[
+      (Icons.photo_library_outlined, 'Fotos e imágenes', _attachImage),
+      (Icons.videocam_outlined, 'Videos', _attachVideo),
+      (Icons.picture_as_pdf_outlined, 'Documentos PDF', _attachPdf),
+      (Icons.folder_open_rounded, 'Biblioteca de Nano', _showNanoLibrary),
+      (Icons.description_outlined, 'Plantillas de texto', _showFormPicker),
+      (Icons.attach_file_rounded, 'Otros archivos', _attachAndShareFile),
+    ];
 
-  Widget _menuRow(
-    BuildContext ctx,
-    bool isDark,
-    IconData icon,
-    String title,
-    VoidCallback onTap,
-  ) {
-    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
-    final iconColor = isDark
-        ? const Color(0xFF94A3B8)
-        : const Color(0xFF475569);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          Navigator.of(ctx).pop();
-          onTap();
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          child: Row(
-            children: [
-              Icon(icon, size: 19, color: iconColor),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                    color: textColor,
-                    letterSpacing: -0.2,
-                  ),
+    VoidCallback? action;
+    ModalRoute<VoidCallback>? menuRoute;
+    try {
+      action = await showNanoGlassWindow<VoidCallback>(
+        context: context,
+        constraints: const BoxConstraints(maxWidth: 310),
+        builder: (menuContext) {
+          menuRoute = ModalRoute.of<VoidCallback>(menuContext);
+          final colors = Theme.of(menuContext).colorScheme;
+          return ListView.separated(
+            primary: false,
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 8),
+            itemCount: options.length,
+            separatorBuilder: (_, _) => Divider(
+              height: 1,
+              indent: 48,
+              color: colors.outlineVariant.withValues(alpha: 0.45),
+            ),
+            itemBuilder: (_, index) {
+              final (icon, label, handler) = options[index];
+              return ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                minLeadingWidth: 22,
+                minTileHeight: 44,
+                leading: Icon(icon, size: 20, color: colors.onSurfaceVariant),
+                title: Text(
+                  label,
+                  style: Theme.of(menuContext).textTheme.bodyMedium,
                 ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 16,
-                color: isDark ? Colors.white24 : Colors.black26,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: colors.onSurfaceVariant,
+                ),
+                onTap: () {
+                  if (menuRoute?.isCurrent == true) {
+                    Navigator.of(menuContext).pop(handler);
+                  }
+                },
+              );
+            },
+          );
+        },
+      );
+      await menuRoute?.completed;
+    } finally {
+      _attachmentMenuOpen = false;
+    }
+    if (mounted && !_busy) action?.call();
   }
-
-  Widget _separator(bool isDark) => Divider(
-    height: 1,
-    thickness: 0.6,
-    indent: 44,
-    endIndent: 0,
-    color: isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.06),
-  );
 
   Future<void> _attachImage() =>
       _pickAndShareMedia(type: FileType.image, label: 'imagen');

@@ -12,6 +12,7 @@ class _ConversationDetailSheetState
   List<String> _suggestions = const [];
   late ConversationAgentId _agentId;
   DeviceNotification? _activeNotification;
+  bool _attachmentMenuOpen = false;
   List<ConversationMemoryEntry> _liveEntries = const [];
   DeviceNotification? _queuedHistoryNotification;
   bool _historyLoadInProgress = false, _historyReloadRequested = false;
