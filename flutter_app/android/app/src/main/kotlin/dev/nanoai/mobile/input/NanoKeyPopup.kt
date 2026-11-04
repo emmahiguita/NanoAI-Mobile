@@ -12,8 +12,9 @@ import android.widget.TextView
 
 /**
  * QUÉ HACE: Despliega una burbuja flotante con caracteres alternativos al mantener pulsada una tecla.
- * POR QUÉ EXISTE: Permite escribir tildes (á, é, í, ó, ú), diéresis (ü) y símbolos sin cambiar de teclado.
- * QUÉ RECIBE: La vista anfitriona de la tecla, las alternativas disponibles y el callback de inserción.
+ * CÓMO SE CONECTA: Invocado desde NanoKeyFactory cuando un long-press de 360ms madura sin deslizar.
+ * POR QUÉ TOMA ESTAS DECISIONES: Calibra el centrado geométrico con limitación a los bordes de pantalla
+ * (clamping) para que teclas periféricas (q, a, p, ñ) no desborden la ventana gráfica (< 110 líneas).
  */
 internal object NanoKeyPopup {
 
@@ -85,13 +86,28 @@ internal object NanoKeyPopup {
         }
 
         container.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        val xOffset = (anchor.width - container.measuredWidth) / 2
+        val screenWidth = context.resources.displayMetrics.widthPixels
+        val location = IntArray(2)
+        anchor.getLocationOnScreen(location)
+        val anchorX = location[0]
+
+        // Centrado inicial relativo a la tecla anfitriona
+        var xOffset = (anchor.width - container.measuredWidth) / 2
+        val margin = (6 * density).toInt()
+
+        // Corrección de límites para evitar recortes en bordes de pantalla
+        if (anchorX + xOffset < margin) {
+            xOffset = -anchorX + margin
+        } else if (anchorX + xOffset + container.measuredWidth > screenWidth - margin) {
+            xOffset = screenWidth - margin - anchorX - container.measuredWidth
+        }
+
         val yOffset = -(anchor.height + container.measuredHeight + (6 * density).toInt())
 
         try {
             popup.showAsDropDown(anchor, xOffset, yOffset)
         } catch (_: Throwable) {
-            // Anchor view ya no visible o ventana destruida
+            // Anchor view ya no visible o ventana desmontada
         }
     }
 }

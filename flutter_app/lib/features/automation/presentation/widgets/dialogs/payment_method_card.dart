@@ -26,6 +26,7 @@ class PaymentMethodCard extends StatelessWidget {
   final List<Widget> fields;
 
   @override
+  /// Presenta el estado sin contorno decorativo y mantiene el contenido adaptable.
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
@@ -33,11 +34,7 @@ class PaymentMethodCard extends StatelessWidget {
             ? Colors.white.withValues(alpha: 0.03)
             : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: enabled
-              ? visual.accent.withValues(alpha: 0.35)
-              : visual.outline.withValues(alpha: 0.18),
-        ),
+        border: Border.all(color: visual.outline.withValues(alpha: 0.18)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Column(
@@ -64,7 +61,8 @@ class PaymentMethodCard extends StatelessWidget {
               Switch(
                 value: enabled,
                 onChanged: onToggle,
-                activeThumbColor: visual.accent,
+                thumbColor: paymentSwitchThumbColor(visual),
+                trackColor: paymentSwitchTrackColor(visual),
               ),
             ],
           ),
@@ -96,6 +94,7 @@ class PaymentMethodField extends StatelessWidget {
   final String hint;
 
   @override
+  /// Edita el dato del método sin heredar el borde morado global de foco.
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -118,6 +117,8 @@ class PaymentMethodField extends StatelessWidget {
             horizontal: 10,
             vertical: 8,
           ),
+          enabledBorder: _fieldBorder(visual.outline.withValues(alpha: 0.35)),
+          focusedBorder: _fieldBorder(visual.textMuted, width: 1.5),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
             borderSide: BorderSide.none,
@@ -126,4 +127,29 @@ class PaymentMethodField extends StatelessWidget {
       ),
     );
   }
+
+  /// Mantiene el radio del campo y diferencia el foco mediante un borde neutro.
+  OutlineInputBorder _fieldBorder(Color color, {double width = 0.6}) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: color, width: width),
+      );
 }
+
+/// Comparte un indicador contrastado; el tema global no puede igualarlo a la pista.
+WidgetStateProperty<Color?> paymentSwitchThumbColor(
+  AutomationVisualPalette visual,
+) => WidgetStateProperty.resolveWith(
+  (states) => states.contains(WidgetState.selected)
+      ? visual.onAccent
+      : visual.textMuted,
+);
+
+/// Comparte la pista de pagos sin depender de colores globales de interruptores.
+WidgetStateProperty<Color?> paymentSwitchTrackColor(
+  AutomationVisualPalette visual,
+) => WidgetStateProperty.resolveWith(
+  (states) => states.contains(WidgetState.selected)
+      ? visual.accent
+      : visual.outline.withValues(alpha: 0.18),
+);

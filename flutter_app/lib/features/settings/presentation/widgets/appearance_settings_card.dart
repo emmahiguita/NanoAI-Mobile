@@ -5,11 +5,20 @@ import 'package:nanoai/features/automation/presentation/automation_visual_theme.
 
 part 'appearance_theme_tile.part.dart';
 
-/// Selector ejecutivo de tema visual iOS Glassed Metálico:
-/// - Oscuro (Obsidian & Cosmic Blue)
-/// - Grisáceo (Space Gray / Titanio Pizarra Mate)
-/// - Claro (Blanco Frost y verde)
-/// - Sistema (Detección automática del dispositivo)
+/// Tarjeta de presentación para la selección de apariencia y paleta cromática global.
+///
+/// 1. Qué hace: Renderiza una lista vertical con separadores horizontales donde cada
+///    tema se presenta con su icono, título legible, chip cromático y botón de radio.
+/// 2. Para qué sirve: Permite al usuario alternar entre los 6 temas oficiales de Nano AI
+///    sin redundancia textual ni distorsión tipográfica.
+/// 3. Cómo funciona: Evalúa el modo activo mediante [_isOptionSelected] y construye filas
+///    [_ThemeTile] separadas por [Divider] dentro de una [AutomationSurfaceCard].
+/// 4. Entradas y salidas: Recibe [colors], [currentThemeMode] y emite el ID seleccionado
+///    mediante el callback [onThemeChanged].
+/// 5. Dependencias: Tokens visuales [NanoColors], [AutomationSurfaceCard] y [HapticFeedback].
+/// 6. Estado modificado: No muta estado local; delega al `SettingsNotifier` superior.
+/// 7. Errores controlados: Normaliza alias heredados ('Oscuro', 'Claro', 'Grisáceo', 'Opaco').
+/// 8. Responsabilidad arquitectónica: Capa Presentation (widget puro de preferencias visuales).
 class AppearanceSettingsCard extends StatelessWidget {
   final NanoColors colors;
   final String currentThemeMode;
@@ -22,29 +31,88 @@ class AppearanceSettingsCard extends StatelessWidget {
     required this.onThemeChanged,
   });
 
+  /// Determina si la opción [id] corresponde al tema activo, contemplando alias legados
+  /// de versiones previas para evitar estados huérfanos sin radio seleccionado.
+  bool _isOptionSelected(String id) {
+    if (currentThemeMode == id) return true;
+    if (id == 'Negro y Azul' && currentThemeMode == 'Oscuro') return true;
+    if (id == 'Azul y Blanco' && currentThemeMode == 'Claro') return true;
+    if (id == 'Gris Espacial' &&
+        (currentThemeMode == 'Grisáceo' ||
+            currentThemeMode == 'Opaco' ||
+            currentThemeMode == 'Clásico')) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Construye la sección de Apariencia en formato de lista vertical con separadores,
+  /// chip de muestra por cada tema y radio botón de selección exclusiva.
   @override
   Widget build(BuildContext context) {
+    const options = [
+      (
+        'Negro y Azul',
+        'Azul acero',
+        Color(0xFF0D1117),
+        Color(0xFF91A9BB),
+        Icons.dark_mode_rounded,
+      ),
+      (
+        'Negro y Violeta',
+        'Violeta neón',
+        Color(0xFF000000),
+        Color(0xFFA855F7),
+        Icons.auto_awesome_rounded,
+      ),
+      (
+        'Azul y Blanco',
+        'Azul claro',
+        Color(0xFFFFFFFF),
+        Color(0xFF0284C7),
+        Icons.wb_sunny_rounded,
+      ),
+      (
+        'Violeta y Blanco',
+        'Violeta real',
+        Color(0xFFFFFFFF),
+        Color(0xFF7C3AED),
+        Icons.palette_rounded,
+      ),
+      (
+        'Gris Espacial',
+        'Titanio mate',
+        Color(0xFF1E2633),
+        Color(0xFF94A3B8),
+        Icons.layers_rounded,
+      ),
+      (
+        'Sistema',
+        'Automático',
+        Color(0xFF334155),
+        Color(0xFFCBD5E1),
+        Icons.brightness_auto_rounded,
+      ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const AutomationSectionLabel('Apariencia'),
         AutomationSurfaceCard(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                child: Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
                         color: colors.surfaceVariant.withValues(alpha: 0.5),
                         borderRadius: BorderRadius.circular(9),
-                        border: Border.all(
-                          color: colors.outlineVariant.withValues(alpha: 0.3),
-                          width: 0.8,
-                        ),
                       ),
                       child: Icon(
                         Icons.palette_outlined,
@@ -69,7 +137,7 @@ class AppearanceSettingsCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 1),
                           Text(
-                            'Oscuro Obsidian, Grisáceo Mate, Claro blanco y verde o Sistema.',
+                            'Selecciona la paleta cromática activa en toda la interfaz.',
                             style: TextStyle(
                               fontFamily: 'Inter',
                               color: colors.onSurfaceVariant,
@@ -83,78 +151,36 @@ class AppearanceSettingsCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    const options = [
-                      ('Oscuro', 'Obsidiana', Icons.dark_mode_rounded),
-                      ('Grisáceo', 'Gris Espacial', Icons.layers_rounded),
-                      ('Claro', 'Blanco y verde', Icons.wb_sunny_rounded),
-                      ('Sistema', 'Automático', Icons.brightness_auto_rounded),
-                    ];
-
-                    Widget buildTile(
-                      (String, String, IconData) opt,
-                      bool compact,
-                    ) {
-                      final isSelected =
-                          currentThemeMode == opt.$1 ||
-                          (opt.$1 == 'Grisáceo' &&
-                              (currentThemeMode == 'Opaco' ||
-                                  currentThemeMode == 'Clásico'));
-                      return _ThemeTile(
-                        id: opt.$1,
-                        sublabel: opt.$2,
-                        icon: opt.$3,
-                        isSelected: isSelected,
-                        isCompact: compact,
-                        colors: colors,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          onThemeChanged(opt.$1);
-                        },
-                      );
-                    }
-
-                    final isNarrow = constraints.maxWidth < 380;
-                    if (isNarrow) {
-                      return Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(child: buildTile(options[0], false)),
-                              const SizedBox(width: 6),
-                              Expanded(child: buildTile(options[1], false)),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Expanded(child: buildTile(options[2], false)),
-                              const SizedBox(width: 6),
-                              Expanded(child: buildTile(options[3], false)),
-                            ],
-                          ),
-                        ],
-                      );
-                    }
-
-                    return Row(
-                      children: options.map((opt) {
-                        return Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 2.5,
-                            ),
-                            child: buildTile(opt, false),
-                          ),
-                        );
-                      }).toList(),
-                    );
+              ),
+              Divider(
+                height: 1,
+                thickness: 0.7,
+                color: colors.outlineVariant.withValues(alpha: 0.25),
+              ),
+              for (int i = 0; i < options.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    thickness: 0.6,
+                    indent: 48,
+                    endIndent: 12,
+                    color: colors.outlineVariant.withValues(alpha: 0.20),
+                  ),
+                _ThemeTile(
+                  id: options[i].$1,
+                  sublabel: options[i].$2,
+                  bgSample: options[i].$3,
+                  accentSample: options[i].$4,
+                  icon: options[i].$5,
+                  isSelected: _isOptionSelected(options[i].$1),
+                  colors: colors,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onThemeChanged(options[i].$1);
                   },
                 ),
               ],
-            ),
+            ],
           ),
         ),
       ],

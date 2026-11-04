@@ -2,6 +2,7 @@ part of 'whatsapp_web_screen.dart';
 
 /// Presentación visible: conserva controles y delega la propiedad de la sesión.
 extension WhatsAppWebScreenLayout on _WhatsAppWebScreenState {
+  /// Reserva el espacio del teclado y actualiza la barra sin reconstruir el WebView.
   Widget _buildLayout(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final useTabletLayout = _usesTablet(context);
@@ -43,15 +44,20 @@ extension WhatsAppWebScreenLayout on _WhatsAppWebScreenState {
           padding: EdgeInsets.only(bottom: bottomObstruction),
           child: Column(
             children: [
-              if (_progress < 1.0)
-                LinearProgressIndicator(
-                  value: _progress,
-                  minHeight: 2.5,
-                  backgroundColor: Colors.transparent,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    isDark ? const Color(0xFF10B981) : const Color(0xFF059669),
-                  ),
-                ),
+              ValueListenableBuilder<double>(
+                valueListenable: _progress,
+                builder: (context, progress, child) {
+                  if (progress >= 1) return const SizedBox.shrink();
+                  return LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 2.5,
+                    backgroundColor: Colors.transparent,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      isDark ? const Color(0xFF10B981) : const Color(0xFF059669),
+                    ),
+                  );
+                },
+              ),
               Expanded(
                 child: _requestedChatSurface(
                   WhatsAppWebViewContainer(
@@ -93,7 +99,7 @@ extension WhatsAppWebScreenLayout on _WhatsAppWebScreenState {
                       }
                     },
                     onProgressChanged: (progress) {
-                      if (mounted) setState(() => _progress = progress / 100);
+                      if (mounted) _progress.value = progress / 100;
                     },
                   ),
                 ),

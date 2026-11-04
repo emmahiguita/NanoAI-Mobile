@@ -1,49 +1,59 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nanoai/core/widgets/navigation/nano_drawer_drop_button.dart';
+import 'package:nanoai/core/widgets/navigation/nano_glyph.dart';
+import 'package:nanoai/core/widgets/navigation/nano_nav_mode_provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
 
-/// Cabecera ejecutiva estilo iOS Large Title para los Ajustes del sistema.
-class SettingsHeaderSection extends StatelessWidget {
+/// Integra el acceso del Drawer en la cabecera de Ajustes.
+class SettingsHeaderSection extends ConsumerWidget {
   final NanoColors colors;
-  final String themeMode;
 
-  const SettingsHeaderSection({
-    super.key,
-    required this.colors,
-    required this.themeMode,
-  });
+  const SettingsHeaderSection({super.key, required this.colors});
 
+  /// Ejecuta el retorno a la pantalla anterior o al dashboard principal de Inicio.
+  void _handleBack(BuildContext context) {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).maybePop();
+    } else {
+      context.go('/dashboard');
+    }
+  }
+
+  /// Construye la cabecera semántica con botón de retorno accesible.
   @override
-  Widget build(BuildContext context) => Semantics(
-    header: true,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final navigation = ref.watch(nanoNavModeProvider);
+    final notifier = ref.read(nanoNavModeProvider.notifier);
+    final drawer = navigation.isDrawerMode && !navigation.isDrawerOpen
+        ? NanoDrawerDropButton(
+            onOpen: notifier.openDrawer,
+            onRestoreBar: notifier.convertToBottomBar,
+            onSideChange: (right) => notifier.setDrawerSide(onRight: right),
+          )
+        : null;
+    return Semantics(
+      header: true,
+      child: Row(
         children: [
-          Text(
-            'Ajustes',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              color: colors.onSurface,
-              fontWeight: FontWeight.w800,
-              fontSize: 28,
-              letterSpacing: -0.7,
-              decoration: TextDecoration.none,
+          if (drawer != null && !navigation.drawerOnRight) drawer,
+          IconButton(
+            tooltip: 'Volver',
+            icon: NanoGlyph(type: NanoGlyphType.back, color: colors.onSurface),
+            onPressed: () => _handleBack(context),
+          ),
+          Expanded(
+            child: Text(
+              'Ajustes',
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            'Cuenta, inteligencia artificial y preferencias del dispositivo.',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              color: colors.onSurfaceVariant,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
-              decoration: TextDecoration.none,
-            ),
-          ),
+          if (drawer != null && navigation.drawerOnRight) drawer,
         ],
       ),
-    ),
-  );
+    );
+  }
 }

@@ -1,10 +1,11 @@
 // nano_nav_mode_provider.dart — Inyección de estado para la navegación interactiva.
 // QUÉ HACE: Gestiona si la interfaz presenta Barra Inferior, Píldora Minimizada, Drawer o Menú FAB.
-// CÓMO FUNCIONA: Métodos explícitos para alternar drawer, barra, píldora reducida y menú contextual FAB.
-// POR QUÉ: Satisface DIP/SRP y preserva el estado global de navegación en todas las rutas (< 145 líneas).
+// CÓMO FUNCIONA: Métodos explícitos para alternar drawer, lado izquierdo/derecho, barra y menú FAB.
+// POR QUÉ: Satisface DIP/SRP y preserva el estado global de navegación en todas las rutas (< 170 líneas).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/widgets.dart';
 
 /// Modo de presentación visual de la navegación principal.
 enum NanoNavPresentationMode {
@@ -20,7 +21,7 @@ class NanoNavPresentationState {
   const NanoNavPresentationState({
     this.mode = NanoNavPresentationMode.bottomBar,
     this.isDrawerOpen = false,
-    this.drawerOnRight = true,
+    this.drawerOnRight = false,
     this.isFabMenuOpen = false,
     this.isMinimizedPill = false,
   });
@@ -31,6 +32,7 @@ class NanoNavPresentationState {
   final bool isFabMenuOpen;
   final bool isMinimizedPill;
 
+  /// El modo persiste aunque el panel esté cerrado, como un menú hamburguesa.
   bool get isDrawerMode => mode == NanoNavPresentationMode.drawer;
   bool get isBottomBarMode => mode == NanoNavPresentationMode.bottomBar;
 
@@ -55,80 +57,93 @@ class NanoNavPresentationState {
 class NanoNavModeNotifier extends StateNotifier<NanoNavPresentationState> {
   NanoNavModeNotifier() : super(const NanoNavPresentationState());
 
-  /// Convierte la navegación al modo Navigation Drawer y lo abre.
-  void convertToDrawer({bool? right}) {
+  /// Convierte la navegación al modo Navigation Drawer en el lado indicado.
+  void convertToDrawer({bool? onRight, bool openPanel = true}) {
+    FocusManager.instance.primaryFocus?.unfocus();
     state = state.copyWith(
       mode: NanoNavPresentationMode.drawer,
-      isDrawerOpen: true,
-      drawerOnRight: right ?? state.drawerOnRight,
+      isDrawerOpen: openPanel,
+      drawerOnRight: onRight ?? state.drawerOnRight,
       isFabMenuOpen: false,
       isMinimizedPill: false,
     );
+  }
+
+  /// Actualiza el lado (izquierdo o derecho) del acceso superior y del panel Drawer.
+  void setDrawerSide({required bool onRight}) {
+    if (state.drawerOnRight == onRight) return;
+    state = state.copyWith(drawerOnRight: onRight);
   }
 
   /// Convierte la navegación al modo Barra Inferior expandida y oculta el drawer lateral.
   void convertToBottomBar() {
+    if (state.isDrawerOpen) FocusManager.instance.primaryFocus?.unfocus();
     state = state.copyWith(
       mode: NanoNavPresentationMode.bottomBar,
       isDrawerOpen: false,
+      isFabMenuOpen: false,
       isMinimizedPill: false,
     );
   }
 
-  /// Minimiza la barra inferior al modo píldora compacta limpia.
+  /// Compatibilidad: la navegacion conserva destinos y FAB incluso al pedir minimizar.
   void minimizeToPill() {
-    state = state.copyWith(
-      mode: NanoNavPresentationMode.bottomBar,
-      isMinimizedPill: true,
-      isFabMenuOpen: false,
-    );
+    if (state.isBottomBarMode) convertToBottomBar();
   }
 
   /// Expande la píldora compacta de nuevo a la barra inferior completa.
   void expandFromPill() {
-    state = state.copyWith(
-      mode: NanoNavPresentationMode.bottomBar,
-      isMinimizedPill: false,
-    );
+    if (state.isBottomBarMode) convertToBottomBar();
   }
 
-  /// Alterna entre el modo Drawer y el modo Barra Inferior.
+  /// Entra al drawer o alterna su panel; restaurar barra pertenece al botón oficial.
   void toggleMode() {
     if (state.mode == NanoNavPresentationMode.bottomBar) {
       convertToDrawer();
     } else {
-      convertToBottomBar();
+      toggleDrawerMenu();
     }
   }
 
-  /// Abre el menú drawer conservando el modo drawer activo.
-  void openDrawer() {
-    state = state.copyWith(isDrawerOpen: true, isFabMenuOpen: false);
-  }
+  /// Abre el menú drawer conservando el modo drawer y el lado elegido.
+  void openDrawer() => convertToDrawer(openPanel: true);
 
-  /// Cierra el menú desplegable conservando el modo drawer activo.
+  /// Cierra el panel y su buscador sin cambiar el modo de presentación elegido.
   void closeDrawerMenu() {
+    if (!state.isDrawerOpen) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     state = state.copyWith(isDrawerOpen: false);
   }
 
   /// Alterna el menú desplegable dentro del modo drawer.
   void toggleDrawerMenu() {
-    state = state.copyWith(isDrawerOpen: !state.isDrawerOpen);
+    state.isDrawerOpen ? closeDrawerMenu() : openDrawer();
   }
 
-  /// Cierra el drawer y restaura el modo barra inferior.
-  void closeDrawer() {
-    convertToBottomBar();
+  /// Atrás cierra solamente el panel; el botón oficial conserva el modo drawer.
+  void closeDrawer() => closeDrawerMenu();
+
+  /// Navegar descarta paneles transitorios, conservando el modo drawer y su lado.
+  void closeTransientMenus() {
+    closeDrawerMenu();
+    closeFabMenu();
   }
 
-  /// Alterna la visibilidad del menú expandible del Nano FAB.
+  /// Alterna el FAB pasando por las transiciones que excluyen el drawer.
   void toggleFabMenu() {
-    state = state.copyWith(isFabMenuOpen: !state.isFabMenuOpen);
+    state.isFabMenuOpen ? closeFabMenu() : openFabMenu();
   }
 
-  /// Despliega el menú expandible del Nano FAB.
+  /// Despliega el FAB en modo barra, sin drawer, píldora ni teclado persistentes.
   void openFabMenu() {
-    state = state.copyWith(isFabMenuOpen: true);
+    if (state.isDrawerMode) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    state = state.copyWith(
+      mode: NanoNavPresentationMode.bottomBar,
+      isDrawerOpen: false,
+      isMinimizedPill: false,
+      isFabMenuOpen: true,
+    );
   }
 
   /// Oculta el menú expandible del Nano FAB.
@@ -144,3 +159,8 @@ final nanoNavModeProvider =
     StateNotifierProvider<NanoNavModeNotifier, NanoNavPresentationState>(
       (ref) => NanoNavModeNotifier(),
     );
+
+/// Un gesto horizontal o ascendente deliberado abre el drawer; el scroll vertical no cambia el modo.
+bool isNanoDrawerGesture(double dx, double dy) =>
+    (dx.abs() >= 72 && dx.abs() > dy.abs() * 1.5) ||
+    (dy <= -56 && dy.abs() > dx.abs() * 1.15);

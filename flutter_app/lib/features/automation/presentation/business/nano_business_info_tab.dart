@@ -31,15 +31,14 @@ class NanoBusinessInfoTab extends ConsumerWidget {
   const NanoBusinessInfoTab({super.key});
 
   @override
+  /// Conserva datos y acciones; el scope comun reserva el espacio de navegacion.
   Widget build(BuildContext context, WidgetRef ref) {
     final visual = AutomationVisual.of(context);
     final facts = ref.watch(businessFactsNotifierProvider);
     final notifier = ref.read(businessFactsNotifierProvider.notifier);
-    final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 6, 16, isLandscape ? 24 : 90),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
         Container(
           padding: const EdgeInsets.all(12),

@@ -75,7 +75,7 @@ internal object NanoFlutterPanelHost {
         val current = find(activity.window.decorView) ?: return
         close(restoreHome = false)
         home = WeakReference(current)
-        engine?.let { current.attachToFlutterEngine(it) }
+        if (!current.isAttachedToFlutterEngine) engine?.let { current.attachToFlutterEngine(it) }
     }
 
     /** Recorre solo el árbol de vistas de nuestra propia Activity. */
@@ -134,7 +134,7 @@ internal object NanoFlutterPanelHost {
         external?.detachFromFlutterEngine()
         external = null
         channel?.invokeMethod("setVisible", false)
-        if (restoreHome) engine?.let { home?.get()?.attachToFlutterEngine(it) }
+        if (restoreHome) home?.get()?.let { if (!it.isAttachedToFlutterEngine) engine?.let { e -> it.attachToFlutterEngine(e) } }
         if (!dev.nanoai.mobile.MainActivity.isForeground) engine?.lifecycleChannel?.appIsPaused()
     }
 

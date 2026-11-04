@@ -18,6 +18,8 @@
          "no permitir". Necesario para avisos locales del agente (T3 notify). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Autenticación biométrica (BiometricPrompt / Huella / Face Unlock) para MFA -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <!-- Acceso a medios compartidos (Android 13+, runtime grant) -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
@@ -122,6 +124,8 @@
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:supportsPictureInPicture="true"
             android:hardwareAccelerated="true"
+            android:allowEmbedded="true"
+            android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize">
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
@@ -137,6 +141,20 @@
             <intent-filter>
                 <action android:name="android.intent.action.APPLICATION_PREFERENCES"/>
                 <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".NanoBubbleActivity"
+            android:exported="true"
+            android:allowEmbedded="true"
+            android:resizeableActivity="true"
+            android:documentLaunchMode="always"
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
         <!-- Worker process for nanoshell: runs fork()+dlopen() in a SEPARATE
@@ -195,7 +213,15 @@
         <receiver
             android:name=".channels.AutomationConfirmationActionReceiver"
             android:enabled="true"
-            android:exported="false" />
+            android:exported="true">
+            <intent-filter>
+                <action android:name="dev.nanoai.mobile.action.CONFIRM_AUTOMATION" />
+                <action android:name="dev.nanoai.mobile.action.CANCEL_AUTOMATION" />
+                <action android:name="dev.nanoai.mobile.action.SEND_DRAFT" />
+                <action android:name="dev.nanoai.mobile.action.TEST_DRAFT" />
+                <action android:name="dev.nanoai.mobile.action.TEST_PROMO" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".automation.ScheduledWhatsAppAlarmReceiver"
             android:enabled="true"

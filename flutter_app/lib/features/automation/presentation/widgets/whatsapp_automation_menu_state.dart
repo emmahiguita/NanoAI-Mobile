@@ -40,7 +40,7 @@ class _WhatsAppActionsState extends State<_WhatsAppActions> {
   }
 
   // Un doble toque durante la salida no puede cerrar la pantalla de Nano.
-  void _stage(String command) {
+  void _stage(Object command) {
     if (_closing || !mounted) return;
     _closing = true;
     Navigator.of(context).pop(command);

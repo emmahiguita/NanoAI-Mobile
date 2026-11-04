@@ -14,7 +14,8 @@ class NanoAssistantHeader extends StatelessWidget {
     this.compact = false,
     this.activity = NanoActivity.idle,
   });
-  final VoidCallback onClose, onHistory;
+  final VoidCallback onClose;
+  final VoidCallback? onHistory;
   final VoidCallback? onExpand;
   final VoidCallback? onMinimize;
   final bool compact;
@@ -58,12 +59,13 @@ class NanoAssistantHeader extends StatelessWidget {
             ],
           ),
         ),
-        IconButton(
-          tooltip: 'Historial de acciones',
-          onPressed: onHistory,
-          icon: const Icon(Icons.history_rounded, size: 21),
-          color: colors.onSurfaceVariant,
-        ),
+        if (onHistory != null)
+          IconButton(
+            tooltip: 'Historial de acciones',
+            onPressed: onHistory,
+            icon: const Icon(Icons.history_rounded, size: 21),
+            color: colors.onSurfaceVariant,
+          ),
         IconButton(
           tooltip: 'Minimizar panel',
           onPressed: onMinimize,

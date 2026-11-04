@@ -6,12 +6,25 @@
   Aplica a Android 7.0+ (API 24+, cubierto por minSdk 26).
 -->
 <network-security-config>
-    <!-- Dominio por defecto: solo HTTPS -->
+    <!-- Dominio por defecto: solo HTTPS estricto y CAs de sistema -->
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+
+    <!-- Endpoints de APIs de Inferencia Neural: HTTPS obligatorio y validado -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">api.openai.com</domain>
+        <domain includeSubdomains="true">generativelanguage.googleapis.com</domain>
+        <domain includeSubdomains="true">api.anthropic.com</domain>
+        <domain includeSubdomains="true">api.groq.com</domain>
+        <domain includeSubdomains="true">api.deepseek.com</domain>
+        <domain includeSubdomains="true">openrouter.ai</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
 
     <!-- llama.cpp engine: loopback local, HTTP necesario -->
     <domain-config cleartextTrafficPermitted="true">

@@ -3,6 +3,7 @@ part of 'nano_assistant_panel.dart';
 /// Composición del diseño aprobado: una cabecera, un selector y un editor.
 /// El desplazamiento permite texto ampliado y horizontal sin recortar funciones.
 extension _NanoAssistantPanelView on _NanoAssistantPanelState {
+  /// Monta el historial solo si la superficie admite la ventana de Nano.
   Widget _buildPanel(BuildContext context) {
     final controller = widget.controller;
     final screen = MediaQuery.sizeOf(context);
@@ -27,15 +28,15 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
                   onMinimize: widget.onCollapse,
                   compact: compact,
                   activity: controller.activity,
-                  onHistory: () {
-                    if (widget.onShowHistory != null) {
-                      widget.onShowHistory!();
-                      return;
-                    }
-                    widget.onCollapse();
-                    final root = AppRouter.rootNavigatorKey.currentContext;
-                    if (root != null) showAutomationHistory(root);
-                  },
+                  onHistory: widget.showHistory
+                      ? () {
+                          final root =
+                              AppRouter.rootNavigatorKey.currentContext;
+                          if (root == null) return;
+                          widget.onCollapse();
+                          showAutomationHistory(root);
+                        }
+                      : null,
                   onExpand: () {
                     if (widget.onOpenApp != null) {
                       widget.onOpenApp!();

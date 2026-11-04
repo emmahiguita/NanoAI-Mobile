@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../../engine/business/business_product.dart';
 
 /// Presenta solo disponibilidad verificable del producto guardado. Un stock
@@ -18,27 +18,32 @@ class BusinessStoreStockStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final exhausted = product.isAvailable && product.stock != null && product.stock! <= 0;
     return Semantics(
       label: label(product),
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 10, vertical: 5),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
           color: exhausted
-              ? colors.errorContainer.withValues(alpha: .5)
-              : colors.surfaceContainerHighest.withValues(alpha: .45),
+              ? const Color(0xFFC44A60).withValues(alpha: 0.15)
+              : const Color(0xFF178B62).withValues(alpha: 0.12),
+          border: Border.all(
+            color: exhausted
+                ? const Color(0xFFC44A60).withValues(alpha: 0.35)
+                : const Color(0xFF178B62).withValues(alpha: 0.30),
+            width: 0.75,
+          ),
         ),
         child: Text(
           label(product),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: exhausted ? colors.onErrorContainer : colors.onSurfaceVariant,
+            color: exhausted ? const Color(0xFFC44A60) : const Color(0xFF178B62),
             fontSize: compact ? 11 : 12,
             height: 1.25,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),

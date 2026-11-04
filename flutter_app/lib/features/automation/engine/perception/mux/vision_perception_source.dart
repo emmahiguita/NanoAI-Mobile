@@ -22,6 +22,7 @@ class VisionPerceptionSource implements PerceptionSource {
   int visionCalls = 0;
   int fullScreenCalls = 0;
 
+  /// Analiza la captura y exige localizaci?n antes de devolver un objetivo.
   @override
   Future<PerceptionResult> perceive(
     PerceptionRequest request,
@@ -58,6 +59,18 @@ class VisionPerceptionSource implements PerceptionSource {
         mode: VisionMode.locateTarget,
       ),
     );
+    final unavailable = result.unavailableReason;
+    if (unavailable != null) return PerceptionUnavailable(unavailable);
+    if (!result.hasLocalizedObjects && result.objects.isNotEmpty) {
+      return PerceptionInsufficient(
+        reason: 'La escena fue clasificada. Falta localizar el objetivo.',
+        sceneLabels: result.objects
+            .take(3)
+            .map((object) => object.label)
+            .toList(growable: false),
+        recommendedSource: PerceptionEvidenceSource.accessibility,
+      );
+    }
     if (result.objects.isEmpty) {
       return const PerceptionInsufficient(
         reason: 'Visión sin objetos.',
@@ -72,7 +85,9 @@ class VisionPerceptionSource implements PerceptionSource {
           (o) => VisionObject(
             role: o.role,
             label: o.label,
-            bounds: toScreenAbsolute(o.bounds, origin),
+            bounds: o.boundsSpace == CoordinateSpace.screenAbsolute
+                ? o.bounds
+                : toScreenAbsolute(o.bounds, origin),
             confidence: o.confidence,
             boundsSpace: CoordinateSpace.screenAbsolute,
           ),

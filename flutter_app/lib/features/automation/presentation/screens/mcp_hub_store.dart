@@ -2,6 +2,7 @@ part of 'mcp_skills_hub_screen.dart';
 
 /// Presentación MCP: store; no ejecuta herramientas.
 extension _McpHubStore on _McpSkillsHubScreenState {
+  /// Prioriza búsqueda y conexiones, manteniendo ajustes y catálogo en la misma vista.
   Widget _buildStoreTab(AutomationVisualPalette visual) {
     final mcpRegistry = ref.watch(mcpConnectionRegistryProvider);
     final connectedServerIds = mcpRegistry.connectedServerIds;
@@ -13,14 +14,26 @@ extension _McpHubStore on _McpSkillsHubScreenState {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       children: [
-        const Text('Modelo de conversación'),
-        const Text(
-          'Configura el proveedor del agente. Sus credenciales no vinculan servidores MCP.',
+        _buildStoreFilters(visual),
+        ExpansionTile(
+          maintainState: true,
+          tilePadding: EdgeInsets.zero,
+          shape: const Border(),
+          collapsedShape: const Border(),
+          leading: Icon(Icons.tune_rounded, size: 20, color: visual.accent),
+          title: const Text(
+            'Proveedor del agente',
+            style: TextStyle(fontSize: 14),
+          ),
+          subtitle: const Text(
+            'Modelo y credenciales',
+            style: TextStyle(fontSize: 12),
+          ),
+          children: const [McpApiProviderSettingsCard()],
         ),
-        const McpApiProviderSettingsCard(),
         Align(
           alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
+          child: TextButton.icon(
             icon: const Icon(Icons.auto_awesome_outlined),
             label: const Text('Administrar e importar skills'),
             onPressed: () => Navigator.of(context).push(
@@ -31,7 +44,6 @@ extension _McpHubStore on _McpSkillsHubScreenState {
           ),
         ),
         const SizedBox(height: 12),
-        _buildStoreFilters(visual),
         McpHotInjectionBanner(
           visual: visual,
           registry: mcpRegistry,

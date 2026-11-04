@@ -1,6 +1,7 @@
 package dev.nanoai.mobile.channels
 
 import android.util.Log
+import android.webkit.CookieManager
 import android.webkit.WebSettings
 import androidx.webkit.UserAgentMetadata
 import androidx.webkit.WebSettingsCompat
@@ -53,20 +54,19 @@ internal class BrowserCompatibilityChannelHandler(
         }
     }
 
-    /** Restaura identidad móvil al abandonar el perfil desktop de la pestaña. */
+    /**
+     * Sincroniza User-Agent y Client Hints nativos de Chromium.
+     * En modo móvil elimina las marcas de WebView (; wv) para que Google y OAuth
+     * reconozcan el navegador integrado como Chrome Android estándar y persistan la sesión.
+     */
     private fun setDesktopIdentity(
         viewId: String,
         enabled: Boolean,
         forceMobileLayout: Boolean,
     ): Boolean {
         val manager = webViewPlugin?.inAppWebViewManager ?: return false
-        // El viewId de la pestaña ES la keepAliveId (FlutterWebViewFactory lo
-        // garantiza). Si la vista solicitada no existe, no se toca ninguna otra
-        // ventana: una identidad desktop filtrada a pestañas ajenas deja UAs
-        // contradictorios en sesiones activas.
         val targets = if (viewId.isNotEmpty()) {
-            val target = manager.keepAliveWebViews[viewId]?.webView
-                ?: return false
+            val target = manager.keepAliveWebViews[viewId]?.webView ?: return false
             listOf(viewId to target)
         } else {
             manager.keepAliveWebViews.mapNotNull { (k, v) -> v?.webView?.let { k to it } }
@@ -81,22 +81,20 @@ internal class BrowserCompatibilityChannelHandler(
                 val original = originalIdentities.getOrPut(key) {
                     IdentityState(WebSettingsCompat.getUserAgentMetadata(settings))
                 }
-                val metadata = when {
-                    enabled -> desktopMetadata(original.metadata)
-                    forceMobileLayout -> mobileChromeMetadata(original.metadata)
-                    else -> original.metadata
+                val metadata = if (enabled) {
+                    desktopMetadata(original.metadata)
+                } else {
+                    mobileChromeMetadata(original.metadata)
                 }
                 WebSettingsCompat.setUserAgentMetadata(settings, metadata)
             }
             val defaultUserAgent = WebSettings.getDefaultUserAgent(webView.context)
-            val appliedUserAgent = when {
-                enabled -> desktopUserAgent(defaultUserAgent)
-                forceMobileLayout -> mobileChromeUserAgent(defaultUserAgent)
-                else -> defaultUserAgent
+            val appliedUserAgent = if (enabled) {
+                desktopUserAgent(defaultUserAgent)
+            } else {
+                mobileChromeUserAgent(defaultUserAgent)
             }
             settings.userAgentString = appliedUserAgent
-            // Evidencia operativa sin datos privados: permite verificar en logcat
-            // que UA clásico y Client Hints comparten la misma versión Chromium.
             Log.d(
                 TAG,
                 "setDesktopIdentity viewId=$viewId enabled=$enabled " +
@@ -105,6 +103,11 @@ internal class BrowserCompatibilityChannelHandler(
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = !forceMobileLayout
             settings.textZoom = 100
+            CookieManager.getInstance().apply {
+                setAcceptCookie(true)
+                setAcceptThirdPartyCookies(webView, true)
+                flush()
+            }
         }
         return true
     }
@@ -132,11 +135,7 @@ internal class BrowserCompatibilityChannelHandler(
             .build()
     }
 
-    /**
-     * Presenta TikTok como Chrome Android real conservando versiones y modelo
-     * del WebView instalado. Solo reemplaza la marca WebView que dispara el
-     * layout desktop reducido en algunos frontends adaptativos.
-     */
+    /** Presenta Chrome Android real conservando versiones y modelo del WebView instalado. */
     private fun mobileChromeMetadata(original: UserAgentMetadata): UserAgentMetadata {
         val mobileBrands = original.brandVersionList.map { brand ->
             if (brand.brand.contains("WebView", ignoreCase = true)) {
@@ -154,13 +153,7 @@ internal class BrowserCompatibilityChannelHandler(
             .build()
     }
 
-    /**
-     * Construye el UA de Chrome Desktop con la MISMA versión real del WebView.
-     *
-     * Un UA con versión distinta a la de User-Agent Client Hints (que expone las
-     * marcas reales del navegador) deja señales contradictorias y algunos sitios
-     * lo rechazan; por eso la versión se extrae del UA del sistema.
-     */
+    /** Construye el UA de Chrome Desktop con la misma versión real del WebView. */
     private fun desktopUserAgent(defaultUserAgent: String): String =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
             "AppleWebKit/537.36 (KHTML, like Gecko) " +

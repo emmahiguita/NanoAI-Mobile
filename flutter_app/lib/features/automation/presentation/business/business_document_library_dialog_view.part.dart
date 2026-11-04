@@ -16,6 +16,7 @@ extension _BusinessDocumentLibraryDialogView
     on _BusinessDocumentLibraryDialogState {
   Widget _buildLibrary(BuildContext context) => BusinessDocumentLibraryView(
     title: _business,
+    documentsOnly: widget.documentsOnly,
     category: _category,
     folders: _folders,
     query: _query,
@@ -27,7 +28,8 @@ extension _BusinessDocumentLibraryDialogView
     selectedPaths: _selectedPaths,
     isSelectionMode: _isSelectionMode,
     isGridView: _isGridView,
-    isChatPicker: widget.onSendToChat != null,
+    isChatPicker:
+        widget.onSendToChat != null || widget.onSendProductToChat != null,
     sortBy: _sortBy,
     fileType: _fileType,
     loadError: _loadError,

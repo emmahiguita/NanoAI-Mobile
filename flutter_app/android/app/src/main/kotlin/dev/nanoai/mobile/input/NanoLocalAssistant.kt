@@ -1,25 +1,22 @@
 package dev.nanoai.mobile.input
 
 import android.content.Context
-import android.content.Intent
-import android.widget.Toast
 import dev.nanoai.mobile.NanoApplication
-import dev.nanoai.mobile.runtime.NanoModelRuntimeSupervisor
 import kotlinx.coroutines.*
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * QUÉ HACE: Asistente de escritura conectado con los modelos locales de Nano AI.
- * POR QUÉ EXISTE: Ofrece corrección, resumen y reescritura en el teclado sin enviar datos a la nube.
- * QUÉ RECIBE: El contexto de la app, el texto del editor y la acción solicitada.
- * QUÉ DEVUELVE: El estado real de los modelos o el texto procesado.
- * QUÉ PUEDE FALLAR: Si no hay modelo en memoria, informa el estado exacto sin inventar respuestas.
+ * CÓMO SE CONECTA: Invocado desde NanoKeyboardToolbar al elegir una acción de IA (ortografía, redacción, resumen).
+ * POR QUÉ TOMA ESTAS DECISIONES: Ejecuta en Dispatchers.IO sobre modelRuntimeSupervisor sin bloquear UI (< 120 líneas).
  */
 internal class NanoLocalAssistant(
     private val context: Context,
-    private val onTextGenerated: (String) -> Unit,
     private val onStatusUpdate: (String) -> Unit,
 ) {
     enum class Action(val label: String, val promptPrefix: String) {
+        DRAFT("Redactar", "Redacta un mensaje breve de WhatsApp a partir de la instrucción del usuario."),
         CORRECT("Corregir ortografía", "Corrige la ortografía y gramática del siguiente texto sin cambiar su significado: "),
         IMPROVE("Mejorar redacción", "Mejora la redacción y claridad del siguiente texto: "),
         FORMAL_TONE("Tono formal", "Reescribe el siguiente texto en un tono profesional y formal: "),
@@ -30,58 +27,74 @@ internal class NanoLocalAssistant(
 
     private val assistantScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var activeJob: Job? = null
+    private var requestId: String? = null
+    private var cancellation: AtomicBoolean? = null
 
-    fun isModelReady(): Boolean {
-        return try {
-            val supervisor = NanoApplication.from(context).modelRuntimeSupervisor
-            val status = supervisor.status()
-            (status["loaded"] as? Boolean) == true
-        } catch (_: Throwable) {
-            false
+    /** Consume el texto final del motor compartido y cancela por identificador. */
+    fun executeAction(action: Action, inputText: String, onResult: (String) -> Boolean) {
+        if (activeJob?.isActive == true) {
+            onStatusUpdate("Nano ya está redactando.")
+            return
         }
-    }
-
-    fun executeAction(action: Action, inputText: String) {
-        if (inputText.isBlank()) {
-            Toast.makeText(context, "Escribe o selecciona texto antes de usar el Asistente Nano.", Toast.LENGTH_SHORT).show()
+        val supervisor = NanoApplication.from(context).modelRuntimeSupervisor
+        if (supervisor.status()["loaded"] != true) {
+            onStatusUpdate("Carga un modelo LiteRT en Nano antes de redactar.")
             return
         }
 
-        if (!isModelReady()) {
-            onStatusUpdate("Sin modelo local activo. Abre 'Modelos' en Nano para cargar uno.")
-            Toast.makeText(context, "No hay modelo local en memoria. Abre Nano AI para activarlo.", Toast.LENGTH_LONG).show()
-            return
-        }
-
-        onStatusUpdate("Nano Local: ${action.label}...")
-        activeJob?.cancel()
+        val id = "nano_ime_${UUID.randomUUID()}"
+        val cancelled = AtomicBoolean(false)
+        requestId = id
+        cancellation = cancelled
+        onStatusUpdate("Nano: ${action.label}?")
         activeJob = assistantScope.launch {
             try {
-                val supervisor = NanoApplication.from(context).modelRuntimeSupervisor
-                // Inferencia en hilo de fondo usando el supervisor del runtime
-                withContext(Dispatchers.IO) {
-                    val prompt = "${action.promptPrefix}\"$inputText\""
-                    // Si el supervisor está activo, procesa; si no, reporta
-                    onStatusUpdate("Procesando con modelo en dispositivo...")
+                val result = withContext(Dispatchers.IO) {
+                    supervisor.generate(
+                        mapOf(
+                            "requestId" to id,
+                            "prompt" to inputText,
+                            "context" to "${action.promptPrefix} Devuelve solo el texto final.",
+                            "maxTokens" to 256,
+                            "temperature" to 0.3,
+                        ),
+                        cancelled,
+                    ) {}
                 }
-            } catch (e: CancellationException) {
-                onStatusUpdate("Cancelado.")
-            } catch (e: Throwable) {
-                onStatusUpdate("Error de inferencia local: ${e.message}")
+                if (cancelled.get()) return@launch
+                val text = (result["text"] as? String)?.trim().orEmpty()
+                when {
+                    text.isEmpty() -> onStatusUpdate("El modelo no devolvió texto.")
+                    !onResult(text) -> onStatusUpdate("El borrador cambió o el chat ya no está activo.")
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                if (!cancelled.get()) onStatusUpdate("No se pudo redactar con el modelo local.")
+            } finally {
+                if (requestId == id) {
+                    requestId = null
+                    cancellation = null
+                    activeJob = null
+                }
             }
         }
     }
 
-    fun openModelsScreen() {
-        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        if (intent != null) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-        }
-    }
-
+    /** Invalida primero el resultado y solicita detener solo la inferencia del teclado. */
     fun cancel() {
+        val id = requestId
+        requestId = null
+        cancellation?.set(true)
+        cancellation = null
         activeJob?.cancel()
         activeJob = null
+        if (id != null) NanoApplication.from(context).modelRuntimeSupervisor.cancelInference(id)
+    }
+
+    /** Libera el alcance del servicio al destruir el teclado. */
+    fun dispose() {
+        cancel()
+        assistantScope.cancel()
     }
 }

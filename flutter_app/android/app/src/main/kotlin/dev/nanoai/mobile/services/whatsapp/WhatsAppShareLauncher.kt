@@ -6,32 +6,20 @@ import android.content.Intent
 import android.util.Log
 import dev.nanoai.mobile.services.AgentAccessibilityBridge
 
-/** Dueño del lanzamiento de medios. Mantiene el fallback manual existente,
- * pasando las opciones Android por la API correcta, sin repetir autoenvíos. */
+/** Abre el archivo en el paquete seleccionado, sin cambiar de cuenta. */
 internal class WhatsAppShareLauncher(private val context: Context) {
-    /** Un cambio de paquete desarma la tarea antes de mostrar el selector. */
-    fun launch(intent: Intent, primaryPkg: String, useChooser: Boolean): Boolean {
-        fun launchFor(pkg: String, chooser: Boolean = useChooser) {
-            val targeted = Intent(intent).setPackage(pkg)
-            val actual = if (chooser) Intent.createChooser(targeted, null) else targeted
-            val strategy = WindowStrategySelector.resolveBest(context)
-            strategy.applyToIntent(actual, context)
-            context.startActivity(actual, strategy.launchOptions(context))
-        }
+    /** Si falla la apertura, desarma el intento antes de devolver el error. */
+    fun launch(intent: Intent, packageName: String): Boolean {
         return try {
-            launchFor(primaryPkg)
+            val targeted = Intent(intent).setPackage(packageName)
+            val strategy = WindowStrategySelector.resolveBest(context)
+            strategy.applyToIntent(targeted, context)
+            context.startActivity(targeted, strategy.launchOptions(context))
             true
-        } catch (_: ActivityNotFoundException) {
-            val fallback = if (primaryPkg == "com.whatsapp") "com.whatsapp.w4b" else "com.whatsapp"
-            AgentAccessibilityBridge.disarmAutoSend("El paquete objetivo cambió antes de abrir WhatsApp.")
-            try {
-                launchFor(fallback, chooser = true)
-                true
-            } catch (error: ActivityNotFoundException) {
-                Log.e("nanoagent_share", "No se pudo abrir el selector de WhatsApp", error)
-                AgentAccessibilityBridge.disarmAutoSend()
-                false
-            }
+        } catch (error: ActivityNotFoundException) {
+            Log.e("nanoagent_share", "No se pudo abrir la cuenta de WhatsApp solicitada", error)
+            AgentAccessibilityBridge.disarmAutoSend("No se pudo abrir la cuenta solicitada.")
+            false
         }
     }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../automation/presentation/widgets/automation_history_panel.dart';
 import 'nano_assistant_panel.dart';
 import 'nano_floating_wrapper.dart';
 import '../../automation/whatsapp_workspace/owl_export_inbox.dart';
@@ -15,6 +14,7 @@ class NanoExternalSurface extends StatefulWidget {
   @override
   State<NanoExternalSurface> createState() => _NanoExternalSurfaceState();
 }
+
 class _NanoExternalSurfaceState extends State<NanoExternalSurface> {
   bool visible = false;
   final panelKey = GlobalKey();
@@ -105,7 +105,7 @@ class _NanoExternalSurfaceState extends State<NanoExternalSurface> {
 
   /// Se ejecuta dentro de la ruta externa: historial/adjuntos encuentran su
   /// Navigator en vez de intentar usar el navegador principal oculto.
-  Widget panelRoute(BuildContext routeContext) => ValueListenableBuilder<int>(
+  Widget panelRoute(BuildContext _) => ValueListenableBuilder<int>(
     valueListenable: NanoFloatingWrapper.externalRevision,
     builder: (_, _, _) {
       final session = NanoFloatingWrapper.externalSession;
@@ -153,8 +153,12 @@ class _NanoExternalSurfaceState extends State<NanoExternalSurface> {
                           onCollapseForAction: () => command('collapse'),
                           onDismiss: () => command('close'),
                           onOpenApp: () => command('openNano'),
-                          onShowHistory: () =>
-                              showAutomationHistory(routeContext),
+                          onOpenBroadcast: () =>
+                              NanoExternalSurface.channel.invokeMethod<void>(
+                                'openNano',
+                                {'broadcast': true},
+                              ),
+                          showHistory: false,
                         ),
                       ),
                     ),

@@ -62,9 +62,13 @@ class PerceptionInsufficient extends PerceptionResult {
   final String reason;
   final PerceptionEvidenceSource recommendedSource;
 
+  /// Etiquetas de la imagen completa, sin identidad ni posici?n verificadas.
+  final List<String> sceneLabels;
+
   const PerceptionInsufficient({
     required this.reason,
     required this.recommendedSource,
+    this.sceneLabels = const [],
   });
 }
 

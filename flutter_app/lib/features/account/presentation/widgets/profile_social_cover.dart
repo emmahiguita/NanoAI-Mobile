@@ -1,18 +1,27 @@
 import 'dart:io';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
+import 'profile_meta_chip.dart';
 
-/// Cabecera de perfil ejecutivo estilo Apple ID / iOS.
+/// Cabecera de identidad del perfil estilo GitHub Mobile / iOS Liquid Glass.
 ///
-/// - QUÉ HACE: Renderiza el avatar central compacto, nombre de usuario y metadatos.
-/// - CÓMO FUNCIONA: Emplea jerarquía centrada con botón de cámara discreto y distintivo
-///   neutral de suscripción sin colores saturados.
-/// - POR QUÉ: Mantiene sobriedad ejecutiva, eliminando estéticas coloridas tipo vibecoder.
+/// 1. Qué hace: Muestra avatar circular, nombre, @usuario, insignia de plan, biografía,
+///    metadatos de contacto y el botón ejecutivo «Editar perfil».
+/// 2. Para qué sirve: Provee la síntesis de identidad del usuario sin abrumar con campos editables.
+/// 3. Cómo funciona: Presenta datos en jerarquía visual tipográfica e invoca edición modal.
+/// 4. Entradas y salidas: Recibe datos de perfil y los callbacks [onEditAvatar] y [onEditProfile].
+/// 5. Dependencias: [NanoThemeExtension], [CupertinoIcons], [ProfileMetaChip].
+/// 6. Estado modificado: Ninguno directo (inmutable / sin estado interno).
+/// 7. Errores controlados: Muestra iniciales si la foto de perfil no existe o falla en cargar.
+/// 8. Responsabilidad arquitectónica: Capa Presentation/Account (cabecera de perfil).
 class ProfileSocialCover extends StatelessWidget {
-  final String displayName, username, bio, city, country, language, gender, planTier;
-  final String? photoPath, coverPath;
+  final String displayName, username, bio, city, country, language, planTier;
+  final String? photoPath;
+  final String? email;
   final int? age;
-  final VoidCallback onEditAvatar, onEditCover;
+  final VoidCallback onEditAvatar;
+  final VoidCallback onEditProfile;
 
   const ProfileSocialCover({
     super.key,
@@ -20,206 +29,161 @@ class ProfileSocialCover extends StatelessWidget {
     required this.username,
     required this.bio,
     required this.photoPath,
-    required this.coverPath,
+    this.email,
     required this.city,
     required this.country,
     required this.language,
-    required this.gender,
     required this.planTier,
     required this.age,
     required this.onEditAvatar,
-    required this.onEditCover,
+    required this.onEditProfile,
   });
+
+  String get _formattedDisplayName {
+    final raw = displayName.trim();
+    if (raw.isEmpty) return 'Operador';
+    return raw.split(' ').map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}').join(' ');
+  }
 
   String get _initials {
     final parts = displayName.trim().split(RegExp(r'\s+'));
     if (parts.isEmpty || parts.first.isEmpty) return 'OP';
-    return [
-      parts.first,
-      if (parts.length > 1) parts.last,
-    ].map((p) => p.characters.first.toUpperCase()).join();
+    return [parts.first, if (parts.length > 1) parts.last].map((p) => p.characters.first.toUpperCase()).join();
   }
 
-  Widget _avatarImage(BuildContext context, NanoColors colors) {
+  Widget _avatar(BuildContext context, NanoColors colors, bool isDark) {
     final fallback = Center(
-      child: Text(
-        _initials,
-        style: TextStyle(
-          fontFamily: 'Inter',
-          color: colors.primary,
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          decoration: TextDecoration.none,
-        ),
+      child: Text(_initials, style: TextStyle(fontFamily: 'Inter', color: colors.primary, fontSize: 28, fontWeight: FontWeight.w700)),
+    );
+    Widget image = fallback;
+    final path = photoPath;
+    if (path != null && path.isNotEmpty) {
+      final uri = Uri.tryParse(path);
+      if (uri?.scheme == 'https' || uri?.scheme == 'http') {
+        image = Image.network(path, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback);
+      } else {
+        final f = File(path);
+        if (f.existsSync()) image = Image.file(f, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback);
+      }
+    }
+
+    return Center(
+      child: Stack(
+        alignment: Alignment.bottomRight,
+        children: [
+          Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isDark ? colors.surfaceVariant.withValues(alpha: 0.50) : colors.surface,
+              border: Border.all(color: colors.outlineVariant.withValues(alpha: isDark ? 0.40 : 0.60), width: 1.5),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08), blurRadius: 14, offset: const Offset(0, 4)),
+              ],
+            ),
+            child: ClipOval(child: image),
+          ),
+          GestureDetector(
+            onTap: onEditAvatar,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: colors.primary,
+                shape: BoxShape.circle,
+                border: Border.all(color: isDark ? const Color(0xFF0C0F17) : Colors.white, width: 2.2),
+                boxShadow: [BoxShadow(color: colors.primary.withValues(alpha: 0.35), blurRadius: 6, offset: const Offset(0, 2))],
+              ),
+              child: const Center(child: Icon(CupertinoIcons.camera_fill, size: 13, color: Colors.white)),
+            ),
+          ),
+        ],
       ),
     );
-    final path = photoPath;
-    if (path == null || path.isEmpty) return fallback;
-    final uri = Uri.tryParse(path);
-    if (uri?.scheme == 'https' || uri?.scheme == 'http') {
-      return Image.network(
-        path,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => fallback,
-      );
-    }
-    final file = File(path);
-    return file.existsSync()
-        ? Image.file(
-            file,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => fallback,
-          )
-        : fallback;
   }
 
   @override
   Widget build(BuildContext context) {
-    final themeExt = NanoThemeExtension.maybeOf(context);
-    final colors = themeExt?.colors ?? const NanoDarkColors();
+    final colors = NanoThemeExtension.maybeOf(context)?.colors ?? const NanoDarkColors();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final locationStr = [city, country].where((s) => s.trim().isNotEmpty).join(', ');
-    final metaItems = <String>[
-      if (locationStr.isNotEmpty) locationStr,
-      if (age != null) '$age años',
-      if (language.isNotEmpty) language,
-    ];
+    final location = [city, country].where((s) => s.trim().isNotEmpty).join(', ');
+    final cleanEmail = (email ?? '').trim();
+    final cleanUsername = username.trim().isNotEmpty ? (username.startsWith('@') ? username.trim() : '@${username.trim()}') : '@operador';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Center(
-            child: Stack(
-              alignment: Alignment.bottomRight,
-              children: [
-                Container(
-                  width: 74,
-                  height: 74,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isDark
-                        ? colors.surfaceVariant.withValues(alpha: 0.50)
-                        : colors.surface,
-                    border: Border.all(
-                      color: colors.outlineVariant.withValues(alpha: isDark ? 0.35 : 0.55),
-                      width: 1.2,
-                    ),
-                  ),
-                  child: ClipOval(child: _avatarImage(context, colors)),
-                ),
-                GestureDetector(
-                  onTap: onEditAvatar,
-                  child: Container(
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      color: isDark ? colors.surfaceVariant : colors.surface,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: colors.outlineVariant.withValues(alpha: 0.6),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.camera_alt_outlined,
-                      size: 13,
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
+          _avatar(context, colors, isDark),
+          const SizedBox(height: 12),
           Text(
-            displayName.trim().isEmpty ? 'Mi perfil' : displayName.trim(),
+            _formattedDisplayName,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              color: colors.onSurface,
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-              decoration: TextDecoration.none,
-            ),
+            style: TextStyle(fontFamily: 'Inter', color: colors.onSurface, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.4),
           ),
           const SizedBox(height: 3),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (username.trim().isNotEmpty) ...[
-                Text(
-                  username.startsWith('@') ? username.trim() : '@${username.trim()}',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    color: colors.onSurfaceVariant,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-                const SizedBox(width: 6),
-              ],
+              Text(cleanUsername, style: TextStyle(fontFamily: 'Inter', color: colors.onSurfaceVariant, fontSize: 13.5, fontWeight: FontWeight.w500)),
+              const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: colors.surfaceVariant.withValues(alpha: 0.40),
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(
-                    color: colors.outlineVariant.withValues(alpha: 0.25),
-                    width: 0.7,
-                  ),
+                  color: colors.surfaceVariant.withValues(alpha: isDark ? 0.40 : 0.65),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.30), width: 0.8),
                 ),
                 child: Text(
-                  planTier.isNotEmpty ? planTier.toUpperCase() : 'SOBERANO',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.4,
-                    color: colors.onSurfaceVariant,
-                    decoration: TextDecoration.none,
-                  ),
+                  planTier.isNotEmpty ? planTier.toUpperCase() : 'FREE',
+                  style: TextStyle(fontFamily: 'Inter', fontSize: 9.5, fontWeight: FontWeight.w600, letterSpacing: 0.5, color: colors.onSurfaceVariant),
                 ),
               ),
             ],
           ),
           if (bio.trim().isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
+              constraints: const BoxConstraints(maxWidth: 420),
               child: Text(
                 bio.trim(),
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  color: colors.onSurfaceVariant,
-                  fontSize: 12.5,
-                  height: 1.35,
-                  decoration: TextDecoration.none,
-                ),
+                style: TextStyle(fontFamily: 'Inter', color: colors.onSurfaceVariant, fontSize: 13, height: 1.35),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
-          if (metaItems.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              metaItems.join('  •  '),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                color: colors.onSurfaceVariant.withValues(alpha: 0.75),
-                fontSize: 11.5,
-                fontWeight: FontWeight.w500,
-                decoration: TextDecoration.none,
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              if (cleanEmail.isNotEmpty) ProfileMetaChip(icon: CupertinoIcons.mail, text: cleanEmail, colors: colors),
+              if (location.isNotEmpty) ProfileMetaChip(icon: CupertinoIcons.location_solid, text: location, colors: colors),
+              if (language.isNotEmpty) ProfileMetaChip(icon: CupertinoIcons.globe, text: language, colors: colors),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: onEditProfile,
+              icon: Icon(CupertinoIcons.pencil, size: 14, color: colors.onSurface),
+              label: Text('Editar perfil', style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 13.5, color: colors.onSurface)),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 38),
+                side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.45), width: 1.0),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                backgroundColor: colors.surface.withValues(alpha: 0.50),
               ),
             ),
-          ],
+          ),
         ],
       ),
     );

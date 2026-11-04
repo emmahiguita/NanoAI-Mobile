@@ -18,14 +18,20 @@ data class WhatsAppOpenResult(
  * prepara el clic de envío fail-closed por Accesibilidad.
  */
 class WhatsAppTextSendBackend(private val context: Context) {
-    /** Abre el paquete exacto solicitado. No cambia de cuenta para resolver
-     * fallos de lanzamiento; el usuario debe elegir otra app explícitamente. */
+    /**
+     * QUÉ HACE: Abre el chat del contacto solicitado en el paquete exacto de WhatsApp y arma el
+     *           auto-envío por Accesibilidad.
+     * CÓMO FUNCIONA: Si [returnToNano] es `false` (modo Fast-Chain para destinatarios intermedios),
+     *                añade `FLAG_ACTIVITY_CLEAR_TOP or FLAG_ACTIVITY_SINGLE_TOP` para cambiar de
+     *                conversación dentro de la misma instancia de WhatsApp sin volver a Nano AI.
+     */
     fun openChat(
         contact: String,
         text: String,
         requestedPackage: String = "com.whatsapp",
         autoSend: Boolean = false,
         expectedAliasOverride: String? = null,
+        returnToNano: Boolean = true,
         onAutoSendResult: ((Boolean, String) -> Unit)? = null,
     ): WhatsAppOpenResult {
         if (AgentAccessibilityBridge.isAutoSendArmed || WhatsAppReturnController.isReturning) {
@@ -76,7 +82,11 @@ class WhatsAppTextSendBackend(private val context: Context) {
             )
             Intent(Intent.ACTION_VIEW, uri).apply {
                 setPackage(requestedPackage)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
             }
         }
         val expectedAlias = expectedAliasOverride
@@ -91,6 +101,7 @@ class WhatsAppTextSendBackend(private val context: Context) {
                     targetContact = if (isJid) cleanContact else (username ?: digits),
                     expectedAlias = expectedAlias,
                     expectedText = text,
+                    returnToNano = returnToNano,
                     timeoutMs = 12_000L,
                     onResult = onAutoSendResult,
                 )

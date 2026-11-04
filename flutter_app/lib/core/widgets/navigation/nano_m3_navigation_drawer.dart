@@ -111,6 +111,7 @@ class NanoM3NavigationDrawer extends StatelessWidget {
                       NanoM3DrawerDestinations(
                         selected: selected,
                         onSelect: onDestinationSelected,
+                        onOpenAccount: onOpenAccount,
                       ),
                       const SizedBox(height: 12),
                       NanoM3DrawerConversionCard(

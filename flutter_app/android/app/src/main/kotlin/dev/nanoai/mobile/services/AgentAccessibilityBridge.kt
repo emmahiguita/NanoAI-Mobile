@@ -33,6 +33,7 @@ object AgentAccessibilityBridge {
 
     private var autoSendExpectedText: String? = null
     private var autoSendDocumentName: String? = null
+    private var autoSendReturnToNano: Boolean = true
     private var tickScheduled = false
 
     // Devuelve el resultado del click a quien programó el envío; abrir WhatsApp no basta.
@@ -48,7 +49,14 @@ object AgentAccessibilityBridge {
                 return
             }
 
-            val executed = s.performAutoSendAndReturn(autoSendTargetPkg, autoSendTargetContact, autoSendExpectedAlias, autoSendExpectedText, autoSendDocumentName)
+            val executed = s.performAutoSendAndReturn(
+                autoSendTargetPkg,
+                autoSendTargetContact,
+                autoSendExpectedAlias,
+                autoSendExpectedText,
+                autoSendDocumentName,
+                autoSendReturnToNano,
+            )
             if (executed) {
                 completeAutoSend(true, "Acción de envío pulsada; entrega no confirmada por WhatsApp.")
             } else {
@@ -91,6 +99,11 @@ object AgentAccessibilityBridge {
         listeners.clear()
     }
 
+    /**
+     * QUÉ HACE: Arma el ciclo de auto-envío de WhatsApp verificado por Accesibilidad.
+     * CÓMO FUNCIONA: Registra destinatario, alias, texto y la bandera [returnToNano] para encadenar
+     *                envíos sin salir de WhatsApp en los pasos intermedios.
+     */
     fun armAutoSendAndReturn(
         targetPkg: String? = null,
         targetContact: String? = null,
@@ -98,6 +111,7 @@ object AgentAccessibilityBridge {
         timeoutMs: Long = 12_000L,
         expectedText: String? = null,
         documentName: String? = null,
+        returnToNano: Boolean = true,
         onResult: ((Boolean, String) -> Unit)? = null,
     ): Boolean {
         val s = service ?: return false
@@ -112,6 +126,7 @@ object AgentAccessibilityBridge {
         autoSendExpectedAlias = expectedAlias
         autoSendExpectedText = expectedText
         autoSendDocumentName = documentName
+        autoSendReturnToNano = returnToNano
         autoSendResult = onResult
         s.mainThreadHandler.removeCallbacks(autoSendRunnable)
         // Revisar tras un breve lapso para que la ventana de WhatsApp inicie
@@ -131,6 +146,7 @@ object AgentAccessibilityBridge {
         autoSendExpectedAlias = null
         autoSendExpectedText = null
         autoSendDocumentName = null
+        autoSendReturnToNano = true
         tickScheduled = false
         autoSendTargetPkg = null
         dev.nanoai.mobile.services.whatsapp.WhatsAppAutoSendController.resetSession()
@@ -169,7 +185,6 @@ object AgentAccessibilityBridge {
 
         if (isAutoSendArmed && packageName.contains("whatsapp", ignoreCase = true)) {
             service?.let { scheduleTick(it, 80) }
-
         }
 
         for (listener in listeners) {

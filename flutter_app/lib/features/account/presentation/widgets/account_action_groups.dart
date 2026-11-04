@@ -1,133 +1,105 @@
-// account_action_groups.dart — Agrupación ejecutiva de acciones y gobernanza de perfil.
-// QUÉ: Presenta secciones estructuradas de Seguridad, Almacenamiento, Plan y Zona de Peligro.
-// CÓMO: Celdas interactivas con NanoAccountTile, etiquetas de sección y feedback háptico.
-// POR QUÉ: Organiza la información con jerarquía profesional, desacoplada y mantenible (<200 líneas).
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/theme/design_tokens.dart';
-import '../../../../core/theme/nano_type.dart';
+import '../google_account_provider.dart';
+import '../screens/account_detail_screen.dart';
+import 'nano_account_section.dart';
 import 'nano_account_tile.dart';
 
-class AccountActionGroups extends StatelessWidget {
-  final NanoColors colors;
-  final String planTier;
-  final bool biometricsEnabled;
-  final ValueChanged<bool> onBiometricsChanged;
-  final void Function(String message) onFeedback;
-  final VoidCallback onSignOut;
-  final VoidCallback onDeleteAccount;
-
+/// Destinos de cuenta agrupados por tarea, conservando rutas y servicios existentes.
+class AccountActionGroups extends ConsumerWidget {
   const AccountActionGroups({
     super.key,
-    required this.colors,
     required this.planTier,
-    required this.biometricsEnabled,
-    required this.onBiometricsChanged,
-    required this.onFeedback,
-    required this.onSignOut,
-    required this.onDeleteAccount,
+    this.onEditProfile,
   });
+  final String planTier;
+  final VoidCallback? onEditProfile;
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionLabel('SEGURIDAD & CONTROL DE ACCESO'),
-        NanoAccountTile(
-          icon: Icons.fingerprint_rounded,
-          title: 'Desbloqueo Biométrico',
-          subtitle: 'Autenticación con sensor de huella o Face Unlock',
-          trailing: Switch(
-            value: biometricsEnabled,
-            activeThumbColor: colors.primary,
-            onChanged: onBiometricsChanged,
-          ),
-        ),
-        NanoAccountTile(
-          icon: Icons.devices_rounded,
-          title: 'Dispositivos & Nodos Vinculados',
-          subtitle: 'Administrar sesiones seguras en Mobile, Desktop y CLI',
-          onTap: () => context.push('/account/devices'),
-        ),
-        NanoAccountTile(
-          icon: Icons.vpn_key_outlined,
-          title: 'Bóveda de Credenciales & Llaves',
-          subtitle: 'Almacenamiento protegido en Android Keystore (AES-256)',
-          onTap: () => onFeedback('Bóveda de credenciales sincronizada con Keystore.'),
-        ),
-        const SizedBox(height: NanoSpacing.lg),
-        _buildSectionLabel('BASE DE DATOS & ALMACENAMIENTO'),
-        NanoAccountTile(
-          icon: Icons.data_object_rounded,
-          title: 'Database Studio & Tablas',
-          subtitle: 'Explorar tablas, hojas de datos y consola SQL local',
-          onTap: () => context.push('/database'),
-        ),
-        NanoAccountTile(
-          icon: Icons.cleaning_services_rounded,
-          title: 'Compactar y Optimizar Base de Datos',
-          subtitle: 'Ejecutar VACUUM y desfragmentar registros locales',
-          onTap: () {
-            HapticFeedback.lightImpact();
-            onFeedback('Base de datos compactada: 0% fragmentación.');
-          },
-        ),
-        NanoAccountTile(
-          icon: Icons.archive_outlined,
-          title: 'Exportar Respaldo Cifrado (.nanoarchive)',
-          subtitle: 'Generar snapshot comprimido con clave privada',
-          onTap: () {
-            HapticFeedback.mediumImpact();
-            onFeedback('Respaldo cifrado generado en almacenamiento local.');
-          },
-        ),
-        const SizedBox(height: NanoSpacing.lg),
-        _buildSectionLabel('PLAN & CAPACIDAD DE INFERENCIA'),
-        NanoAccountTile(
-          icon: Icons.workspace_premium_outlined,
-          title: 'Plan y Límites de Inferencia',
-          subtitle: 'Gestionar cuota de modelos (${planTier.toUpperCase()})',
-          onTap: () => context.push('/account/subscription'),
-        ),
-        NanoAccountTile(
-          icon: Icons.volunteer_activism_outlined,
-          title: 'Apoyar el Ecosistema Nano',
-          subtitle: 'Aporte voluntario para investigación de modelos locales',
-          onTap: () => context.push('/account/support'),
-        ),
-        const SizedBox(height: NanoSpacing.lg),
-        _buildSectionLabel('SESIÓN & GOBERNANZA'),
-        NanoAccountTile(
-          icon: Icons.logout_rounded,
-          title: 'Cerrar Sesión Activa',
-          subtitle: 'Purga la clave volátil de memoria sin borrar datos locales',
-          onTap: onSignOut,
-        ),
-        const SizedBox(height: NanoSpacing.md),
-        _buildSectionLabel('ZONA DE PELIGRO', isDanger: true),
-        NanoAccountTile(
-          icon: Icons.delete_forever_rounded,
-          title: 'Eliminar Cuenta y Purgar Nodo',
-          subtitle: 'Revoca credenciales de forma atómica e irreversible',
-          isDanger: true,
-          onTap: onDeleteAccount,
-        ),
-      ],
+  /// Los detalles auxiliares comparten presentación; no sustituyen el router de Nano.
+  void _open(BuildContext context, AccountDetail detail) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AccountDetailScreen(detail: detail),
+      ),
     );
   }
 
-  Widget _buildSectionLabel(String text, {bool isDanger = false}) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 6),
-      child: Text(
-        text,
-        style: NanoType.overline(isDanger ? colors.error : colors.onSurfaceVariant).copyWith(
-          letterSpacing: 0.8,
-          fontWeight: FontWeight.w700,
+  /// Google procede de la sesión autenticada, nunca de un correo introducido a mano.
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final identity = ref.watch(googleAccountProvider);
+    final google = identity.isConnected;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NanoAccountSection(
+          title: 'Cuenta',
+          children: [
+            NanoAccountTile(
+              icon: CupertinoIcons.person_crop_circle,
+              title: 'Información personal',
+              subtitle: 'Nombre, foto y datos de contacto',
+              onTap: onEditProfile,
+            ),
+            NanoAccountTile(
+              icon: CupertinoIcons.person_crop_circle,
+              title: 'Cuenta de Google',
+              subtitle: google
+                  ? identity.email
+                  : 'Elegir cuenta y opciones de acceso',
+              onTap: () => _open(context, AccountDetail.google),
+            ),
+            NanoAccountTile(
+              icon: CupertinoIcons.shield,
+              title: 'Seguridad y acceso',
+              subtitle: 'Identidad y estado de la sesión',
+              onTap: () => _open(context, AccountDetail.security),
+            ),
+          ],
         ),
-      ),
+        NanoAccountSection(
+          title: 'Nano',
+          children: [
+            NanoAccountTile(
+              icon: CupertinoIcons.creditcard,
+              title: 'Plan y suscripción',
+              subtitle: 'Información y disponibilidad',
+              onTap: () => context.push('/account/subscription'),
+            ),
+            NanoAccountTile(
+              icon: CupertinoIcons.device_laptop,
+              title: 'Dispositivos',
+              subtitle: 'Registro de este dispositivo',
+              onTap: () => context.push('/account/devices'),
+            ),
+          ],
+        ),
+        NanoAccountSection(
+          title: 'Ayuda',
+          children: [
+            NanoAccountTile(
+              icon: CupertinoIcons.question_circle,
+              title: 'Ayuda y soporte',
+              subtitle: 'Guía de cuenta y canales disponibles',
+              onTap: () => _open(context, AccountDetail.help),
+            ),
+            NanoAccountTile(
+              icon: CupertinoIcons.info_circle,
+              title: 'Acerca de Nano',
+              subtitle: 'Información y licencias',
+              onTap: () => _open(context, AccountDetail.about),
+            ),
+            NanoAccountTile(
+              icon: CupertinoIcons.heart,
+              title: 'Apoyar a Nano',
+              subtitle: 'Aporte voluntario, independiente del soporte',
+              onTap: () => context.push('/account/support'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

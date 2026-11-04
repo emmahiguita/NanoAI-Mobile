@@ -10,8 +10,10 @@ import android.widget.TextView
 import dev.nanoai.mobile.R
 
 /**
- * QUÉ HACE: Barra superior inteligente con Búho Nano, sugerencias y herramientas compactas.
- * POR QUÉ EXISTE: Descongestiona el teclado, unifica predicciones reales y acceso a Nano Local.
+ * QUÉ HACE: Barra superior inteligente con Búho Nano, predicciones en tiempo real y herramientas.
+ * CÓMO SE CONECTA: Integrada en NanoKeyboardView; vincula las acciones de voz, IA y sugerencias.
+ * POR QUÉ TOMA ESTAS DECISIONES: Preasigna en memoria los tres modos (Sugerencias, Herramientas,
+ * Nano Local) para alternar por visibilidad sin invocar removeAllViews() ni crear basura GC (< 180 líneas).
  */
 internal class NanoKeyboardToolbar(
     context: Context,
@@ -21,12 +23,16 @@ internal class NanoKeyboardToolbar(
     private val onNanoActionRequested: (NanoLocalAssistant.Action) -> Unit,
 ) : LinearLayout(context) {
 
-    enum class BarMode { SUGGESTIONS, TOOLS, NANO_LOCAL, STATUS }
+    enum class BarMode { SUGGESTIONS, TOOLS, NANO_LOCAL }
 
     private var currentMode = BarMode.SUGGESTIONS
     private lateinit var centerContainer: LinearLayout
+    private lateinit var suggestionsContainer: LinearLayout
+    private lateinit var toolsContainer: LinearLayout
+    private lateinit var nanoLocalContainer: LinearLayout
+    private lateinit var statusView: TextView
+    private val suggestionPills = ArrayList<TextView>(3)
     private lateinit var owlFaceView: ImageView
-    private var suggestions = listOf<String>()
 
     init {
         orientation = HORIZONTAL
@@ -34,17 +40,12 @@ internal class NanoKeyboardToolbar(
         val density = context.resources.displayMetrics.density
         val padH = (8 * density).toInt()
         setPadding(padH, 0, padH, 0)
-        applyTheme()
-        buildViews(density)
-    }
-
-    private fun applyTheme() {
         val palette = NanoKeyboardTheme.getPalette(context)
         setBackgroundColor(palette.toolbarBackground)
+        buildViews(density, palette)
     }
 
-    private fun buildViews(density: Float) {
-        val palette = NanoKeyboardTheme.getPalette(context)
+    private fun buildViews(density: Float, palette: NanoKeyboardTheme.Palette) {
 
         // 1. Rostro oficial del Búho Nano
         val owlSize = (28 * density).toInt()
@@ -53,12 +54,12 @@ internal class NanoKeyboardToolbar(
             layoutParams = LayoutParams(owlSize, owlSize).apply { rightMargin = (8 * density).toInt() }
             contentDescription = "Asistente Nano Local"
             setOnClickListener {
-                toggleNanoLocalMode()
+                switchBarMode(if (currentMode == BarMode.NANO_LOCAL) BarMode.SUGGESTIONS else BarMode.NANO_LOCAL)
             }
         }
         addView(owlFaceView)
 
-        // 2. Contenedor central dinámico (Sugerencias / Herramientas / Nano Local)
+        // 2. Contenedor central persistente
         centerContainer = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -66,95 +67,118 @@ internal class NanoKeyboardToolbar(
         }
         addView(centerContainer)
 
+        buildSuggestionsBar(density, palette)
+        buildToolsBar(density, palette)
+        buildNanoLocalBar(density, palette)
+
+        centerContainer.addView(suggestionsContainer)
+        centerContainer.addView(toolsContainer)
+        centerContainer.addView(nanoLocalContainer)
+
         // 3. Botones rápidos de la derecha: Micrófono y Menú de herramientas
-        val micBtn = createQuickIcon("🎤", density, palette) { onVoiceRequested() }
-        addView(micBtn)
-
-        val toolsToggleBtn = createQuickIcon("⋮", density, palette) {
-            currentMode = if (currentMode == BarMode.TOOLS) BarMode.SUGGESTIONS else BarMode.TOOLS
-            renderCenter(density, palette)
-        }
-        addView(toolsToggleBtn)
-
-        renderCenter(density, palette)
-    }
-
-    fun updateSuggestions(newSuggestions: List<String>) {
-        suggestions = newSuggestions
-        if (currentMode != BarMode.TOOLS && currentMode != BarMode.NANO_LOCAL) {
-            currentMode = if (newSuggestions.isNotEmpty()) BarMode.SUGGESTIONS else BarMode.STATUS
-            val density = context.resources.displayMetrics.density
-            val palette = NanoKeyboardTheme.getPalette(context)
-            renderCenter(density, palette)
-        }
-    }
-
-    private fun toggleNanoLocalMode() {
-        currentMode = if (currentMode == BarMode.NANO_LOCAL) BarMode.SUGGESTIONS else BarMode.NANO_LOCAL
-        val density = context.resources.displayMetrics.density
-        val palette = NanoKeyboardTheme.getPalette(context)
-        renderCenter(density, palette)
-    }
-
-    private fun renderCenter(density: Float, palette: NanoKeyboardTheme.Palette) {
-        centerContainer.removeAllViews()
-        when (currentMode) {
-            BarMode.SUGGESTIONS -> renderSuggestions(density, palette)
-            BarMode.TOOLS -> renderTools(density, palette)
-            BarMode.NANO_LOCAL -> renderNanoLocalActions(density, palette)
-            BarMode.STATUS -> renderStatus(palette)
-        }
-    }
-
-    private fun renderSuggestions(density: Float, palette: NanoKeyboardTheme.Palette) {
-        if (suggestions.isEmpty()) {
-            renderStatus(palette)
-            return
-        }
-        for (word in suggestions) {
-            val pill = TextView(context).apply {
-                text = word
-                textSize = 13.5f
-                setTextColor(palette.textPrimary)
-                gravity = Gravity.CENTER
-                layoutParams = LayoutParams(0, (30 * density).toInt(), 1.0f).apply {
-                    val m = (3 * density).toInt()
-                    setMargins(m, 0, m, 0)
-                }
-                background = NanoKeyboardTheme.keyDrawable(palette.keyBackground, palette.keyBorder, 6f, density)
-                setOnClickListener { onSuggestionSelected(word) }
-            }
-            centerContainer.addView(pill)
-        }
-    }
-
-    private fun renderTools(density: Float, palette: NanoKeyboardTheme.Palette) {
-        centerContainer.addView(createPill("📋 Pegar", density, palette) { service.pasteClipboard() })
-        centerContainer.addView(createPill("⌨️ Teclados", density, palette) { service.chooseKeyboard() })
-        centerContainer.addView(createPill("⚙️ Ajustes", density, palette) { NanoInputStatus.openKeyboardSettings(context) })
-    }
-
-    private fun renderNanoLocalActions(density: Float, palette: NanoKeyboardTheme.Palette) {
-        centerContainer.addView(createPill("✨ Ortografía", density, palette) {
-            onNanoActionRequested(NanoLocalAssistant.Action.CORRECT)
-        })
-        centerContainer.addView(createPill("✍️ Mejorar", density, palette) {
-            onNanoActionRequested(NanoLocalAssistant.Action.IMPROVE)
-        })
-        centerContainer.addView(createPill("📄 Resumir", density, palette) {
-            onNanoActionRequested(NanoLocalAssistant.Action.SUMMARIZE)
+        addView(createQuickIcon("🎤", density, palette) { onVoiceRequested() })
+        addView(createQuickIcon("⋮", density, palette) {
+            switchBarMode(if (currentMode == BarMode.TOOLS) BarMode.SUGGESTIONS else BarMode.TOOLS)
         })
     }
 
-    private fun renderStatus(palette: NanoKeyboardTheme.Palette) {
-        val statusView = TextView(context).apply {
+    private fun buildSuggestionsBar(density: Float, palette: NanoKeyboardTheme.Palette) {
+        suggestionsContainer = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        }
+        statusView = TextView(context).apply {
             text = "Nano AI"
             textSize = 12f
             setTextColor(palette.textSecondary)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER_VERTICAL
         }
-        centerContainer.addView(statusView)
+        suggestionsContainer.addView(statusView)
+
+        for (i in 0 until 3) {
+            val pill = TextView(context).apply {
+                textSize = 13.5f
+                setTextColor(palette.textPrimary)
+                gravity = Gravity.CENTER
+                visibility = GONE
+                layoutParams = LayoutParams(0, (30 * density).toInt(), 1.0f).apply {
+                    val m = (3 * density).toInt()
+                    setMargins(m, 0, m, 0)
+                }
+                background = NanoKeyboardTheme.keyDrawable(palette.keyBackground, palette.keyBorder, 6f, density)
+            }
+            suggestionPills.add(pill)
+            suggestionsContainer.addView(pill)
+        }
+    }
+
+    private fun buildToolsBar(density: Float, palette: NanoKeyboardTheme.Palette) {
+        toolsContainer = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = GONE
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+            addView(createPill("📋 Pegar", density, palette) { service.pasteClipboard() })
+            addView(createPill("⌨️ Teclados", density, palette) { service.chooseKeyboard() })
+            addView(createPill("⚙️ Ajustes", density, palette) { NanoInputStatus.openKeyboardSettings(context) })
+        }
+    }
+
+    /** Acciones en una fila desplazable para conservar el ancho del teclado. */
+    private fun buildNanoLocalBar(density: Float, palette: NanoKeyboardTheme.Palette) {
+        val actions = listOf(
+            "Redactar" to NanoLocalAssistant.Action.DRAFT,
+            "Ortografía" to NanoLocalAssistant.Action.CORRECT,
+            "Mejorar" to NanoLocalAssistant.Action.IMPROVE,
+            "Resumir" to NanoLocalAssistant.Action.SUMMARIZE,
+        )
+        nanoLocalContainer = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = GONE
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+            addView(android.widget.HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+                addView(LinearLayout(context).apply {
+                    orientation = HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    for ((label, action) in actions) {
+                        addView(createPill(label, density, palette) { onNanoActionRequested(action) })
+                    }
+                })
+            })
+        }
+    }
+
+    private fun switchBarMode(newMode: BarMode) {
+        currentMode = newMode
+        suggestionsContainer.visibility = if (newMode == BarMode.SUGGESTIONS) VISIBLE else GONE
+        toolsContainer.visibility = if (newMode == BarMode.TOOLS) VISIBLE else GONE
+        nanoLocalContainer.visibility = if (newMode == BarMode.NANO_LOCAL) VISIBLE else GONE
+    }
+
+    fun updateSuggestions(newSuggestions: List<String>) {
+        if (currentMode != BarMode.SUGGESTIONS) return
+
+        if (newSuggestions.isEmpty()) {
+            statusView.visibility = VISIBLE
+            for (i in 0 until 3) suggestionPills[i].visibility = GONE
+        } else {
+            statusView.visibility = GONE
+            for (i in 0 until 3) {
+                if (i < newSuggestions.size) {
+                    val word = newSuggestions[i]
+                    suggestionPills[i].text = word
+                    suggestionPills[i].setOnClickListener { onSuggestionSelected(word) }
+                    suggestionPills[i].visibility = VISIBLE
+                } else {
+                    suggestionPills[i].visibility = GONE
+                }
+            }
+        }
     }
 
     private fun createPill(label: String, density: Float, palette: NanoKeyboardTheme.Palette, onClick: () -> Unit): View =

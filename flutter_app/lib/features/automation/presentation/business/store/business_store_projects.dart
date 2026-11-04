@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'business_store_search.dart';
 
 /// Fichas editoriales visibles en la Tienda, separadas del inventario de ventas.
 class BusinessStoreProjects extends StatelessWidget {
@@ -7,16 +8,17 @@ class BusinessStoreProjects extends StatelessWidget {
 
   /// Usa la misma consulta de la Tienda para encontrar proyectos por nombre o funcion.
   static List<_Project> _matches(String query) {
-    final words = query.toLowerCase().trim().split(RegExp(r'\s+'));
-    return _projects.where((project) {
-      final text = [
-        project.name,
-        project.summary,
-        project.description,
-        ...project.functions,
-      ].join(' ').toLowerCase();
-      return words.every(text.contains);
-    }).toList();
+    return _projects
+        .where(
+          (project) => storeMatches(query, [
+            'Proyectos',
+            project.name,
+            project.summary,
+            project.description,
+            ...project.functions,
+          ]),
+        )
+        .toList();
   }
 
   /// Permite mostrar un unico estado vacio para ambos tipos de resultados.
@@ -33,7 +35,7 @@ class BusinessStoreProjects extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Proyectos', style: theme.textTheme.titleMedium),
+          Text('Proyectos de Nano', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           Material(
             color: theme.colorScheme.surfaceContainerLow,
@@ -151,7 +153,7 @@ class _ProjectDetail extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(project.value),
                 const SizedBox(height: 24),
-                Text('Precio por confirmar', style: theme.textTheme.labelLarge),
+                Text('Ficha informativa', style: theme.textTheme.labelLarge),
               ],
             ),
           ),

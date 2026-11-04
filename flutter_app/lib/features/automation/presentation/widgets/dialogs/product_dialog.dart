@@ -44,15 +44,14 @@ class _ProductDialogState extends State<ProductDialog> {
   String? _imagePath;
   String? _error;
 
+  /// Precarga los datos guardados, incluido el precio, para editar sin volver a ingresarlos.
   @override
   void initState() {
     super.initState();
     final p = widget.initial;
     _name = TextEditingController(text: p?.name ?? '');
     _details = TextEditingController(text: p?.details ?? '');
-    _price = TextEditingController(
-      text: p != null && p.price > 0 ? '' : '',
-    );
+    _price = TextEditingController(text: p?.price.toString() ?? '');
     _stock = TextEditingController(text: p?.stock?.toString() ?? '');
     _sku = TextEditingController(text: p?.sku ?? '');
     _category = TextEditingController(text: p?.category ?? '');
@@ -63,27 +62,47 @@ class _ProductDialogState extends State<ProductDialog> {
 
   @override
   void dispose() {
-    for (final c in [_name, _details, _price, _stock, _sku, _category, _variants]) {
+    for (final c in [
+      _name,
+      _details,
+      _price,
+      _stock,
+      _sku,
+      _category,
+      _variants,
+    ]) {
       c.dispose();
     }
     super.dispose();
   }
 
+  /// Actualiza el borrador solo si el diálogo sigue abierto al volver del selector.
   Future<void> _pickMedia() async {
     final res = await FilePicker.pickFiles(type: FileType.media);
-    if (res != null && res.files.isNotEmpty && res.files.single.path != null) {
+    if (mounted &&
+        res != null &&
+        res.files.isNotEmpty &&
+        res.files.single.path != null) {
       setState(() => _imagePath = res.files.single.path);
     }
   }
 
+  /// Distingue stock sin confirmar de cero y admite una oferta gratuita explícita.
   void _save() {
     final name = _name.text.trim();
     final price = int.tryParse(_price.text.trim());
-    if (name.isEmpty || price == null || price <= 0) {
+    final stockText = _stock.text.trim();
+    final stock = int.tryParse(stockText);
+    if (name.isEmpty ||
+        price == null ||
+        price < 0 ||
+        (stockText.isNotEmpty && (stock == null || stock < 0))) {
       setState(() {
         _error = name.isEmpty
             ? 'El nombre del producto es obligatorio.'
-            : 'Ingresa un precio válido mayor a 0.';
+            : price == null || price < 0
+            ? 'Ingresa un precio válido de 0 o más.'
+            : 'Ingresa un stock válido o deja el campo vacío.';
       });
       return;
     }
@@ -91,14 +110,20 @@ class _ProductDialogState extends State<ProductDialog> {
     final category = _category.text.trim();
     Navigator.of(context).pop(
       BusinessProduct(
-        id: widget.initial?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+        id:
+            widget.initial?.id ??
+            DateTime.now().microsecondsSinceEpoch.toString(),
         name: name,
         details: _details.text.trim(),
         price: price,
-        stock: int.tryParse(_stock.text.trim()),
+        stock: stock,
         sku: sku.isEmpty ? null : sku,
         category: category.isEmpty ? null : category,
-        variants: _variants.text.split(',').map((v) => v.trim()).where((v) => v.isNotEmpty).toList(),
+        variants: _variants.text
+            .split(',')
+            .map((v) => v.trim())
+            .where((v) => v.isNotEmpty)
+            .toList(),
         isAvailable: _isAvailable,
         imagePath: _imagePath,
         isManualEdit: true,
@@ -120,7 +145,12 @@ class _ProductDialogState extends State<ProductDialog> {
             isEditing: isEditing,
             onClose: () => Navigator.of(context).pop(),
           ),
-          Divider(height: 1, color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06)),
+          Divider(
+            height: 1,
+            color: isDark
+                ? Colors.white12
+                : Colors.black.withValues(alpha: 0.06),
+          ),
           Expanded(
             child: ProductDialogForm(
               name: _name,
@@ -138,7 +168,12 @@ class _ProductDialogState extends State<ProductDialog> {
               onRemoveMedia: () => setState(() => _imagePath = null),
             ),
           ),
-          Divider(height: 1, color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06)),
+          Divider(
+            height: 1,
+            color: isDark
+                ? Colors.white12
+                : Colors.black.withValues(alpha: 0.06),
+          ),
           ProductDialogFooter(
             isEditing: isEditing,
             onCancel: () => Navigator.of(context).pop(),

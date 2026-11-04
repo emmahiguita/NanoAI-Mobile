@@ -18,16 +18,16 @@ class McpRegistryEntryCard extends StatelessWidget {
   final AutomationVisualPalette visual;
   final ValueChanged<McpStoreItem> onConnect;
 
+  /// Presenta metadatos sin contorno y conserva la confirmación de conexión.
+  /// Una ficha publicada no se interpreta como servidor conectado o verificado.
   @override
   Widget build(BuildContext context) {
     final remote = entry.nanoConnectableRemote;
     return Card(
+      elevation: 0,
       color: visual.cardStart,
       margin: const EdgeInsets.only(top: 10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: visual.cardBorder),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(

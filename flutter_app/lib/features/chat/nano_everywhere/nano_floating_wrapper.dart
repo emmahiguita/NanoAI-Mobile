@@ -28,6 +28,7 @@ class NanoFloatingWrapper extends StatefulWidget {
     this.onVoice,
     this.voiceSession,
     this.enabled = true,
+    this.showCollapsedOrb = true,
   });
   final Widget child;
   final List<NanoProvider> webProviders;
@@ -36,6 +37,7 @@ class NanoFloatingWrapper extends StatefulWidget {
   final VoidCallback? onVoice;
   final VoiceSessionManager? voiceSession;
   final bool enabled;
+  final bool showCollapsedOrb;
   static NanoAiController? activeController;
   static final externalRevision = ValueNotifier<int>(0);
   static ({

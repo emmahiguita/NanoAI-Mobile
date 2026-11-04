@@ -32,7 +32,7 @@ class NanoPersonalChannelsTab extends ConsumerWidget {
     );
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
         const NanoPersonalCloudApiCard(),
         // 1. Modo de Supervisión
@@ -102,12 +102,14 @@ class NanoPersonalChannelsTab extends ConsumerWidget {
                     icon: Icon(Icons.bolt_rounded, size: 16),
                   ),
                 ],
+                emptySelectionAllowed:
+                    autonomyMode == ConversationAutonomyMode.disabled,
                 selected: {
-                  autonomyMode == ConversationAutonomyMode.disabled
-                      ? ConversationAutonomyMode.suggestions
-                      : autonomyMode,
+                  if (autonomyMode != ConversationAutonomyMode.disabled)
+                    autonomyMode,
                 },
                 onSelectionChanged: (set) {
+                  if (set.isEmpty) return;
                   final mode = set.first;
                   settingsNotifier.setWaAutonomyMode(mode.name);
                   settingsNotifier.setAgentAutomationMode(

@@ -1,4 +1,4 @@
-// business_document_library_dialog_actions.part.dart
+﻿// business_document_library_dialog_actions.part.dart
 //
 // QUÉ HACE:
 // Acciones operativas del diálogo de biblioteca: abrir, importar, compartir, generar PDF
@@ -153,44 +153,8 @@ extension _BusinessDocumentLibraryDialogActions
     await BusinessDocumentActions.share(context: context, documents: targets);
   }
 
-  Future<void> _addProduct() async {
-    final newProduct = await showDialog<BusinessProduct>(
-      context: context,
-      useRootNavigator: true,
-      builder: (_) => const ProductDialog(),
-    );
-    if (newProduct == null || !mounted) return;
-    final ok = await ref
-        .read(businessFactsNotifierProvider.notifier)
-        .upsertProduct(newProduct);
-    if (!ok || !mounted) return;
-    setState(() => _facts = ref.read(businessFactsNotifierProvider));
-    _msg('Producto agregado al catálogo');
-  }
-
-  Future<void> _editProduct(BusinessProduct product) async {
-    final updated = await showDialog<BusinessProduct>(
-      context: context,
-      useRootNavigator: true,
-      builder: (_) => ProductDialog(initial: product),
-    );
-    if (updated == null || !mounted) return;
-    final ok = await ref
-        .read(businessFactsNotifierProvider.notifier)
-        .upsertProduct(updated);
-    if (!ok || !mounted) return;
-    setState(() => _facts = ref.read(businessFactsNotifierProvider));
-    _msg('Producto actualizado');
-  }
-
-  Future<void> _shareProduct(BusinessProduct product) async {
-    await BusinessStoreProductActions.shareProduct(
-      context: context,
-      product: product,
-    );
-  }
-
   void _msg(String text) => ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
   );
 }
+

@@ -14,93 +14,8 @@ import '../execution/event_driven_waiter.dart';
 import '../execution/goal_verifier.dart';
 import '../system/app_capability_registry.dart';
 
-/// Estado de ejecución de un workflow multi-paso.
-enum WorkflowStatus {
-  inProgress,
-  completed,
-  failed,
-  secureSurfaceDetected,
-  needsConfirmation,
-  aborted,
-}
-
-/// Definición de un paso dentro de un workflow.
-class WorkflowStep {
-  final String id;
-  final String description;
-  final ToolCall toolCall;
-  final String? targetPackage;
-  final ActionExpectation? expectation;
-  final bool requiresForeground;
-
-  const WorkflowStep({
-    required this.id,
-    required this.description,
-    required this.toolCall,
-    this.targetPackage,
-    this.expectation,
-    this.requiresForeground = true,
-  });
-}
-
-/// Objetivo o misión multi-paso para el orquestador.
-class WorkflowGoal {
-  final String id;
-  final String title;
-  final String? targetPackage;
-  final List<WorkflowStep> steps;
-  final GoalExpectation? finalExpectation;
-
-  const WorkflowGoal({
-    required this.id,
-    required this.title,
-    this.targetPackage,
-    required this.steps,
-    this.finalExpectation,
-  });
-}
-
-/// Resultado de la ejecución de un paso individual.
-class WorkflowStepResult {
-  final WorkflowStep step;
-  final ToolOutcome outcome;
-  final EventWaitResult? eventWait;
-  final bool verified;
-  final String summary;
-
-  const WorkflowStepResult({
-    required this.step,
-    required this.outcome,
-    this.eventWait,
-    required this.verified,
-    required this.summary,
-  });
-
-  bool get isSuccess =>
-      !outcome.executionFailed && !outcome.needsConfirmation && verified;
-}
-
-/// Informe final estructurado de la ejecución de un workflow.
-class WorkflowReport {
-  final String goalId;
-  final String title;
-  final WorkflowStatus status;
-  final List<WorkflowStepResult> stepsExecuted;
-  final Duration elapsed;
-  final String summary;
-
-  const WorkflowReport({
-    required this.goalId,
-    required this.title,
-    required this.status,
-    required this.stepsExecuted,
-    required this.elapsed,
-    required this.summary,
-  });
-
-  bool get isCompleted => status == WorkflowStatus.completed;
-  bool get isSecureSurface => status == WorkflowStatus.secureSurfaceDetected;
-}
+part 'workflow_models.part.dart';
+part 'workflow_transition.part.dart';
 
 /// Coordinador multi-paso desacoplado con soporte de eventos reactivos
 /// y enrutamiento de fallbacks.
@@ -207,32 +122,15 @@ class WorkflowExecutor {
         );
       }
 
-      // 2. Espera reactiva por eventos de accesibilidad del sistema
-      EventWaitResult? waitResult;
-      if (step.requiresForeground) {
-        if (step.targetPackage != null && step.targetPackage!.isNotEmpty) {
-          waitResult = await _waiter.waitForPackage(
-            step.targetPackage!,
-            timeout: const Duration(milliseconds: 2000),
-          );
-        } else {
-          waitResult = await _waiter.waitForTransition(
-            timeout: const Duration(milliseconds: 1200),
-          );
-        }
-      }
-
-      // 3. Verificación de postcondición
-      var stepVerified = true;
-      String stepSummary = outcome.feedback;
-
-      if (step.expectation != null && _verifier != null) {
-        final v = await _verifier.verify(step.expectation!);
-        stepVerified = v.isVerified;
-        if (!stepVerified) {
-          stepSummary = 'Postcondición no cumplida: ${v.reason}';
-        }
-      }
+      final (verification, waitResult) = await _verifyWorkflowTransition(
+        step,
+        _verifier,
+        _waiter,
+      );
+      final stepVerified = verification?.isVerified ?? true;
+      final stepSummary = stepVerified
+          ? outcome.feedback
+          : 'Postcondici?n no cumplida: ${verification?.reason}';
 
       executed.add(
         WorkflowStepResult(

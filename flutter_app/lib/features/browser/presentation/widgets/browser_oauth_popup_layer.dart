@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../domain/browser_navigation_policy.dart';
 import '../../domain/tiktok_web_policy.dart';
+import '../../infrastructure/browser_google_web_session.dart';
 import '../../infrastructure/browser_security_firewall.dart';
 
 class BrowserOAuthPopupLayer extends StatefulWidget {
@@ -139,8 +140,14 @@ class _BrowserOAuthPopupLayerState extends State<BrowserOAuthPopupLayer> {
                             setState(() => _loading = true);
                           }
                         },
-                        onLoadStop: (_, __) {
+                        onLoadStop: (ctrl, url) {
                           if (mounted) setState(() => _loading = false);
+                          unawaited(
+                            BrowserGoogleWebSession.syncFromController(
+                              ctrl,
+                              url: url,
+                            ),
+                          );
                         },
                         shouldOverrideUrlLoading: _guardNavigation,
                         onReceivedError: (_, request, error) {
@@ -149,9 +156,12 @@ class _BrowserOAuthPopupLayerState extends State<BrowserOAuthPopupLayer> {
                             'url=${request.url}',
                           );
                         },
-                        onCloseWindow: (_) {
+                        onCloseWindow: (ctrl) {
                           debugPrint(
                             '[NanoBrowser] popup closed por la página.',
+                          );
+                          unawaited(
+                            BrowserGoogleWebSession.syncFromController(ctrl),
                           );
                           widget.onPopupCompleted();
                         },

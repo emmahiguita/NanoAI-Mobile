@@ -1,66 +1,51 @@
-// nano_fab_menu_item.dart — Ítem interactivo del menú vertical de Nano FAB.
-//
-// QUÉ HACE: Renderiza una fila táctil con icono coloreado y etiqueta semántica.
-// CÓMO FUNCIONA: Usa InkWell, contenedor de icono con bordes redondeados y Semantics accesible.
-// POR QUÉ: Extrae la responsabilidad visual del ítem garantizando archivos < 80 líneas (SOLID).
-library;
-
 import 'package:flutter/material.dart';
 
-/// Elemento táctil individual de cada opción del menú FAB.
+/// Fila flotante con texto a la izquierda y un icono monocromo al extremo.
 class NanoFabMenuItem extends StatelessWidget {
   const NanoFabMenuItem({
     super.key,
     required this.icon,
-    required this.iconColor,
     required this.label,
-    required this.isDark,
     required this.onTap,
   });
 
   final IconData icon;
-  final Color iconColor;
   final String label;
-  final bool isDark;
   final VoidCallback onTap;
 
+  /// El fondo oscuro pertenece solo al icono. La fila completa recibe el toque.
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: isDark ? 0.22 : 0.14),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, size: 17, color: iconColor),
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(12),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              textAlign: TextAlign.right,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w400,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF1E293B),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          const SizedBox(width: 10),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: SizedBox.square(
+              dimension: 32,
+              child: Icon(icon, size: 20, color: Colors.white),
+            ),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }

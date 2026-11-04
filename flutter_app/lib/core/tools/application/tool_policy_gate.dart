@@ -1,6 +1,7 @@
 /// Fail-closed policy decisions for formal tools.
 library;
 
+import '../../security/biometric_auth_service.dart';
 import '../domain/executable_tool.dart';
 import '../domain/tool_input.dart';
 import '../domain/tool_permission.dart';
@@ -55,6 +56,12 @@ final class PolicyRequiresApproval extends PolicyDecision {
   final ApprovalRequest request;
   @override
   String get auditValue => 'requiresApproval:${request.reason.name}';
+
+  /// Autentica la presencia y aprobación humana mediante biometría / PIN de hardware.
+  Future<bool> verifyBiometricApproval() =>
+      BiometricAuthService.instance.authenticate(
+        reason: 'Autoriza la ejecución de ${tool.definition.displayName}',
+      );
 }
 
 abstract interface class PermissionProvider {

@@ -5,7 +5,7 @@
 // gestiona estados reactivos de carga, búsqueda, carpetas, ordenamiento, importación y tienda multimedia.
 //
 // CÓMO FUNCIONA:
-// - Abre una ventana flotante con una única superficie GlassSurface.
+// - Abre una ventana flotante con una única superficie GlassSurface y proporciones adaptativas.
 // - Conecta BusinessDocumentLibrary con las acciones de archivos, carpetas y catálogo de tienda.
 // - Mantiene sincronizados los productos reales con el contexto del agente.
 //
@@ -13,6 +13,7 @@
 // Aplica Clean Architecture separando el control de flujo de la vista de renderizado (< 180 líneas).
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -35,47 +36,66 @@ import 'package:nanoai/core/widgets/nano_glass_window.dart';
 
 part 'business_document_library_dialog_view.part.dart';
 part 'business_document_library_dialog_actions.part.dart';
+part 'business_document_library_product_actions.part.dart';
 
 final class BusinessDocumentLibraryDialog extends ConsumerStatefulWidget {
   final BusinessFacts facts;
   final BusinessLibrarySection initialSection;
+  final bool documentsOnly;
   final ValueChanged<List<BusinessDocument>>? onSendToChat;
+  final ValueChanged<BusinessProduct>? onSendProductToChat;
 
   const BusinessDocumentLibraryDialog({
     super.key,
     required this.facts,
     this.initialSection = BusinessLibrarySection.documents,
+    this.documentsOnly = false,
     this.onSendToChat,
+    this.onSendProductToChat,
   });
 
   static Future<void> show(
     BuildContext context,
     BusinessFacts facts, {
     BusinessLibrarySection initialSection = BusinessLibrarySection.documents,
+    bool documentsOnly = false,
     ValueChanged<List<BusinessDocument>>? onSendToChat,
+    ValueChanged<BusinessProduct>? onSendProductToChat,
   }) => showNanoGlassWindow(
     context: context,
     useRootNavigator: true,
     chrome: NanoWindowChrome.contentOwned,
-
+    constraints: const BoxConstraints(maxWidth: 580),
     builder: (context) => SizedBox(
-      height: MediaQuery.sizeOf(context).height * .96,
-      child: BusinessDocumentLibraryDialog(facts: facts, initialSection: initialSection, onSendToChat: onSendToChat),
+      height: math.min(720.0, MediaQuery.sizeOf(context).height * .88),
+      child: BusinessDocumentLibraryDialog(
+        facts: facts,
+        initialSection: documentsOnly
+            ? BusinessLibrarySection.documents
+            : initialSection,
+        documentsOnly: documentsOnly,
+        onSendToChat: onSendToChat,
+        onSendProductToChat: onSendProductToChat,
+      ),
     ),
   );
 
   @override
-  ConsumerState<BusinessDocumentLibraryDialog> createState() => _BusinessDocumentLibraryDialogState();
+  ConsumerState<BusinessDocumentLibraryDialog> createState() =>
+      _BusinessDocumentLibraryDialogState();
 }
 
-final class _BusinessDocumentLibraryDialogState extends ConsumerState<BusinessDocumentLibraryDialog> {
+final class _BusinessDocumentLibraryDialogState
+    extends ConsumerState<BusinessDocumentLibraryDialog> {
   final _library = const BusinessDocumentLibrary();
   static const _pdfText = PdfTextExtractionService();
   static const _pdfProducts = PdfProductExtractor();
   late BusinessFacts _facts;
   late String _storageBusiness;
   BusinessLibrarySection _section = BusinessLibrarySection.documents;
-  String _category = BusinessDocumentLibrary.allCategory, _sortBy = 'date', _query = '';
+  String _category = BusinessDocumentLibrary.allCategory,
+      _sortBy = 'date',
+      _query = '';
   String _fileType = 'all';
   List<BusinessFolderInfo> _folders = const [];
   List<BusinessDocument> _documents = const [];
@@ -85,14 +105,19 @@ final class _BusinessDocumentLibraryDialogState extends ConsumerState<BusinessDo
   String? _loadError;
   int _loadRevision = 0;
 
-  String get _business =>
-      _facts.businessName.trim().isEmpty ? 'Servicios Tecnológicos de DevEmmai' : _facts.businessName.trim();
-  int get _totalSize => _allDocuments.fold<int>(0, (sum, d) => sum + d.sizeBytes);
+  String get _business => _facts.businessName.trim().isEmpty
+      ? 'Servicios Tecnológicos de DevEmmai'
+      : _facts.businessName.trim();
+  int get _totalSize =>
+      _allDocuments.fold<int>(0, (sum, d) => sum + d.sizeBytes);
 
   List<BusinessDocument> get _visibleDocuments {
     var list = _documents.where((d) {
       final q = _query.toLowerCase().trim();
-      final mQ = q.isEmpty || d.name.toLowerCase().contains(q) || d.category.toLowerCase().contains(q);
+      final mQ =
+          q.isEmpty ||
+          d.name.toLowerCase().contains(q) ||
+          d.category.toLowerCase().contains(q);
       final mT = switch (_fileType) {
         'pdf' => d.isPdf,
         'sheet' => d.isSheet,
@@ -104,7 +129,9 @@ final class _BusinessDocumentLibraryDialogState extends ConsumerState<BusinessDo
     }).toList();
     switch (_sortBy) {
       case 'name':
-        list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        list.sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
         break;
       case 'size':
         list.sort((a, b) => b.sizeBytes.compareTo(a.sizeBytes));
@@ -134,7 +161,10 @@ final class _BusinessDocumentLibraryDialogState extends ConsumerState<BusinessDo
       final d = await _library.list(storageBusiness, _category);
       final all = _category == BusinessDocumentLibrary.allCategory
           ? d
-          : await _library.list(storageBusiness, BusinessDocumentLibrary.allCategory);
+          : await _library.list(
+              storageBusiness,
+              BusinessDocumentLibrary.allCategory,
+            );
       if (mounted && rev == _loadRevision) {
         setState(() {
           _storageBusiness = storageBusiness;

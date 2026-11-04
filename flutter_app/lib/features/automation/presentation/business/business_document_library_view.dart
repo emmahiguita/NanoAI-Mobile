@@ -36,8 +36,14 @@ final class BusinessDocumentLibraryView extends StatelessWidget {
   final Set<String> selectedPaths;
   final bool isSelectionMode, isGridView, isChatPicker, busy, canGenerate;
   final String? loadError;
+  final bool documentsOnly;
   final ValueChanged<BusinessLibrarySection> onSectionChanged;
-  final ValueChanged<String> onCategory, onQuery, onSortChange, onFileTypeChange, onRenameFolder, onDeleteFolder;
+  final ValueChanged<String> onCategory,
+      onQuery,
+      onSortChange,
+      onFileTypeChange,
+      onRenameFolder,
+      onDeleteFolder;
   final ValueChanged<BusinessDocument> onSelectDocument,
       onOpen,
       onShare,
@@ -45,12 +51,23 @@ final class BusinessDocumentLibraryView extends StatelessWidget {
       onRenameDocument,
       onDeleteDocument;
   final ValueChanged<BusinessProduct> onEditProduct, onShareProduct;
-  final VoidCallback onAddProduct, onToggleSelectionMode, onToggleGridView, onSelectAll, onSendSelected;
-  final VoidCallback onCreateFolder, onImport, onGenerate, onClose, onRetry, onShowRecent, onShowAll;
+  final VoidCallback onAddProduct,
+      onToggleSelectionMode,
+      onToggleGridView,
+      onSelectAll,
+      onSendSelected;
+  final VoidCallback onCreateFolder,
+      onImport,
+      onGenerate,
+      onClose,
+      onRetry,
+      onShowRecent,
+      onShowAll;
 
   const BusinessDocumentLibraryView({
     super.key,
     required this.title,
+    this.documentsOnly = false,
     required this.category,
     required this.query,
     required this.sortBy,
@@ -110,18 +127,18 @@ final class BusinessDocumentLibraryView extends StatelessWidget {
             isDark: Theme.of(context).brightness == Brightness.dark,
             isChatPicker: isChatPicker,
             isStore: !isDocs,
-            productsCount: products.length,
             onCreateFolder: onCreateFolder,
             onImport: onImport,
             onAddProduct: onAddProduct,
             onClose: onClose,
           ),
-          BusinessLibrarySectionTabs(
-            currentSection: section,
-            documentsCount: allDocumentsCount,
-            productsCount: products.length,
-            onSectionChanged: onSectionChanged,
-          ),
+          if (!documentsOnly)
+            BusinessLibrarySectionTabs(
+              currentSection: section,
+              documentsCount: allDocumentsCount,
+              productsCount: products.length,
+              onSectionChanged: onSectionChanged,
+            ),
           if (isDocs) ...[
             BusinessLibrarySearchBar(
               query: query,
@@ -137,7 +154,11 @@ final class BusinessDocumentLibraryView extends StatelessWidget {
               onShowRecent: onShowRecent,
             ),
           ],
-          if (busy) LinearProgressIndicator(minHeight: 2, color: Theme.of(context).colorScheme.primary),
+          if (busy)
+            LinearProgressIndicator(
+              minHeight: 2,
+              color: Theme.of(context).colorScheme.primary,
+            ),
           Expanded(
             child: isDocs && loadError != null
                 ? BusinessLibraryLoadError(busy: busy, onRetry: onRetry)

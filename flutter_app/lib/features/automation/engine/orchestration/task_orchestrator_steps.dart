@@ -506,29 +506,25 @@ extension _TaskOrchestratorSteps on TaskOrchestrator {
     NavigationGoal goal,
     NavigationDecision fallback,
   ) async {
-    final perceive = _targetPerception;
-    if (perceive == null || current.packageName != goal.targetPackage) {
-      return null;
-    }
-
+    if (current.packageName != goal.targetPackage) return null;
+    final budget = _PerceptionStepBudget();
     final concepts = _perceptionConcepts(current, goal);
     for (final concept in concepts) {
-      final result = await perceive(concept, goal.targetPackage);
-      if (result is! PerceptionResolved || result.confidence < 0.72) continue;
-      final grounded = _groundPerceivedObject(
-        current.structuralEvidence,
-        result.object,
+      final observation = await _observePerceivedTarget(
+        current,
+        concept,
+        budget,
       );
+      if (observation == null) continue;
+      final (result, graph) = observation;
+      final grounded = _groundPerceivedObject(graph, result.object);
       if (grounded == null ||
           grounded.editable ||
           grounded.isEditableRole ||
-          _selectedInChain(current.structuralEvidence, grounded)) {
+          _selectedInChain(graph, grounded)) {
         continue;
       }
-      final selector = _selectorForPerceivedObject(
-        current.structuralEvidence,
-        grounded,
-      );
+      final selector = _selectorForPerceivedObject(graph, grounded);
       if (selector == null) continue;
       final source = result.evidence.isEmpty
           ? 'percepción'

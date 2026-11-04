@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../widgets/nano_agent_tabs.dart';
 import '../../../../core/widgets/navigation/nano_navigation_panel.dart';
 import '../automation_visual_theme.dart';
 import 'nano_personal_channels_tab.dart';
@@ -22,8 +23,8 @@ class NanoPersonalScreen extends ConsumerWidget {
   const NanoPersonalScreen({super.key, this.initialTabIndex = 0});
 
   @override
+  /// Conserva reglas y pestanas del perfil con reserva y presentacion compartidas.
   Widget build(BuildContext context, WidgetRef ref) {
-    final visual = AutomationVisual.of(context);
     final compact = MediaQuery.sizeOf(context).height < 500;
 
     return DefaultTabController(
@@ -52,57 +53,15 @@ class NanoPersonalScreen extends ConsumerWidget {
                       ? const ['WhatsApp · regla habilitada']
                       : const [],
                 ),
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
-                    color: visual.surface.withValues(alpha: 0.60),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: visual.cardBorder.withValues(alpha: 0.15),
-                    ),
-                  ),
-                  child: TabBar(
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    indicatorColor: visual.accent,
-                    labelColor: visual.accent,
-                    unselectedLabelColor: visual.textMuted,
-                    labelStyle: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    unselectedLabelStyle: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    dividerColor: Colors.transparent,
-                    tabs: const [
-                      Tab(
-                        icon: Icon(Icons.forum_outlined, size: 18),
-                        text: 'Frases y Diálogos',
-                      ),
-                      Tab(
-                        icon: Icon(Icons.timer_outlined, size: 18),
-                        text: 'Tiempos y Envío',
-                      ),
-                      Tab(
-                        icon: Icon(Icons.psychology_outlined, size: 18),
-                        text: 'Memorias',
-                      ),
-                      Tab(
-                        icon: Icon(Icons.badge_outlined, size: 18),
-                        text: 'Identidad',
-                      ),
-                      Tab(
-                        icon: Icon(Icons.tune_rounded, size: 18),
-                        text: 'Supervisión',
-                      ),
-                      Tab(
-                        icon: Icon(Icons.people_outline, size: 18),
-                        text: 'Contactos',
-                      ),
-                    ],
-                  ),
+                const NanoAgentTabs(
+                  labels: [
+                    'Frases y Diálogos',
+                    'Tiempos y Envío',
+                    'Memorias',
+                    'Identidad',
+                    'Supervisión',
+                    'Contactos',
+                  ],
                 ),
                 const SizedBox(height: 8),
                 const Expanded(
@@ -114,8 +73,8 @@ class NanoPersonalScreen extends ConsumerWidget {
                       NanoPersonalIdentityTab(),
                       NanoPersonalChannelsTab(),
                       NanoPersonalContactsTab(),
-                      // Mismo almacén que Inicio y Centro de Mensajes; no se copia.
 
+                      // Mismo almacén que Inicio y Centro de Mensajes; no se copia.
                     ],
                   ),
                 ),

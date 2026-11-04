@@ -18,6 +18,8 @@ class ModelsSearchAndFilter extends StatelessWidget {
     required this.onFilterChanged,
     this.onSearchChanged,
     this.isCompact = false,
+    this.showFilters = true,
+    this.onClose,
   });
 
   final TextEditingController controller;
@@ -25,6 +27,8 @@ class ModelsSearchAndFilter extends StatelessWidget {
   final ValueChanged<String> onFilterChanged;
   final ValueChanged<String>? onSearchChanged;
   final bool isCompact;
+  final bool showFilters;
+  final VoidCallback? onClose;
 
   static const filterOptions = [
     'Todos',
@@ -93,13 +97,14 @@ class ModelsSearchAndFilter extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (value.text.isNotEmpty)
+                if (value.text.isNotEmpty || onClose != null && activeFilter != 'Todos')
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {
                       HapticFeedback.selectionClick();
                       controller.clear();
                       onSearchChanged?.call('');
+                      onClose?.call();
                     },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -114,27 +119,29 @@ class ModelsSearchAndFilter extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          child: Row(
-            children: [
-              for (final option in filterOptions)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: IosSegmentPill(
-                    label: option,
-                    selected: activeFilter == option,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      onFilterChanged(option);
-                    },
+        if (showFilters) ...[
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                for (final option in filterOptions)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: IosSegmentPill(
+                      label: option,
+                      selected: activeFilter == option,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        onFilterChanged(option);
+                      },
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

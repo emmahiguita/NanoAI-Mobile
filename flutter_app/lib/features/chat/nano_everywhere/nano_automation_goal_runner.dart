@@ -1,19 +1,36 @@
-import '../../../core/services/owl_surface_bridge.dart';
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import '../../../core/services/nano_runtime_api.dart';
+import '../../../core/services/owl_surface_bridge.dart';
 import '../../automation/application/automation_engine.dart';
 import '../../automation/domain/automation_goal.dart';
 import '../../automation/domain/automation_result.dart';
+import '../../automation/domain/prepared_automation_goal.dart';
 import '../../automation/engine/governance/action_confirmation.dart';
 import '../../automation/engine/planning/whatsapp_component_requests.dart';
 import '../../automation/ledger/automation_activity_store.dart';
 import 'nano_action_input.dart';
-import '../../automation/domain/prepared_automation_goal.dart';
 
-/// Conecta el búho a la entrada pública del motor. El coordinador existente
-/// posee percepción, planificación, políticas, journal y comprobación de pasos.
-/// Esta clase conserva únicamente la ejecución propia y su confirmación exacta.
+/// QUÉ HACE: Conecta el Búho a la entrada pública de `AutomationEngine` y sincroniza
+/// sus pausas de gobernanza con la notificación nativa de confirmación (`0x4E41`).
+/// CÓMO FUNCIONA: Al pausarse con un `ActionConfirmation` vigente, invoca
+/// `showAutomationConfirmation` y escucha `automationConfirmationActions` para
+/// descartar el token si el usuario pulsa «Cancelar» en la barra de Android.
+/// POR QUÉ: Garantiza que las acciones iniciadas desde el Búho tengan la misma
+/// visibilidad y control de gobernanza en notificaciones que el Dashboard.
 final class NanoAutomationGoalRunner {
-  NanoAutomationGoalRunner(this.engine, {this.prepare});
+  NanoAutomationGoalRunner(this.engine, {this.prepare}) {
+    _confirmSub = NanoRuntimeApi.instance.automationConfirmationActions.listen((
+      action,
+    ) {
+      if (action == 'cancel' && _pending != null) {
+        _pending = null;
+        unawaited(NanoRuntimeApi.instance.dismissAutomationConfirmation());
+      }
+    });
+  }
+
   final AutomationEngine Function() engine;
   final Future<PreparedAutomationGoal> Function(
     String, {
@@ -22,13 +39,18 @@ final class NanoAutomationGoalRunner {
   prepare;
   ({PreparedAutomationGoal prepared, ActionConfirmation token})? _pending;
   ({AutomationEngine engine, String id})? _active;
+  StreamSubscription<String>? _confirmSub;
 
-  /// Cancela la ejecución propia y descarta consentimiento pendiente. No reinicia
-  /// el motor ni revierte acciones que ya pudieron tener efectos externos.
+  /// Cancela la ejecución propia, descarta el consentimiento pendiente y cierra la alerta.
   void cancel() {
-    _pending = null;
+    if (_pending != null) {
+      _pending = null;
+      unawaited(NanoRuntimeApi.instance.dismissAutomationConfirmation());
+    }
     final active = _active;
     if (active != null) active.engine.cancelExecution(active.id);
+    _confirmSub?.cancel();
+    _confirmSub = null;
   }
 
   /// Un objetivo usa un único run. Reanudar conserva executionId y el token
@@ -39,6 +61,9 @@ final class NanoAutomationGoalRunner {
     final confirming = NanoActionInput.isConfirm(text);
     final pending = _pending;
     _pending = null;
+    if (confirming) {
+      unawaited(NanoRuntimeApi.instance.dismissAutomationConfirmation());
+    }
     if (confirming &&
         (pending == null || pending.token.expired || pending.token.consumed)) {
       return '[clarification] No hay una acción pendiente vigente. '
@@ -55,7 +80,9 @@ final class NanoAutomationGoalRunner {
           ? pending!.prepared
           : await prepare?.call(text, isCurrent: isCurrent) ??
                 PreparedAutomationGoal(AutomationGoal(text: text));
-      debugPrint('[owl-goal] prepared: ${prepared.plan == null ? 'dynamic' : 'explicit'}');
+      debugPrint(
+        '[owl-goal] prepared: ${prepared.plan == null ? 'dynamic' : 'explicit'}',
+      );
       if (!isCurrent()) {
         return '[cancelled] La tarea fue detenida durante su preparación.';
       }
@@ -69,9 +96,8 @@ final class NanoAutomationGoalRunner {
           isCurrent: isCurrent,
         ),
       );
-      // La orden literal del usuario autoriza solo el paso del chat observado.
-      // Se consume el token real del motor, sin elevar otros planes ni reintentar.
-      final direct = !confirming &&
+      final direct =
+          !confirming &&
           (WhatsAppComponentRequests.currentChatDraft(text) != null ||
               WhatsAppComponentRequests.currentReply(text) != null);
       final step = prepared.plan;
@@ -108,6 +134,7 @@ final class NanoAutomationGoalRunner {
           !token.expired &&
           !token.consumed) {
         _pending = (prepared: prepared, token: token);
+        unawaited(NanoRuntimeApi.instance.showAutomationConfirmation());
         return '[paused] Se requiere tu confirmación.\n'
             'Objetivo: ${goal.text}\nPaso: ${token.stepId}\n'
             'Escribe «Confirmar acción» para autorizar únicamente este paso. '
@@ -120,7 +147,6 @@ final class NanoAutomationGoalRunner {
       return '[clarification] ${error.message}';
     } catch (_) {
       debugPrint('[owl-goal] result unavailable');
-      // No reintentar: un error de transporte no demuestra que nada ocurrió.
       _record(
         runId,
         'outcomeUnknown',
@@ -134,8 +160,6 @@ final class NanoAutomationGoalRunner {
     }
   }
 
-  /// Conserva las categorías del dominio; terminar un plan sin prueba final
-  /// no se presenta como objetivo cumplido ni entrega de un mensaje.
   String _describe(AutomationResult result) {
     final label = switch (result.status) {
       AutomationResultStatus.completed => 'Objetivo verificado por el motor.',
@@ -154,8 +178,6 @@ final class NanoAutomationGoalRunner {
     return '[${result.status.name}] $label\n${result.reason}';
   }
 
-  /// Publica rutas reales en la bitácora SQLite existente; no guarda otro
-  /// historial de chat ni el texto íntegro de la instrucción en este evento.
   void _record(String id, String state, String detail) {
     AutomationActivityStore.instance.record(
       runId: id,

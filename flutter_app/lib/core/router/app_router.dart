@@ -13,8 +13,11 @@ import '../../features/desktop/presentation/screens/desktop_launch_screen.dart';
 import '../../features/desktop/presentation/screens/vnc_screen.dart';
 import '../../features/desktop/presentation/screens/desktop_audit_screen.dart';
 import '../../features/automation/presentation/screens/automation_messages_screen.dart';
+import '../../features/automation/presentation/multimedia_composer/multimedia_composer.dart';
 import '../../features/automation/presentation/screens/whatsapp_onboarding_screen.dart';
 import '../../features/automation/presentation/screens/mcp_skills_hub_screen.dart';
+import '../../features/automation/presentation/business/nano_business_screen.dart';
+import '../../features/automation/presentation/promotions/nano_promotions_hub_screen.dart';
 import '../../features/browser/presentation/screens/browser_screen.dart';
 import '../../features/account/presentation/screens/session_gate_screen.dart';
 import '../../features/account/presentation/screens/login_screen.dart';
@@ -27,6 +30,7 @@ import '../../features/account/presentation/screens/devices_screen.dart';
 import '../../features/account/presentation/screens/support_nano_screen.dart';
 import '../../features/database/presentation/screens/database_studio_screen.dart';
 import 'scaffold_shell.dart';
+import '../widgets/nano_glass_window_tracker.dart' show NanoModalRouteObserver;
 
 class AppRouter {
   static GoRouter? _router;
@@ -51,6 +55,7 @@ class AppRouter {
 
   static GoRouter _build(String initialLocation) => GoRouter(
     navigatorKey: rootNavigatorKey,
+    observers: [NanoModalRouteObserver()],
     initialLocation: initialLocation,
     routes: [
       StatefulShellRoute.indexedStack(
@@ -140,7 +145,27 @@ class AppRouter {
       // /automation/messages → responder mensajes (función de usuario, no Dev)
       GoRoute(
         path: '/automation/messages',
-        pageBuilder: (_, __) => _glassMorph(const AutomationMessagesScreen()),
+        pageBuilder: (_, state) {
+          final nanoAction = state.uri.queryParameters['nano_action'];
+          final sender = state.uri.queryParameters['sender'];
+          final draftText = state.uri.queryParameters['draftText'];
+          final draftId = state.uri.queryParameters['draftId'];
+          if (nanoAction == 'open_composer') {
+            NanoMultimediaNotificationBridge.notifyOpenComposer(
+              route: '/automation/messages',
+              recipientName: sender,
+              initialText: draftText,
+            );
+          } else if (nanoAction == 'open_chat' || (sender != null && sender.isNotEmpty)) {
+            NanoMultimediaNotificationBridge.notifyOpenChat(
+              route: '/automation/messages',
+              sender: sender ?? '',
+              draftText: draftText,
+              draftId: draftId,
+            );
+          }
+          return _glassMorph(const AutomationMessagesScreen());
+        },
       ),
       // /automation/whatsapp-onboarding → checklist y activación guiada
       GoRoute(
@@ -151,6 +176,19 @@ class AppRouter {
       GoRoute(
         path: '/automation/skills-mcp',
         pageBuilder: (_, __) => _glassMorph(const McpSkillsHubScreen()),
+      ),
+      // /business → Hub comercial completo de Nano Negocio (Capa 3)
+      GoRoute(
+        path: '/promotions',
+        pageBuilder: (_, __) => _glassMorph(const NanoPromotionsHubScreen()),
+      ),
+      GoRoute(
+        path: '/business',
+        pageBuilder: (_, state) => _glassMorph(
+          NanoBusinessScreen(
+            initialTabIndex: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0,
+          ),
+        ),
       ),
       GoRoute(
         path: '/desktop/audit',

@@ -29,7 +29,6 @@ class NanoInputMethodService : InputMethodService() {
         )
         localAssistant = NanoLocalAssistant(
             context = this,
-            onTextGenerated = { generated -> type(generated) },
             onStatusUpdate = { msg -> Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() },
         )
     }
@@ -40,12 +39,24 @@ class NanoInputMethodService : InputMethodService() {
         return view
     }
 
+    /** El resultado de IA pertenece a una sola sesion de edicion. */
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        localAssistant?.cancel()
+        super.onStartInput(attribute, restarting)
+    }
+
+    override fun onFinishInput() {
+        localAssistant?.cancel()
+        super.onFinishInput()
+    }
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        keyboardView?.updateEnterActionLabel()
+        keyboardView?.resetTypingState()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        keyboardView?.resetTypingState()
         voiceInputHelper?.stopListening()
         localAssistant?.cancel()
         NanoKeyPopup.dismiss()
@@ -55,7 +66,7 @@ class NanoInputMethodService : InputMethodService() {
     override fun onDestroy() {
         voiceInputHelper?.stopListening()
         voiceInputHelper = null
-        localAssistant?.cancel()
+        localAssistant?.dispose()
         localAssistant = null
         NanoKeyPopup.dismiss()
         super.onDestroy()
@@ -114,20 +125,26 @@ class NanoInputMethodService : InputMethodService() {
         }
     }
 
+    /** Reescribe solo el borrador capturado en el campo que sigue enfocado. */
     internal fun executeNanoAction(action: NanoLocalAssistant.Action) {
-        val editor = currentInputEditorInfo
-        if (editor != null && isSensitive(editor.inputType)) {
-            Toast.makeText(this, "IA contextual deshabilitada en campos protegidos.", Toast.LENGTH_SHORT).show()
+        val editor = currentInputEditorInfo ?: return
+        if (isSensitive(editor.inputType) ||
+            editor.inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT
+        ) {
+            Toast.makeText(this, "IA no disponible en este campo.", Toast.LENGTH_SHORT).show()
             return
         }
-
-        val selected = currentInputConnection?.getSelectedText(0)?.toString()
-        val textToProcess = if (!selected.isNullOrBlank()) {
-            selected
-        } else {
-            currentInputConnection?.getTextBeforeCursor(200, 0)?.toString() ?: ""
+        val connection = currentInputConnection ?: return
+        val draft = NanoImeDraft.capture(connection)
+        if (draft == null) {
+            Toast.makeText(this, "Escribe o selecciona un borrador breve.", Toast.LENGTH_SHORT).show()
+            return
         }
-        localAssistant?.executeAction(action, textToProcess)
+        localAssistant?.executeAction(action, draft.text) { result ->
+            currentInputConnection === connection &&
+                currentInputEditorInfo === editor &&
+                draft.replace(connection, result)
+        }
     }
 
     internal fun chooseKeyboard() {

@@ -150,6 +150,12 @@ class NotificationAutomationService : NotificationListenerService() {
         // El archivo usa solo datos visibles en la notificación y sigue activo aunque Nano esté cerrada.
         historyCapture.capture(sbn)
 
+        if (conversationalPackage || conversationEvidence.isConversationEvent) {
+            runCatching {
+                dev.nanoai.mobile.notifications.NanoIncomingNotificationMirror.mirrorIfEnabled(this, toMap(sbn))
+            }
+        }
+
         val sink = NotificationAutomationBridge.notificationEventsSink
         val backgroundEnabled = AutomationBackgroundChannelHandler.isBackgroundEnabled(this)
         if (sink == null && !backgroundEnabled) {
@@ -318,16 +324,10 @@ class NotificationAutomationService : NotificationListenerService() {
         if (cleanText.isEmpty() || cleanText.length > MAX_REPLY_CHARS) {
             return ReplyResult(false, "INVALID_TEXT")
         }
-        val safeActive = getSafeActiveNotifications()
-        var source = safeActive.firstOrNull { it.key == key }
-        if (source == null && expectedContextFingerprint.isNotEmpty()) {
-            source = safeActive.firstOrNull {
-                contextFingerprint(it.notification) == expectedContextFingerprint
-            }
-        }
-        if (source == null) {
-            return ReplyResult(false, "NOTIFICATION_GONE")
-        }
+        // La capacidad pertenece a la notificaci?n observada. Una huella
+        // equivalente en otro contenedor no acredita el mismo destino.
+        val source = getSafeActiveNotifications().firstOrNull { it.key == key }
+            ?: return ReplyResult(false, "NOTIFICATION_GONE")
 
         val notification = source.notification
         val action = replyAction(notification)
@@ -335,7 +335,7 @@ class NotificationAutomationService : NotificationListenerService() {
         val remoteInputs = textRemoteInputs(action)
         if (remoteInputs.isEmpty()) return ReplyResult(false, "REPLY_UNAVAILABLE")
 
-        val currentFingerprint = contextFingerprint(notification)
+        val currentFingerprint = contextFingerprint(source)
         if (expectedContextFingerprint.isNotEmpty() &&
             currentFingerprint != expectedContextFingerprint
         ) {
@@ -350,6 +350,9 @@ class NotificationAutomationService : NotificationListenerService() {
         // WA-RI-05: exigir la MISMA capacidad observada (índice, resultKey y
         // contexto de conversación), no "cualquier acción con RemoteInput".
         val currentActionIndex = notification.actions?.indexOf(action) ?: -1
+        if (expectedActionIndex >= 0 && currentActionIndex != expectedActionIndex) {
+            return ReplyResult(false, "CONTEXT_CHANGED")
+        }
         val currentRemoteInputKey = remoteInputs
             .firstOrNull(RemoteInput::getAllowFreeFormInput)
             ?.resultKey
@@ -490,78 +493,18 @@ class NotificationAutomationService : NotificationListenerService() {
         if (savedPdfPath != null && !cleanedText.contains("[PDF:")) {
             cleanedText = "$cleanedText\n[PDF: $savedPdfPath]".trim()
         }
-        // WA-GROUP-IDENT — Detección fidedigna de grupos de WhatsApp (ej: "infinity")
-        // QUÉ HACE: Extrae el nombre real del grupo y el remitente individual desde los metadatos de Android.
-        // CÓMO FUNCIONA: Examina EXTRA_CONVERSATION_TITLE, el patrón "Remitente @ Grupo" en el título, sufijos numéricos y flags @g.us.
-        // POR QUÉ: Evita que chats grupales se muestren como "Grupo de WhatsApp", con JID numérico o con el nombre del remitente.
-        val rawConvTitle = extras
-            .getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
-            ?.toString().orEmpty().trim()
-        val conversationId = extras.getString("android.conversationId").orEmpty()
-        val shortcutId = notification.shortcutId.orEmpty()
-        val rawTitle = title.trim()
-
-        var extractedGroupTitle = ""
-        var extractedSender = sender
-
-        if (rawConvTitle.isNotEmpty()) {
-            extractedGroupTitle = rawConvTitle
-        } else if (rawTitle.contains(" @ ")) {
-            val parts = rawTitle.split(" @ ", limit = 2)
-            if (parts.size == 2) {
-                if (extractedSender.isEmpty()) {
-                    extractedSender = parts[0].trim()
-                }
-                extractedGroupTitle = parts[1].trim()
-            }
-        }
-
-        // Limpiar sufijos de recuento de mensajes como "(2 mensajes)", "(3 nuevos)", etc.
-        if (extractedGroupTitle.isNotEmpty()) {
-            extractedGroupTitle = extractedGroupTitle.replace(Regex("""\s*\(\d+[^)]*\)"""), "").trim()
-        }
-
-        val isGroup = extras.getBoolean(
-            Notification.EXTRA_IS_GROUP_CONVERSATION,
-            false,
-        ) || extractedGroupTitle.isNotEmpty() ||
-            conversationId.contains("@g.us") ||
-            shortcutId.contains("@g.us") ||
-            source.key.contains("@g.us") ||
-            (source.tag?.contains("@g.us") == true) ||
-            rawTitle.contains(" @ ")
-
-        // Si es grupo y aún no tenemos título pero el title general no es el remitente
-        if (isGroup && extractedGroupTitle.isEmpty() && rawTitle.isNotEmpty() && rawTitle != extractedSender) {
-            extractedGroupTitle = rawTitle.replace(Regex("""\s*\(\d+[^)]*\)"""), "").trim()
-        }
-
-        val conversationTitle = extractedGroupTitle
-        val finalSender = if (extractedSender.isNotEmpty()) {
-            extractedSender
-        } else if (!isGroup && rawTitle.isNotEmpty()) {
-            rawTitle
-        } else {
-            ""
-        }
-
-        // WA-ID-02 — evidencia adicional de identidad. Sólo metadata PÚBLICA de
-        // la plataforma; vacío = la app origen no la expone (honesto, jamás se
-        // fabrica). senderPerson existe desde API 28 y locusId desde API 29:
-        // ambos van con guard de versión para minSdk 26.
+        // Comparte la evidencia con la validaci?n de la notificaci?n activa.
+        val identity = NotificationReplyIdentity.from(source, lastMessage)
+        val conversationId = identity.conversationId
+        val shortcutId = identity.shortcutId
+        val conversationTitle = identity.conversationTitle
+        val finalSender = identity.sender
+        val isGroup = identity.isGroup
         val messageTimestamp = lastMessage?.timestamp ?: 0L
-        val senderPerson = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            lastMessage?.senderPerson
-        } else {
-            null
-        }
-        val senderKey = senderPerson?.key.orEmpty()
+        val senderPerson = identity.senderPerson
+        val senderKey = identity.senderKey
         val senderUri = senderPerson?.uri.orEmpty()
-        val locusId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            notification.locusId?.id.orEmpty()
-        } else {
-            ""
-        }
+        val locusId = identity.locusId
         val subText = extras
             .getCharSequence(Notification.EXTRA_SUB_TEXT)
             ?.toString()
@@ -706,76 +649,12 @@ class NotificationAutomationService : NotificationListenerService() {
             ?.toTypedArray()
             ?: emptyArray()
 
-    /**
-     * WA-RI-05 — fingerprint factual del contexto de conversación, MISMO
-     * orden y separador que ReplyCapabilityRef._contextFingerprint (Dart):
-     * conversationId | shortcutId | locusId | senderKey | conversationTitle |
-     * sender | group/direct, unidos por \u0000. Vacio = la app origen no
-     * expone esa evidencia (honesto: el fingerprint solo difiere si la
-     * evidencia REAL difiere).
-     */
-    private fun contextFingerprint(notification: Notification): String {
-        val extras = notification.extras
+    /** Relee la notificaci?n activa con el mismo criterio usado al capturarla. */
+    private fun contextFingerprint(source: StatusBarNotification): String {
         val messages = MessagingStyle.Message.getMessagesFromBundleArray(
-            extras.getParcelableArray(Notification.EXTRA_MESSAGES),
+            source.notification.extras.getParcelableArray(Notification.EXTRA_MESSAGES),
         )
-        val lastMessage = messages.lastOrNull()
-        val senderPerson = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            lastMessage?.senderPerson
-        } else {
-            null
-        }
-        val rawConvTitle = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
-            ?.toString().orEmpty().trim()
-        val rawTitle = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
-        var extractedGroupTitle = rawConvTitle
-        var extractedSender = lastMessage?.sender?.toString().orEmpty()
-        if (extractedGroupTitle.isEmpty() && rawTitle.contains(" @ ")) {
-            val parts = rawTitle.split(" @ ", limit = 2)
-            if (parts.size == 2) {
-                if (extractedSender.isEmpty()) {
-                    extractedSender = parts[0].trim()
-                }
-                extractedGroupTitle = parts[1].trim()
-            }
-        }
-        if (extractedGroupTitle.isNotEmpty()) {
-            extractedGroupTitle = extractedGroupTitle.replace(Regex("""\s*\(\d+[^)]*\)"""), "").trim()
-        }
-        val conversationId = extras.getString("android.conversationId").orEmpty()
-        val shortcutId = notification.shortcutId.orEmpty()
-        val isGroup = extras.getBoolean(
-            Notification.EXTRA_IS_GROUP_CONVERSATION,
-            false,
-        ) || extractedGroupTitle.isNotEmpty() ||
-            conversationId.contains("@g.us") ||
-            shortcutId.contains("@g.us") ||
-            notification.shortcutId?.contains("@g.us") == true ||
-            rawTitle.contains(" @ ")
-        if (isGroup && extractedGroupTitle.isEmpty() && rawTitle.isNotEmpty() && rawTitle != extractedSender) {
-            extractedGroupTitle = rawTitle.replace(Regex("""\s*\(\d+[^)]*\)"""), "").trim()
-        }
-        val finalSender = if (extractedSender.isNotEmpty()) {
-            extractedSender
-        } else if (!isGroup && rawTitle.isNotEmpty()) {
-            rawTitle
-        } else {
-            ""
-        }
-        val locusId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            notification.locusId?.id.orEmpty()
-        } else {
-            ""
-        }
-        return listOf(
-            extras.getString("android.conversationId").orEmpty(),
-            shortcutId,
-            locusId,
-            senderPerson?.key.orEmpty(),
-            extractedGroupTitle,
-            finalSender,
-            if (isGroup) "group" else "direct",
-        ).joinToString(separator = "\u0000")
+        return NotificationReplyIdentity.from(source, messages.lastOrNull()).fingerprint()
     }
 
     data class ReplyResult(val ok: Boolean, val code: String)

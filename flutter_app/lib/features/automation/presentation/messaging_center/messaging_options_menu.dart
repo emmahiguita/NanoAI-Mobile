@@ -7,53 +7,64 @@ library;
 import 'package:flutter/material.dart';
 import '../business/meta_inbox_screen.dart';
 import '../whatsapp_web/whatsapp_web_screen.dart';
-import 'messaging_glass_icon_button.dart';
+import 'whatsapp_backup_import_sheet.dart';
+import '../multimedia_composer/whatsapp_message_composer.dart';
 
 class MessagingOptionsMenu extends StatelessWidget {
-  const MessagingOptionsMenu({super.key, this.onOpenLibrary});
+  const MessagingOptionsMenu({
+    super.key,
+    this.onOpenRemote,
+    this.onOpenChannels,
+  });
 
-  final VoidCallback? onOpenLibrary;
+  final VoidCallback? onOpenRemote, onOpenChannels;
 
   @override
+  /// Conserva acciones secundarias con botón compacto y área táctil completa.
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return PopupMenuButton<String>(
-      tooltip: 'Más opciones',
+      tooltip: 'Opciones de mensajería',
       elevation: 8,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       color: isDark ? const Color(0xF21E293B) : const Color(0xF8FFFFFF),
       surfaceTintColor: Colors.transparent,
       onSelected: (value) => _handleAction(context, value),
       itemBuilder: (_) => [
-        if (onOpenLibrary != null)
-          _buildItem('library', Icons.folder_open_rounded, 'Biblioteca PDF'),
+        _buildItem('compose', Icons.send_rounded, 'Nuevo mensaje / difusión'),
         _buildItem('web', Icons.public_rounded, 'WhatsApp Web'),
-        _buildItem('meta_cloud', Icons.cloud_outlined, 'API Oficial Meta Cloud'),
+        _buildItem('meta_cloud', Icons.cloud_outlined, 'Bandeja de Meta Cloud'),
+        if (onOpenRemote != null)
+          _buildItem('remote', Icons.devices_rounded, 'Nano PC'),
+        if (onOpenChannels != null)
+          _buildItem('channels', Icons.shield_outlined, 'Canales y permisos'),
+        _buildItem('backup', Icons.restore_rounded, 'Importar copia .crypt15'),
       ],
-      child: const AbsorbPointer(
-        child: IosGlassIconButton(
-          icon: Icons.more_vert_rounded,
-          tooltip: 'Más opciones',
-          onTap: _noOp,
-        ),
-      ),
+      icon: const Icon(Icons.more_vert_rounded, size: 20),
     );
   }
 
   void _handleAction(BuildContext context, String value) {
     switch (value) {
-      case 'library':
-        onOpenLibrary?.call();
+      case 'compose':
+        WhatsAppMessageComposer.show(context);
       case 'web':
         WhatsAppWebScreen.navigateTo(context);
       case 'meta_cloud':
         Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => const MetaInboxScreen()),
         );
+      case 'remote':
+        onOpenRemote?.call();
+      case 'channels':
+        onOpenChannels?.call();
+      case 'backup':
+        WhatsAppBackupImportSheet.show(context);
     }
   }
 
+  /// Da al texto el ancho restante para que pueda ocupar varias líneas.
   PopupMenuItem<String> _buildItem(String val, IconData icon, String text) {
     return PopupMenuItem(
       value: val,
@@ -61,11 +72,9 @@ class MessagingOptionsMenu extends StatelessWidget {
         children: [
           Icon(icon, size: 19),
           const SizedBox(width: 10),
-          Text(text, style: const TextStyle(fontSize: 13.5)),
+          Expanded(child: Text(text)),
         ],
       ),
     );
   }
 }
-
-void _noOp() {}

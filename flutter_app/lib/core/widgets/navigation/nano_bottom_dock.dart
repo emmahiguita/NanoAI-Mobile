@@ -5,12 +5,15 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'nano_nav_mode_provider.dart';
 import 'nano_destination.dart';
+import 'nano_dock_geometry.dart';
 import 'nano_multi_use_nav_bar.dart';
 import 'nano_nav_mini_pill.dart';
 import 'nano_universal_input.dart';
 
-class NanoBottomDock extends StatelessWidget {
+class NanoBottomDock extends ConsumerWidget {
   const NanoBottomDock({
     super.key,
     this.navigationVisible = true,
@@ -53,47 +56,61 @@ class NanoBottomDock extends StatelessWidget {
   final VoidCallback? onVoice, onConvertToDrawer;
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 220),
-    switchInCurve: Curves.easeOutCubic,
-    switchOutCurve: Curves.easeInCubic,
-    layoutBuilder: (current, previous) => Stack(
-      clipBehavior: Clip.none,
-      alignment: Alignment.center,
-      children: [
-        for (final child in previous)
-          IgnorePointer(child: ExcludeSemantics(child: child)),
-        if (current != null) current,
-      ],
-    ),
-    transitionBuilder: (child, animation) => FadeTransition(
-      opacity: animation,
-      child: ScaleTransition(
-        scale: Tween(begin: 0.96, end: 1.0).animate(animation),
-        child: child,
+  /// Evita capsulas vacias o duplicadas mientras el drawer ocupa la navegacion.
+  Widget build(BuildContext context, WidgetRef ref) {
+    final drawerOpen = ref.watch(
+      nanoNavModeProvider.select((s) => s.isDrawerOpen),
+    );
+    if (drawerOpen ||
+        (!navigationVisible &&
+            (minimized ||
+                (!searchExpanded && inputConfig.toolControls == null)))) {
+      return const SizedBox.shrink();
+    }
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (current, previous) => Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.bottomCenter,
+        children: [
+          for (final child in previous)
+            IgnorePointer(child: ExcludeSemantics(child: child)),
+          if (current != null) current,
+        ],
       ),
-    ),
-    child: minimized
-        ? NanoNavMiniPill(
-            key: const ValueKey('minimized'),
-            semanticLabel: 'Mostrar navegación',
-            toolContext: inputConfig.toolContext,
-            destination: destination,
-            onExpand: onShowNavigation,
-          )
-        : _expandedDock(context),
-  );
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween(begin: 0.96, end: 1.0).animate(animation),
+          child: child,
+        ),
+      ),
+      child: minimized
+          ? NanoNavMiniPill(
+              key: const ValueKey('minimized'),
+              semanticLabel: 'Mostrar navegación',
+              toolContext: inputConfig.toolContext,
+              destination: destination,
+              onExpand: onShowNavigation,
+            )
+          : _expandedDock(context),
+    );
+  }
 
+  /// Conserva la capsula anclada: arrastrar no la desplaza sobre el contenido.
   Widget _expandedDock(BuildContext context) {
     final available = (screenWidth - (landscape ? 24 : 20)).clamp(
       0.0,
       double.infinity,
     );
-    final desired = searchExpanded
-        ? (landscape ? 700.0 : 480.0)
-        : _navigationWidth(context);
+    final hasTool = inputConfig.toolControls != null;
+    final desired = (searchExpanded || hasTool)
+        ? (landscape ? 700.0 : 440.0)
+        : nanoNavigationWidth(context);
     final width = desired.clamp(0.0, available).toDouble();
     return Listener(
       key: const ValueKey('expanded'),
@@ -111,7 +128,7 @@ class NanoBottomDock extends StatelessWidget {
         curve: Curves.easeOutCubic,
         width: width,
         child: NanoMultiUseNavBar(
-          dragOffset: dragOffset,
+          dragOffset: Offset.zero,
           onDragStart: onDragStart,
           onDragUpdate: onDragUpdate,
           onDragEnd: onDragEnd,
@@ -131,25 +148,5 @@ class NanoBottomDock extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  /// Calcula dinámicamente el ancho óptimo para los 3 destinos y el Nano FAB.
-  double _navigationWidth(BuildContext context) {
-    final style = Theme.of(
-      context,
-    ).textTheme.labelSmall?.copyWith(fontSize: 12, fontWeight: FontWeight.w600);
-    final painter = TextPainter(
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    );
-    double longest = 0;
-    for (final label in ['Inicio', 'Modelos', 'Terminal']) {
-      painter.text = TextSpan(text: label, style: style);
-      painter.layout();
-      if (painter.width > longest) longest = painter.width;
-    }
-    painter.dispose();
-    return ((longest + 20) * 3 + 78).clamp(320.0, 430.0);
   }
 }

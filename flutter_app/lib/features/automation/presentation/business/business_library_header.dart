@@ -7,7 +7,6 @@ class BusinessLibraryHeader extends StatelessWidget {
   final bool isDark;
   final bool isChatPicker;
   final bool isStore;
-  final int productsCount;
   final VoidCallback onCreateFolder;
   final VoidCallback onImport;
   final VoidCallback? onAddProduct;
@@ -18,7 +17,6 @@ class BusinessLibraryHeader extends StatelessWidget {
     required this.isDark,
     required this.isChatPicker,
     this.isStore = false,
-    this.productsCount = 0,
     required this.onCreateFolder,
     required this.onImport,
     this.onAddProduct,
@@ -34,7 +32,7 @@ class BusinessLibraryHeader extends StatelessWidget {
     final subtitle = isChatPicker
         ? (isStore ? 'Selecciona productos' : 'Selecciona archivos para enviar')
         : (isStore
-              ? '$productsCount ${productsCount == 1 ? 'producto' : 'productos'}'
+              ? 'Códigos, proyectos, apps y productos'
               : 'Archivos y documentos');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
@@ -85,10 +83,10 @@ class BusinessLibraryHeader extends StatelessWidget {
               runSpacing: 4,
               children: [
                 if (isStore)
-                  FilledButton.tonalIcon(
+                  TextButton.icon(
                     onPressed: onAddProduct,
                     icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Nuevo producto'),
+                    label: const Text('Nueva ficha'),
                   )
                 else ...[
                   FilledButton.tonalIcon(

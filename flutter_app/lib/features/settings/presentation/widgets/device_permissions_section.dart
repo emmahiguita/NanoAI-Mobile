@@ -4,7 +4,21 @@ import 'package:nanoai/core/services/nano_runtime_api.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
 import 'package:nanoai/features/automation/presentation/automation_visual_theme.dart';
 
-/// Centro de gestión de permisos del dispositivo estilo iOS.
+part 'device_permissions_card_body.part.dart';
+
+/// Coordinador de estado y ciclo de vida para los permisos del dispositivo Android.
+///
+/// 1. Qué hace: Consulta, solicita y sincroniza el estado de los 5 permisos clave del
+///    dispositivo (micrófono, multimedia, accesibilidad, notificaciones y archivos GGUF).
+/// 2. Para qué sirve: Mantiene actualizados los indicadores de permisos al volver de los
+///    paneles del sistema operativo y guía la concesión secuencial de permisos especiales.
+/// 3. Cómo funciona: Implementa [WidgetsBindingObserver] para detectar `AppLifecycleState.resumed`
+///    y delega el renderizado visual a `_DevicePermissionsCardBody`.
+/// 4. Entradas y salidas: No recibe parámetros; invoca métodos asíncronos de [NanoRuntimeApi].
+/// 5. Dependencias: [NanoRuntimeApi], [WidgetsBindingObserver], [NanoThemeExtension].
+/// 6. Estado modificado: Gestiona `_status`, `_busy`, `_grantFlow`, `_specialPanelOpen` y `_message`.
+/// 7. Errores controlados: Verifica `mounted` tras cada llamada nativa y captura aperturas fallidas.
+/// 8. Responsabilidad arquitectónica: Capa Presentation (Stateful coordinator de permisos).
 class DevicePermissionsSection extends StatefulWidget {
   const DevicePermissionsSection({super.key});
 
@@ -47,6 +61,7 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
     super.dispose();
   }
 
+  /// Al regresar del ajuste del sistema, actualiza estados y continúa el flujo secuencial.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
@@ -57,6 +72,7 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
     }
   }
 
+  /// Sincroniza el mapa de permisos concedidos desde el canal nativo Android.
   Future<void> _refresh() async {
     final raw = await _runtime.devicePermissionStatus();
     if (!mounted) return;
@@ -66,6 +82,7 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
     });
   }
 
+  /// Inicia la solicitud encadenada de permisos en tiempo de ejecución y paneles especiales.
   Future<void> _grantAll() async {
     if (_busy) return;
     HapticFeedback.selectionClick();
@@ -83,6 +100,7 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
     await _openNextSpecialPermission();
   }
 
+  /// Abre el siguiente panel especial pendiente que aún no haya sido intentado en este flujo.
   Future<void> _openNextSpecialPermission() async {
     if (!_grantFlow || !mounted || _specialPanelOpen) return;
     final pending = <(String, Future<bool> Function())>[
@@ -117,6 +135,7 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
     });
   }
 
+  /// Solicita un permiso individual o abre su pantalla de configuración específica.
   Future<void> _openSingle(String key) async {
     HapticFeedback.selectionClick();
     final opened = switch (key) {
@@ -135,219 +154,14 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
-    final granted = _status.values.where((value) => value).length;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const AutomationSectionLabel('Permisos del dispositivo'),
-        AutomationSurfaceCard(
-          padding: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Accesos del sistema',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        color: colors.onSurface,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        decoration: TextDecoration.none,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceVariant.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: colors.outlineVariant.withValues(alpha: 0.3),
-                          width: 0.6,
-                        ),
-                      ),
-                      child: Text(
-                        '$granted/${_labels.length} activos',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: granted == _labels.length
-                              ? colors.primary
-                              : colors.onSurfaceVariant,
-                          decoration: TextDecoration.none,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                for (final entry in _labels.entries) ...[
-                  InkWell(
-                    onTap: _busy ? null : () => _openSingle(entry.key),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 7,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            entry.value.$2,
-                            size: 16,
-                            color: _status[entry.key] == true
-                                ? colors.primary
-                                : colors.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              entry.value.$1,
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                color: colors.onSurface,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                decoration: TextDecoration.none,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.surfaceVariant.withValues(
-                                alpha: 0.40,
-                              ),
-                              borderRadius: BorderRadius.circular(5),
-                              border: Border.all(
-                                color: colors.outlineVariant.withValues(
-                                  alpha: 0.25,
-                                ),
-                                width: 0.6,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (_status[entry.key] == true) ...[
-                                  Container(
-                                    width: 5,
-                                    height: 5,
-                                    decoration: BoxDecoration(
-                                      color: colors.primary,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                ],
-                                Text(
-                                  _status[entry.key] == true
-                                      ? 'Activo'
-                                      : 'Pendiente',
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: _status[entry.key] == true
-                                        ? colors.primary
-                                        : colors.onSurfaceVariant,
-                                    decoration: TextDecoration.none,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 14,
-                            color: colors.onSurfaceVariant.withValues(
-                              alpha: 0.6,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                if (granted < _labels.length) ...[
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _busy ? null : _grantAll,
-                      icon: const Icon(Icons.verified_user_rounded, size: 15),
-                      label: Text(
-                        _busy ? 'Verificando…' : 'Conceder permisos pendientes',
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          decoration: TextDecoration.none,
-                        ),
-                      ),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: colors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 9),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                  ),
-                ] else ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.check_circle_rounded, size: 14, color: colors.primary),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Todos los accesos concedidos',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: colors.onSurfaceVariant,
-                            decoration: TextDecoration.none,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                if (_message != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    _message!,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      color: colors.onSurfaceVariant,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                      decoration: TextDecoration.none,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ],
+    return _DevicePermissionsCardBody(
+      colors: colors,
+      labels: _labels,
+      status: _status,
+      busy: _busy,
+      message: _message,
+      onOpenSingle: _openSingle,
+      onGrantAll: _grantAll,
     );
   }
 }

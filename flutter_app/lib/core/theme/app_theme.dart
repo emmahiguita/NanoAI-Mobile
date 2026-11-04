@@ -144,8 +144,8 @@ class AppTheme {
   /// Tema opaco / grisáceo: titanio pizarra mate, grafito y acentos metálicos (Space Gray).
   static final spaceGray = _base(const NanoSpaceGrayColors());
 
-  /// Tema oscuro: negro neutro, superficies carbón y tipografía clara.
-  static final dark = _base(const NanoDarkColors());
+  /// Tema Negro y Azul: cristal pizarra y texto claro.
+  static final dark = _base(const NanoBlueDarkColors());
 
   static final systemLight = _base(const NanoSystemLightColors());
 

@@ -23,6 +23,7 @@ import 'features/chat/nano_everywhere/nano_floating_wrapper.dart';
 import 'features/chat/nano_everywhere/nano_external_surface.dart';
 import 'features/browser/application/browser_audio_service_initializer.dart';
 import 'features/browser/application/browser_audio_handler.dart';
+import 'features/automation/presentation/multimedia_composer/multimedia_composer.dart';
 
 part 'nano_platform_app.dart';
 
@@ -79,6 +80,18 @@ void _listenSystemNavigation() {
       AppRouter.router.go('/settings');
     } else if (call.method == 'openOwlHub' || call.method == 'openAssistant') {
       NanoFloatingWrapper.expand();
+    } else if (call.method == 'openComposer') {
+      final routeArg = call.arguments as String?;
+      final route = routeArg ?? '/automation/messages';
+      final uri = Uri.tryParse(route);
+      final sender = uri?.queryParameters['sender'];
+      final draftText = uri?.queryParameters['draftText'];
+      NanoMultimediaNotificationBridge.notifyOpenComposer(
+        route: route,
+        recipientName: sender,
+        initialText: draftText,
+      );
+      AppRouter.router.go(route);
     } else if (call.method == 'navigate') {
       final route = call.arguments as String?;
       if (route != null && route.isNotEmpty) {

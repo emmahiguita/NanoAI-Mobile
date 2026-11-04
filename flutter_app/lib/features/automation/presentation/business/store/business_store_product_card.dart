@@ -88,6 +88,19 @@ class BusinessStoreProductCard extends StatelessWidget {
                         color: colors.onSurface,
                       ),
                     ),
+                    if (product.details.trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        product.details.trim(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.25,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Text(
                       product.priceLabel,

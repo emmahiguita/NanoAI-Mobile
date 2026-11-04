@@ -9,27 +9,31 @@ import '../../engine/business/business_facts.dart';
 import '../../engine/business/business_facts_providers.dart';
 import '../automation_visual_theme.dart';
 import '../connectors/business_connectors_sheet.dart';
+import '../promotions/nano_promo_composer_dialog.dart';
 import 'catalog_pdf_preview_dialog.dart';
 import 'business_document_library_dialog.dart';
+import 'business_library_section_tabs.dart';
 import '../widgets/dialogs/product_dialog.dart';
 import '../widgets/settings_tile_components.dart';
 import '../../../../core/widgets/nano_promo_card.dart';
+
+part 'nano_business_catalog_actions.part.dart';
 
 class NanoBusinessCatalogTab extends ConsumerWidget {
   const NanoBusinessCatalogTab({super.key});
 
   @override
+  /// Conserva datos y acciones; el scope comun reserva el espacio de navegacion.
   Widget build(BuildContext context, WidgetRef ref) {
     final visual = AutomationVisual.of(context);
     final facts = ref.watch(businessFactsNotifierProvider);
     final notifier = ref.read(businessFactsNotifierProvider.notifier);
-    final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
+    final media = MediaQuery.of(context);
+    final isLandscape = media.orientation == Orientation.landscape;
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 6, 16, isLandscape ? 24 : 90),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
-        // Botones de acción principales (adaptados a horizontal/vertical)
         if (isLandscape && facts.products.isNotEmpty)
           Row(
             children: [
@@ -53,9 +57,16 @@ class NanoBusinessCatalogTab extends ConsumerWidget {
             _buildPdfButton(context, facts),
           ],
         ],
-        // Biblioteca persistente: guarda catálogos e importa PDF del teléfono.
         const SizedBox(height: 8),
-        // Abre la biblioteca persistente para importar o compartir PDFs.
+        FilledButton.tonalIcon(
+          onPressed: () => BusinessDocumentLibraryDialog.show(
+            context,
+            facts,
+            initialSection: BusinessLibrarySection.store,
+          ),
+          icon: const Icon(Icons.storefront_outlined, size: 18),
+          label: const Text('Abrir tienda'),
+        ),
         OutlinedButton.icon(
           onPressed: () => BusinessDocumentLibraryDialog.show(context, facts),
           icon: const Icon(Icons.folder_open_rounded, size: 16),
@@ -83,7 +94,7 @@ class NanoBusinessCatalogTab extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Agrega tus productos o servicios para que Nano responda precios, descripción y stock.',
+                  'Agrega tus productos para que Nano responda precios y stock.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: visual.textMuted, fontSize: 12),
                 ),
@@ -114,20 +125,27 @@ class NanoBusinessCatalogTab extends ConsumerWidget {
                     : Icons.pause_circle_outline_rounded,
                 title: '$statusPrefix${p.name}$categoryLabel',
                 subtitle: '${p.priceLabel} · $stockLabel$skuLabel$detailLabel',
-                trailing: IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  color: visual.textMuted,
-                  onPressed: () => notifier.removeProduct(p.id),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.campaign_outlined, size: 19),
+                      tooltip: 'Promocionar con imagen en notificación',
+                      onPressed: () => NanoPromoComposerDialog.show(
+                        context,
+                        initialTitle: 'Oferta: ${p.name}',
+                        initialBenefit: '${p.priceLabel} · $stockLabel',
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      color: visual.textMuted,
+                      onPressed: () => notifier.removeProduct(p.id),
+                    ),
+                  ],
                 ),
                 showChevron: false,
-                onTap: () async {
-                  final updated = await showDialog<BusinessProduct>(
-                    context: context,
-                    useRootNavigator: true,
-                    builder: (_) => ProductDialog(initial: p),
-                  );
-                  if (updated != null) notifier.upsertProduct(updated);
-                },
+                onTap: () => _editCatalogProduct(context, notifier, p),
               );
             }).toList(),
           ),
@@ -144,59 +162,4 @@ class NanoBusinessCatalogTab extends ConsumerWidget {
       ],
     );
   }
-
-  Widget _buildAddButton(
-    BuildContext context,
-    AutomationVisualPalette visual,
-    BusinessFactsNotifier notifier,
-  ) {
-    return FilledButton.icon(
-      onPressed: () async {
-        final prod = await showDialog<BusinessProduct>(
-          context: context,
-          useRootNavigator: true,
-          builder: (_) => const ProductDialog(),
-        );
-        if (prod != null) notifier.upsertProduct(prod);
-      },
-      icon: const Icon(Icons.add_shopping_cart_rounded, size: 16),
-      label: const Text('Agregar manual', style: TextStyle(fontSize: 12)),
-      style: FilledButton.styleFrom(
-        backgroundColor: visual.accent,
-        foregroundColor: Colors.black,
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
-
-  Widget _buildConnectButton(
-    BuildContext context,
-    AutomationVisualPalette visual,
-  ) {
-    return OutlinedButton.icon(
-      onPressed: () => BusinessConnectorsSheet.show(context),
-      icon: const Icon(Icons.hub_rounded, size: 16),
-      label: const Text('Conectar datos', style: TextStyle(fontSize: 12)),
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        side: BorderSide(color: visual.accent.withValues(alpha: 0.6)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
-
-  Widget _buildPdfButton(BuildContext context, BusinessFacts facts) {
-    return FilledButton.tonalIcon(
-      onPressed: () => CatalogPdfPreviewDialog.show(context, facts),
-      icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-      label: const Text('Catálogo en PDF', style: TextStyle(fontSize: 12)),
-      style: FilledButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
-
-  // Abre carpetas Nano para reutilizar PDF y compartirlo con la app elegida.
 }

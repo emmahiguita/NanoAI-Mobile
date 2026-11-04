@@ -1,6 +1,9 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../engine/business/meta_template_models.dart';
+import '../../../../core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve;
 
 /// Dibuja estados y lista sin asumir que borradores son recursos aprobados.
 class MetaTemplatesCollection extends StatelessWidget {
@@ -28,27 +31,38 @@ class MetaTemplatesCollection extends StatelessWidget {
   /// Traduce estados conocidos sin ocultar estados nuevos que Meta agregue.
   String _status(String value) => switch (value) {
     'APPROVED' => 'Aprobada',
-    'PENDING' => 'Pendiente',
     'REJECTED' => 'Rechazada',
+    'PENDING' => 'En revisión',
     'PAUSED' => 'Pausada',
-    'DISABLED' => 'Desactivada',
-    _ => value,
+    'DISABLED' => 'Deshabilitada',
+    'IN_APPEAL' => 'En apelación',
+    _ => value.isEmpty ? 'Sin estado' : value,
   };
 
-  /// Adapta la presentación a portrait y landscape con desplazamiento seguro.
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width > 700;
-    if (loading) return const Center(child: CircularProgressIndicator());
-    if (!configured && error == null) {
+    final wide = MediaQuery.of(context).size.width >= 720;
+    final bottomInset = wide
+        ? 24.0
+        : math.max(kNanoBarScrollReserve, MediaQuery.paddingOf(context).bottom + 20.0);
+
+    if (!configured) {
       return _empty(
         context,
-        Icons.cloud_off_outlined,
-        'Conecta un servidor Nano configurado con Meta para ver recursos reales.',
+        Icons.cloud_off_rounded,
+        'Configura credenciales Meta Cloud para sincronizar plantillas oficiales.',
         FilledButton.icon(
           onPressed: onConfigure,
-          icon: const Icon(Icons.link),
-          label: const Text('Configurar conexión'),
+          icon: const Icon(Icons.settings),
+          label: const Text('Configurar Meta'),
+        ),
+      );
+    }
+    if (loading) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: CircularProgressIndicator(),
         ),
       );
     }
@@ -77,7 +91,7 @@ class MetaTemplatesCollection extends StatelessWidget {
       );
     }
     return ListView.separated(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, wide ? 24 : 96),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, bottomInset),
       itemCount: templates.length,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, index) => _templateCard(templates[index]),
@@ -94,39 +108,36 @@ class MetaTemplatesCollection extends StatelessWidget {
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
-      // Un único menú conserva espacio para nombre/estado en teléfonos pequeños.
       trailing: PopupMenuButton<String>(
-        tooltip: 'Acciones de la plantilla',
-        onSelected: (action) =>
-            action == 'edit' ? onEdit(item) : onDelete(item),
+        onSelected: (action) {
+          if (action == 'edit') onEdit(item);
+          if (action == 'delete') onDelete(item);
+        },
         itemBuilder: (_) => const [
-          PopupMenuItem(value: 'edit', child: Text('Editar en Meta')),
-          PopupMenuItem(value: 'delete', child: Text('Eliminar en Meta')),
+          PopupMenuItem(value: 'edit', child: Text('Editar')),
+          PopupMenuItem(value: 'delete', child: Text('Eliminar')),
         ],
       ),
     ),
   );
 
-  /// Mantiene estados vacíos cortos y centrados para pantallas estrechas.
   Widget _empty(
     BuildContext context,
     IconData icon,
     String message,
     Widget action,
   ) => Center(
-    child: SingleChildScrollView(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 40),
-            const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            action,
-          ],
-        ),
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 40, color: Theme.of(context).colorScheme.outline),
+          const SizedBox(height: 12),
+          Text(message, textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          action,
+        ],
       ),
     ),
   );

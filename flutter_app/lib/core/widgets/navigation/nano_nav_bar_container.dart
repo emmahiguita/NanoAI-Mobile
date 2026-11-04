@@ -1,21 +1,22 @@
-// nano_nav_bar_container.dart — Carcasa Liquid Glass para la barra de navegación flotante.
-//
-// QUÉ HACE:
-// Renderiza la cápsula de navegación flotante con textura Liquid Glass inspirada en iOS:
-// fondo blanco ligeramente azulado translúcido, desenfoque óptico real y bordes finos.
-//
-// CÓMO FUNCIONA:
-// - Aplica BackdropFilter con desenfoque simétrico (sigma 24).
-// - Proyecta un gradiente blanco translúcido con matiz frío/azulado y sombras aéreas sutiles.
-// - Conecta esquinas redondeadas continuas y borde especular de alta definición.
-//
-// POR QUÉ:
-// Proporciona el acabado visual premium solicitado sin coste excesivo de GPU (< 110 líneas).
-library;
-
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../../theme/design_tokens.dart';
 
+/// Contenedor estructural de la barra de navegación inferior estilo iOS Liquid Glass.
+///
+/// 1. Qué hace: Envuelve los destinos del dock o el panel de búsqueda en una cápsula de
+///    cristal líquido auténticamente translúcida, flotante y sin ningún borde ni sombra oscura.
+/// 2. Para qué sirve: Permite que el contenido que pasa por debajo de la barra de navegación
+///    se desenfoque ópticamente a través de la cápsula sin marcos, líneas ni cajas opacas.
+/// 3. Cómo funciona: Aplica [ClipRRect] con el [radius] indicado (`999` para cápsula pura) y
+///    [BackdropFilter] gaussiano (`sigma: 28`) con un tinte de superficie de baja opacidad
+///    (`0.42` en modo oscuro y `0.58` en modo claro), omitiendo `Border` y `BoxShadow`.
+/// 4. Entradas y salidas: Recibe [child], [radius], [compact] y [transparent].
+/// 5. Dependencias: `dart:ui` [ImageFilter] y [NanoThemeExtension].
+/// 6. Estado modificado: Ninguno (StatelessWidget puro).
+/// 7. Errores controlados: Si el usuario desactiva efectos de cristal en ajustes, usa una
+///    superficie limpia sin desenfoque para preservar rendimiento.
+/// 8. Responsabilidad arquitectónica: Capa Core/Presentation (lente Liquid Glass del dock).
 class NanoNavBarContainer extends StatelessWidget {
   const NanoNavBarContainer({
     super.key,
@@ -27,85 +28,58 @@ class NanoNavBarContainer extends StatelessWidget {
     this.compact = false,
     this.transparent = false,
     this.showHandle = false,
-    this.radius = 28,
+    this.radius = 999,
   });
 
   final Widget child;
   final Brightness? brightness;
-  final bool isFocused, isListening, isProcessing, compact, transparent, showHandle;
+  final bool isFocused,
+      isListening,
+      isProcessing,
+      compact,
+      transparent,
+      showHandle;
   final double radius;
 
+  /// Construye la cápsula de cristal líquido flotante sin bordes, sin halos y sin sombras oscuras.
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = (brightness ?? scheme.brightness) == Brightness.dark;
-    final active = isFocused || isListening || isProcessing;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final ext = NanoThemeExtension.maybeOf(context);
+    final isDark = (brightness ?? theme.brightness) == Brightness.dark;
+    final glassEnabled = ext?.glassEnabled ?? true;
+    final borderRadius = BorderRadius.circular(radius);
 
-    // QUÉ: Borde hairline translúcido adaptativo.
-    // CÓMO: Usa outlineVariant suave en claro y blanco difuminado en oscuro.
-    // POR QUÉ: Evita el halo o borde blanco grande al deslizar la barra hacia abajo.
-    final borderCol = dark
-        ? Colors.white.withValues(alpha: active ? 0.30 : 0.16)
-        : scheme.outlineVariant.withValues(alpha: active ? 0.36 : 0.20);
+    // Tinte translúcido iOS Liquid Glass puro sin bloqueo opaco ni líneas perimetrales
+    final glassColor = isDark
+        ? scheme.surface.withValues(alpha: transparent ? 0.38 : 0.46)
+        : Colors.white.withValues(alpha: transparent ? 0.52 : 0.62);
 
-    // QUÉ: Fondo Liquid Glass vinculado al tema activo de Nano.
-    // CÓMO: Mezcla surfaceContainerHigh y surface con transparencia óptica.
-    // POR QUÉ: Respeta el tema seleccionado y fusiona los elementos sin contrastes ásperos.
-    final bgColors = dark
-        ? [
-            scheme.surfaceContainerHigh.withValues(alpha: 0.84),
-            scheme.surface.withValues(alpha: 0.76),
-          ]
-        : [
-            scheme.surface.withValues(alpha: 0.88),
-            scheme.surfaceContainerLowest.withValues(alpha: 0.80),
-          ];
+    Widget content = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        color: glassEnabled ? glassColor : scheme.surface,
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8, vertical: 4),
+        child: Material(type: MaterialType.transparency, child: child),
+      ),
+    );
+
+    if (glassEnabled) {
+      content = BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+        child: content,
+      );
+    }
 
     return Semantics(
       container: true,
-      label: 'Barra de navegación flotante Nano AI',
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius),
-          boxShadow: [
-            BoxShadow(
-              color: dark
-                  ? Colors.black.withValues(alpha: 0.35)
-                  : Colors.black.withValues(alpha: 0.06),
-              blurRadius: 18,
-              offset: const Offset(0, 4),
-              spreadRadius: -2,
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? 6 : 8,
-                vertical: compact ? 4 : 5,
-              ),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(radius),
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: bgColors,
-                ),
-                border: Border.all(
-                  color: borderCol,
-                  width: active ? 0.9 : 0.7,
-                ),
-              ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: child,
-              ),
-            ),
-          ),
-        ),
+      label: 'Barra de navegación Nano',
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: content,
       ),
     );
   }

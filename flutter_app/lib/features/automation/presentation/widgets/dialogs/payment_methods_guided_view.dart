@@ -27,6 +27,7 @@ class PaymentMethodsGuidedView extends StatelessWidget {
   });
 
   @override
+  /// Conserva los campos desplazables y diferencia indicador y pista del interruptor.
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
 
@@ -169,7 +170,8 @@ class PaymentMethodsGuidedView extends StatelessWidget {
             dense: true,
             contentPadding: EdgeInsets.zero,
             value: data.requireHumanVerify,
-            activeThumbColor: visual.accent,
+            thumbColor: paymentSwitchThumbColor(visual),
+            trackColor: paymentSwitchTrackColor(visual),
             title: Text(
               'Pedir comprobante al cliente',
               style: TextStyle(

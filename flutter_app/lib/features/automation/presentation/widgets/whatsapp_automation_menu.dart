@@ -12,25 +12,41 @@ Future<void> showWhatsAppAutomationMenu(
   required ValueChanged<String> onDraft,
   required VoidCallback onActivate,
   AutomationInputAttachment? attachment,
+  Future<void> Function()? onBroadcast,
   Map<String, String> extraActions = const {},
 }) async {
-  final command = await showNanoAnchoredPopover<String>(
+  final command = await showNanoAnchoredPopover<Object>(
     anchorContext: anchor,
     label: 'Funciones de WhatsApp',
     maxWidth: 280,
-    builder: (_) => _WhatsAppActions(attachment: attachment, extraActions: extraActions),
+    builder: (_) => _WhatsAppActions(
+      attachment: attachment,
+      extraActions: extraActions,
+      showBroadcast: onBroadcast != null,
+    ),
   );
   // El dock puede cambiar al aparecer el teclado. Los callbacks verifican al
   // propietario; la vida del botón usado como ancla no invalida el borrador.
-  if (command == null) return;
+  if (command == _WhatsAppMenuResult.broadcast) {
+    await onBroadcast?.call();
+    return;
+  }
+  if (command is! String) return;
   onActivate();
   onDraft(command);
 }
 
+enum _WhatsAppMenuResult { broadcast }
+
 enum _WhatsAppMenuAction { open, compose, attach }
 
 class _WhatsAppActions extends StatefulWidget {
-  const _WhatsAppActions({this.attachment, this.extraActions = const {}});
+  const _WhatsAppActions({
+    this.attachment,
+    this.extraActions = const {},
+    this.showBroadcast = false,
+  });
+  final bool showBroadcast;
   final AutomationInputAttachment? attachment;
   final Map<String, String> extraActions;
   @override

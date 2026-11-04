@@ -17,7 +17,9 @@ extension ConversationDetailResponsiveBody on _ConversationDetailSheetState {
     final webConversation = _hasWhatsAppWebConversation();
     return LayoutBuilder(
       builder: (context, constraints) {
-        final landscape = constraints.maxWidth > constraints.maxHeight;
+        // El teclado reduce el alto disponible, pero no cambia la orientación.
+        final landscape =
+            MediaQuery.orientationOf(context) == Orientation.landscape;
         final keyboardCompact =
             landscape && MediaQuery.viewInsetsOf(context).bottom > 0;
 
@@ -142,14 +144,16 @@ extension ConversationDetailResponsiveBody on _ConversationDetailSheetState {
         ),
       );
     }
-    if (entries.isEmpty) return _buildFallbackLastMessage(visual);
+    // Esta ruta no usa el archivo paginado y reconcilia su propia evidencia.
+    final visibleEntries = OutboundHistoryReconciliation.collapse(entries);
+    if (visibleEntries.isEmpty) return _buildFallbackLastMessage(visual);
     return ListView.builder(
       controller: _scrollController,
       reverse: true,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      itemCount: entries.length,
+      itemCount: visibleEntries.length,
       itemBuilder: (context, index) {
-        final entry = entries[entries.length - 1 - index];
+        final entry = visibleEntries[visibleEntries.length - 1 - index];
         final isSelf =
             entry.kind == ConversationMemoryEntryKind.outboundVerified ||
             entry.kind == ConversationMemoryEntryKind.outboundDispatched ||

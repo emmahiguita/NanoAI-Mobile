@@ -8,10 +8,6 @@
 /// Escucha [contactsPermissionProvider] y [filteredWhatsAppContactsProvider].
 /// Al pulsar un contacto, crea un [ConversationSummaryItem] fidedigno con el JID y número
 /// y despliega [ConversationDetailSheet] con el historial y capacidades de envío listas.
-///
-/// **POR QUÉ:**
-/// Permite al usuario iniciar o continuar chats con cualquier contacto sin tener que entrar
-/// manualmente a la aplicación oficial de WhatsApp. Archivo < 200 líneas (SOLID).
 library;
 
 import 'package:flutter/material.dart';
@@ -19,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../application/whatsapp_contacts_provider.dart';
 import 'messaging_center_banners.dart';
+import 'messaging_center_providers.dart';
 import 'messaging_error_card.dart';
 import 'messaging_contact_selection_list.dart';
 import 'messaging_contacts_policy_bar.dart';
@@ -26,6 +23,7 @@ import 'messaging_contacts_policy_bar.dart';
 class MessagingContactsView extends ConsumerWidget {
   const MessagingContactsView({super.key});
 
+  /// Presenta permisos, agenda y resultados de búsqueda como estados distintos.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hasPermissionAsync = ref.watch(contactsPermissionProvider);
@@ -47,8 +45,8 @@ class MessagingContactsView extends ConsumerWidget {
                 await ref
                     .read(whatsappContactsServiceProvider)
                     .requestPermission();
+                if (!context.mounted) return;
                 ref.invalidate(contactsPermissionProvider);
-                ref.invalidate(allWhatsAppContactsProvider);
               },
             ),
           );
@@ -60,9 +58,7 @@ class MessagingContactsView extends ConsumerWidget {
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.all(32),
-                child: CircularProgressIndicator(
-                  color: colors.primary,
-                ),
+                child: CircularProgressIndicator(color: colors.primary),
               ),
             ),
           );
@@ -77,30 +73,16 @@ class MessagingContactsView extends ConsumerWidget {
           );
         }
 
-        if (contacts.isEmpty) {
-          return _buildEmptyContacts(context, ref);
-        }
-
-        final colors = NanoThemeExtension.of(context).colors;
-
         return SliverMainAxisGroup(
           slivers: [
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const MessagingContactsPolicyBar(),
-                  MessagingSectionLabel(
-                    icon: Icons.people_alt_rounded,
-                    iconColor: colors.primary,
-                    label: 'Contactos de WhatsApp',
-                    count: contacts.length,
-                  ),
-                  const SizedBox(height: NanoSpacing.xs),
-                ],
-              ),
-            ),
+            const SliverToBoxAdapter(child: MessagingContactsPolicyBar()),
             MessagingContactSelectionList(contacts: contacts),
+            if (contacts.isEmpty)
+              _buildEmptyContacts(
+                context,
+                ref,
+                hasContacts: allContactsAsync.value?.isNotEmpty ?? false,
+              ),
           ],
         );
       },
@@ -115,74 +97,62 @@ class MessagingContactsView extends ConsumerWidget {
       error: (e, _) => SliverToBoxAdapter(
         child: MessagingErrorCard(
           error: e.toString(),
-          onRetry: () => ref.invalidate(allWhatsAppContactsProvider),
+          onRetry: () => ref.invalidate(contactsPermissionProvider),
         ),
       ),
     );
   }
 
-  Widget _buildEmptyContacts(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final colors = NanoThemeExtension.of(context).colors;
-    final brandGreen = isDark ? const Color(0xFF25D366) : colors.primary;
+  /// Permite limpiar un filtro sin recargar la agenda ni cambiar de pestaña.
+  Widget _buildEmptyContacts(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool hasContacts,
+  }) {
+    final hasQuery = ref.watch(messagingSearchQueryProvider).trim().isNotEmpty;
+    if (hasQuery && hasContacts) {
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              const Text('Ningún contacto coincide con la búsqueda.'),
+              TextButton(
+                onPressed: () =>
+                    ref.read(messagingSearchQueryProvider.notifier).state = '',
+                child: const Text('Limpiar búsqueda'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
+    final theme = Theme.of(context);
     return SliverToBoxAdapter(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
-        alignment: Alignment.center,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: brandGreen.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-                border: Border.all(color: brandGreen.withValues(alpha: 0.3)),
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.contact_phone_rounded,
-                  size: 30,
-                  color: brandGreen,
-                ),
-              ),
+            Icon(
+              Icons.contact_phone_outlined,
+              color: theme.colorScheme.primary,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             Text(
-              'No se encontraron contactos de WhatsApp',
-              style: TextStyle(
-                color: isDark ? Colors.white : colors.onSurface,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Asegúrate de tener contactos guardados con cuenta de WhatsApp en tu teléfono.',
+              'No hay contactos disponibles',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.5)
-                    : colors.onSurfaceVariant,
-                fontSize: 13,
-                height: 1.4,
-              ),
+              style: theme.textTheme.titleMedium,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 4),
+            const Text(
+              'Guarda un contacto en la agenda de Android y actualiza la lista.',
+              textAlign: TextAlign.center,
+            ),
             TextButton.icon(
-              onPressed: () {
-                ref.invalidate(allWhatsAppContactsProvider);
-              },
-              icon: Icon(Icons.refresh_rounded, size: 16, color: brandGreen),
-              label: Text(
-                'Actualizar contactos',
-                style: TextStyle(
-                  color: brandGreen,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              onPressed: () => ref.invalidate(allWhatsAppContactsProvider),
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Actualizar contactos'),
             ),
           ],
         ),

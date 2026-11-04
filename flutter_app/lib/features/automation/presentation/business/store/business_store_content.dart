@@ -1,16 +1,3 @@
-// business_store_content.dart
-//
-// QUÉ HACE:
-// Contenedor principal de la pestaña Tienda / Catálogo en la Biblioteca comercial.
-// Integra filtros reactivos, búsqueda, ordenamiento y renderizado en Lista o Grid.
-//
-// CÓMO FUNCIONA:
-// - Filtra en memoria los productos de `BusinessFacts` por texto y categoría sin duplicar datos.
-// - Prioriza la vista de lista compacta profesional recomendada, permitiendo alternar a cuadrícula.
-//
-// POR QUÉ:
-// Optimiza la visualización y jerarquía de productos (< 150 líneas).
-
 import 'package:flutter/material.dart';
 import '../../../engine/business/business_product.dart';
 import 'business_store_category_filters.dart';
@@ -18,130 +5,154 @@ import 'business_store_empty_state.dart';
 import 'business_store_product_grid.dart';
 import 'business_store_product_detail_sheet.dart';
 import 'business_store_product_list_row.dart';
-import 'business_store_toolbar.dart';
 import 'business_store_projects.dart';
+import 'business_store_samples.dart';
+import 'business_store_search.dart';
+import 'business_store_showcase.dart';
+import 'business_store_toolbar.dart';
 
 part 'business_store_queries.part.dart';
 
+/// Separa la vitrina editorial del inventario que puede editarse o compartirse.
 class BusinessStoreContent extends StatefulWidget {
-  final List<BusinessProduct> products;
-  final VoidCallback onAddProduct;
-  final ValueChanged<BusinessProduct> onEditProduct;
-  final ValueChanged<BusinessProduct> onShareProduct;
-
   const BusinessStoreContent({
     super.key,
     required this.products,
     required this.onAddProduct,
     required this.onEditProduct,
     required this.onShareProduct,
+    this.isPicker = false,
   });
 
+  final List<BusinessProduct> products;
+  final VoidCallback onAddProduct;
+  final ValueChanged<BusinessProduct> onEditProduct, onShareProduct;
+  final bool isPicker;
+
+  /// Los filtros viven en la tienda y se pueden restablecer sin tocar el inventario.
   @override
   State<BusinessStoreContent> createState() => _BusinessStoreContentState();
 }
 
 class _BusinessStoreContentState extends State<BusinessStoreContent> {
-  String _query = '';
-  String _selectedCategory = '';
-  String _sortBy = 'name';
-  bool _isGridView = false; // Vista de Lista compacta por defecto
+  String _query = '', _selectedCategory = '', _sortBy = 'name';
+  bool _isGridView = false;
+  late bool _catalogSelected = widget.products.isNotEmpty;
 
-  void _showDetail(BusinessProduct p) => BusinessStoreProductDetailSheet.show(
-    context,
-    product: p,
-    onEdit: widget.onEditProduct,
-    onShare: (prod) {
-      Navigator.of(context).pop();
-      widget.onShareProduct(prod);
-    },
-  );
+  /// Lleva al catálogo después de añadir una ficha desde la vitrina.
+  @override
+  void didUpdateWidget(covariant BusinessStoreContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.products.length > oldWidget.products.length) {
+      _catalogSelected = true;
+      _query = '';
+      _selectedCategory = '';
+    }
+  }
 
-  /// Comparte la busqueda entre proyectos y productos del inventario.
+  /// La ficha devuelve la acción; su ruta se cierra una sola vez.
+  void _showDetail(BusinessProduct product) =>
+      BusinessStoreProductDetailSheet.show(
+        context,
+        product: product,
+        onEdit: widget.onEditProduct,
+        onShare: widget.onShareProduct,
+      );
+
+  /// Conserva la búsqueda al cambiar de área y elimina el filtro anterior.
+  void _selectCatalog(bool selected) => setState(() {
+    _catalogSelected = selected;
+    _selectedCategory = '';
+  });
+
+  /// Presenta una sola lista desplazable para no cruzar cabecera, filtros y fichas.
   @override
   Widget build(BuildContext context) {
-    final products = _filteredProducts;
+    final catalog = widget.isPicker || _catalogSelected;
+    final categories = catalog
+        ? _categories
+        : [for (final kind in StoreSampleKind.values) kind.label];
+    final category = categories.contains(_selectedCategory)
+        ? _selectedCategory
+        : '';
+    final products = catalog
+        ? _filteredProducts(category)
+        : <BusinessProduct>[];
+    final samples = catalog
+        ? <StoreSample>[]
+        : BusinessStoreShowcase.matches(_query, category);
     final showProjects =
-        _selectedCategory.isEmpty && BusinessStoreProjects.hasMatches(_query);
-    final isFiltering = _query.isNotEmpty || _selectedCategory.isNotEmpty;
-    final colors = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+        !catalog &&
+        (category.isEmpty || category == StoreSampleKind.project.label) &&
+        BusinessStoreProjects.hasMatches(_query);
+    final filtering = _query.trim().isNotEmpty || category.isNotEmpty;
+    final empty = catalog ? products.isEmpty : samples.isEmpty && !showProjects;
+    final theme = Theme.of(context);
 
     return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
-        SliverToBoxAdapter(
-          child: BusinessStoreToolbar(
-            query: _query,
-            sortBy: _sortBy,
-            isGridView: _isGridView,
-            onQueryChanged: (q) => setState(() => _query = q),
-            onSortChanged: (s) => setState(() => _sortBy = s),
-            onToggleView: () => setState(() => _isGridView = !_isGridView),
-            onAddProduct: widget.onAddProduct,
-          ),
-        ),
-        if (showProjects)
-          SliverToBoxAdapter(child: BusinessStoreProjects(query: _query)),
-        if (_categories.isNotEmpty)
+        if (!widget.isPicker)
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: BusinessStoreCategoryFilters(
-                categories: _categories,
-                categoryCounts: _categoryCounts,
-                selectedCategory: _selectedCategory,
-                totalCount: widget.products.length,
-                onCategorySelected: (cat) =>
-                    setState(() => _selectedCategory = cat),
-              ),
-            ),
-          ),
-        if (products.isNotEmpty || !showProjects)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Productos del negocio',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                      ),
-                    ),
+                  ChoiceChip(
+                    label: const Text('Vitrina'),
+                    selected: !catalog,
+                    onSelected: (_) => _selectCatalog(false),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainerHighest.withValues(
-                        alpha: 0.3,
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '${products.length}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
+                  ChoiceChip(
+                    label: const Text('Mi catálogo'),
+                    selected: catalog,
+                    onSelected: (_) => _selectCatalog(true),
                   ),
                 ],
               ),
             ),
           ),
-        if (products.isEmpty && !showProjects)
-          SliverFillRemaining(
-            hasScrollBody: false,
+        SliverToBoxAdapter(
+          child: BusinessStoreToolbar(
+            query: _query,
+            sortBy: _sortBy,
+            isGridView: _isGridView,
+            showCatalogControls: catalog && widget.products.isNotEmpty,
+            onQueryChanged: (q) => setState(() => _query = q),
+            onSortChanged: (s) => setState(() => _sortBy = s),
+            onToggleView: () => setState(() => _isGridView = !_isGridView),
+          ),
+        ),
+        if (categories.length > 1)
+          SliverToBoxAdapter(
+            child: BusinessStoreCategoryFilters(
+              categories: categories,
+              selectedCategory: category,
+              onCategorySelected: (value) =>
+                  setState(() => _selectedCategory = value),
+            ),
+          ),
+        if (samples.isNotEmpty)
+          SliverToBoxAdapter(child: BusinessStoreShowcase(samples: samples)),
+        if (showProjects)
+          SliverToBoxAdapter(child: BusinessStoreProjects(query: _query)),
+        if (catalog && products.isNotEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+              child: Text(
+                '${products.length} ${products.length == 1 ? 'ficha' : 'fichas'}',
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+          ),
+        if (empty)
+          SliverToBoxAdapter(
             child: BusinessStoreEmptyState(
-              isSearchOrFilter: isFiltering,
-              onAction: isFiltering
+              isSearchOrFilter: filtering,
+              onAction: filtering
                   ? () => setState(() {
                       _query = '';
                       _selectedCategory = '';
@@ -149,30 +160,27 @@ class _BusinessStoreContentState extends State<BusinessStoreContent> {
                   : widget.onAddProduct,
             ),
           )
-        else if (products.isEmpty)
-          const SliverToBoxAdapter(child: SizedBox(height: 20))
-        else if (_isGridView)
+        else if (catalog && _isGridView)
           BusinessStoreProductGrid(
             products: products,
             onTap: _showDetail,
             onEdit: widget.onEditProduct,
             onShare: widget.onShareProduct,
           )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.only(bottom: 20),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (_, i) => BusinessStoreProductListRow(
-                  product: products[i],
-                  onTap: _showDetail,
-                  onEdit: widget.onEditProduct,
-                  onShare: widget.onShareProduct,
-                ),
-                childCount: products.length,
-              ),
+        else if (catalog)
+          SliverList.separated(
+            itemCount: products.length,
+            separatorBuilder: (_, _) =>
+                const Divider(height: 1, indent: 16, endIndent: 16),
+            itemBuilder: (_, index) => BusinessStoreProductListRow(
+              key: ValueKey(products[index].id),
+              product: products[index],
+              onTap: _showDetail,
+              onEdit: widget.onEditProduct,
+              onShare: widget.onShareProduct,
             ),
           ),
+        const SliverToBoxAdapter(child: SizedBox(height: 16)),
       ],
     );
   }

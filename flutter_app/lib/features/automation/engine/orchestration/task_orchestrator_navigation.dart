@@ -1,17 +1,38 @@
 part of 'task_orchestrator.dart';
 
 extension _TaskOrchestratorNavigation on TaskOrchestrator {
+  /// Relee el campo al cambiar la ventana y conserva las pausas de respaldo
+  /// cuando Android no emite un evento ?til o el canal no est? disponible.
   Future<String?> _resolveInputWithSettle(
     Future<String?> Function(String kind) resolveInput,
+    String searchSelector,
   ) async {
-    const waits = <Duration>[
-      Duration.zero,
+    final initial = await resolveInput('search');
+    if (initial != null && initial.isNotEmpty) return initial;
+
+    String? package;
+    try {
+      package = NanoSelector.parse(searchSelector).packageName;
+    } on SelectorFormatException {
+      // Los selectores legados pueden carecer de un paquete interpretable.
+    }
+    final waiter = EventDrivenWaiter();
+    for (final interval in const [
       Duration(milliseconds: 250),
       Duration(milliseconds: 500),
       Duration(milliseconds: 1000),
-    ];
-    for (final wait in waits) {
-      if (wait != Duration.zero) await Future<void>.delayed(wait);
+    ]) {
+      final elapsed = Stopwatch()..start();
+      final event = await waiter.waitForEvent(
+        expectedPackage: package,
+        timeout: interval,
+      );
+      if (event.detected) {
+        final input = await resolveInput('search');
+        if (input != null && input.isNotEmpty) return input;
+      }
+      final remaining = interval - elapsed.elapsed;
+      if (remaining > Duration.zero) await Future<void>.delayed(remaining);
       final input = await resolveInput('search');
       if (input != null && input.isNotEmpty) return input;
     }

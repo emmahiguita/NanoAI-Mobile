@@ -17,6 +17,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import dev.nanoai.mobile.appfunctions.AppFunctionChannelHandler
 import dev.nanoai.mobile.channels.AgentChannelHandler
 import dev.nanoai.mobile.channels.AutomationBackgroundChannelHandler
+import dev.nanoai.mobile.backup.WhatsAppBackupChannelHandler
 import dev.nanoai.mobile.channels.AutomationStoreChannelHandler
 import dev.nanoai.mobile.channels.BrowserCompatibilityChannelHandler
 import dev.nanoai.mobile.channels.ChannelNames
@@ -112,6 +113,9 @@ class MainActivity : AudioServiceActivity() {
     /** Handler para el almacén persistente de automatizaciones y conversaciones SQLite. */
     private var automationStoreHandler: AutomationStoreChannelHandler? = null
 
+    /** Handler para importación y descifrado local de copias WhatsApp .crypt15. */
+    private var whatsAppBackupHandler: WhatsAppBackupChannelHandler? = null
+
     /** EventSink vivo de la UI para reenrutar eventos cuando la Activity pasa a foreground. */
     private var currentUiSink: EventChannel.EventSink? = null
 
@@ -200,6 +204,8 @@ class MainActivity : AudioServiceActivity() {
      */
     override fun getInitialRoute(): String? =
         when {
+            intent?.getStringExtra("nano_action") == "open_composer" ->
+                intent?.getStringExtra("route") ?: "/automation/messages"
             intent?.getStringExtra("action") == "open_assistant" -> "/chat"
             intent?.hasExtra("route") == true -> intent?.getStringExtra("route")
             intent?.action == Intent.ACTION_APPLICATION_PREFERENCES -> "/settings"
@@ -210,7 +216,10 @@ class MainActivity : AudioServiceActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.action == Intent.ACTION_APPLICATION_PREFERENCES) {
+        if (intent.getStringExtra("nano_action") == "open_composer") {
+            val route = intent.getStringExtra("route") ?: "/automation/messages"
+            navigationChannel?.invokeMethod("openComposer", route)
+        } else if (intent.action == Intent.ACTION_APPLICATION_PREFERENCES) {
             navigationChannel?.invokeMethod("openSettings", null)
         } else if (intent.hasExtra("route")) {
             intent.getStringExtra("route")?.let { route ->
@@ -252,6 +261,8 @@ class MainActivity : AudioServiceActivity() {
         automationStoreHandler = null
         browserCompatibilityHandler?.close()
         browserCompatibilityHandler = null
+        whatsAppBackupHandler?.unregister()
+        whatsAppBackupHandler = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -279,6 +290,8 @@ class MainActivity : AudioServiceActivity() {
         ioScope.cancel()
         browserCompatibilityHandler?.close()
         browserCompatibilityHandler = null
+        whatsAppBackupHandler?.unregister()
+        whatsAppBackupHandler = null
         runtimePermissions?.close()
         runtimePermissions = null
         // WA-PROD-01: la UI suelta su requestor; el shutdown real ocurre en
@@ -525,6 +538,11 @@ class MainActivity : AudioServiceActivity() {
         // al NanoAiController de Flutter. Sin esto, el overlay abre Nano vía Intent.
         NanoOverlayBridge.attach(messenger)
         dev.nanoai.mobile.services.NanoFlutterPanelHost.register(flutterEngine, applicationContext)
+
+        val backupHandler = WhatsAppBackupChannelHandler(this, NanoApplication.from(this).automationStoreDb).also {
+            whatsAppBackupHandler = it
+        }
+        backupHandler.register(messenger)
 
         // BROWSER-PIP: soporte para Picture-in-Picture nativo del sistema.
         val pipChan = MethodChannel(messenger, "com.nanoai/browser_pip")

@@ -11,6 +11,7 @@ class MessagingAmbientBackdrop extends StatelessWidget {
 
   const MessagingAmbientBackdrop({super.key, required this.isDark});
 
+  /// Atenúa la imagen detrás de la cabecera para priorizar la lectura.
   @override
   Widget build(BuildContext context) {
     final landscape =
@@ -38,11 +39,9 @@ class MessagingAmbientBackdrop extends StatelessWidget {
                       alignment: Alignment.topCenter,
                       filterQuality: FilterQuality.medium,
                       color: isDark
-                          ? const Color(0xFF0F172A).withValues(alpha: 0.48)
-                          : Colors.white.withValues(alpha: 0.03),
-                      colorBlendMode: isDark
-                          ? BlendMode.multiply
-                          : BlendMode.screen,
+                          ? fadeColor.withValues(alpha: 0.72)
+                          : fadeColor.withValues(alpha: 0.68),
+                      colorBlendMode: BlendMode.srcATop,
                     ),
                     DecoratedBox(
                       decoration: BoxDecoration(

@@ -5,10 +5,11 @@
 part of 'browser_window_widget.dart';
 
 extension _BrowserWindowActions on _BrowserWindowWidgetState {
-  GlobalKey _instanceKeyFor(String tabId) => _instanceKeys.putIfAbsent(
-    tabId,
-    () => GlobalKey(debugLabel: 'browser-instance-$tabId'),
-  );
+  /// Clave local estable por pestaña y modo visual. La sesión nativa persiste
+  /// en [BrowserWebViewRegistry] (`InAppWebViewKeepAlive`), evitando que un
+  /// `GlobalKey` retenido por un `Sliver` inactivo colisione al cambiar de vista.
+  Key _instanceKeyFor(String tabId) =>
+      ValueKey<String>('browser-instance-${_displayMode.name}-$tabId');
 
   void _mutate(VoidCallback change) {
     if (mounted) setState(change);
@@ -19,13 +20,17 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
     final ids = state.tabs.map((tab) => tab.id).toSet();
     ref.read(browserWebViewRegistryProvider).removeMissing(ids);
     _minimizedWindowIds.removeWhere((id) => !ids.contains(id));
-    _instanceKeys.removeWhere((id, _) => !ids.contains(id));
     if (!ids.contains(_maximizedWindowId)) _maximizedWindowId = null;
   }
 
-  void _onUrlSubmit(String input, [String? tabId]) {
+  /// Abre servicios de Google desde la barra en el perfil web del sistema.
+  Future<void> _onUrlSubmit(String input, [String? tabId]) async {
     final url = BrowserUrlResolver.resolveUrl(input);
     final id = tabId ?? ref.read(browserTabProvider).activeTab.id;
+    final uri = Uri.tryParse(url);
+    if (uri != null && BrowserGoogleWebSession.handles(uri)) {
+      if (await BrowserGoogleWebSession.open(uri) || !mounted) return;
+    }
     final controller = ref
         .read(browserWebViewRegistryProvider)
         .controllerFor(id);
@@ -43,7 +48,6 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
     _minimizedWindowIds.remove(tabId);
     if (_maximizedWindowId == tabId) _maximizedWindowId = null;
     if (state.tabs.length > 1) {
-      _instanceKeys.remove(tabId);
       registry.removeTab(tabId);
     } else {
       registry.resumeTab(tabId);

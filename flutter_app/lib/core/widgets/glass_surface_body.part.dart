@@ -7,6 +7,8 @@ class _GlassSurfaceBody extends StatelessWidget {
   final GlassSurface widget;
   final Offset light;
 
+  /// Pinta el cristal con los tokens globales sin atenuar el contenido.
+  /// Un ancho no positivo omite el borde: width cero aún pintaría un hairline.
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -30,7 +32,12 @@ class _GlassSurfaceBody extends StatelessWidget {
               ? (.82 + density * .14 - clarity * .02).clamp(.80, .96)
               : (.30 + density * .38 - clarity * .10).clamp(.16, .78))
         : 1.0;
-    final tint = widget.tint ?? theme.colorScheme.surface;
+    final blueGlass = settings.colors is NanoBlueDarkColors;
+    final tint =
+        widget.tint ??
+        (blueGlass && widget.isActive
+            ? settings.colors.primaryContainer
+            : theme.colorScheme.surface);
     final sigma = glass && widget.hasBackdropBlur
         ? (settings.glassBlur * widget.blur / 18 * (1.20 - clarity * .22))
               .clamp(0.0, 42.0)
@@ -109,14 +116,17 @@ class _GlassSurfaceBody extends StatelessWidget {
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           borderRadius: radius,
-          border: Border.all(
-            width: widget.borderWidth.clamp(0.0, 3.0),
-            color: widget.isActive
-                ? theme.colorScheme.primary.withValues(alpha: .65)
-                : (dark ? Colors.white : theme.colorScheme.outline).withValues(
-                    alpha: dark ? .16 : .26,
-                  ),
-          ),
+          border: widget.borderWidth <= 0
+              ? null
+              : Border.all(
+                  width: widget.borderWidth.clamp(0.0, 3.0),
+                  color: widget.isActive
+                      ? theme.colorScheme.primary.withValues(alpha: .65)
+                      : blueGlass
+                      ? settings.colors.glassBorder
+                      : (dark ? Colors.white : theme.colorScheme.outline)
+                            .withValues(alpha: dark ? .16 : .26),
+                ),
         ),
         child: body,
       ),

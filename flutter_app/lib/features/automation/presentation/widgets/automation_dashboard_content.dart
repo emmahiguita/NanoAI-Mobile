@@ -1,14 +1,4 @@
-/// AUTOMATION-DASHBOARD-CONTENT — Contenido scrolleable del dashboard de Automatización.
-///
-/// QUÉ HACE:
-/// Ensambla la jerarquía visual de la pantalla: header con identidad y controles,
-/// tarjeta de ejecución contextual reactiva, y secciones principales (Banner, Agentes, Herramientas).
-///
-/// CÓMO FUNCIONA:
-/// Aplica márgenes de 16/20dp y se coordina con la reserva de NanoDockViewport sin duplicar padding.
-///
-/// POR QUÉ:
-/// Cumple la regla de arquitectura limpia, código < 200 líneas y cero solapamiento con la navegación.
+/// Contenido desplazable de Automatización, separado del compositor del shell.
 library;
 
 import 'package:flutter/material.dart';
@@ -87,13 +77,20 @@ class AutomationDashboardContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
+    final media = MediaQuery.of(context);
+    final width = media.size.width;
     final isCompact = width < 380;
     final horizontalPadding = isCompact ? 16.0 : 20.0;
+    final bottomPadding = media.padding.bottom + 16;
 
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(horizontalPadding, 12, horizontalPadding, 96),
+      padding: EdgeInsets.fromLTRB(
+        horizontalPadding,
+        12,
+        horizontalPadding,
+        bottomPadding,
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'nano_keystore_storage.dart';
 import 'package:http/http.dart' as http;
 import 'execution_budget.dart';
 
@@ -83,7 +84,7 @@ final class ApiProviderConfig {
 final class ApiProviderSettingsStore {
   static final shared = ApiProviderSettingsStore();
   ApiProviderSettingsStore({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? NanoKeystoreStorage.instance;
 
   static const _providerKey = 'nanoai.api.provider.v1';
   static const _configPrefix = 'nanoai.api.config.v1.';

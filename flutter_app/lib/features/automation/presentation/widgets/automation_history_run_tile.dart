@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/nano_page_storage_scope.dart';
 import '../../ledger/automation_activity_event.dart';
 
 /// Cronología de nodos observados: la flecha une registros existentes en orden
@@ -24,6 +25,8 @@ class AutomationHistoryRunTile extends StatelessWidget {
     _ => 'Resultado sin verificación suficiente',
   };
 
+  /// Renderiza la tarjeta desplegable de cada ejecución de automatización.
+  /// La ejecución conserva su expansión y aísla el scroll del texto seleccionable.
   @override
   Widget build(BuildContext context) {
     final first = events.first;
@@ -31,7 +34,6 @@ class AutomationHistoryRunTile extends StatelessWidget {
     final time = DateTime.fromMillisecondsSinceEpoch(first.atMs).toLocal();
     final target = first.target.isEmpty ? 'Acción de Nano' : first.target;
     return ExpansionTile(
-      key: PageStorageKey(first.runId),
       title: Text(target, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         '${time.day}/${time.month} · '
@@ -39,24 +41,32 @@ class AutomationHistoryRunTile extends StatelessWidget {
         '${events.length} registros\n${stateLabel(last.state)}',
       ),
       children: [
-        for (var i = 0; i < events.length; i++)
-          ListTile(
-            leading: Icon(
-              i == 0 ? Icons.play_arrow_rounded : Icons.south_rounded,
-              size: 20,
-            ),
-            title: Text(stateLabel(events[i].state)),
-            subtitle: SelectableText('${events[i].route}\n${events[i].detail}'),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 4,
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: SelectableText(
-            'Ejecución: ${first.runId}',
-            style: Theme.of(context).textTheme.bodySmall,
+        NanoPageStorageScope(
+          child: Column(
+            children: [
+              for (var i = 0; i < events.length; i++)
+                ListTile(
+                  leading: Icon(
+                    i == 0 ? Icons.play_arrow_rounded : Icons.south_rounded,
+                    size: 20,
+                  ),
+                  title: Text(stateLabel(events[i].state)),
+                  subtitle: SelectableText(
+                    '${events[i].route}\n${events[i].detail}',
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: SelectableText(
+                  'Ejecución: ${first.runId}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
           ),
         ),
       ],

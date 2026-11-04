@@ -1,158 +1,100 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/theme/design_tokens.dart';
-import '../../../../core/theme/nano_type.dart';
-import '../../../../core/widgets/nano_components.dart';
 import '../../application/account_providers.dart';
-
 import '../../domain/device_entity.dart';
+import '../widgets/nano_account_section.dart';
+import '../widgets/nano_account_tile.dart';
 
-/// QUÉ HACE:
-/// Pantalla de administración y auditoría de dispositivos vinculados.
-///
-/// CÓMO FUNCIONA:
-/// Lista los dispositivos conectados, resalta el dispositivo actual y permite
-/// renombrar o desvincular terminales remotas.
-///
-/// POR QUÉ:
-/// Cumple la regla 22: control de sesiones y privacidad estricta sin usar IMEI.
-class DevicesScreen extends ConsumerWidget {
+/// Registro honesto del dispositivo actual: no muestra conexión ni revocación remota.
+class DevicesScreen extends ConsumerStatefulWidget {
   const DevicesScreen({super.key});
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = NanoThemeExtension.of(context).colors;
-    final state = ref.watch(deviceControllerProvider);
-    final notifier = ref.read(deviceControllerProvider.notifier);
+  ConsumerState<DevicesScreen> createState() => _DevicesScreenState();
+}
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: Text('Dispositivos', style: NanoType.headline(colors.onSurface)),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: colors.onSurface),
-          onPressed: () => context.pop(),
-        ),
-      ),
-      body: state.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(NanoSpacing.md),
-              children: [
-                Text(
-                  'DISPOSITIVOS CONECTADOS',
-                  style: NanoType.overline(colors.onSurfaceVariant),
-                ),
-                const SizedBox(height: NanoSpacing.sm),
-                ...state.devices.map((device) => _buildDeviceTile(
-                      context,
-                      colors,
-                      device,
-                      notifier,
-                    )),
-              ],
-            ),
-    );
-  }
+class _DevicesScreenState extends ConsumerState<DevicesScreen> {
+  bool _editing = false;
 
-  Widget _buildDeviceTile(
-    BuildContext context,
-    NanoColors colors,
-    DeviceEntity device,
-    dynamic notifier,
-  ) {
-    final icon = device.platform == 'android'
-        ? Icons.phone_android_rounded
-        : Icons.computer_rounded;
-
-    return NanoOpticalSurface(
-      borderRadius: NanoRadius.medium,
-      margin: const EdgeInsets.only(bottom: NanoSpacing.sm),
-      padding: const EdgeInsets.all(NanoSpacing.md),
-      child: Row(
-        children: [
-          Icon(icon, color: colors.primary, size: 24),
-          const SizedBox(width: NanoSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        device.friendlyName,
-                        style: NanoType.title(colors.onSurface),
-                      ),
-                    ),
-                    if (device.isCurrentDevice)
-                      const NanoBadge('Actual', kind: BadgeKind.success),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Visto: ${device.lastSeenAt.day}/${device.lastSeenAt.month}/${device.lastSeenAt.year}',
-                  style: NanoType.caption(colors.onSurfaceVariant),
-                ),
-              ],
-            ),
-          ),
-          PopupMenuButton<String>(
-            icon: Icon(Icons.more_vert_rounded, color: colors.onSurfaceVariant),
-            onSelected: (val) {
-              if (val == 'rename') {
-                _showRenameDialog(context, device, notifier);
-              } else if (val == 'unlink') {
-                notifier.unlinkDevice(device.deviceId);
-              }
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(value: 'rename', child: Text('Renombrar')),
-              if (!device.isCurrentDevice)
-                const PopupMenuItem(
-                  value: 'unlink',
-                  child: Text('Desvincular', style: TextStyle(color: Colors.red)),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showRenameDialog(
-    BuildContext context,
-    DeviceEntity device,
-    dynamic notifier,
-  ) {
+  /// El diálogo devuelve solo texto; el servicio persiste antes de refrescar la fila.
+  /// Libera el controlador cuando la animación del diálogo ya retiró sus campos.
+  Future<void> _rename(DeviceEntity device) async {
+    if (_editing) return;
+    setState(() => _editing = true);
     final controller = TextEditingController(text: device.friendlyName);
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Renombrar dispositivo'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(hintText: 'Nombre del dispositivo'),
-        ),
+    final route = DialogRoute<String>(context: context, builder: (dialogContext) =>
+      AlertDialog(title: const Text('Nombre del dispositivo'),
+        content: TextField(controller: controller, autofocus: true,
+          maxLength: 80, decoration: const InputDecoration(labelText: 'Nombre')),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (controller.text.trim().isNotEmpty) {
-                notifier.renameDevice(device.deviceId, controller.text.trim());
-              }
-              Navigator.pop(ctx);
-            },
-            child: const Text('Guardar'),
-          ),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancelar')),
+          FilledButton(onPressed: () {
+            final name = controller.text.trim();
+            if (name.isNotEmpty) Navigator.of(dialogContext).pop(name);
+          }, child: const Text('Guardar')),
         ],
-      ),
+      ));
+    try {
+      final name = await Navigator.of(context).push(route);
+      await route.completed;
+      if (!mounted || name == null) return;
+      final repository = ref.read(deviceRepositoryProvider);
+      final uid = ref.read(sessionGateProvider).user.uid;
+      await repository.renameDevice(uid: uid, deviceId: device.deviceId, newName: name);
+      if (mounted) await ref.read(deviceControllerProvider.notifier).loadDevices();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo guardar el nombre del dispositivo.')));
+    } finally {
+      controller.dispose();
+      if (mounted) setState(() => _editing = false);
+    }
+  }
+
+  /// Carga, error y ausencia de registros tienen estados visibles y accesibles.
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(deviceControllerProvider);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dispositivos vinculados'),
+        leading: BackButton(onPressed: () =>
+          context.canPop() ? context.pop() : context.go('/account'))),
+      body: SafeArea(child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 128),
+        children: [
+          const Padding(padding: EdgeInsets.all(14), child: Text(
+            'Este módulo conserva un registro local. No consulta sesiones remotas '
+            'ni confirma que un computador esté conectado.')),
+          if (state.isLoading) const LinearProgressIndicator(),
+          if (state.errorMessage != null) ...[
+            Padding(padding: const EdgeInsets.all(14),
+              child: Text(state.errorMessage!)),
+            TextButton(onPressed: state.isLoading ? null :
+              ref.read(deviceControllerProvider.notifier).loadDevices,
+              child: const Text('Volver a consultar')),
+          ],
+          if (!state.isLoading && state.devices.isEmpty && state.errorMessage == null)
+            const Padding(padding: EdgeInsets.all(14),
+              child: Text('No hay dispositivos registrados.')),
+          if (state.devices.isNotEmpty)
+            NanoAccountSection(title: 'Registro local', children: [
+              for (final device in state.devices)
+                NanoAccountTile(icon: CupertinoIcons.device_phone_portrait,
+                  title: device.friendlyName,
+                  subtitle: '${device.platform} · Dispositivo actual\n'
+                    'Este registro no acredita una conexión remota.',
+                  enabled: !_editing, onTap: () => _rename(device)),
+            ]),
+          const NanoAccountSection(title: 'Nano PC', children: [
+            NanoAccountTile(icon: CupertinoIcons.device_laptop,
+              title: 'Sesiones remotas no disponibles',
+              subtitle: 'El centro de cuenta no dispone de un servicio de '
+                'emparejamiento o revocación de sesiones Nano PC.'),
+          ]),
+        ],
+      )),
     );
   }
 }

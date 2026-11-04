@@ -7,7 +7,7 @@ library;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-enum AutomationHeaderActionType { voice, mic, devTools }
+enum AutomationHeaderActionType { voice, mic, devTools, assistant, history }
 
 class AutomationHeaderAction extends StatelessWidget {
   const AutomationHeaderAction({
@@ -25,6 +25,7 @@ class AutomationHeaderAction extends StatelessWidget {
   final bool? active;
   final bool muted;
 
+  /// Resuelve el icono sin cambiar el callback ni el estado de la acción.
   IconData _iconData() {
     switch (actionType) {
       case AutomationHeaderActionType.voice:
@@ -33,9 +34,14 @@ class AutomationHeaderAction extends StatelessWidget {
         return CupertinoIcons.mic;
       case AutomationHeaderActionType.devTools:
         return CupertinoIcons.chevron_left_slash_chevron_right;
+      case AutomationHeaderActionType.assistant:
+        return CupertinoIcons.sparkles;
+      case AutomationHeaderActionType.history:
+        return CupertinoIcons.clock;
     }
   }
 
+  /// Asigna una celda táctil finita para que la botonera pueda saltar de línea.
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -58,17 +64,14 @@ class AutomationHeaderAction extends StatelessWidget {
           onTap: onTap,
           radius: 20,
           highlightShape: BoxShape.circle,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
+          child: SizedBox(
+            width: 48,
+            height: 48,
             child: Center(
               child: AnimatedOpacity(
                 duration: duration,
                 opacity: onTap == null ? 0.38 : 1.0,
-                child: Icon(
-                  _iconData(),
-                  size: 22,
-                  color: color,
-                ),
+                child: Icon(_iconData(), size: 22, color: color),
               ),
             ),
           ),

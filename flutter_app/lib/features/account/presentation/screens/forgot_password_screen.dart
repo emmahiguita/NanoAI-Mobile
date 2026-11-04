@@ -100,7 +100,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         children: [
           const NanoOwlAvatar(size: 56, state: NanoOwlState.success),
           const SizedBox(height: NanoSpacing.md),
-          Text('✓ Revisa tu correo', style: NanoType.headline(colors.primary)),
+          Text('Revisa tu correo', style: NanoType.headline(colors.primary)),
           const SizedBox(height: 8),
           Text(
             'Hemos enviado un enlace para restablecer tu contraseña. Revisa tu bandeja de entrada o spam.',
@@ -125,7 +125,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       children: [
         const NanoOwlAvatar(size: 56, state: NanoOwlState.idle),
         const SizedBox(height: NanoSpacing.md),
-        Text('Recuperar Acceso', style: NanoType.headline(colors.onSurface)),
+        Text('Recuperar acceso', style: NanoType.headline(colors.onSurface)),
         const SizedBox(height: 6),
         Text(
           'Ingresa tu correo y te enviaremos un enlace seguro para restablecer tu contraseña.',

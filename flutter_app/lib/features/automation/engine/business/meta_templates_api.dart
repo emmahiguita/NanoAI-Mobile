@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:nanoai/core/services/nano_keystore_storage.dart';
 import 'package:http/http.dart' as http;
 
 import 'meta_template_models.dart';
@@ -34,7 +35,7 @@ class MetaTemplatesApi {
     FlutterSecureStorage? storage,
     http.Client? client,
     this.lineId = 'default',
-  }) : _storage = storage ?? const FlutterSecureStorage(),
+  }) : _storage = storage ?? NanoKeystoreStorage.instance,
        _client = client ?? http.Client();
 
   static const _endpointKey = 'nano.business.meta.endpoint.v1';

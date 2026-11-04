@@ -3,44 +3,42 @@ part of 'nano_contact_picker_sheet.dart';
 /// Encabezado y buscador contextual para NanoContactPickerSheet.
 ///
 /// QUÉ HACE:
-/// - Presenta la manija de arrastre, título, subtítulo del contenido y campo de búsqueda.
+/// - Presenta título, subtítulo, botón de cerrar, contador de selección y toggle 'Todos'.
+/// - Incluye el campo de búsqueda rápida con limpieza automática de texto.
 ///
 /// POR QUÉ:
-/// - Mantiene el control de entrada aislado (< 95 líneas).
+/// - Mantiene el control de entrada y botones de lote aislados (< 130 líneas).
 class _NanoContactPickerHeader extends StatelessWidget {
   final NanoSharePayload payload;
   final TextEditingController searchController;
   final String searchQuery;
+  final int selectedCount;
+  final int totalCount;
   final ValueChanged<String> onQueryChanged;
   final VoidCallback onClearQuery;
+  final VoidCallback onToggleSelectAll;
 
   const _NanoContactPickerHeader({
     required this.payload,
     required this.searchController,
     required this.searchQuery,
+    required this.selectedCount,
+    required this.totalCount,
     required this.onQueryChanged,
     required this.onClearQuery,
+    required this.onToggleSelectAll,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = NanoThemeExtension.of(context).colors;
+    final allSelected = totalCount > 0 && selectedCount >= totalCount;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Center(
-          child: Container(
-            margin: const EdgeInsets.only(top: 10, bottom: 6),
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: isDark ? Colors.white24 : Colors.black12,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
+        const SizedBox(height: 6),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Row(
@@ -71,15 +69,35 @@ class _NanoContactPickerHeader extends StatelessWidget {
                   ],
                 ),
               ),
+              if (totalCount > 0)
+                TextButton.icon(
+                  onPressed: onToggleSelectAll,
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: Icon(
+                    allSelected ? Icons.deselect_rounded : Icons.select_all_rounded,
+                    size: 16,
+                    color: const Color(0xFF25D366),
+                  ),
+                  label: Text(
+                    allSelected ? 'Limpiar' : 'Todos ($totalCount)',
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF25D366)),
+                  ),
+                ),
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 20),
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () {
+                  FocusScope.of(context).unfocus();
+                  Navigator.of(context).pop();
+                },
               ),
             ],
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
           child: TextField(
             controller: searchController,
             onChanged: onQueryChanged,

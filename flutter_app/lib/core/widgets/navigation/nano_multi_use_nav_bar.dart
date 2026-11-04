@@ -1,16 +1,4 @@
-// nano_multi_use_nav_bar.dart — Panel de navegación inferior flotante Liquid Glass.
-//
-// QUÉ HACE:
-// Integra la cápsula flotante de navegación (Inicio, Modelos, Terminal + FAB),
-// el menú expandible del FAB y la barra de escritura con reconocimiento de accesos.
-//
-// CÓMO FUNCIONA:
-// - Renderiza la barra de órdenes contextual (NanoCommandLauncher) o el editor extendido.
-// - Renderiza la cápsula flotante inferior con los 3 accesos principales y el Nano FAB.
-// - Abre NanoFabMenu directamente anclado sobre el FAB a la derecha sin solapamientos.
-//
-// POR QUÉ:
-// Inyecta la lógica de órdenes y accesos manteniendo fidelidad iOS (< 185 líneas, SOLID).
+// nano_multi_use_nav_bar.dart — Panel de navegación inferior flotante Liquid Glass unificado.
 library;
 
 import 'package:flutter/material.dart';
@@ -25,6 +13,20 @@ import 'nano_nav_mode_provider.dart';
 import 'nano_nav_search_panel.dart';
 import 'nano_universal_input.dart';
 
+/// Barra de navegación inferior multifunción con cápsula de cristal flotante sin borde.
+///
+/// 1. Qué hace: Unifica los 3 destinos principales (Inicio, Modelos, Terminal), el botón
+///    FAB de Nano AI, el lanzador contextual de herramientas y el panel de búsqueda en una
+///    única cápsula iOS Liquid Glass.
+/// 2. Para qué sirve: Evita superposiciones de múltiples barras inferiores y preserva una
+///    geometría de píldora perfecta (`radius: 999`) cuando opera como barra de navegación.
+/// 3. Cómo funciona: Evalúa si existe un panel superior (`hasUpperPanel`) para alternar
+///    entre geometría de estadio (`999`) y tarjeta redondeada continua (`28`) sin bordes.
+/// 4. Entradas y salidas: Recibe [selected], callbacks de navegación/arrastre y [inputConfig].
+/// 5. Dependencias: Riverpod ([nanoNavModeProvider]), [NanoNavBarContainer], [NanoNavDestinationsDock].
+/// 6. Estado modificado: No muta estado propio; propaga eventos al shell propietario.
+/// 7. Errores controlados: Oculta la barra de destinos cuando el teclado virtual está activo.
+/// 8. Responsabilidad arquitectónica: Capa Core/Presentation (ensamblador del dock inferior).
 class NanoMultiUseNavBar extends ConsumerWidget {
   const NanoMultiUseNavBar({
     super.key,
@@ -64,6 +66,7 @@ class NanoMultiUseNavBar extends ConsumerWidget {
   final bool navigationVisible;
   final bool searchExpanded, keyboardVisible, transparent;
 
+  /// Construye la cápsula unificada de cristal líquido adaptando su radio sin distorsión.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeBrightness = brightness ?? Theme.of(context).brightness;
@@ -81,82 +84,78 @@ class NanoMultiUseNavBar extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final showNavigationCapsule = navigationVisible && !keyboardVisible;
+        final showSearchBar = searchExpanded && !showFabMenu;
+        final hasUpperPanel =
+            showSearchBar || (hasToolLauncher && !showFabMenu);
 
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            // 0. MENÚ EXPANDIBLE NANO FAB (anclado a la derecha directamente sobre el FAB)
             if (showFabMenu) ...[
               NanoFabMenu(brightness: activeBrightness),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
             ],
-
-            // 1. PANEL SUPERIOR: Barra de escritura inyectada con accesos y estado
-            if (searchExpanded) ...[
-              NanoNavBarContainer(
-                brightness: activeBrightness,
-                isListening: inputConfig?.isListening ?? false,
-                isProcessing: inputConfig?.isGenerating ?? false,
-                compact: true,
-                transparent: transparent,
-                showHandle: false,
-                radius: 20,
-                child: Row(
-                  key: const ValueKey('contextual-editor'),
-                  children: [
-                    Expanded(
-                      child: NanoNavSearchPanel(
-                        brightness: activeBrightness,
-                        compact: true,
-                        inputConfig: inputConfig,
-                        onSearch: onSearch,
-                        onVoice: onVoice,
-                        searchHint: searchHint,
-                      ),
-                    ),
-                    if (!keyboardVisible &&
-                        inputConfig?.keepDockVisible != true)
-                      _InputToggle(expanded: true, onTap: onToggleSearch),
-                  ],
-                ),
-              ),
-              if (showNavigationCapsule) const SizedBox(height: 8),
-            ] else if (hasToolLauncher) ...[
-              NanoCommandLauncher(
-                key: const ValueKey('command-launcher'),
-                controls: inputConfig!.toolControls!,
-                tool: inputConfig!.toolContext,
-                maxWidth: constraints.maxWidth,
-                brightness: activeBrightness,
-                onWrite: onToggleSearch,
-                onNavigate: onToggleSearch,
-              ),
-              if (showNavigationCapsule) const SizedBox(height: 8),
-            ],
-
-            // 2. PANEL INFERIOR: Navegación flotante Liquid Glass única
-            if (showNavigationCapsule)
-              GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onPanStart: (_) => onDragStart?.call(),
-                onPanUpdate: onDragUpdate,
-                onPanEnd: (_) => onDragEnd?.call(),
-                onPanCancel: onDragCancel,
-                child: Transform.translate(
-                  offset: dragOffset,
-                  child: NanoNavBarContainer(
-                    brightness: activeBrightness,
-                    isListening: false,
-                    isProcessing: false,
-                    compact: true,
-                    transparent: transparent,
-                    showHandle: false,
-                    radius: 32,
-                    child: dock,
+            GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onPanStart: (_) => onDragStart?.call(),
+              onPanUpdate: onDragUpdate,
+              onPanEnd: (_) => onDragEnd?.call(),
+              onPanCancel: onDragCancel,
+              child: Transform.translate(
+                offset: dragOffset,
+                child: NanoNavBarContainer(
+                  brightness: activeBrightness,
+                  isListening: inputConfig?.isListening ?? false,
+                  isProcessing: inputConfig?.isGenerating ?? false,
+                  compact: true,
+                  transparent: transparent,
+                  showHandle: false,
+                  radius: hasUpperPanel ? 28 : 999,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (showSearchBar) ...[
+                        Row(
+                          key: const ValueKey('contextual-editor'),
+                          children: [
+                            Expanded(
+                              child: NanoNavSearchPanel(
+                                brightness: activeBrightness,
+                                compact: true,
+                                inputConfig: inputConfig,
+                                onSearch: onSearch,
+                                onVoice: onVoice,
+                                searchHint: searchHint,
+                              ),
+                            ),
+                            if (!keyboardVisible &&
+                                inputConfig?.keepDockVisible != true)
+                              _InputToggle(
+                                expanded: true,
+                                onTap: onToggleSearch,
+                              ),
+                          ],
+                        ),
+                        if (showNavigationCapsule) const SizedBox(height: 4),
+                      ] else if (hasToolLauncher && !showFabMenu) ...[
+                        NanoCommandLauncher(
+                          key: const ValueKey('command-launcher'),
+                          controls: inputConfig!.toolControls!,
+                          tool: inputConfig!.toolContext,
+                          maxWidth: constraints.maxWidth,
+                          brightness: activeBrightness,
+                          onWrite: onToggleSearch,
+                          onNavigate: onToggleSearch,
+                        ),
+                        if (showNavigationCapsule) const SizedBox(height: 4),
+                      ],
+                      if (showNavigationCapsule) dock,
+                    ],
                   ),
                 ),
               ),
+            ),
           ],
         );
       },
@@ -164,6 +163,7 @@ class NanoMultiUseNavBar extends ConsumerWidget {
   }
 }
 
+/// Botón compacto para contraer o expandir la barra de escritura contextual del dock.
 class _InputToggle extends StatelessWidget {
   const _InputToggle({required this.expanded, required this.onTap});
   final bool expanded;
@@ -173,11 +173,11 @@ class _InputToggle extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     onPressed: onTap,
     tooltip: expanded ? 'Cerrar escritura' : 'Escribir o buscar',
-    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
     icon: NanoGlyph(
       type: expanded ? NanoGlyphType.chevronDown : NanoGlyphType.search,
-      size: 20,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      size: 19,
+      color: Theme.of(context).colorScheme.primary,
     ),
   );
 }

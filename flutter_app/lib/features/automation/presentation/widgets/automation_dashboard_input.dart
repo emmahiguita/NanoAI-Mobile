@@ -22,8 +22,8 @@ extension _AutomationDashboardInput on _AutomationDashboardState {
   Future<void> _openInputMenu(BuildContext anchor) =>
       _withInputMenu(() => _chooseInput(anchor));
 
-  /// La selección de WhatsApp solo activa su contexto en el editor. Cámara,
-  /// Fotos y Archivos usan proveedores reales y conservan el adjunto sin enviarlo.
+  /// Cámara, Fotos y Archivos usan proveedores reales del sistema.
+  /// Biblioteca abre los documentos y catálogos comerciales de Nano Negocio.
   Future<void> _chooseInput(BuildContext anchor) async {
     final choice = await showAutomationInputMenu(
       anchor,
@@ -34,6 +34,30 @@ extension _AutomationDashboardInput on _AutomationDashboardState {
       _inputContext.toggleWhatsApp();
       _updateInputDraft(_commandController.text);
       _focusEditor();
+      return;
+    }
+    if (choice == AutomationInputChoice.library) {
+      await ref.read(businessFactsNotifierProvider.notifier).ready;
+      if (!mounted) return;
+      final facts = ref.read(businessFactsNotifierProvider);
+      await BusinessDocumentLibraryDialog.show(
+        context,
+        facts,
+        onSendToChat: (docs) {
+          if (docs.isNotEmpty && mounted) {
+            final firstDoc = docs.first;
+            setState(() => _attachment = AutomationInputAttachment(
+              name: firstDoc.name,
+              path: firstDoc.file.path,
+            ));
+            if (_commandController.text.trim().isEmpty) {
+              _writeDraft('Envía ${firstDoc.name} a ');
+            } else {
+              _focusEditor();
+            }
+          }
+        },
+      );
       return;
     }
     try {
@@ -98,7 +122,6 @@ extension _AutomationDashboardInput on _AutomationDashboardState {
   }
 
   /// La vista previa usa el mismo adjunto y destinatario que el despacho real.
-  /// Una orden incompleta no muestra identidades deducidas de palabras sueltas.
   void _updateInputDraft(String text) {
     try {
       _inputContext.updateDraft(prepareAutomationDraft(text, _attachment).goal);

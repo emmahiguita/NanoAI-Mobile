@@ -1,17 +1,4 @@
-﻿// nano_nav_destination_item.dart — Destino individual del dock inferior compacto.
-//
-// QUÉ HACE:
-// Renderiza el icono vectorial y la etiqueta tipográfica para un destino de navegación
-// con estética profesional estilo iOS Liquid Glass.
-//
-// CÓMO FUNCIONA:
-// - Despliega NanoDestinationIcon (21dp) y texto nítido Inter (10.5dp).
-// - En estado activo aplica color de acento índigo/lavanda y peso seminegrita.
-// - En estado inactivo muestra gris pizarra suave sin saturar visualmente la barra.
-// - Provee área táctil accesible de al menos 48dp de alto con feedback háptico.
-//
-// POR QUÉ:
-// Asegura consistencia visual, fidelidad iOS y accesibilidad (< 100 líneas, SOLID).
+// nano_nav_destination_item.dart — Destino individual del dock inferior sin distorsión de altura.
 library;
 
 import 'package:flutter/material.dart';
@@ -19,6 +6,19 @@ import 'package:flutter/services.dart';
 import 'nano_destination.dart';
 import 'nano_destination_icon.dart';
 
+/// Ítem individual de destino dentro de la cápsula de navegación inferior Liquid Glass.
+///
+/// 1. Qué hace: Renderiza el icono vectorial y la etiqueta de una pestaña de navegación
+///    con altura fija (`44 px`) y alineación centrada.
+/// 2. Para qué sirve: Permite cambiar de sección principal con feedback háptico y evita
+///    que el salto de línea o escalado desproporcionado distorsione la altura del dock.
+/// 3. Cómo funciona: Restringe la etiqueta a una sola línea (`maxLines: 1`) con truncado
+///    limpio (`TextOverflow.ellipsis`) y aplica un `TextScaler.clamped` de seguridad.
+/// 4. Entradas y salidas: Recibe [destination], [isSelected], [brightness] y llama a [onSelect].
+/// 5. Dependencias: [NanoDestinationIcon], [HapticFeedback] y `Theme.of(context).colorScheme`.
+/// 6. Estado modificado: Ninguno (StatelessWidget puro).
+/// 7. Errores controlados: Previene desbordamientos verticales y saltos de línea asimétricos.
+/// 8. Responsabilidad arquitectónica: Capa Core/Presentation (celda táctil del dock).
 class NanoNavDestinationItem extends StatelessWidget {
   const NanoNavDestinationItem({
     super.key,
@@ -35,26 +35,29 @@ class NanoNavDestinationItem extends StatelessWidget {
   final ValueChanged<NanoDestination> onSelect;
   final bool compact;
 
+  /// Ejecuta el clic háptico de selección y notifica el destino elegido si no estaba activo.
   void _activate() {
     if (isSelected) return;
     HapticFeedback.selectionClick();
     onSelect(destination);
   }
 
+  /// Construye la celda accesible con altura uniforme de 44dp y tipografía sin distorsión.
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final isDark = brightness == Brightness.dark;
     final label = destination == NanoDestination.automation
         ? 'Inicio'
         : destination.label;
 
     final iconColor = isSelected
-        ? (isDark ? const Color(0xFFA5B4FC) : const Color(0xFF4F46E5))
-        : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B));
+        ? scheme.primary
+        : scheme.onSurfaceVariant.withValues(alpha: isDark ? 0.78 : 0.68);
 
     final textColor = isSelected
-        ? (isDark ? const Color(0xFFF1F5F9) : const Color(0xFF312E81))
-        : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B));
+        ? (isDark ? scheme.onSurface : scheme.primary)
+        : scheme.onSurfaceVariant.withValues(alpha: isDark ? 0.78 : 0.68);
 
     return Semantics(
       button: true,
@@ -65,31 +68,35 @@ class NanoNavDestinationItem extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(999),
           onTap: _activate,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
+          child: SizedBox(
+            height: 44.0,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   NanoDestinationIcon(
                     destination: destination,
-                    size: 21,
+                    size: 19,
                     color: iconColor,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     label,
-                    textAlign: TextAlign.center,
                     maxLines: 1,
+                    softWrap: false,
                     overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    textScaler: MediaQuery.textScalerOf(
+                      context,
+                    ).clamp(minScaleFactor: 0.85, maxScaleFactor: 1.10),
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 10.5,
-                      height: 1.15,
+                      height: 1.05,
                       fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                       color: textColor,
                     ),

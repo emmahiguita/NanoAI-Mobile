@@ -5,6 +5,8 @@ import '../../domain/auth_user.dart';
 /// Borrador de edición: posee los controladores y conserva datos reales vacíos.
 /// No escribe en almacenamiento; la pantalla delega guardar al caso de uso existente.
 class ProfileEditorDraft {
+  /// Propietario original: un cambio de sesión no transfiere este borrador.
+  final String ownerUid;
   final TextEditingController name, username, bio, country, region;
   final TextEditingController city, address, phone, email;
   String? photoPath;
@@ -13,7 +15,8 @@ class ProfileEditorDraft {
   String gender, language;
 
   ProfileEditorDraft(AccountProfile profile, AuthUser user)
-    : name = TextEditingController(
+    : ownerUid = user.uid,
+      name = TextEditingController(
         text: profile.displayName.isNotEmpty
             ? profile.displayName
             : user.displayName,

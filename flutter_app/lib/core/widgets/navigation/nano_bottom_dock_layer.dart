@@ -5,6 +5,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'nano_nav_constants.dart';
+import 'nano_nav_bar_arrival.dart';
 import 'nano_bottom_dock.dart';
 import 'nano_destination.dart';
 import 'nano_keyboard_dock_gate.dart';
@@ -14,6 +16,7 @@ import 'nano_dock_size_reporter.dart';
 class NanoBottomDockLayer extends StatelessWidget {
   const NanoBottomDockLayer({
     super.key,
+    this.inFlow = false,
     required this.navigationVisible,
     required this.onHeight,
     required this.keyboardVisible,
@@ -41,6 +44,7 @@ class NanoBottomDockLayer extends StatelessWidget {
   });
 
   final bool navigationVisible;
+  final bool inFlow;
   final ValueChanged<double> onHeight;
   final bool keyboardVisible, landscape, minimized, searchExpanded, transparent;
   final MediaQueryData media;
@@ -57,45 +61,57 @@ class NanoBottomDockLayer extends StatelessWidget {
   final ValueChanged<NanoDestination> onDestinationSelected;
 
   @override
+  /// Comparte la cápsula entre páginas con reserva física y páginas de fondo continuo.
   Widget build(BuildContext context) {
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: keyboardVisible
-          ? media.viewInsets.bottom + 8
-          : media.padding.bottom + 16,
-      child: Center(
-        child: NanoKeyboardDockGate(
-          child: NanoDockSizeReporter(
-            onHeight: onHeight,
-            child: NanoBottomDock(
-              navigationVisible: navigationVisible,
-              minimized: minimized,
-              searchExpanded: searchExpanded,
-              landscape: landscape,
-              keyboardVisible: keyboardVisible,
-              screenWidth: media.size.width,
-              dragOffset: dragOffset,
-              destination: destination,
-              inputConfig: inputConfig,
-              transparent: transparent,
-              searchHint: searchHint,
-              onSearch: onSearch,
-              onVoice: onVoice,
-              onOpenInput: onOpenInput,
-              onShowNavigation: onShowNavigation,
-              onConvertToDrawer: onConvertToDrawer,
-              onToggleSearch: onToggleSearch,
-              onPointerDown: onPointerDown,
-              onDragStart: onDragStart,
-              onDragUpdate: onDragUpdate,
-              onDragEnd: onDragEnd,
-              onDragCancel: onDragCancel,
-              onDestinationSelected: onDestinationSelected,
-            ),
+    final gap = keyboardVisible
+        ? 8.0
+        : media.padding.bottom +
+              (landscape ? kNanoDockGapLandscape : kNanoDockGapPortrait);
+    final dock = Center(
+      child: NanoKeyboardDockGate(
+        child: NanoDockSizeReporter(
+          onHeight: onHeight,
+          child: NanoBottomDock(
+            navigationVisible: navigationVisible,
+            minimized: minimized,
+            searchExpanded: searchExpanded,
+            landscape: landscape,
+            keyboardVisible: keyboardVisible,
+            screenWidth: media.size.width,
+            dragOffset: dragOffset,
+            destination: destination,
+            inputConfig: inputConfig,
+            transparent: transparent,
+            searchHint: searchHint,
+            onSearch: onSearch,
+            onVoice: onVoice,
+            onOpenInput: onOpenInput,
+            onShowNavigation: onShowNavigation,
+            onConvertToDrawer: onConvertToDrawer,
+            onToggleSearch: onToggleSearch,
+            onPointerDown: onPointerDown,
+            onDragStart: onDragStart,
+            onDragUpdate: onDragUpdate,
+            onDragEnd: onDragEnd,
+            onDragCancel: onDragCancel,
+            onDestinationSelected: onDestinationSelected,
           ),
         ),
       ),
+    );
+    if (inFlow) {
+      return ClipRect(
+        child: Padding(
+          padding: EdgeInsets.only(top: 8, bottom: gap),
+          child: NanoNavBarArrival(child: dock),
+        ),
+      );
+    }
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: gap + (keyboardVisible ? media.viewInsets.bottom : 0),
+      child: NanoNavBarArrival(child: dock),
     );
   }
 }

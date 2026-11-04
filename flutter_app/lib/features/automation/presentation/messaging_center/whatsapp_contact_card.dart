@@ -5,26 +5,28 @@ import '../../../../core/theme/design_tokens.dart';
 import '../../domain/whatsapp_contact.dart';
 import '../../personal_agent/domain/conversation_owner.dart';
 import '../../application/automation_coordinator_provider.dart';
+import 'messaging_contact_ownership_actions.dart';
+part 'whatsapp_contact_state_button.part.dart';
 
-/// WHATSAPP-CONTACT-CARD — Tarjeta de contacto con control de agente Nano (< 190 líneas).
+/// WHATSAPP-CONTACT-CARD — Fila limpia de contacto con divisor sutil y control de estado (< 199 líneas).
 ///
 /// **QUÉ HACE:**
-/// Muestra datos de contacto y un toggle para activar o pausar el agente Nano.
-///
-/// **CÓMO FUNCIONA:**
-/// Consulta [conversationOwnershipStoreProvider]. Al pulsar, persiste el estado
-/// [ConversationOwner.bot] o [ConversationOwner.human].
-///
-/// **POR QUÉ:**
-/// Otorga control directo y transparente sobre qué contactos son atendidos por la IA.
+/// Renderiza una fila ligera de 58 px con avatar (o indicador de selección en lote),
+/// nombre, número telefónico y selector de estado («Activo» / «Pausado») con separador inferior.
 class WhatsAppContactCard extends ConsumerStatefulWidget {
   final WhatsAppContact contact;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool selecting;
+  final bool selected;
 
   const WhatsAppContactCard({
     super.key,
     required this.contact,
     required this.onTap,
+    this.onLongPress,
+    this.selecting = false,
+    this.selected = false,
   });
 
   @override
@@ -33,27 +35,34 @@ class WhatsAppContactCard extends ConsumerStatefulWidget {
 }
 
 class _WhatsAppContactCardState extends ConsumerState<WhatsAppContactCard> {
-  bool _pressed = false;
+  bool _saving = false;
 
-  static const _gradients = [
-    [Color(0xFF1D6FE8), Color(0xFF1E40AF)],
-    [Color(0xFF0284C7), Color(0xFF0369A1)],
-    [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
-    [Color(0xFF6366F1), Color(0xFF4338CA)],
+  static const _avatarColors = [
+    Color(0xFF2563EB),
+    Color(0xFF0284C7),
+    Color(0xFF4F46E5),
+    Color(0xFF0D9488),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colorScheme = theme.colorScheme;
     final colors = NanoThemeExtension.of(context).colors;
     final contact = widget.contact;
-    final initial = contact.name.trim().isNotEmpty
-        ? contact.name.trim()[0].toUpperCase()
+    final trimmedName = contact.name.trim();
+    final initial = trimmedName.isNotEmpty
+        ? trimmedName[0].toUpperCase()
         : '?';
-    final gradient =
-        _gradients[contact.name.hashCode.abs() % _gradients.length];
+    final avatarColor =
+        _avatarColors[contact.name.hashCode.abs() % _avatarColors.length];
 
-    final targetMode = ref.watch(settingsProvider).waTargetContactsMode;
+    // Escucha selectivamente el modo y la versión de ownership para actualizarse al instante.
+    final targetMode = ref.watch(
+      settingsProvider.select((s) => s.waTargetContactsMode),
+    );
+    ref.watch(contactOwnershipVersionProvider);
     final ownershipStore = ref.watch(conversationOwnershipStoreProvider);
     final keyId = contact.jid.isNotEmpty ? contact.jid : contact.number;
     final ownership =
@@ -65,152 +74,111 @@ class _WhatsAppContactCardState extends ConsumerState<WhatsAppContactCard> {
             ? ownershipStore.ownershipFor(contact.name)
             : null);
 
-    final bool isBotActive = targetMode == 'selected'
+    final isBotActive = targetMode == 'selected'
         ? ownership?.owner == ConversationOwner.bot
         : !(ownership?.humanOwns ?? false);
 
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _pressed ? 0.98 : 1.0,
-        duration: const Duration(milliseconds: 120),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          margin: const EdgeInsets.only(bottom: 6),
+    final subtitle = contact.number.isNotEmpty ? contact.number : contact.jid;
+    final dividerColor = colorScheme.outlineVariant.withValues(
+      alpha: isDark ? 0.16 : 0.35,
+    );
+
+    return Material(
+      color: widget.selected
+          ? colorScheme.primaryContainer.withValues(alpha: isDark ? 0.22 : 0.35)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        child: DecoratedBox(
           decoration: BoxDecoration(
-            color: isDark
-                ? (_pressed ? const Color(0x551E293B) : const Color(0x381E293B))
-                : (_pressed ? const Color(0xFFF1F5F9) : Colors.white),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.10)
-                  : const Color(0xFFE2E8F0),
-              width: 0.9,
-            ),
+            border: Border(bottom: BorderSide(color: dividerColor, width: 0.7)),
           ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: gradient[0],
-                child: Text(
-                  initial,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: [
+                _buildLeadingAvatar(colorScheme, avatarColor, initial),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        contact.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isDark ? Colors.white : colors.onSurface,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      contact.name,
-                      style: TextStyle(
-                        color: isDark ? Colors.white : colors.onSurface,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      contact.number.isNotEmpty ? contact.number : contact.jid,
-                      style: TextStyle(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.5)
-                            : colors.onSurfaceVariant,
-                        fontSize: 11.5,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              _buildStateButton(isBotActive, isDark, colors, ownershipStore),
-            ],
+                const SizedBox(width: 8),
+                _buildStateButton(isBotActive, isDark, colors, ownershipStore),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildStateButton(
-    bool isBotActive,
-    bool isDark,
-    dynamic colors,
-    dynamic ownershipStore,
+  Widget _buildLeadingAvatar(
+    ColorScheme colorScheme,
+    Color avatarColor,
+    String initial,
   ) {
-    final contact = widget.contact;
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: () async {
-        final newOwner = isBotActive
-            ? ConversationOwner.human
-            : ConversationOwner.bot;
-        if (contact.jid.isNotEmpty) {
-          await ownershipStore.setOwner(contact.jid, newOwner);
-        }
-        if (contact.number.isNotEmpty && contact.number != contact.jid) {
-          await ownershipStore.setOwner(contact.number, newOwner);
-        }
-        if (contact.name.isNotEmpty) {
-          await ownershipStore.setOwner(contact.name, newOwner);
-        }
-        if (mounted) setState(() {});
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    if (widget.selecting) {
+      return Container(
+        width: 34,
+        height: 34,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isBotActive
-              ? (isDark
-                  ? const Color(0xFF38BDF8).withValues(alpha: 0.15)
-                  : const Color(0xFFE0F2FE))
-              : (isDark
-                  ? Colors.white.withValues(alpha: 0.05)
-                  : const Color(0xFFF1F5F9)),
-          borderRadius: BorderRadius.circular(10),
+          shape: BoxShape.circle,
+          color: widget.selected ? colorScheme.primary : Colors.transparent,
           border: Border.all(
-            color: isBotActive
-                ? const Color(0xFF38BDF8)
-                : (isDark ? Colors.white24 : const Color(0xFFCBD5E1)),
-            width: 0.8,
+            color: widget.selected
+                ? colorScheme.primary
+                : colorScheme.outlineVariant,
+            width: 1.5,
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isBotActive
-                  ? Icons.smart_toy_rounded
-                  : Icons.pause_circle_outline_rounded,
-              size: 13,
-              color: isBotActive
-                  ? const Color(0xFF38BDF8)
-                  : (isDark ? Colors.white54 : colors.onSurfaceVariant),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              isBotActive ? 'Activo' : 'Pausado',
-              style: TextStyle(
-                color: isBotActive
-                    ? (isDark ? Colors.white : const Color(0xFF0369A1))
-                    : (isDark ? Colors.white60 : colors.onSurfaceVariant),
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
+        child: widget.selected
+            ? Icon(Icons.check_rounded, size: 18, color: colorScheme.onPrimary)
+            : Text(
+                initial,
+                style: TextStyle(
+                  color: colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
               ),
-            ),
-          ],
+      );
+    }
+    return CircleAvatar(
+      radius: 17,
+      backgroundColor: avatarColor.withValues(alpha: 0.18),
+      child: Text(
+        initial,
+        style: TextStyle(
+          color: avatarColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 13,
         ),
       ),
     );

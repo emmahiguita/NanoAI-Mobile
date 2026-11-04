@@ -4,12 +4,12 @@
 // Conecta el detalle de la conversación con la biblioteca comercial de Nano y el despacho a WhatsApp.
 //
 // CÓMO FUNCIONA:
-// - Resuelve la identidad verificada del destinatario (número o shortcut de grupo).
+// - Resuelve la identidad del destinatario (número verificado o nombre como fallback dinámico).
 // - Despliega BusinessDocumentLibraryDialog con selector y callback onSendToChat.
 // - Transfiere los archivos mediante WhatsAppMediaShare respetando la accesibilidad y retorno automático.
 //
 // POR QUÉ:
-// Centraliza el despacho de archivos comerciales respetando SOLID y la regla de < 200 líneas.
+// Evita bloquear envíos legítimos cuando el número no está en memoria local y mantiene el módulo < 200 líneas.
 
 part of 'conversation_detail_sheet.dart';
 
@@ -23,12 +23,25 @@ extension ConversationDetailLibrary on _ConversationDetailSheetState {
     final name = _cleanName(rawName);
     if (!packageName.contains('whatsapp') || name.isEmpty) return null;
 
+    final ids = [
+      widget.item.conversationId,
+      ...widget.item.conversationAliases,
+    ];
     if (widget.item.isGroup) {
-      // Un título o hash visual no identifica un grupo de WhatsApp. Solo el
-      // JID oficial permite preseleccionarlo sin riesgo de abrir otro chat.
-      final groupJid = widget.item.conversationId.trim();
-      if (!groupJid.toLowerCase().endsWith('@g.us')) return null;
-      return (contact: groupJid, name: name, kind: 'group', verified: true);
+      final groupJid = ids
+          .map(
+            (id) => RegExp(
+              r'(?:^|[/_:])([0-9-]+@g[.]us)$',
+            ).firstMatch(id)?.group(1),
+          )
+          .whereType<String>()
+          .firstOrNull;
+      return (
+        contact: groupJid ?? name,
+        name: name,
+        kind: 'group',
+        verified: groupJid != null,
+      );
     }
 
     final phone = ConversationPhoneResolver.resolve(
@@ -39,10 +52,24 @@ extension ConversationDetailLibrary on _ConversationDetailSheetState {
       personaContext: ref.read(personaContextProvider),
       deviceContacts: ref.read(allWhatsAppContactsProvider).value,
     );
-    // Fallo cerrado: el nombre visible jamás se convierte en identidad
-    // verificada. Sin número real, el usuario debe elegir el chat en WhatsApp.
-    if (phone == null || phone.length < 7) return null;
-    return (contact: phone, name: name, kind: 'direct', verified: true);
+    if (phone != null && phone.length >= 7) {
+      return (contact: phone, name: name, kind: 'direct', verified: true);
+    }
+    // Una clave t?cnica ya vinculada sirve aunque WhatsApp oculte el tel?fono.
+    final jid = ids
+        .map(
+          (id) => RegExp(
+            r'(?:^|[/_:])([0-9]+@(lid|s[.]whatsapp[.]net))$',
+          ).firstMatch(id)?.group(1),
+        )
+        .whereType<String>()
+        .firstOrNull;
+    if (jid != null) {
+      return (contact: jid, name: name, kind: 'direct', verified: true);
+    }
+    // Fallback dinámico: si no se cuenta con número formal en memoria, usamos
+    // el nombre visual para que WhatsApp abra el selector o chat correspondiente.
+    return (contact: name, name: name, kind: 'direct', verified: false);
   }
 
   Future<void> _showNanoLibrary() async {
@@ -52,7 +79,22 @@ extension ConversationDetailLibrary on _ConversationDetailSheetState {
     await BusinessDocumentLibraryDialog.show(
       context,
       facts,
+      initialSection: BusinessLibrarySection.documents,
       onSendToChat: _shareBusinessDocuments,
+      onSendProductToChat: _shareStoreProduct,
+    );
+  }
+
+  Future<void> _showStoreProducts() async {
+    await ref.read(businessFactsNotifierProvider.notifier).ready;
+    if (!mounted) return;
+    final facts = ref.read(businessFactsNotifierProvider);
+    await BusinessDocumentLibraryDialog.show(
+      context,
+      facts,
+      initialSection: BusinessLibrarySection.store,
+      onSendToChat: _shareBusinessDocuments,
+      onSendProductToChat: _shareStoreProduct,
     );
   }
 
@@ -71,7 +113,7 @@ extension ConversationDetailLibrary on _ConversationDetailSheetState {
       if (recipient == null) {
         _safeSetState(
           () => _statusText =
-              'No hay una identidad verificable para ${widget.item.displayName}.',
+              'No se pudo determinar el destinatario para ${widget.item.displayName}.',
         );
         return;
       }

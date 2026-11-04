@@ -19,6 +19,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../engine/business/business_product.dart';
 import '../../../application/nano_share_coordinator.dart';
 import '../../../domain/nano_share_payload.dart';
+import 'business_store_stock_status.dart';
 
 final class BusinessStoreProductActions {
   BusinessStoreProductActions._();
@@ -31,10 +32,7 @@ final class BusinessStoreProductActions {
     if (product.category != null && product.category!.trim().isNotEmpty) {
       buffer.writeln('🏷️ *Categoría:* ${product.category!.trim()}');
     }
-    final stockText = !product.isAvailable
-        ? '⛔ Temporalmente agotado / pausado'
-        : (product.stock != null ? '✅ ${product.stock} unidades disponibles' : '✅ Disponible');
-    buffer.writeln('📦 *Estado:* $stockText');
+    buffer.writeln('📦 *Estado:* ${BusinessStoreStockStatus.label(product)}');
     if (product.sku != null && product.sku!.trim().isNotEmpty) {
       buffer.writeln('🔖 *SKU:* ${product.sku!.trim()}');
     }
@@ -50,7 +48,10 @@ final class BusinessStoreProductActions {
   }
 
   /// Abre la ventana flotante de compartición con el selector de contactos integrado de Nano.
-  static Future<void> shareProduct({required BuildContext context, required BusinessProduct product}) async {
+  static Future<void> shareProduct({
+    required BuildContext context,
+    required BusinessProduct product,
+  }) async {
     final caption = formatProductCaption(product);
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -58,7 +59,7 @@ final class BusinessStoreProductActions {
       final path = product.imagePath?.trim() ?? '';
       if (path.isNotEmpty) {
         if (path.startsWith('assets/')) {
-          mediaFile = await _extractAssetToTemp(path, product.id);
+          mediaFile = await extractAssetToTemp(path, product.id);
         } else if (File(path).existsSync()) {
           mediaFile = XFile(path);
         }
@@ -73,16 +74,22 @@ final class BusinessStoreProductActions {
       );
 
       if (context.mounted) {
-        await NanoShareCoordinator.showPicker(context: context, payload: payload);
+        await NanoShareCoordinator.showPicker(
+          context: context,
+          payload: payload,
+        );
       }
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text('No se pudo preparar el producto para compartir: $e'), behavior: SnackBarBehavior.floating),
+        SnackBar(
+          content: Text('No se pudo preparar el producto para compartir: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
       );
     }
   }
 
-  static Future<XFile?> _extractAssetToTemp(String assetPath, String id) async {
+  static Future<XFile?> extractAssetToTemp(String assetPath, String id) async {
     try {
       final byteData = await rootBundle.load(assetPath);
       final tempDir = await getTemporaryDirectory();

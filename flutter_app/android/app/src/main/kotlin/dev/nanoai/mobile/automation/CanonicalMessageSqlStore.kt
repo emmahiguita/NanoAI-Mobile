@@ -159,7 +159,7 @@ internal class CanonicalMessageSqlStore(
         private const val MAX_SENDER = 300
         private const val MAX_URI = 2_000
         private const val MAX_METADATA = 4_000
-        private val PROVIDERS = setOf("whatsapp_web", "android_notification", "meta_cloud", "whatsapp_mcp")
+        private val PROVIDERS = setOf("whatsapp_web", "android_notification", "meta_cloud", "whatsapp_mcp", "whatsapp_backup")
         private val COLUMNS = arrayOf(
             "canonical_id", "conversation_id", "provider", "provider_message_id", "direction",
             "sender", "body", "media_type", "media_uri", "occurred_at_ms", "observed_at_ms",

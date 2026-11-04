@@ -12,10 +12,12 @@ import 'package:flutter/material.dart';
 
 part 'nano_colors_contract.part.dart';
 part 'nano_dark_colors.part.dart';
+part 'nano_blue_dark_colors.part.dart';
 part 'nano_light_colors.part.dart';
 part 'nano_space_gray_colors.part.dart';
 part 'nano_classic_light_colors.part.dart';
 part 'nano_system_colors.part.dart';
+part 'nano_violet_colors.part.dart';
 part 'nano_lerped_colors.part.dart';
 part 'nano_geometry_tokens.part.dart';
 part 'nano_shadow_tokens.part.dart';

@@ -2,6 +2,7 @@ part of 'mcp_skills_hub_screen.dart';
 
 /// Presentación MCP: journal; no ejecuta herramientas.
 extension _McpHubJournal on _McpSkillsHubScreenState {
+  /// Filtra la instantánea sin recortar etiquetas; no inicia una suscripción.
   Widget _buildTelemetryTab(AutomationVisualPalette visual) {
     final filtered = _journalEntries.where((e) {
       if (_logFilter == 'mcp') return e.actionSignature.contains('mcp');
@@ -20,7 +21,7 @@ extension _McpHubJournal on _McpSkillsHubScreenState {
           child: Text(
             _journalCapturedAt == null
                 ? "Registro aún no consultado"
-                : "Instantánea: ${_journalCapturedAt!.toLocal()} · actualización manual",
+                : "Consulta manual · ${_journalCapturedAt!.toLocal().toString().substring(0, 16)}",
             style: TextStyle(color: visual.textMuted, fontSize: 11),
           ),
         ),
@@ -29,34 +30,35 @@ extension _McpHubJournal on _McpSkillsHubScreenState {
           child: Row(
             children: [
               Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final f in [
-                        ('all', 'Todos'),
-                        ('mcp', 'MCP'),
-                        ('skills', 'Skills'),
-                        ('failed', 'Fallos'),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: FilterChip(
-                            visualDensity: VisualDensity.compact,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            selected: _logFilter == f.$1,
-                            label: Text(
-                              f.$2,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            selectedColor: visual.accent.withValues(alpha: 0.2),
-                            checkmarkColor: visual.accent,
-                            onSelected: (_) => _update(() => _logFilter = f.$1),
+                child: Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [
+                    for (final f in [
+                      ('all', 'Todos'),
+                      ('mcp', 'MCP'),
+                      ('skills', 'Skills'),
+                      ('failed', 'Fallos'),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: FilterChip(
+                          side: BorderSide.none,
+                          showCheckmark: false,
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          selected: _logFilter == f.$1,
+                          label: Text(
+                            f.$2,
+                            style: const TextStyle(fontSize: 12),
                           ),
+                          selectedColor: visual.accent.withValues(alpha: 0.2),
+                          checkmarkColor: visual.accent,
+                          onSelected: (_) => _update(() => _logFilter = f.$1),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(width: 8),

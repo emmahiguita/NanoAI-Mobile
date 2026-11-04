@@ -6,8 +6,9 @@ import 'nano_personal_quiet_hours_card.dart';
 class NanoPersonalTimingTab extends StatelessWidget {
   const NanoPersonalTimingTab({super.key});
   @override
+  /// Usa el margen de contenido; NanoShellBarScope reserva la navegacion.
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
     children: const [
       WhatsAppReplyDelayCard(),
       SizedBox(height: 12),

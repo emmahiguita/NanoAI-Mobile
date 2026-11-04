@@ -1,58 +1,51 @@
 part of 'business_store_content.dart';
 
-/// Consultas locales sobre los productos existentes; no alteran precio ni inventario.
+/// Busca y ordena copias de los datos reales sin modificar el inventario.
 extension _StoreQueries on _BusinessStoreContentState {
+  /// Usa la misma etiqueta para filtrar y para buscar fichas sin categoría.
+  String _category(BusinessProduct product) {
+    final category = product.category?.trim() ?? '';
+    return category.isEmpty ? 'Sin categoría' : category;
+  }
+
+  /// Colapsa variantes de escritura y conserva un nombre legible por categoría.
   List<String> get _categories {
-    final set = <String>{};
-    for (final p in widget.products) {
-      if (p.category != null && p.category!.trim().isNotEmpty) set.add(p.category!.trim());
+    final labels = <String, String>{};
+    for (final product in widget.products) {
+      final label = _category(product);
+      final key = storeSearchKey(label);
+      labels.putIfAbsent(key, () => label);
     }
-    final list = set.toList();
-    list.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    return list;
+    final keys = labels.keys.toList()..sort();
+    return [for (final key in keys) labels[key]!];
   }
 
-  Map<String, int> get _categoryCounts {
-    final map = <String, int>{};
-    for (final p in widget.products) {
-      final cat = (p.category != null && p.category!.trim().isNotEmpty)
-          ? p.category!.trim()
-          : 'Sin categoría';
-      map[cat] = (map[cat] ?? 0) + 1;
-    }
-    return map;
-  }
-
-  List<BusinessProduct> get _filteredProducts {
-    final q = _query.toLowerCase().trim();
-    var list = widget.products.where((p) {
-      final mQ =
-          q.isEmpty ||
-          p.name.toLowerCase().contains(q) ||
-          p.details.toLowerCase().contains(q) ||
-          (p.sku != null && p.sku!.toLowerCase().contains(q)) ||
-          (p.category != null && p.category!.toLowerCase().contains(q));
-      final mC =
-          _selectedCategory.isEmpty ||
-          (p.category != null && p.category!.trim().toLowerCase() == _selectedCategory.toLowerCase());
-      return mQ && mC;
+  /// Incluye SKU, variantes y descripción y usa el nombre para desempatar.
+  List<BusinessProduct> _filteredProducts(String category) {
+    final categoryKey = storeSearchKey(category);
+    final products = widget.products.where((product) {
+      final label = _category(product);
+      return (categoryKey.isEmpty || storeSearchKey(label) == categoryKey) &&
+          storeMatches(_query, [
+            product.name,
+            product.details,
+            product.sku ?? '',
+            label,
+            ...product.variants,
+          ]);
     }).toList();
-
-    switch (_sortBy) {
-      case 'price_asc':
-        list.sort((a, b) => a.price.compareTo(b.price));
-        break;
-      case 'price_desc':
-        list.sort((a, b) => b.price.compareTo(a.price));
-        break;
-      case 'stock':
-        list.sort((a, b) => (b.stock ?? 0).compareTo(a.stock ?? 0));
-        break;
-      case 'name':
-      default:
-        list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-        break;
-    }
-    return list;
+    return products..sort((a, b) {
+      final order = switch (_sortBy) {
+        'price_asc' => a.price.compareTo(b.price),
+        'price_desc' => b.price.compareTo(a.price),
+        'stock' => (b.stock ?? -1).compareTo(a.stock ?? -1),
+        _ => 0,
+      };
+      if (order != 0) return order;
+      final nameOrder = storeSearchKey(
+        a.name,
+      ).compareTo(storeSearchKey(b.name));
+      return nameOrder == 0 ? a.id.compareTo(b.id) : nameOrder;
+    });
   }
 }

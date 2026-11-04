@@ -1,25 +1,28 @@
-﻿// automation_header_identity.dart — Identidad ejecutiva de la cabecera de Automatización.
+// automation_header_identity.dart — Identidad ejecutiva de la cabecera de Automatización.
 //
 // QUÉ HACE:
-// Presenta el título principal 'Automatización' y el selector interactivo de nivel
-// de autonomía (Autónomo, Asistido, Manual) con indicador LED de estado del agente.
+// Presenta la marca Nano AI ('AI' en azul) con el rostro del búho al lado (izquierdo o derecho)
+// cuando está activo el modo Drawer cerrado, y el selector de nivel de autonomía debajo.
 //
 // CÓMO FUNCIONA:
-// - Elimina la mascota redundante (que ya vive en el teclado/asistente flotante).
-// - Incorpora un micro-indicador LED de estado en tiempo real (verde esmeralda al ejecutar,
-//   índigo cósmico en reposo autónomo).
-// - Ofrece tipografía limpia Inter con alineación natural a la izquierda y área táctil accesible.
+// - Muestra el búho únicamente al lado de 'Nano AI' cuando `isDrawerMode && !isDrawerOpen`,
+//   evitando que aparezca por encima del título o que se duplique con el Drawer abierto o el FAB inferior.
+// - Permite abrir el Drawer al pulsar el búho, arrastrarlo a la izquierda/derecha para cambiar de lado,
+//   o arrastrarlo hacia el FAB inferior para convertirlo en barra de navegación.
 //
 // POR QUÉ:
-// Diseño original estilo iOS/Material Expressive: elegante, sobrio y sin redundancias (< 110 líneas).
+// Diseño iOS/Material Expressive limpio, sin solapamiento superior ni iconos repetidos (< 180 líneas).
 library;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/navigation/nano_drawer_drop_button.dart';
+import '../../../../core/widgets/navigation/nano_nav_mode_provider.dart';
 import '../../domain/automation_policy.dart';
 import '../automation_visual_theme.dart';
 
-class AutomationHeaderIdentity extends StatelessWidget {
+class AutomationHeaderIdentity extends ConsumerWidget {
   const AutomationHeaderIdentity({
     super.key,
     required this.mode,
@@ -31,42 +34,67 @@ class AutomationHeaderIdentity extends StatelessWidget {
   final VoidCallback onModeTap;
   final bool running;
 
+  /// Sitúa el búho al lado de Nano AI solo en modo Drawer con el panel cerrado.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final visual = AutomationVisual.of(context);
+    final navState = ref.watch(nanoNavModeProvider);
+    final showInlineOwl = navState.isDrawerMode && !navState.isDrawerOpen;
+    final owlOnRight = navState.drawerOnRight;
+    final notifier = ref.read(nanoNavModeProvider.notifier);
 
-    // Color del micro-indicador LED de estado del agente:
-    // Verde esmeralda si está ejecutando tareas, índigo/lavanda en autónomo, o neutro en asistido/manual.
     final statusColor = running
         ? const Color(0xFF10B981)
         : (mode == AgentAutomationMode.autonomous
-            ? const Color(0xFF6366F1)
-            : visual.textMuted);
+              ? const Color(0xFF6366F1)
+              : visual.textMuted);
 
-    return Column(
+    final owlButton = NanoDrawerDropButton(
+      onOpen: notifier.toggleDrawerMenu,
+      onRestoreBar: notifier.convertToBottomBar,
+      onSideChange: (right) => notifier.setDrawerSide(onRight: right),
+    );
+
+    final identity = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 1. Título principal limpio con jerarquía tipográfica iOS
-        Text(
-          'Automatización',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            height: 1.15,
-            color: visual.text,
-            letterSpacing: -0.4,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text.rich(
+                TextSpan(
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                    color: visual.text,
+                    letterSpacing: -0.45,
+                  ),
+                  children: const [
+                    TextSpan(text: 'Nano '),
+                    TextSpan(
+                      text: 'AI',
+                      style: TextStyle(color: Color(0xFF3B82F6)),
+                    ),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (showInlineOwl && owlOnRight) ...[
+              const SizedBox(width: 10),
+              owlButton,
+            ],
+          ],
         ),
         const SizedBox(height: 4),
-
-        // 2. Selector de autonomía estilo Liquid Glass Pill con indicador LED
         Semantics(
           button: true,
-          label: 'Nivel de autonomía: . Cambiar nivel',
+          label: 'Nivel de autonomía: ${mode.label}. Cambiar nivel',
           child: Material(
             color: Colors.transparent,
             child: InkWell(
@@ -90,7 +118,6 @@ class AutomationHeaderIdentity extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Micro-indicador LED de estado inteligente
                     Container(
                       width: 6,
                       height: 6,
@@ -100,7 +127,9 @@ class AutomationHeaderIdentity extends StatelessWidget {
                         boxShadow: running
                             ? [
                                 BoxShadow(
-                                  color: const Color(0xFF10B981).withValues(alpha: 0.60),
+                                  color: const Color(
+                                    0xFF10B981,
+                                  ).withValues(alpha: 0.60),
                                   blurRadius: 4,
                                   spreadRadius: 0.5,
                                 ),
@@ -119,8 +148,6 @@ class AutomationHeaderIdentity extends StatelessWidget {
                           height: 1.25,
                           color: visual.text,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 3.5),
@@ -135,6 +162,16 @@ class AutomationHeaderIdentity extends StatelessWidget {
             ),
           ),
         ),
+      ],
+    );
+
+    return Row(
+      children: [
+        if (showInlineOwl && !owlOnRight) ...[
+          owlButton,
+          const SizedBox(width: 10),
+        ],
+        Expanded(child: identity),
       ],
     );
   }

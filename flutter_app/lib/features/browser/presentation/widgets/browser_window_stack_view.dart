@@ -109,7 +109,17 @@ class BrowserWindowStackView extends StatelessWidget {
     );
     if (isLand && tabs.length >= 2) {
       final leftTab = tabs[activeIdx];
-      final rightTab = tabs[(activeIdx + 1) % tabs.length];
+      final rightIdx = (activeIdx + 1) % tabs.length;
+      final rightTab = tabs[rightIdx];
+      if (leftTab.id == rightTab.id) {
+        return Column(
+          children: [
+            stackBar,
+            _find(reg, activeTab),
+            Expanded(child: pages.pane(context, activeTab)),
+          ],
+        );
+      }
       return Column(
         children: [
           stackBar,

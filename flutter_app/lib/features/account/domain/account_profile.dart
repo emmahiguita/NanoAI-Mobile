@@ -34,6 +34,18 @@ class AccountProfile {
   bool get isBusiness => planTier.toLowerCase() == 'business';
   bool get isActive => status.toLowerCase() == 'active';
 
+  /// Proporción (0–1) de campos personales que el usuario ya completó.
+  /// Solo cuenta datos editables del perfil; nunca plan, UID ni métricas.
+  double get completionRatio {
+    final filled = <bool>[
+      displayName.trim().isNotEmpty, username.trim().isNotEmpty,
+      bio.trim().isNotEmpty, birthDate != null, gender.trim().isNotEmpty,
+      phone.trim().isNotEmpty, country.trim().isNotEmpty,
+      city.trim().isNotEmpty, (photoUrl ?? '').isNotEmpty,
+    ];
+    return filled.where((f) => f).length / filled.length;
+  }
+
   int? get calculatedAge {
     if (birthDate == null) return null;
     final now = DateTime.now();

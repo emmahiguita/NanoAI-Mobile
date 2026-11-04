@@ -36,6 +36,7 @@ extension ConversationDetailLiveHistory on _ConversationDetailSheetState {
     }
   }
 
+  /// Combina evidencia activa y SQLite bajo la identidad exacta del chat.
   Future<void> _refreshLiveHistory({DeviceNotification? observed}) async {
     final executor = ref.read(notificationExecutorProvider);
     final matches = _findAllMatchingNotifications(
@@ -49,8 +50,9 @@ extension ConversationDetailLiveHistory on _ConversationDetailSheetState {
         matches.where((n) => n.canReply).firstOrNull ?? matches.firstOrNull;
     // Una actualización incremental no borra eventos observados anteriormente.
     final entries = observed == null
-        ? <ConversationMemoryEntry>[]
+        ? await _readCanonicalHistory()
         : [..._liveEntries];
+    if (!mounted) return;
     final seen = entries
         .map(
           (entry) =>
@@ -90,16 +92,10 @@ extension ConversationDetailLiveHistory on _ConversationDetailSheetState {
       final atMs = matched.messageTimestamp > 0
           ? matched.messageTimestamp
           : matched.postedAt.millisecondsSinceEpoch;
-      // No repetir como entrante el evento que ya llegó clasificado en messages.
-      final hasRawCopy = matched.rawMessages.any((message) {
-        final rawText = (message['messageText'] ?? message['text'] ?? '')
-            .toString()
-            .trim();
-        return rawText.isNotEmpty &&
-            rawText.toLowerCase() == mainText.toLowerCase();
-      });
+      // El texto del contenedor puede ser un resumen de MessagingStyle.
+      // Si hay mensajes individuales, esas filas son la fuente del historial.
       if (mainText.isNotEmpty &&
-          !hasRawCopy &&
+          matched.rawMessages.isEmpty &&
           seen.add('${atMs}_in_$mainText')) {
         entries.add(
           ConversationMemoryEntry(
@@ -130,6 +126,7 @@ extension ConversationDetailLiveHistory on _ConversationDetailSheetState {
     );
     if (!isWeb &&
         !alreadyObserved &&
+        !LocalAttachmentHistory.hasLegacyPath(itemLastMsg) &&
         itemLastMsg.isNotEmpty &&
         !isPhone &&
         seen.add(itemKey)) {
@@ -153,6 +150,26 @@ extension ConversationDetailLiveHistory on _ConversationDetailSheetState {
       _activeNotification = replyable;
       _liveEntries = entries;
     });
+  }
+
+  /// Recupera mensajes aunque Android ya haya retirado la notificación.
+  Future<List<ConversationMemoryEntry>> _readCanonicalHistory() async {
+    final id = canonicalConversationId(widget.item.conversationId);
+    if (id.isEmpty) return [];
+    try {
+      final rows = await canonicalMessageStore
+          .list(id, limit: 60)
+          .timeout(const Duration(milliseconds: 1200));
+      return [
+        for (final row in rows)
+          if (row.conversationId == id)
+            if (CanonicalPromptMemory.toObservedEntry(row) case final entry?)
+              entry,
+      ];
+    } on Exception catch (error) {
+      debugPrint('[mensajeria:historial] SQLite: ${error.runtimeType}');
+      return [];
+    }
   }
 
   // Acepta ambas formas porque el deduplicador puede conservar cualquiera.

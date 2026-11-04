@@ -99,9 +99,19 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen>
         state.models.where((m) => m.installed).length +
         state.detected.where((d) => d.usable).length;
     final downloadsCount = state.models.where((m) => m.isDownloading).length;
+    final canReturnToExplore =
+        (_activeTab == ModelsCatalogTab.explorar && _filter != 'Todos') ||
+        _search.text.isNotEmpty;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
+    return PopScope(
+      canPop: !canReturnToExplore,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_search.text.isNotEmpty) _search.clear();
+        if (_filter != 'Todos') setState(() => _filter = 'Todos');
+      },
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -174,6 +184,7 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen>
               onSelectRecommendedModel: (name) =>
                   _onSelectModelByName(items, name),
             ),
+      ),
     );
   }
 }

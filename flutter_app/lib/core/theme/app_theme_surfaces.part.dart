@@ -59,7 +59,11 @@ ThemeData _nanoThemeSurfaces(ThemeData base, NanoColors c, bool isDark) =>
         backgroundColor: isDark ? c.surfaceVariant : c.glassSurface,
         selectedColor: c.primaryContainer,
         labelStyle: TextStyle(color: c.onSurface, fontWeight: FontWeight.w500),
-        side: BorderSide(color: isDark ? Colors.transparent : c.glassBorder),
+        side: BorderSide(
+          color: c is NanoBlueDarkColors
+              ? c.glassBorder
+              : (isDark ? Colors.transparent : c.glassBorder),
+        ),
         shape: const StadiumBorder(),
       ),
       snackBarTheme: SnackBarThemeData(

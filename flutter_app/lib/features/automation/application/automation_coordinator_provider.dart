@@ -454,6 +454,16 @@ final automationStoresHydratedProvider = Provider<Future<void>>((ref) async {
     // WA-DRAFT-01 — bandeja de borradores hidratada y reconciliada antes del primer evento.
     ref.read(pendingReplyStoreProvider).init(),
   ]);
+  final settings = ref.read(settingsProvider);
+  final reg = ref.read(ruleRegistryProvider);
+  if (settings.waAutonomyMode != 'off' || settings.waStyleEnabled) {
+    if (!reg.isWhatsAppRuleActive('com.whatsapp')) {
+      reg.seedWhatsAppRule('com.whatsapp');
+    }
+    if (!reg.isWhatsAppRuleActive('com.whatsapp.w4b')) {
+      reg.seedWhatsAppRule('com.whatsapp.w4b');
+    }
+  }
 });
 
 /// WA-CONV-03 — versión por conversación (instancia única del engine): el

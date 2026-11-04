@@ -68,7 +68,8 @@ class WhatsAppWebScreen extends ConsumerStatefulWidget {
 class _WhatsAppWebScreenState extends ConsumerState<WhatsAppWebScreen> {
   final _adapter = WhatsAppWebScreen._persistentAdapter;
   InAppWebViewController? _webViewController;
-  double _progress = 0.0;
+  // Solo la barra observa el progreso para evitar reconstruir el WebView.
+  final _progress = ValueNotifier<double>(0);
   bool _isOriginalMode = false;
   bool _openingRequestedChat = false, _requestedChatReady = false;
   String? _requestedChatError;
@@ -87,7 +88,9 @@ class _WhatsAppWebScreenState extends ConsumerState<WhatsAppWebScreen> {
   }
 
   @override
+  /// Libera las observaciones de la pantalla al salir de la sesión visible.
   void dispose() {
+    _progress.dispose();
     _sessionSubscription?.cancel();
     unawaited(_adapter.suspendDomObserver());
     _adapter.detachController();

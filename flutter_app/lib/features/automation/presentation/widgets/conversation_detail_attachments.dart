@@ -9,9 +9,16 @@ extension ConversationDetailAttachments on _ConversationDetailSheetState {
     FocusScope.of(context).unfocus();
 
     final options = <(IconData, String, VoidCallback)>[
+      (
+        Icons.auto_awesome_motion_rounded,
+        'Compositor multimedia',
+        _openMultimediaComposerPro,
+      ),
       (Icons.photo_library_outlined, 'Fotos e imágenes', _attachImage),
       (Icons.videocam_outlined, 'Videos', _attachVideo),
       (Icons.picture_as_pdf_outlined, 'Documentos PDF', _attachPdf),
+      (Icons.mic_none_rounded, 'Notas de voz y audio', _attachVoiceNote),
+      (Icons.storefront_outlined, 'Productos de la tienda', _showStoreProducts),
       (Icons.folder_open_rounded, 'Biblioteca de Nano', _showNanoLibrary),
       (Icons.description_outlined, 'Plantillas de texto', _showFormPicker),
       (Icons.attach_file_rounded, 'Otros archivos', _attachAndShareFile),

@@ -23,6 +23,7 @@ class OcrPerceptionSource implements PerceptionSource {
   int targetedCalls = 0;
   int fullScreenCalls = 0;
 
+  /// Prioriza texto exacto y conserva la ambig?edad de coincidencias repetidas.
   @override
   Future<PerceptionResult> perceive(
     PerceptionRequest request,
@@ -57,11 +58,20 @@ class OcrPerceptionSource implements PerceptionSource {
       );
     }
 
-    final concept = request.targetConcept.trim().toLowerCase();
-    final matches = ocr.observations.where((o) {
-      final t = o.text.trim().toLowerCase();
-      return t.isNotEmpty && (t.contains(concept) || concept.contains(t));
-    }).toList();
+    String normalize(String value) =>
+        value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    final concept = normalize(request.targetConcept);
+    final exact = ocr.observations
+        .where((observation) => normalize(observation.text) == concept)
+        .toList();
+    final matches = concept.isEmpty
+        ? <OcrObservation>[]
+        : exact.isNotEmpty
+        ? exact
+        : ocr.observations.where((observation) {
+            final text = normalize(observation.text);
+            return ' $text '.contains(' $concept ');
+          }).toList();
     matches.sort((a, b) => b.confidence.compareTo(a.confidence));
     if (matches.isEmpty) {
       return const PerceptionInsufficient(
@@ -83,30 +93,49 @@ class OcrPerceptionSource implements PerceptionSource {
     // sobre el crop (region) o full-screen; el motor necesita coordenadas
     // absolutas de pantalla (sin ambigüedad de espacio).
     final origin = img.image!.bounds;
-    final absoluteBounds = toScreenAbsolute(best.bounds, origin);
-    // Objeto virtual: bounds absolutos + texto OCR. El role NO se inventa.
-    final virtual = NanoUiObject(
-      id: 'ocr:${absoluteBounds.centerX}:${absoluteBounds.centerY}',
-      role: request.expectedRole ?? SemanticRole.unknown,
-      label: best.text,
-      text: best.text,
-      description: '',
-      bounds: absoluteBounds,
-      enabled: true,
-      visible: true,
-      clickable: false,
-      editable: false,
-      scrollable: false,
-      checked: false,
-      focusable: false,
-      focused: false,
-      nativeClass: '',
-      resourceId: '',
-      parentId: null,
-      confidence: best.confidence,
-      evidence: const [SemanticEvidenceSource.textHeuristic],
-      sourceIndex: -1,
-    );
+    NanoUiObject asObject(OcrObservation observation) {
+      final absoluteBounds = toScreenAbsolute(observation.bounds, origin);
+      // Objeto virtual: bounds absolutos + texto OCR. El role NO se inventa.
+      return NanoUiObject(
+        id:
+            'ocr:${absoluteBounds.left}:${absoluteBounds.top}:'
+            '${absoluteBounds.right}:${absoluteBounds.bottom}',
+        role: SemanticRole.unknown,
+        label: observation.text,
+        text: observation.text,
+        description: '',
+        bounds: absoluteBounds,
+        enabled: true,
+        visible: true,
+        clickable: false,
+        editable: false,
+        scrollable: false,
+        checked: false,
+        focusable: false,
+        focused: false,
+        nativeClass: '',
+        resourceId: '',
+        parentId: null,
+        confidence: observation.confidence,
+        evidence: const [SemanticEvidenceSource.textHeuristic],
+        sourceIndex: -1,
+      );
+    }
+
+    final virtual = asObject(best);
+    final candidates = <String, NanoUiObject>{virtual.id: virtual};
+    for (final match in matches.skip(1)) {
+      if (match.confidence < request.minimumConfidence) break;
+      final candidate = asObject(match);
+      candidates.putIfAbsent(candidate.id, () => candidate);
+    }
+    if (candidates.length > 1) {
+      return PerceptionAmbiguous(
+        candidates: candidates.values.toList(growable: false),
+        reason: 'OCR encontr? el objetivo en varias posiciones.',
+        evidence: const [],
+      );
+    }
     return PerceptionResolved(
       object: virtual,
       confidence: best.confidence,

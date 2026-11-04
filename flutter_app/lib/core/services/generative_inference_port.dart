@@ -1,4 +1,4 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'nano_keystore_storage.dart';
 import 'api_provider_service.dart';
 import 'llm_engine_client.dart';
 
@@ -27,7 +27,7 @@ enum CloudSynergyMode { localOnly, hybridAssist, cloudFirst }
 
 /// Usa las mismas credenciales del Hub; cada solicitud cierra sus conexiones.
 final class CloudGenerativeInferenceAdapter implements GenerativeInferencePort {
-  static const _storage = FlutterSecureStorage();
+  static const _storage = NanoKeystoreStorage.instance;
   static final _store = ApiProviderSettingsStore.shared;
   static CloudSynergyMode currentMode = CloudSynergyMode.hybridAssist;
   static List<ApiProviderConfig> _configured = [];

@@ -7,21 +7,16 @@ import '../../../account/application/account_providers.dart';
 import '../../../account/domain/account_profile.dart';
 import '../../../account/domain/auth_user.dart';
 import '../../../account/presentation/widgets/nano_support_banner.dart';
-import '../../../automation/presentation/automation_visual_theme.dart';
+import '../../../../core/widgets/navigation/nano_glyph.dart';
 
 part 'account_profile_card.part.dart';
 part 'account_guest_card.part.dart';
 
-/// Tarjeta ejecutiva de perfil de usuario para los Ajustes de Nano AI estilo Apple ID / iOS.
-///
-/// - QUÉ HACE: Presenta la tarjeta de usuario en Ajustes con estética limpia y sobria.
-/// - CÓMO FUNCIONA: Desacopla la vista entre estados autenticado y no autenticado,
-///   empleando [AutomationSurfaceCard] con borde neutro estructural sin refracciones coloridas.
-/// - POR QUÉ: Sigue estrictamente la directiva de diseño ejecutivo iOS eliminando
-///   bordes y acentos cromáticos no solicitados.
+/// Presenta el acceso a la cuenta activa o al inicio de sesión.
 class AccountSettingsSection extends ConsumerWidget {
   const AccountSettingsSection({super.key});
 
+  /// El banner abre los medios de aporte; no lanza un destino externo distinto.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = NanoThemeExtension.of(context).colors;
@@ -42,7 +37,7 @@ class AccountSettingsSection extends ConsumerWidget {
           _UnauthenticatedProfileCard(colors: colors),
         if (donationState.shouldShow)
           NanoSupportBanner(
-            onSupportTap: () => donationNotifier.triggerSupportAction(),
+            onSupportTap: () => context.push('/account/support'),
             onDismissTap: () => donationNotifier.dismissBanner(),
           ),
       ],
@@ -50,3 +45,23 @@ class AccountSettingsSection extends ConsumerWidget {
   }
 }
 
+/// Reutiliza la misma fila plana para ambas variantes del acceso a Cuenta.
+class _AccountSettingsRow extends StatelessWidget {
+  const _AccountSettingsRow({required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  /// Mantiene toda la fila pulsable con la respuesta visual de Material.
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        child: child,
+      ),
+    ),
+  );
+}

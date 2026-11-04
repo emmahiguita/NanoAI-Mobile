@@ -74,8 +74,13 @@ extension _TaskOrchestratorActions on TaskOrchestrator {
       actionTarget,
     );
     String? perceptionSource;
+    final perceptionBudget = _PerceptionStepBudget();
     if (candidates.isEmpty) {
-      final perceived = await _perceivedActionSurface(situation, actionTarget);
+      final perceived = await _perceivedActionSurface(
+        situation,
+        actionTarget,
+        perceptionBudget,
+      );
       if (perceived != null) {
         candidates = [perceived.$1];
         perceptionSource = perceived.$2;
@@ -126,6 +131,7 @@ extension _TaskOrchestratorActions on TaskOrchestrator {
             final perceived = await _perceivedActionSurface(
               refreshed,
               actionTarget,
+              perceptionBudget,
             );
             if (perceived != null) {
               candidates = [perceived.$1];
@@ -174,25 +180,23 @@ extension _TaskOrchestratorActions on TaskOrchestrator {
   Future<(ResolvedSurface, String)?> _perceivedActionSurface(
     CurrentSituation situation,
     String concept,
+    _PerceptionStepBudget budget,
   ) async {
-    final perceive = _targetPerception;
-    if (perceive == null || situation.packageName.isEmpty) return null;
-    final result = await perceive(concept, situation.packageName);
-    if (result is! PerceptionResolved || result.confidence < 0.72) return null;
-    final grounded = _groundPerceivedObject(
-      situation.structuralEvidence,
-      result.object,
+    final observation = await _observePerceivedTarget(
+      situation,
+      concept,
+      budget,
     );
+    if (observation == null) return null;
+    final (result, graph) = observation;
+    final grounded = _groundPerceivedObject(graph, result.object);
     if (grounded == null ||
         grounded.editable ||
         grounded.isEditableRole ||
-        _selectedInChain(situation.structuralEvidence, grounded)) {
+        _selectedInChain(graph, grounded)) {
       return null;
     }
-    final selector = _selectorForPerceivedObject(
-      situation.structuralEvidence,
-      grounded,
-    );
+    final selector = _selectorForPerceivedObject(graph, grounded);
     if (selector == null) return null;
     final source = result.evidence.isEmpty
         ? 'percepción revalidada'
@@ -451,7 +455,7 @@ extension _TaskOrchestratorActions on TaskOrchestrator {
       // esperas cortas hasta que el campo editable sea observable. Sin
       // espera, el snapshot captura la pantalla previa y el campo "no
       // existe" aunque ya esté apareciendo.
-      input = await _resolveInputWithSettle(resolveInput);
+      input = await _resolveInputWithSettle(resolveInput, icon);
       if (input == null || input.isEmpty) {
         return const TaskStepResult(
           status: TaskStepStatus.failed,

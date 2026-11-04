@@ -50,6 +50,7 @@ class _AiWebSessionsSheetState extends ConsumerState<AiWebSessionsSheet> {
   }
 
   @override
+  /// Conserva las sesiones y adapta el título; el icono aporta el único signo de añadir.
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
     final registry = ref.watch(browserAiProviderRegistryProvider);
@@ -69,9 +70,11 @@ class _AiWebSessionsSheetState extends ConsumerState<AiWebSessionsSheet> {
               children: [
                 Icon(Icons.auto_awesome, color: colors.primary, size: 20),
                 const SizedBox(width: 8),
-                Text(
-                  'Sesiones de IA Web',
-                  style: Theme.of(context).textTheme.titleLarge,
+                Expanded(
+                  child: Text(
+                    'Sesiones de IA Web',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
               ],
             ),
@@ -134,14 +137,14 @@ class _AiWebSessionsSheetState extends ConsumerState<AiWebSessionsSheet> {
               ),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(46),
-                side: BorderSide(color: colors.primary),
+                side: BorderSide(color: colors.outlineVariant),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
               icon: Icon(Icons.add, color: colors.primary),
               label: Text(
-                '+ Añadir otro chat',
+                'Añadir otro chat',
                 style: TextStyle(
                   color: colors.primary,
                   fontWeight: FontWeight.bold,

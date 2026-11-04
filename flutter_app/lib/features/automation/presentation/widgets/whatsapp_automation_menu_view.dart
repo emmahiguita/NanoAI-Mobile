@@ -24,6 +24,13 @@ extension _WhatsAppMenuView on _WhatsAppActionsState {
           _header(context),
           const Divider(height: 1, indent: 10, endIndent: 10),
           if (_action == null) ...[
+            if (widget.showBroadcast)
+              _row(
+                context,
+                'Difusión',
+                () => _stage(_WhatsAppMenuResult.broadcast),
+                icon: Icons.campaign_outlined,
+              ),
             // Solo estas tres funciones necesitan resolver un destinatario.
             for (final entry in [
               ('Abrir chat', Icons.forum_outlined, _WhatsAppMenuAction.open),

@@ -1,9 +1,8 @@
 part of 'whatsapp_integration_cards.dart';
 
 /// WA-PROD-01 — estado del runtime en segundo plano: puerta de usuario,
-/// accesos reales (listener de notificaciones + exención de batería) y
-/// mensajes pendientes en la cola durable. Solo presenta estados factuales
-/// que consulta el runtime — ningún toggle decorativo.
+/// accesos reales (listener de notificaciones, notificaciones propias de Nano
+/// y exención de batería) y mensajes pendientes en la cola durable.
 class BackgroundAutomationCard extends ConsumerStatefulWidget {
   const BackgroundAutomationCard({super.key});
 
@@ -66,6 +65,17 @@ class _BackgroundAutomationCardState
     await _refresh();
   }
 
+  Future<void> _openOwnNotificationSettings() async {
+    await NanoOwnNotificationsClient.openAppNotificationSettings();
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    await _refresh();
+  }
+
+  Future<void> _setAlwaysShowInPanel(bool enabled) async {
+    await NanoOwnNotificationsClient.setAlwaysShowInPanel(enabled);
+    await _refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = _status;
@@ -91,7 +101,9 @@ class _BackgroundAutomationCardState
       onRefresh: _refresh,
       onSetEnabled: _setEnabled,
       onOpenListenerSettings: _openListenerSettings,
+      onOpenOwnNotificationSettings: _openOwnNotificationSettings,
       onOpenBatteryExemption: _openBatteryExemption,
+      onSetAlwaysShowInPanel: _setAlwaysShowInPanel,
     );
   }
 }

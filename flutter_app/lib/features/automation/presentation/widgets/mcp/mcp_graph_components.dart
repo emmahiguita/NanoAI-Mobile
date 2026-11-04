@@ -53,6 +53,7 @@ class McpGraphEdgePainter extends CustomPainter {
   final List<McpGraphNode> nodes;
   final List<McpGraphEdge> edges;
 
+  /// Traza relaciones del catálogo; las curvas no representan tráfico ejecutado.
   @override
   void paint(Canvas canvas, Size size) {
     final nodeMap = {for (final n in nodes) n.id: n};
@@ -71,7 +72,7 @@ class McpGraphEdgePainter extends CustomPainter {
       path.moveTo(fromNode.offset.dx, fromNode.offset.dy);
 
       final midX = (fromNode.offset.dx + toNode.offset.dx) / 2;
-      final midY = (fromNode.offset.dy + toNode.offset.dy) / 2;
+      final midY = fromNode.offset.dy + 80;
       path.quadraticBezierTo(midX, midY, toNode.offset.dx, toNode.offset.dy);
 
       canvas.drawPath(path, paint);
@@ -84,7 +85,8 @@ class McpGraphEdgePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant McpGraphEdgePainter oldDelegate) => true;
+  bool shouldRepaint(covariant McpGraphEdgePainter oldDelegate) =>
+      oldDelegate.nodes != nodes || oldDelegate.edges != edges;
 }
 
 /// Widget representativo de cada nodo del grafo con efectos visuales.
@@ -100,6 +102,7 @@ class McpGraphNodeWidget extends StatelessWidget {
   final AutomationVisualPalette visual;
   final VoidCallback onTap;
 
+  /// Muestra identidad y tipo; abrir el nodo conserva su esquema original.
   @override
   Widget build(BuildContext context) {
     final isCore = node.type == McpGraphNodeType.core;
@@ -107,8 +110,10 @@ class McpGraphNodeWidget extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 240),
-        width: isCore ? 144 : 132,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 240),
+        width: 180,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: visual.cardStart,
@@ -141,7 +146,7 @@ class McpGraphNodeWidget extends StatelessWidget {
             Text(
               node.title,
               textAlign: TextAlign.center,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: visual.text,
@@ -152,7 +157,7 @@ class McpGraphNodeWidget extends StatelessWidget {
             Text(
               node.subtitle,
               textAlign: TextAlign.center,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: visual.textMuted, fontSize: 10),
             ),

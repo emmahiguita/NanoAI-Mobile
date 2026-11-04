@@ -14,10 +14,11 @@ class NanoPersonalHeader extends StatelessWidget {
   final List<String> activeChannels;
 
   @override
+  /// Mantiene identidad legible con la misma escala de encabezado que Negocios.
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, compact ? 0 : 4, 20, compact ? 6 : 16),
+      padding: EdgeInsets.fromLTRB(16, compact ? 0 : 4, 16, compact ? 6 : 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -25,7 +26,7 @@ class NanoPersonalHeader extends StatelessWidget {
             'Nano Personal',
             style: TextStyle(
               color: visual.text,
-              fontSize: compact ? 20 : 26,
+              fontSize: compact ? 20 : 22,
               fontWeight: FontWeight.w700,
               letterSpacing: -.5,
             ),

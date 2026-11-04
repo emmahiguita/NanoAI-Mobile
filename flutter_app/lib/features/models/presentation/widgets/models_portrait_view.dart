@@ -1,17 +1,20 @@
 // models_portrait_view.dart — Vista vertical de catálogo de modelos neurales.
 // QUÉ HACE: Despliega la interfaz de modelos optimizada para orientación vertical en móviles.
-// CÓMO FUNCIONA: Scroll continuo con header, pestañas, carrusel andante, banner, filtros y lista.
-// POR QUÉ: Permite navegación fluida a una sola mano con espaciado anti-dock flotante (< 180 líneas).
+// CÓMO FUNCIONA: Desacopla la vista Explorar (categorías por función) del listado filtrado/búsqueda.
+// POR QUÉ: Elimina la duplicidad de catálogos y barras de búsqueda, protegiendo el margen del Dock (< 199 líneas).
 library;
 
 import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve;
 import '../../application/models_notifier.dart';
 import '../../application/models_state.dart';
 import 'model_screen_helpers.dart';
 import 'model_storage_summary_card.dart';
 import 'models_catalog_header.dart';
 import 'models_category_grid.dart';
+import 'models_category_header.dart';
 import 'models_list_section.dart';
 import 'models_promo_hero_banner.dart';
 import 'models_search_and_filter.dart';
@@ -58,6 +61,12 @@ class ModelsPortraitView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
+    final isExplorar = activeTab == ModelsCatalogTab.explorar;
+    final isSearching = searchController.text.isNotEmpty;
+    final isCategorySelected =
+        isExplorar && activeFilter != 'Todos' && !isSearching;
+    final isDefaultExplore =
+        isExplorar && activeFilter == 'Todos' && !isSearching;
 
     return ListView(
       padding: const EdgeInsets.symmetric(
@@ -79,56 +88,75 @@ class ModelsPortraitView extends StatelessWidget {
           downloadsCount: downloadsCount,
         ),
         const SizedBox(height: 10),
-        if (activeTab == ModelsCatalogTab.explorar &&
-            activeFilter == 'Todos' &&
-            searchController.text.isEmpty)
-          ModelsCategoryGrid(
-            items: items,
-            onCategorySelected: (key) => onFilterChanged(key),
-          ),
-        const SizedBox(height: 10),
         ModelsSearchAndFilter(
           key: const ValueKey('models-search'),
           controller: searchController,
           activeFilter: activeFilter,
           onFilterChanged: onFilterChanged,
           onSearchChanged: onSearchChanged,
+          showFilters: !isDefaultExplore && !isCategorySelected,
+          onClose: () => onFilterChanged('Todos'),
         ),
         const SizedBox(height: 8),
-        if (activeTab == ModelsCatalogTab.descargas ||
-            activeTab == ModelsCatalogTab.instalados ||
-            activeFilter == 'SD / Local') ...[
-          ModelStorageSummaryCard(
-            totalInstalledGb: totalInstalledGb,
-            totalInstalledCount: totalInstalledCount,
-            isScanning: state.scanning,
-            downloadDir: state.downloadDir,
-            onScan: () => notifier.scanStorageAll(),
-            onPickDownloadDir: onPickDownloadDir,
-            onImportFromSd: () => notifier.pickCustomModelFile(),
+        if (isDefaultExplore) ...[
+          // En Explorar estándar solo se muestran las tarjetas por función.
+          ModelsCategoryGrid(
+            items: items,
+            onCategorySelected: (key) => onFilterChanged(key),
+          ),
+        ] else if (isCategorySelected) ...[
+          // Vista dedicada de la categoría funcional seleccionada con botón volver.
+          ModelsCategoryHeader(
+            title: activeFilter,
+            count: items.length,
+            onBack: () => onFilterChanged('Todos'),
           ),
           const SizedBox(height: 8),
-        ],
-        if (state.scanError != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(
-              state.scanError!,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 11,
-                color: colors.error,
+          ModelsListSection(
+            items: items,
+            chatModel: chatModel,
+            activeFilter: activeFilter,
+            notifier: notifier,
+            onShowDetails: onShowDetails,
+          ),
+        ] else ...[
+          // Búsqueda activa o pestañas Instalados / Favoritos / Descargas.
+          if (activeTab == ModelsCatalogTab.descargas ||
+              activeTab == ModelsCatalogTab.instalados ||
+              activeFilter == 'SD / Local') ...[
+            ModelStorageSummaryCard(
+              totalInstalledGb: totalInstalledGb,
+              totalInstalledCount: totalInstalledCount,
+              isScanning: state.scanning,
+              downloadDir: state.downloadDir,
+              onScan: () => notifier.scanStorageAll(),
+              onPickDownloadDir: onPickDownloadDir,
+              onImportFromSd: () => notifier.pickCustomModelFile(),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (state.scanError != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                state.scanError!,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 11,
+                  color: colors.error,
+                ),
               ),
             ),
+          ModelsListSection(
+            items: items,
+            chatModel: chatModel,
+            activeFilter: activeFilter,
+            notifier: notifier,
+            onShowDetails: onShowDetails,
           ),
-        ModelsListSection(
-          items: items,
-          chatModel: chatModel,
-          activeFilter: activeFilter,
-          notifier: notifier,
-          onShowDetails: onShowDetails,
-        ),
-        const SizedBox(height: 130),
+        ],
+        // Reserva geométrica real para que el último elemento no colisione con el Dock.
+        const SizedBox(height: kNanoBarScrollReserve),
       ],
     );
   }

@@ -108,46 +108,7 @@ class MessagingConversationsView extends ConsumerWidget {
           in liveAsync.valueOrNull ?? const <ConversationSummaryItem>[])
         ...messagingConversationKeys(liveItem),
     };
-    final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
-
-    if (isLandscape) {
-      return MessagingPartialSourcesSliver(
-        child: SliverGrid.builder(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisExtent: 72,
-            crossAxisSpacing: 8,
-            mainAxisSpacing: 4,
-          ),
-          itemCount: itemsToShow.length,
-          itemBuilder: (itemContext, index) {
-            final item = itemsToShow[index];
-            final isLive = messagingConversationKeys(
-              item,
-            ).any(liveKeys.contains);
-            final isArchived = isMessagingConversationArchived(
-              item,
-              archivedIds,
-            );
-            return MessagingConversationCard(
-              item: item,
-              isLive: isLive,
-              onTap: () => ConversationDetailSheet.show(itemContext, item),
-              onMore: () => showMessagingConversationActions(
-                itemContext,
-                ref,
-                item,
-                isArchived: isArchived,
-                currentAgent: item.agentId,
-              ),
-            );
-          },
-        ),
-      );
-    }
-
-    // En portrait: Lista fluida directa sin tarjetas ni separadores intermedios
+    // Una lista fluida deja crecer cada fila con el texto, también en horizontal.
     return MessagingPartialSourcesSliver(
       child: SliverList.builder(
         itemCount: itemsToShow.length,

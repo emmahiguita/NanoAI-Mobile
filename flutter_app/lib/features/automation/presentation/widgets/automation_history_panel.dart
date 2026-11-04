@@ -12,16 +12,21 @@ Future<void> showAutomationHistory(BuildContext context) =>
       builder: (_) => const AutomationHistoryPanel(),
     );
 
+/// Consulta la bitácora y muestra sus ejecuciones en una ventana desplazable.
 class AutomationHistoryPanel extends StatefulWidget {
   const AutomationHistoryPanel({super.key});
+
+  /// Crea el estado que observa las revisiones de la bitácora.
   @override
   State<AutomationHistoryPanel> createState() => _AutomationHistoryPanelState();
 }
 
+/// Mantiene la lectura actual y la actualiza al cambiar la bitácora.
 class _AutomationHistoryPanelState extends State<AutomationHistoryPanel> {
   final _store = AutomationActivityStore.instance;
   late Future<List<AutomationActivityEvent>> _load;
 
+  /// Inicia la lectura y se suscribe a los cambios del registro.
   @override
   void initState() {
     super.initState();
@@ -29,84 +34,98 @@ class _AutomationHistoryPanelState extends State<AutomationHistoryPanel> {
     _store.revision.addListener(_refresh);
   }
 
+  /// Solicita una nueva instantánea sin descartar la vista anterior al cargar.
   void _refresh() {
     if (mounted) setState(() => _load = _store.read());
   }
 
+  /// Retira el listener al cerrar la ventana.
   @override
   void dispose() {
     _store.revision.removeListener(_refresh);
     super.dispose();
   }
 
+  /// Desplaza encabezado, avisos y ejecuciones juntos para usar toda la altura disponible.
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Historial de acciones',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Abre una ejecución para ver sus llamadas y observaciones reales.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-      ),
-      Flexible(
-        child: FutureBuilder<List<AutomationActivityEvent>>(
-          future: _load,
-          builder: (context, snapshot) {
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final groups = <String, List<AutomationActivityEvent>>{};
-            for (final event in snapshot.data!) {
-              (groups[event.runId] ??= []).add(event);
-            }
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!_store.persisted)
-                  const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Text(
-                      'El último cambio no se guardó. Se muestra la memoria de esta sesión.',
-                    ),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FutureBuilder<List<AutomationActivityEvent>>(
+      future: _load,
+      builder: (context, snapshot) {
+        final groups = <String, List<AutomationActivityEvent>>{};
+        for (final event
+            in snapshot.data ?? const <AutomationActivityEvent>[]) {
+          (groups[event.runId] ??= []).add(event);
+        }
+        final runs = groups.values.toList(growable: false);
+        return CustomScrollView(
+          shrinkWrap: true,
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              sliver: SliverList.list(
+                children: [
+                  Text(
+                    'Historial de acciones',
+                    style: theme.textTheme.titleLarge,
                   ),
-                if (groups.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'Todavía no hay llamadas registradas. Las nuevas acciones aparecerán aquí; no se reconstruye un pasado inexistente.',
-                    ),
-                  )
-                else
-                  Flexible(
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: groups.length,
-                      itemBuilder: (context, index) => AutomationHistoryRunTile(
-                        events: groups.values
-                            .elementAt(index)
-                            .reversed
-                            .toList(),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Despliega una ejecución para consultar sus llamadas y resultados.',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  if (snapshot.hasError) ...[
+                    const SizedBox(height: 12),
+                    const Text('No se pudo consultar el historial.'),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        onPressed: _refresh,
+                        child: const Text('Volver a consultar'),
                       ),
                     ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
-    ],
-  );
+                  ] else if (!snapshot.hasData)
+                    const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else ...[
+                    if (!_store.persisted)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 12),
+                        child: Text(
+                          'El almacenamiento local no está disponible. Se muestran los registros disponibles en esta sesión.',
+                        ),
+                      ),
+                    if (runs.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 16),
+                        child: Text('Todavía no hay acciones registradas.'),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            SliverList.builder(
+              itemCount: runs.length,
+              findChildIndexCallback: (key) {
+                final index = runs.indexWhere(
+                  (run) => PageStorageKey(run.first.runId) == key,
+                );
+                return index < 0 ? null : index;
+              },
+              itemBuilder: (context, index) {
+                final run = runs[index];
+                return AutomationHistoryRunTile(
+                  key: PageStorageKey(run.first.runId),
+                  events: run.reversed.toList(growable: false),
+                );
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

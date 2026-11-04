@@ -6,6 +6,7 @@
 /// vez pasan por el pipeline Candidate-First + governance + verificación).
 library;
 
+import '../execution/event_driven_waiter.dart';
 import '../memory/verified_transition_memory.dart';
 import '../notifications/notification_object.dart';
 import '../notifications/observed_data_extractor.dart';
@@ -16,6 +17,7 @@ import '../navigation/navigation_history.dart';
 import '../navigation/navigation_transition_verifier.dart';
 import '../perception/current_situation.dart';
 import '../perception/mux/perception_result.dart';
+import '../perception/nano_selector.dart';
 import '../perception/search_result_resolver.dart';
 import '../perception/semantic/nano_ui_object.dart';
 import '../perception/semantic/screen_graph.dart';
@@ -34,6 +36,7 @@ import 'task_step_vocabulary.dart';
 part 'task_orchestrator_steps.dart';
 part 'task_orchestrator_actions.dart';
 part 'task_orchestrator_navigation.dart';
+part 'task_orchestrator_perception.dart';
 
 typedef TaskOpenUrl =
     Future<TaskActionResult> Function(

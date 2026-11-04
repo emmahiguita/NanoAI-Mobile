@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/browser_navigation_policy.dart';
 import '../../domain/tiktok_web_policy.dart';
 import '../../infrastructure/browser_security_firewall.dart';
+import '../../infrastructure/browser_google_web_session.dart';
 import 'browser_external_app_dispatcher.dart';
 import 'browser_web_identity_coordinator.dart';
 import 'browser_webview_dialog_guard.dart';
@@ -77,6 +78,7 @@ class BrowserWebViewNavigationGuard {
     return false;
   }
 
+  /// Aplica el firewall y delega los servicios de Google al perfil web del sistema.
   Future<NavigationActionPolicy> shouldOverrideUrlLoading(
     InAppWebViewController controller,
     NavigationAction action,
@@ -111,6 +113,12 @@ class BrowserWebViewNavigationGuard {
             reason: evaluation.reason ??
                 'Dirección privada, puerto interno o protocolo no seguro bloqueado.',
           );
+          return NavigationActionPolicy.CANCEL;
+        }
+        if (action.isForMainFrame &&
+            (action.request.method ?? 'GET') == 'GET' &&
+            BrowserGoogleWebSession.handles(uri) &&
+            await BrowserGoogleWebSession.open(uri)) {
           return NavigationActionPolicy.CANCEL;
         }
         if (await identity.intercept(controller, action.request)) {

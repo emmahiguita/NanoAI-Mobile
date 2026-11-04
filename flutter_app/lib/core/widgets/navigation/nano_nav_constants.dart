@@ -9,11 +9,14 @@
 // Centraliza la fuente de verdad geométrica de Nano AI con altura reducida y mayor espacio libre.
 library;
 
+/// Marca que ya usan la cabecera y las superficies de Nano.
+const String kNanoDisplayName = 'Nano AI';
+
 /// Reserva de espacio inferior en el scroll vertical para alojar el panel de navegación y el de escritura compactos.
-const double kNanoBarScrollReserve = 116.0;
+const double kNanoBarScrollReserve = 142.0;
 
 /// Reserva de espacio inferior en el scroll para dispositivos en orientación horizontal (Landscape).
-const double kNanoBarScrollReserveLandscape = 104.0;
+const double kNanoBarScrollReserveLandscape = 112.0;
 
 /// Separación base inferior en modo vertical.
 const double kNanoDockGapPortrait = 12.0;

@@ -1,0 +1,17 @@
+<!--
+  QUÉ HACE: Icono vectorial monocromático oficial del Búho de Nano AI para barra de estado
+  y cabecera de notificaciones de Android (setSmallIcon).
+  CÓMO FUNCIONA: Traza la silueta del búho con sus penachos superiores y grandes ojos
+  circulares en blanco puro (#FFFFFFFF) sobre lienzo 24x24dp como exige Android StatusBar.
+  POR QUÉ: Evita que Android reemplace el icono a color por un cuadrado vacío o el signo '!'.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M4.5,4.2 L7.8,6.2 C9.1,5.6 10.5,5.3 12,5.3 C13.5,5.3 14.9,5.6 16.2,6.2 L19.5,4.2 C19.9,4.0 20.4,4.4 20.2,4.9 L19.1,8.3 C20.3,9.8 21,11.7 21,13.8 C21,18.2 17.0,21.5 12,21.5 C7.0,21.5 3,18.2 3,13.8 C3,11.7 3.7,9.8 4.9,8.3 L3.8,4.9 C3.6,4.4 4.1,4.0 4.5,4.2 Z M8.2,10.2 C6.5,10.2 5.2,11.5 5.2,13.2 C5.2,14.9 6.5,16.2 8.2,16.2 C9.9,16.2 11.2,14.9 11.2,13.2 C11.2,11.5 9.9,10.2 8.2,10.2 Z M15.8,10.2 C14.1,10.2 12.8,11.5 12.8,13.2 C12.8,14.9 14.1,16.2 15.8,16.2 C17.5,16.2 18.8,14.9 18.8,13.2 C18.8,11.5 17.5,10.2 15.8,10.2 Z M8.2,11.8 C9.0,11.8 9.6,12.4 9.6,13.2 C9.6,14.0 9.0,14.6 8.2,14.6 C7.4,14.6 6.8,14.0 6.8,13.2 C6.8,12.4 7.4,11.8 8.2,11.8 Z M15.8,11.8 C16.6,11.8 17.2,12.4 17.2,13.2 C17.2,14.0 16.6,14.6 15.8,14.6 C15.0,14.6 14.4,14.0 14.4,13.2 C14.4,12.4 15.0,11.8 15.8,11.8 Z M12,15.3 L10.7,17.2 L12,18.6 L13.3,17.2 Z" />
+</vector>

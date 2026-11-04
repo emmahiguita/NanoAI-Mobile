@@ -9,7 +9,7 @@ import android.util.Log
  *                de envío. Tras enviar exitosamente, ejecuta un retorno automático a la UI de Nano.
  * POR QUÉ: Mantiene la experiencia de usuario dentro de Nano AI ("Nano sigue presente"), evitando que
  *          el usuario quede atascado en WhatsApp tras compartir un archivo multimedia.
- * SOLID: Cumple SRP (Responsabilidad Única en la automatización del flujo de retorno).
+ * SOLID: Cumple SRP (Responsabilidad Única en la automatización del flujo de retorno) (< 160 líneas).
  */
 object WhatsAppAutoSendController {
     private const val TAG = "nanoagent_autosend"
@@ -21,6 +21,7 @@ object WhatsAppAutoSendController {
 
     fun resetSession() {
         WhatsAppUsernameVerifier.reset()
+        WhatsAppSharePickerController.resetSession()
         sessionKey = ""
         pickerSessionDetected = false
         pickerRecipientSelected = false
@@ -29,12 +30,6 @@ object WhatsAppAutoSendController {
 
     /**
      * QUÉ HACE: Intenta encontrar el botón de envío en la ventana interactuable y retornar a Nano.
-     * CÓMO FUNCIONA: Utiliza [InteractiveWindowFinder] para evitar ser bloqueado por overlays de Nano,
-     *                ejecuta [WhatsAppMediaVerifier.findAndClickSendButton] y realiza el retorno.
-     *
-     * @param service Instancia activa de [AccessibilityService].
-     * @param targetPkg Paquete de WhatsApp objetivo (`com.whatsapp` o `com.whatsapp.w4b`).
-     * @return Boolean `true` si el envío se ejecutó y se inició el retorno; `false` si no estaba listo.
      */
     fun performAutoSendAndReturn(
         service: AccessibilityService,
@@ -42,13 +37,13 @@ object WhatsAppAutoSendController {
         targetContact: String? = null,
         expectedAlias: String? = null,
         expectedText: String? = null,
-        documentName: String? = null
+        documentName: String? = null,
+        returnToNano: Boolean = true,
     ): Boolean {
         if (dev.nanoai.mobile.BuildConfig.PLAY_STORE_BUILD) {
             Log.i(TAG, "Auto-send deshabilitado en build de Google Play para cumplir la política de Accesibilidad")
             return false
         }
-        // Step 1: Obtener la ventana interactuable de WhatsApp
         val rootNode = InteractiveWindowFinder.findTargetRootNode(service, targetPkg)
         if (rootNode == null) {
             Log.d(TAG, "Ventana de WhatsApp no lista o no visible aún")
@@ -61,7 +56,6 @@ object WhatsAppAutoSendController {
                 sessionKey = currentKey
             }
 
-            // La identidad exacta se comprueba antes de buscar cualquier botón que pueda enviar.
             if (targetContact.isNullOrBlank() && expectedAlias.isNullOrBlank()) {
                 Log.w(TAG, "Autoenvío bloqueado: falta identidad explícita del destinatario")
                 return false
@@ -74,6 +68,9 @@ object WhatsAppAutoSendController {
                 rootNode,
                 lastWhatsAppEvent?.className,
             )
+
+            Log.i(TAG, "Tick auto-send: rootClass=${rootNode.className}, contact='$targetContact', alias='$expectedAlias', picker=$pickerWindow, advanceClicked=$pickerAdvanceClicked")
+
             if (pickerWindow) pickerSessionDetected = true
             if (pickerSessionDetected && !pickerAdvanceClicked) {
                 if (!pickerRecipientSelected) {
@@ -92,51 +89,65 @@ object WhatsAppAutoSendController {
                         )
                         else -> Unit
                     }
-                    return false
                 }
-                if (!pickerAdvanceClicked && WhatsAppSharePickerController.clickAdvance(rootNode)) {
+                if (pickerRecipientSelected && !pickerAdvanceClicked && WhatsAppSharePickerController.clickAdvance(rootNode)) {
                     pickerAdvanceClicked = true
                     pickerSessionDetected = false
+                    if (expectedText != null) {
+                        Log.i(TAG, "Texto enviado desde selector de WhatsApp; programando retorno a Nano")
+                        scheduleReturnToNano(service)
+                        return true
+                    }
                 }
                 return false
             }
-            // Tras pulsar Siguiente, esperar a que WhatsApp abandone realmente el selector.
             if (pickerWindow) return false
 
-            val recipientOk = if (targetContact?.startsWith("@") == true) {
-                val alias = WhatsAppUsernameVerifier.prepare(rootNode, service, targetContact) ?: return false
-                WhatsAppMediaVerifier.verifyRecipient(rootNode, null, alias)
-            } else WhatsAppMediaVerifier.verifyRecipient(rootNode, targetContact, expectedAlias)
+            val recipientOk = when {
+                targetContact?.startsWith("@") == true -> {
+                    val alias = WhatsAppUsernameVerifier.prepare(rootNode, service, targetContact) ?: return false
+                    WhatsAppMediaVerifier.verifyRecipient(rootNode, null, alias)
+                }
+                pickerAdvanceClicked && expectedText == null && WhatsAppMediaVerifier.verifyMediaPreview(rootNode) -> {
+                    Log.i(TAG, "Destinatario previamente validado en selector para preview de medios")
+                    true
+                }
+                else -> WhatsAppMediaVerifier.verifyRecipient(rootNode, targetContact, expectedAlias)
+            }
             if (!recipientOk) {
-                Log.d(TAG, "Destinatario aún no coincide en la UI de WhatsApp")
+                Log.w(TAG, "Destinatario aún no coincide en la UI de WhatsApp (contact='$targetContact', alias='$expectedAlias')")
                 return false
             }
 
-            // El Intent puede tardar en reemplazar un borrador anterior. No se pulsa
-            // Enviar hasta que el editor exponga exactamente el texto autorizado.
-            if (expectedText != null && !WhatsAppDraftVerifier.matches(rootNode, expectedText)) return false
+            if (expectedText != null && !WhatsAppDraftVerifier.matches(rootNode, expectedText)) {
+                Log.w(TAG, "Borrador de texto no coincide con expectedText")
+                return false
+            }
 
-            if (documentName != null && !WhatsAppDocumentPreview.matchesFile(rootNode, documentName)) return false
+            if (documentName != null && !WhatsAppDocumentPreview.matchesFile(rootNode, documentName)) {
+                Log.w(TAG, "Documento no coincide con expectedName: $documentName")
+                return false
+            }
 
-            // El click solo acredita la acción de envío; WhatsApp no expone aquí entrega/lectura.
             val clicked = WhatsAppMediaVerifier.findAndClickSendButton(rootNode)
             if (!clicked) {
-                Log.d(TAG, "Botón de envío no encontrado o no clickeable en este intento")
+                Log.w(TAG, "Botón de envío no encontrado o no clickeable en este tick")
                 return false
             }
 
-            Log.i(TAG, "Acción de envío pulsada; entrega no confirmada por WhatsApp")
+            Log.i(TAG, "Acción de envío pulsada exitosamente; programando retorno")
 
-            // Regresa a Nano sin conservar el AccessibilityNodeInfo de WhatsApp.
-            scheduleReturnToNano(service)
+            if (returnToNano) {
+                scheduleReturnToNano(service)
+            } else {
+                WhatsAppSendProgress.finishReturn(true)
+            }
             return true
         } finally {
-            // Las búsquedas se repiten durante el arranque de WhatsApp; liberar el root evita fugas nativas.
             rootNode.recycle()
         }
     }
 
-    /** Reutiliza el único dueño del retorno; no confunde Atrás aceptado con Nano visible. */
     private fun scheduleReturnToNano(service: AccessibilityService) =
         WhatsAppReturnController.schedule(service)
 }

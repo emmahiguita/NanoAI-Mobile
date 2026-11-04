@@ -10,7 +10,7 @@ import android.widget.TextView
 
 /**
  * QUÉ HACE: Construye los renglones de teclas y administra las referencias a vistas especiales.
- * POR QUÉ EXISTE: Cumple la regla de responsabilidad única y límite estricto < 200 líneas.
+ * POR QUÉ EXISTE: Cumple la regla de responsabilidad única y límite estricto < 200 líneas (< 95 líneas).
  */
 internal object NanoKeyboardRowsBuilder {
 
@@ -30,6 +30,7 @@ internal object NanoKeyboardRowsBuilder {
         onKeyPress: (KeyModel) -> Unit,
         onAltSelected: (String) -> Unit,
         onBackspaceTouch: (View, MotionEvent) -> Boolean,
+        onSpaceTouch: ((View, MotionEvent) -> Boolean)? = null,
     ): BuildResult {
         val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val keyHeight = ((if (isLandscape) 34f else 46f) * density).toInt()
@@ -66,6 +67,7 @@ internal object NanoKeyboardRowsBuilder {
                         onKeyPress = onKeyPress,
                         onAltSelected = onAltSelected,
                         onBackspaceTouch = onBackspaceTouch,
+                        onSpaceTouch = onSpaceTouch,
                     )
                     if (mode == KeyboardMode.LETTERS && model.type == KeyType.CHARACTER) {
                         letterKeys.add(Pair(keyView, model))

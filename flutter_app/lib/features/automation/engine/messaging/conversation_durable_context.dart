@@ -9,16 +9,28 @@ import '../storage/automation_db_store_client.dart';
 import 'canonical_prompt_memory.dart';
 import 'conversation_context_resolver.dart';
 import 'conversation_evidence_window.dart';
+import 'conversation_identity_resolver.dart';
+import 'messaging_package.dart';
 import 'conversation_memory.dart';
 import 'incoming_message.dart';
 import 'prompt_history_quality.dart';
 
 abstract final class ConversationDurableContext {
+  /// Carga historial solo cuando la se?al de WhatsApp identifica el chat,
+  /// porque la capacidad de responder a una notificaci?n tiene otro alcance.
   static Future<ConversationMemory?> resolve({
     required ConversationMemoryStore? store,
     required String conversationId,
     required NotificationObject notification,
   }) async {
+    if (notification.packageName == MessagingPackage.whatsapp ||
+        notification.packageName == MessagingPackage.whatsappBusiness) {
+      final identity = resolveConversationIdentity(notification);
+      if (!identity.safeToWrite ||
+          identity.evidenceUsed.contains('notificationKey')) {
+        return null;
+      }
+    }
     final direct = store?.memoryFor(conversationId);
     // Una sola lectura canónica por resolución. También una ventana vacía por
     // cuarentena es autoritativa: nunca la rellena con los registros rechazados.

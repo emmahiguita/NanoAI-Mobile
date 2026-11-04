@@ -22,7 +22,7 @@ export 'whatsapp_web_touch_scripts.dart';
 class WhatsAppWebScripts {
   const WhatsAppWebScripts._();
 
-  /// Script de inicialización responsive: viewport móvil escalable y utilidades DOM.
+  /// Ajusta el viewport y prepara los paneles sin reescribir el CSS ya instalado.
   static String buildResponsiveScript({
     required String encodedCss,
     required String variant,
@@ -47,7 +47,9 @@ class WhatsAppWebScripts {
 
       var style = document.getElementById('nano-wa-responsive-style');
       if (!style) { style = document.createElement('style'); style.id = 'nano-wa-responsive-style'; document.head.appendChild(style); }
-      style.textContent = $encodedCss;
+      // Evita invalidar estilos al volver a sincronizar el mismo documento.
+      var css = $encodedCss;
+      if (style.textContent !== css) style.textContent = css;
       style.dataset.nanoVariant = '$variant';
       var bFix = document.getElementById('nano-wa-web-mode-banner-fix');
       if (bFix) bFix.remove(); document.documentElement.classList.remove('nano-wa-web-mode'); document.body.classList.remove('nano-web-chat');

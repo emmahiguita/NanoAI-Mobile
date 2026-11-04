@@ -1,16 +1,8 @@
 // nano_crystal_star.dart — Emblema de estrella de cristal radiante para Nano AI.
-//
-// QUÉ HACE:
-// Renderiza el astro/estrella 3D de 4 puntas facetada en cristal Liquid Glass,
-// con reflejos especulares, gradientes cósmicos y aura violeta/lavanda.
-//
-// CÓMO FUNCIONA:
-// - Dibuja 4 facetas triangulares convexas/cóncavas mediante curvas de Bézier cuadráticas.
-// - Aplica sombreado especular multidireccional imitando refracción de vidrio óptico.
-// - Proyecta un núcleo brillante con resplandor central suave.
-//
-// POR QUÉ:
-// Representa la identidad visual nativa de Nano AI en el FAB (< 140 líneas, SOLID).
+// QUÉ HACE: Renderiza el astro/estrella 3D de 4 puntas facetada en cristal Liquid Glass,
+// con reflejos especulares, gradientes adaptados al tema universal y destellos centrales.
+// CÓMO FUNCIONA: Dibuja 4 facetas triangulares con sombreado especular y color primario del tema.
+// POR QUÉ: Representa la identidad visual nativa de Nano AI en el FAB (< 150 líneas, SOLID).
 library;
 
 import 'package:flutter/material.dart';
@@ -20,27 +12,39 @@ class NanoCrystalStar extends StatelessWidget {
     super.key,
     this.size = 28.0,
     required this.isDark,
+    this.primaryColor,
   });
 
   final double size;
   final bool isDark;
+  final Color? primaryColor;
 
   @override
   Widget build(BuildContext context) {
+    final effectivePrimary = primaryColor ??
+        (isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1));
+
     return SizedBox(
       width: size,
       height: size,
       child: CustomPaint(
-        painter: _CrystalStarPainter(isDark: isDark),
+        painter: _CrystalStarPainter(
+          isDark: isDark,
+          primaryColor: effectivePrimary,
+        ),
       ),
     );
   }
 }
 
 class _CrystalStarPainter extends CustomPainter {
-  const _CrystalStarPainter({required this.isDark});
+  const _CrystalStarPainter({
+    required this.isDark,
+    required this.primaryColor,
+  });
 
   final bool isDark;
+  final Color primaryColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -48,21 +52,18 @@ class _CrystalStarPainter extends CustomPainter {
     final cy = size.height / 2;
     final rOuter = size.width * 0.46;
     final rInner = rOuter * 0.22;
-
     final center = Offset(cx, cy);
 
-    // 0. Resplandor radial de fondo
+    // 0. Resplandor radial de fondo adaptado al color primario del tema
     final glowPaint = Paint()
       ..shader = RadialGradient(
         colors: [
-          (isDark ? const Color(0xFF818CF8) : const Color(0xFFA78BFA))
-              .withValues(alpha: isDark ? 0.45 : 0.35),
+          primaryColor.withValues(alpha: isDark ? 0.45 : 0.35),
           Colors.transparent,
         ],
       ).createShader(Rect.fromCircle(center: center, radius: rOuter * 1.15));
     canvas.drawCircle(center, rOuter * 1.1, glowPaint);
 
-    // Puntas: Superior, Derecha, Inferior, Izquierda
     final pTop = Offset(cx, cy - rOuter);
     final pRight = Offset(cx + rOuter, cy);
     final pBottom = Offset(cx, cy + rOuter);
@@ -79,13 +80,14 @@ class _CrystalStarPainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: isDark
-            ? [const Color(0xFFFFFFFF), const Color(0xFFC7D2FE)]
-            : [const Color(0xFFFFFFFF), const Color(0xFFE0E7FF)],
+        colors: [
+          Colors.white,
+          primaryColor.withValues(alpha: isDark ? 0.40 : 0.30),
+        ],
       ).createShader(Rect.fromPoints(pLeft, pTop));
     canvas.drawPath(pathTL, paintTL);
 
-    // Faceta 2: Superior-Derecha (Luz violeta suave)
+    // Faceta 2: Superior-Derecha (Luz suave del tema)
     final pathTR = Path()
       ..moveTo(cx, cy)
       ..lineTo(pTop.dx, pTop.dy)
@@ -96,13 +98,14 @@ class _CrystalStarPainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.topRight,
         end: Alignment.bottomLeft,
-        colors: isDark
-            ? [const Color(0xFFA5B4FC), const Color(0xFF818CF8)]
-            : [const Color(0xFFDDD6FE), const Color(0xFFC4B5FD)],
+        colors: [
+          primaryColor.withValues(alpha: isDark ? 0.85 : 0.70),
+          primaryColor.withValues(alpha: isDark ? 0.50 : 0.40),
+        ],
       ).createShader(Rect.fromPoints(pTop, pRight));
     canvas.drawPath(pathTR, paintTR);
 
-    // Faceta 3: Inferior-Derecha (Sombra rica en violeta/índigo)
+    // Faceta 3: Inferior-Derecha (Sombra rica del tema)
     final pathBR = Path()
       ..moveTo(cx, cy)
       ..lineTo(pRight.dx, pRight.dy)
@@ -113,9 +116,10 @@ class _CrystalStarPainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.topRight,
         end: Alignment.bottomLeft,
-        colors: isDark
-            ? [const Color(0xFF6366F1), const Color(0xFF4F46E5)]
-            : [const Color(0xFFA78BFA), const Color(0xFF7C3AED)],
+        colors: [
+          primaryColor,
+          primaryColor.withValues(alpha: isDark ? 0.65 : 0.85),
+        ],
       ).createShader(Rect.fromPoints(pRight, pBottom));
     canvas.drawPath(pathBR, paintBR);
 
@@ -130,9 +134,10 @@ class _CrystalStarPainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.bottomLeft,
         end: Alignment.topRight,
-        colors: isDark
-            ? [const Color(0xFF4F46E5), const Color(0xFF818CF8)]
-            : [const Color(0xFF8B5CF6), const Color(0xFFA78BFA)],
+        colors: [
+          primaryColor.withValues(alpha: isDark ? 0.70 : 0.55),
+          primaryColor.withValues(alpha: isDark ? 0.45 : 0.35),
+        ],
       ).createShader(Rect.fromPoints(pBottom, pLeft));
     canvas.drawPath(pathBL, paintBL);
 
@@ -158,5 +163,5 @@ class _CrystalStarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CrystalStarPainter oldDelegate) =>
-      oldDelegate.isDark != isDark;
+      oldDelegate.isDark != isDark || oldDelegate.primaryColor != primaryColor;
 }

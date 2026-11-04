@@ -1,9 +1,8 @@
 /// Persistence for user-configured Automation MCP servers.
 library;
-
 import 'dart:convert';
-
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:nanoai/core/services/nano_keystore_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'mcp_client_port.dart';
@@ -16,7 +15,7 @@ abstract interface class McpCredentialStore {
 
 final class FlutterSecureMcpCredentialStore implements McpCredentialStore {
   FlutterSecureMcpCredentialStore({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? NanoKeystoreStorage.instance;
 
   final FlutterSecureStorage _storage;
 

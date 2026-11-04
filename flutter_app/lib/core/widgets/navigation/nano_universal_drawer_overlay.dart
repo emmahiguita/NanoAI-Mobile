@@ -1,30 +1,40 @@
-// nano_universal_drawer_overlay.dart — Capa flotante universal de navegación estilo iOS Liquid Glass.
-// QUÉ HACE: Despliega la navegación oficial de Nano AI (búho superior, píldora o dock inferior) en toda ruta.
-// CÓMO FUNCIONA: Escucha nanoNavModeProvider y soporta gestos para contraer a píldora o convertir a Drawer.
-// POR QUÉ: Garantiza que la barra de navegación sea siempre la misma y tenga todos sus modos limpios (< 180 líneas).
+// nano_universal_drawer_overlay.dart — Capa flotante universal de navegación Liquid Glass.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../router/app_router.dart';
+import '../../theme/nano_motion.dart';
+import '../nano_glass_window_tracker.dart';
 import 'nano_destination.dart';
-import 'nano_drawer_drop_button.dart';
 import 'nano_drawer_router.dart';
-import 'nano_fab_menu.dart';
-import 'nano_nav_bar_container.dart';
-import 'nano_nav_destinations_dock.dart';
 import 'nano_nav_floating_window.dart';
-import 'nano_nav_mini_pill.dart';
 import 'nano_nav_mode_provider.dart';
+import 'nano_standalone_dock_layer.dart';
+import 'nano_navigation_back_handler.dart';
+import 'nano_drawer_drop_button.dart';
+import 'nano_drawer_layout.dart';
+import 'nano_drawer_content_inset.dart';
+export 'nano_drawer_content_inset.dart';
 
-class NanoDrawerContentInset extends StatelessWidget {
-  const NanoDrawerContentInset({super.key, required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => child;
-}
+part 'nano_universal_drawer_lifecycle.dart';
+part 'nano_universal_drawer_surface.dart';
+part 'nano_drawer_motion.part.dart';
 
+/// Overlay global que coordina el drawer flotante y el dock en pantallas autónomas.
+///
+/// 1. Qué hace: Supervisa la ruta activa de `AppRouter` y el contador de modales activos
+///    para mostrar la ventana flotante del drawer o el dock standalone cuando corresponde.
+/// 2. Para qué sirve: Evita barras duplicadas en rutas hijas de `ScaffoldShell` y oculta
+///    la navegación flotante en pantallas de autenticación (`/auth/*`) o sobre diálogos.
+/// 3. Cómo funciona: Suscribe listeners a `routerDelegate` y `NanoGlassWindowTracker` en
+///    `initState` y los libera estrictamente en `dispose`.
+/// 4. Entradas y salidas: No recibe argumentos; lee estado de [nanoNavModeProvider].
+/// 5. Dependencias: [AppRouter], [NanoGlassWindowTracker], [NanoNavFloatingWindow],
+///    [NanoStandaloneDockLayer].
+/// 6. Estado modificado: Reconstruye la vista cuando cambia la ruta o el conteo de modales.
+/// 7. Errores controlados: Captura excepciones al leer `currentConfiguration` devolviendo `/dashboard`.
+/// 8. Responsabilidad arquitectónica: Capa Core/Presentation (orquestador global de navegación).
 class NanoUniversalDrawerOverlay extends ConsumerStatefulWidget {
   const NanoUniversalDrawerOverlay({super.key});
   @override
@@ -33,175 +43,80 @@ class NanoUniversalDrawerOverlay extends ConsumerStatefulWidget {
 }
 
 class _NanoUniversalDrawerOverlayState
-    extends ConsumerState<NanoUniversalDrawerOverlay> {
-  Offset _dragDelta = Offset.zero;
-
+    extends ConsumerState<NanoUniversalDrawerOverlay>
+    with WidgetsBindingObserver {
+  late final NanoNavigationBackHandler _backHandler;
+  late String _previousLocation;
+  bool _syncScheduled = false;
   @override
   void initState() {
     super.initState();
-    AppRouter.router.routerDelegate.addListener(_routeChanged);
+    _initNavigationLifecycle();
   }
 
   @override
   void dispose() {
-    AppRouter.router.routerDelegate.removeListener(_routeChanged);
+    _disposeNavigationLifecycle();
     super.dispose();
   }
 
-  void _routeChanged() {
-    if (mounted) setState(() {});
-  }
+  /// Los cambios de teclado descartan opciones FAB que ya no serían visibles.
+  @override
+  void didChangeMetrics() => _routeChanged();
 
-  String _currentRoute() {
-    try {
-      final matches =
-          AppRouter.router.routerDelegate.currentConfiguration.matches;
-      if (matches.isNotEmpty) return matches.last.matchedLocation;
-      return AppRouter.router.routerDelegate.currentConfiguration.uri.toString();
-    } catch (_) {
-      return '/dashboard';
-    }
-  }
+  /// Obtiene la ubicación coincidente actual desde `GoRouter` con fallback seguro.
+  String _currentRoute() => nanoDrawerActivePath();
 
-  NanoDestination _resolveSelected() => switch (_currentRoute()) {
+  /// Resuelve el destino activo del menú a partir del prefijo de la ruta actual.
+  /// Si la ruta es una subpantalla (/chat, /browser), devuelve null para evitar selecciones zombi.
+  NanoDestination? _resolveSelected() => switch (_currentRoute()) {
+    final loc
+        when loc.startsWith('/dashboard') || loc.startsWith('/automation') =>
+      NanoDestination.automation,
     final loc when loc.startsWith('/models') => NanoDestination.models,
     final loc when loc.startsWith('/terminal') => NanoDestination.terminal,
+    final loc when loc.startsWith('/linux') || loc.startsWith('/database') =>
+      NanoDestination.terminal,
     final loc when loc.startsWith('/settings') => NanoDestination.settings,
-    _ => NanoDestination.automation,
+    _ => null,
   };
 
-  bool _isStandaloneScreen() {
-    final loc = _currentRoute();
+  /// Identifica rutas de sesión y autenticación (`/session-gate`, `/auth/*`) donde no debe
+  /// mostrarse ninguna barra o botón de navegación.
+  bool _isAuthScreen(String loc) => isNanoDrawerAuthRoute(loc);
+
+  /// Determina si la ruta ya está alojada dentro de `ScaffoldShell` (que posee su propio dock).
+  bool _isInsideScaffoldShell(String loc) {
+    if (loc == '/dashboard' || loc == '/automation') return true;
     return const [
-      '/automation/messages',
-      '/automation/whatsapp',
-      '/automation/skills',
-      '/chat',
-      '/browser',
-      '/desktop',
-      '/database',
+      '/models',
+      '/terminal',
       '/linux',
-      '/account',
+      '/database',
+      '/settings',
     ].any(loc.startsWith);
   }
 
-  /// Evalúa el gesto sobre la barra inferior: hacia abajo minimiza a píldora; lateral abre Drawer.
-  void _onPanEnd(DragEndDetails details) {
-    final dx = _dragDelta.dx, dy = _dragDelta.dy;
-    setState(() => _dragDelta = Offset.zero);
-    final notifier = ref.read(nanoNavModeProvider.notifier);
-    if (dy > 20 || (details.velocity.pixelsPerSecond.dy > 260 && dy > 8)) {
-      HapticFeedback.lightImpact();
-      notifier.minimizeToPill();
-    } else if (dx.abs() > 38) {
-      HapticFeedback.mediumImpact();
-      notifier.convertToDrawer(right: dx > 0);
-    }
+  /// Verifica si la pantalla actual requiere el dock autónomo (`NanoStandaloneDockLayer`).
+  bool _isStandaloneScreen() {
+    final loc = _currentRoute();
+    if (_isAuthScreen(loc)) return false;
+    return !_isInsideScaffoldShell(loc);
   }
 
   @override
   Widget build(BuildContext context) {
-    final navState = ref.watch(nanoNavModeProvider);
-    final media = MediaQuery.of(context);
-    final theme = Theme.of(context);
-    final selected = _resolveSelected();
-    final notifier = ref.read(nanoNavModeProvider.notifier);
+    ref.listen(nanoNavModeProvider, (_, _) => _backHandler.sync());
+    if (NanoGlassWindowTracker.hasActiveModal) return const SizedBox.shrink();
 
-    if (navState.isDrawerMode) {
-      return Stack(
-        children: [
-          if (navState.isDrawerOpen)
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: notifier.closeDrawerMenu,
-                child: const ColoredBox(color: Colors.transparent),
-              ),
-            ),
-          Positioned(
-            top: media.padding.top + 8.0,
-            left: 14.0,
-            child: NanoDrawerDropButton(
-              isOpen: navState.isDrawerOpen,
-              primary: theme.colorScheme.primary,
-              onTap: notifier.toggleDrawerMenu,
-              onDragDown: notifier.convertToBottomBar,
-            ),
-          ),
-          if (navState.isDrawerOpen)
-            NanoNavFloatingWindow(
-              selected: selected,
-              isRight: navState.drawerOnRight,
-              onDestinationSelected: (dest) {
-                notifier.closeDrawerMenu();
-                navigateFromNanoDrawer(dest);
-              },
-              onCloseMenu: notifier.closeDrawerMenu,
-              onRestoreBottom: notifier.convertToBottomBar,
-            ),
-        ],
-      );
-    }
+    final loc = _currentRoute();
+    if (_isAuthScreen(loc)) return const SizedBox.shrink();
+
+    final navState = ref.watch(nanoNavModeProvider);
+    if (navState.isDrawerMode) return _buildDrawerSurface(navState);
 
     if (!_isStandaloneScreen()) return const SizedBox.shrink();
 
-    return Stack(
-      children: [
-        if (navState.isFabMenuOpen)
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: notifier.closeFabMenu,
-              child: const ColoredBox(color: Colors.transparent),
-            ),
-          ),
-        Positioned(
-          left: 16,
-          right: 16,
-          bottom: media.padding.bottom + 8.0,
-          child: navState.isMinimizedPill
-              ? Center(
-                  child: NanoNavMiniPill(
-                    semanticLabel: 'Mostrar navegación',
-                    destination: selected,
-                    onExpand: notifier.expandFromPill,
-                  ),
-                )
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (navState.isFabMenuOpen) ...[
-                      NanoFabMenu(brightness: theme.brightness),
-                      const SizedBox(height: 10),
-                    ],
-                    GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onPanStart: (_) => _dragDelta = Offset.zero,
-                      onPanUpdate: (d) => _dragDelta += d.delta,
-                      onPanEnd: _onPanEnd,
-                      onPanCancel: () => _dragDelta = Offset.zero,
-                      child: NanoNavBarContainer(
-                        compact: true,
-                        radius: 26,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          child: NanoNavDestinationsDock(
-                            selected: selected,
-                            brightness: theme.brightness,
-                            compact: true,
-                            onSelect: navigateFromNanoDrawer,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-        ),
-      ],
-    );
+    return NanoStandaloneDockLayer(selected: _resolveSelected());
   }
 }

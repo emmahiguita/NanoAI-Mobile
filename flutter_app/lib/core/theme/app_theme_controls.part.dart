@@ -8,7 +8,9 @@ ThemeData _nanoThemeControls(
 ) => base.copyWith(
   elevatedButtonTheme: ElevatedButtonThemeData(
     style: ElevatedButton.styleFrom(
-      backgroundColor: isDark
+      backgroundColor: c is NanoBlueDarkColors
+          ? c.primaryContainer
+          : isDark
           ? c.primary.withValues(alpha: 0.16)
           : c.primary.withValues(alpha: 0.12),
       foregroundColor: isDark ? c.onSurface : c.primary,
@@ -28,7 +30,9 @@ ThemeData _nanoThemeControls(
   ),
   filledButtonTheme: FilledButtonThemeData(
     style: FilledButton.styleFrom(
-      backgroundColor: isDark
+      backgroundColor: c is NanoBlueDarkColors
+          ? c.primaryContainer
+          : isDark
           ? c.primary.withValues(alpha: 0.16)
           : c.primary.withValues(alpha: 0.12),
       foregroundColor: isDark ? c.onSurface : c.primary,

@@ -196,6 +196,11 @@ class ParsedMediaMessage {
         videos.add(t.substring(7, t.length - 1).trim());
         continue;
       }
+      // Los adjuntos nuevos tambi?n conservan archivos sin un tipo especializado.
+      if (t.startsWith('[Archivo:') && t.endsWith(']')) {
+        docs.add(t.substring(9, t.length - 1).trim());
+        continue;
+      }
       if (t.startsWith('[Audio:') && t.endsWith(']')) {
         audios.add(t.substring(7, t.length - 1).trim());
         continue;

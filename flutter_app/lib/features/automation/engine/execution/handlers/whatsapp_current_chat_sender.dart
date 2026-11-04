@@ -144,12 +144,16 @@ final class WhatsAppCurrentChatSender {
         evidence.status != SendEvidenceStatus.dispatchedUnverified) {
       return '[timeoutOutcomeUnknown] Envío no acreditado completamente: ${evidence.reason}. No se reintentó.';
     }
+    // Conserva la evidencia local aunque se solicite detener el retorno.
+    final status = evidence.status == SendEvidenceStatus.localSendVerified
+        ? 'Mensaje saliente observado en el chat de "$target".'
+        : 'Acci?n de env?o despachada en el chat de "$target", sin confirmaci?n local.';
     if (cancelled()) {
-      return '[completedUnverified] Eco local observado; detención solicitada. Entrega no confirmada.';
+      return '[completedUnverified] $status Detenci?n solicitada. Entrega no confirmada.';
     }
     final returned = await _returnToNano();
-    return '[completedUnverified] Respuesta enviada en el chat de "$target". '
-        '${returned ? 'Regreso a Nano verificado.' : 'No se verificó el regreso a Nano.'} '
+    return '[completedUnverified] $status '
+        '${returned ? 'Regreso a Nano verificado.' : 'No se verific? el regreso a Nano.'} '
         'Entrega y lectura no confirmadas.';
   }
 

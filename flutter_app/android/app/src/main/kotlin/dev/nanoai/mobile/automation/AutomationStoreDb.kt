@@ -114,7 +114,7 @@ class AutomationStoreDb(context: Context) {
         val db = helper.writableDatabase
         db.execSQL(
             "INSERT INTO pipeline_events (at_ms, conv_id, kind, detail) VALUES (?, ?, ?, ?)",
-            arrayOf(
+            arrayOf<Any?>(
                 System.currentTimeMillis(),
                 convId.take(120),
                 kind,
@@ -205,6 +205,8 @@ class AutomationStoreDb(context: Context) {
     @Synchronized
     fun listConversationCoverage(conversationId: String): List<Map<String, Any>> =
         canonicalMessages.coverage(conversationId)
+
+    internal fun getCanonicalStore(): CanonicalMessageSqlStore = canonicalMessages
 
     /** Obtiene el último cursor confirmado del stream MCP en la base canónica única. */
     @Synchronized

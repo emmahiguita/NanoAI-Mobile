@@ -28,7 +28,12 @@ class BusinessStoreProductGrid extends StatelessWidget {
           .clamp(1, math.max(1, products.length));
       final cardWidth = (width - 12 * (columns - 1)) / columns;
       final mediaHeight = (cardWidth * .75).clamp(110.0, 240.0);
+      // Reserva espacio para la descripcion si la cuadricula contiene fichas con texto.
+      final descriptionHeight = products.any((p) => p.details.trim().isNotEmpty)
+          ? scale.scale(12) * 1.25 * 2 + 4
+          : 0.0;
       final textHeight =
+          descriptionHeight +
           scale.scale(11) * 1.25 +
           scale.scale(14) * 1.3 * 2 +
           scale.scale(17) * 1.2 +

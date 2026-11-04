@@ -16,6 +16,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../widgets/nano_agent_tabs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/navigation/nano_navigation_panel.dart';
 import '../../application/automation_coordinator_provider.dart'
@@ -37,6 +38,7 @@ class NanoBusinessScreen extends ConsumerWidget {
   const NanoBusinessScreen({super.key, this.initialTabIndex = 0});
 
   @override
+  /// Conserva reglas y pestanas del perfil con reserva y presentacion compartidas.
   Widget build(BuildContext context, WidgetRef ref) {
     final visual = AutomationVisual.of(context);
     final ruleRegistry = ref.watch(ruleRegistryProvider);
@@ -71,84 +73,70 @@ class NanoBusinessScreen extends ConsumerWidget {
       }
     }
 
-    return DefaultTabController(
-      length: 5,
-      initialIndex: initialTabIndex,
-      child: Scaffold(
-        resizeToAvoidBottomInset: false,
-        backgroundColor: Colors.transparent,
-        body: NanoShellBarScope(
-          slotId: 'nano_business',
-          child: SafeArea(
-            top: true,
-            bottom: false,
-            child: Column(
-              children: [
-                if (isLandscape) ...[
-                  // 1. Barra ultra-compacta para modo horizontal: navegación, estado y pestañas integradas
-                  NanoBusinessLandscapeBar(
-                    businessName: businessName,
-                    isActive: isW4bActive,
-                    onToggleActive: toggleBusinessActive,
-                  ),
-                ] else ...[
-                  // 2. Modo vertical estándar: encabezado espacioso y estético Material Expressive
-                  const AutomationBackHeader(),
-                  NanoBusinessHeader(
-                    businessName: businessName,
-                    isActive: isW4bActive,
-                    activeChannels: activeChannels,
-                    onToggleActive: toggleBusinessActive,
-                  ),
-                  Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: visual.surface.withValues(alpha: 0.60),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: visual.outline.withValues(alpha: 0.15),
-                      ),
-                    ),
-                    child: TabBar(
-                      isScrollable: true,
-                      tabAlignment: TabAlignment.start,
-                      indicatorColor: visual.accent,
-                      labelColor: visual.accent,
-                      unselectedLabelColor: visual.textMuted,
-                      labelStyle: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      unselectedLabelStyle: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      dividerColor: Colors.transparent,
-                      tabs: const [
-                        Tab(text: 'Negocio'),
-                        Tab(text: 'Productos'),
-                        Tab(text: 'Pagos'),
-                        Tab(text: 'Atención'),
-                        Tab(text: 'Canales'),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 6),
-                // Contenido de las pestañas
-                const Expanded(
-                  child: TabBarView(
+    // Envuelve el estudio comercial con el tema y lienzo (AutomationBackdrop)
+    // de AutomationVisual para garantizar contraste WCAG en Tema Claro y Oscuro.
+    return Theme(
+      data: AutomationVisual.theme(context),
+      child: DefaultTabController(
+        length: 5,
+        initialIndex: initialTabIndex.clamp(0, 4),
+        child: Scaffold(
+          resizeToAvoidBottomInset: false,
+          backgroundColor: visual.canvas,
+          body: Stack(
+            children: [
+              const Positioned.fill(child: AutomationBackdrop()),
+              NanoShellBarScope(
+                slotId: 'nano_business',
+                child: SafeArea(
+                  top: true,
+                  bottom: false,
+                  child: Column(
                     children: [
-                      NanoBusinessInfoTab(),
-                      NanoBusinessCatalogTab(),
-                      NanoBusinessPaymentsTab(),
-                      NanoBusinessServiceTab(),
-                      NanoBusinessChannelsTab(),
+                      if (isLandscape) ...[
+                        // 1. Barra ultra-compacta para modo horizontal: navegación, estado y pestañas integradas
+                        NanoBusinessLandscapeBar(
+                          businessName: businessName,
+                          isActive: isW4bActive,
+                          onToggleActive: toggleBusinessActive,
+                        ),
+                      ] else ...[
+                        // 2. Modo vertical estándar: encabezado espacioso y estético Material Expressive
+                        const AutomationBackHeader(),
+                        NanoBusinessHeader(
+                          businessName: businessName,
+                          isActive: isW4bActive,
+                          activeChannels: activeChannels,
+                          onToggleActive: toggleBusinessActive,
+                        ),
+                        const NanoAgentTabs(
+                          labels: [
+                            'Negocio',
+                            'Productos',
+                            'Pagos',
+                            'Atención',
+                            'Canales',
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      // Contenido de las pestañas
+                      const Expanded(
+                        child: TabBarView(
+                          children: [
+                            NanoBusinessInfoTab(),
+                            NanoBusinessCatalogTab(),
+                            NanoBusinessPaymentsTab(),
+                            NanoBusinessServiceTab(),
+                            NanoBusinessChannelsTab(),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

@@ -4,16 +4,16 @@ part of 'nano_contact_picker_sheet.dart';
 ///
 /// QUÉ HACE:
 /// - Muestra un carrusel horizontal con los contactos seleccionados recientemente.
-///
-/// CÓMO SE CONECTA:
-/// - Consume `recentShareContactsProvider` y notifica la selección al coordinador.
+/// - Destaca los avatares seleccionados con halo verde y checkmark.
 ///
 /// POR QUÉ:
-/// - Permite envíos rápidos recurrentes sin escribir en la barra de búsqueda (< 110 líneas).
+/// - Permite envíos rápidos recurrentes sin escribir en la barra de búsqueda (< 115 líneas).
 class _NanoContactPickerRecents extends ConsumerWidget {
+  final Set<WhatsAppContact> selectedContacts;
   final ValueChanged<WhatsAppContact> onContactSelected;
 
   const _NanoContactPickerRecents({
+    required this.selectedContacts,
     required this.onContactSelected,
   });
 
@@ -32,11 +32,7 @@ class _NanoContactPickerRecents extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Row(
             children: [
-              Icon(
-                Icons.history_rounded,
-                size: 14,
-                color: colors.primary,
-              ),
+              Icon(Icons.history_rounded, size: 14, color: colors.primary),
               const SizedBox(width: 6),
               Text(
                 'Recientes',
@@ -58,6 +54,7 @@ class _NanoContactPickerRecents extends ConsumerWidget {
             separatorBuilder: (_, __) => const SizedBox(width: 10),
             itemBuilder: (context, index) {
               final contact = recents[index];
+              final isSel = selectedContacts.any((c) => c.number == contact.number || c.name == contact.name);
               final initial = contact.name.trim().isNotEmpty
                   ? contact.name.trim()[0].toUpperCase()
                   : '?';
@@ -69,17 +66,41 @@ class _NanoContactPickerRecents extends ConsumerWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: const Color(0xFF25D366).withValues(alpha: 0.18),
-                        child: Text(
-                          initial,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF15803D),
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isSel ? const Color(0xFF22C55E) : Colors.transparent,
+                                width: 2,
+                              ),
+                            ),
+                            child: CircleAvatar(
+                              radius: 19,
+                              backgroundColor: const Color(0xFF25D366).withValues(alpha: 0.18),
+                              child: Text(
+                                initial,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF15803D),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                          if (isSel)
+                            const Positioned(
+                              right: -2,
+                              bottom: -2,
+                              child: CircleAvatar(
+                                radius: 7.5,
+                                backgroundColor: Color(0xFF22C55E),
+                                child: Icon(Icons.check, size: 10, color: Colors.white),
+                              ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -89,7 +110,7 @@ class _NanoContactPickerRecents extends ConsumerWidget {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: isSel ? FontWeight.w700 : FontWeight.w600,
                           color: isDark ? Colors.white : colors.onSurface,
                         ),
                       ),
@@ -100,7 +121,6 @@ class _NanoContactPickerRecents extends ConsumerWidget {
             },
           ),
         ),
-        const SizedBox(height: 6),
       ],
     );
   }

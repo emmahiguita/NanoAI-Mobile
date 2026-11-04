@@ -26,6 +26,7 @@ class _GoogleSignInSheetState extends ConsumerState<GoogleSignInSheet> {
 
   // Abre el selector nativo; la UI nunca acepta correos escritos como identidad.
   Future<void> _selectAccount() async {
+    if (_isLoading) return;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -46,55 +47,69 @@ class _GoogleSignInSheetState extends ConsumerState<GoogleSignInSheet> {
       Navigator.of(context).pop(true);
     } on GoogleSignInCancelledException {
       if (mounted) Navigator.of(context).pop(false);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'No se pudo abrir Google. Inténtalo de nuevo.';
+        });
+      }
     }
   }
 
+  /// El selector bloquea salida durante OAuth para no perder su resultado.
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildHeader(context),
-          const SizedBox(height: 18),
-          Divider(
-            color: colors.outlineVariant.withValues(alpha: 0.4),
-            height: 1,
-          ),
-          const SizedBox(height: 16),
-          if (_errorMessage != null) ...[
-            _buildError(),
-            const SizedBox(height: 14),
+    return PopScope(
+      canPop: !_isLoading,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildHeader(context),
+            const SizedBox(height: 18),
+            Divider(
+              color: colors.outlineVariant.withValues(alpha: 0.4),
+              height: 1,
+            ),
+            const SizedBox(height: 16),
+            if (_errorMessage != null) ...[
+              _buildError(),
+              const SizedBox(height: 14),
+            ],
+            FilledButton.icon(
+              onPressed: _isLoading ? null : _selectAccount,
+              icon: _isLoading
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.account_circle_outlined),
+              label: Text(
+                _isLoading
+                    ? 'Verificando cuenta...'
+                    : 'Elegir cuenta de Google',
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Google confirma tu identidad. Nano guarda la sesión en este dispositivo; Drive, Sheets y otros servicios requieren permisos separados.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                height: 1.4,
+              ),
+              textAlign: TextAlign.center,
+            ),
           ],
-          FilledButton.icon(
-            onPressed: _isLoading ? null : _selectAccount,
-            icon: _isLoading
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.account_circle_outlined),
-            label: Text(
-              _isLoading ? 'Verificando cuenta...' : 'Elegir cuenta de Google',
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Google confirma tu identidad. Nano guarda la sesión en este dispositivo; Drive, Sheets y otros servicios requieren permisos separados.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-              height: 1.4,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
+        ),
       ),
     );
   }
 
+  /// Cabecera compacta sin halo decorativo ni identidad escrita manualmente.
   Widget _buildHeader(BuildContext context) => Row(
     children: [
       Container(
@@ -103,12 +118,6 @@ class _GoogleSignInSheetState extends ConsumerState<GoogleSignInSheet> {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.65),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF4285F4).withValues(alpha: 0.35),
-              blurRadius: 10,
-            ),
-          ],
         ),
         alignment: Alignment.center,
         child: Text(
@@ -144,6 +153,7 @@ class _GoogleSignInSheetState extends ConsumerState<GoogleSignInSheet> {
     ],
   );
 
+  /// El fallo permanece visible y permite reintentar sin repetir la operacion.
   Widget _buildError() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     decoration: BoxDecoration(

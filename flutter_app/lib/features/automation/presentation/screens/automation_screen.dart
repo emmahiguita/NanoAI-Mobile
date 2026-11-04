@@ -10,16 +10,24 @@ import 'package:nanoai/core/widgets/navigation/nano_navigation_panel.dart';
 
 import '../automation_visual_theme.dart';
 import '../business/nano_business_screen.dart';
-import '../system/nano_system_screen.dart';
 import '../widgets/automation_dashboard.dart';
 import 'automation_dev_screen.dart';
 import 'automation_rules_screen.dart';
 import '../personal/nano_personal_screen.dart';
 
-/// El centro de control operativo de NanoAutomation.
+/// Centro de control operativo de NanoAutomation con soporte Adaptive Glass.
 ///
-/// Presenta el dashboard del asistente con diseño Adaptive Glass y Intelligent Motion.
-/// Soporta tema claro (blanco hielo) y tema oscuro (grafito profundo) con materiales premium.
+/// 1. Qué hace: Ensambla el dashboard principal de automatización y despacha la navegación
+///    hacia Ajustes (`/settings`), Mensajes, Reglas, Nano Negocio y Nano Personal.
+/// 2. Para qué sirve: Mantiene sincronizado el tema visual del módulo y evita apilar Ajustes
+///    dentro del branch de Inicio para no arrastrar la barra de órdenes a `/settings`.
+/// 3. Cómo funciona: Observa `themeMode` en [settingsProvider] y dirige [_openSettings]
+///    a la rama canónica `/settings` del router principal.
+/// 4. Entradas y salidas: Recibe [isEmbeddedInShell].
+/// 5. Dependencias: Riverpod, `go_router`, [AutomationDashboard] y [AutomationVisual].
+/// 6. Estado modificado: Ninguno local; delega navegación al router.
+/// 7. Errores controlados: Preserva SafeArea superior sin recortar el área inferior del dock.
+/// 8. Responsabilidad arquitectónica: Capa Presentation (pantalla raíz del branch Inicio).
 class AutomationScreen extends ConsumerWidget {
   final bool isEmbeddedInShell;
 
@@ -70,10 +78,9 @@ class AutomationScreen extends ConsumerWidget {
     );
   }
 
+  /// Navega a la rama canónica `/settings` para aislar el slot del dock inferior.
   static void _openSettings(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(nanoGlassPageRoute<void>(builder: (_) => const NanoSystemScreen()));
+    context.go('/settings');
   }
 
   static void _openDev(BuildContext context) {

@@ -100,13 +100,13 @@ class _NanoInputScopeState extends ConsumerState<NanoInputScope> {
     final scopeId = widget.scopeId;
     // NF-01: usar el notifier capturado, nunca ref (disposed).
     final notifier = _notifier;
-    if (scopeId != null) {
-      // Los scopes con id liberan solo su slot: el frame deriva la
-      // config del destino activo y no hay nada global que resetear.
-      notifier.removeScope(scopeId, expected: applied);
-    } else if (applied == null || notifier.isActive(applied)) {
-      notifier.reset();
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (scopeId != null) {
+        notifier.removeScope(scopeId, expected: applied);
+      } else if (applied == null || notifier.isActive(applied)) {
+        notifier.reset();
+      }
+    });
     super.dispose();
   }
 

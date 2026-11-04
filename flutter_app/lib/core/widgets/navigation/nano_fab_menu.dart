@@ -1,31 +1,14 @@
-// nano_fab_menu.dart — Menú vertical expandible del FAB de Nano AI estilo Liquid Glass.
-//
-// QUÉ HACE: Despliega una tarjeta vertical compacta con exactamente 3 destinos:
-// 1. Mensajería (Centro de Mensajería oficial).
-// 2. Tienda (Catálogo y tienda persistente de Nano Negocio).
-// 3. Biblioteca (Almacén de documentos y archivos).
-//
-// CÓMO FUNCIONA:
-// - Abre con animaciones suaves sincronizadas (ScaleTransition, FadeTransition, SlideTransition).
-// - Al pulsar una opción, ejecuta la navegación real y cierra automáticamente el menú.
-// - Reutiliza componentes y lógica existentes sin duplicar pantallas ni inventar rutas.
-//
-// POR QUÉ: Respeta principios SOLID, arquitectura reactiva y límite estricto < 180 líneas.
 library;
 
-import 'dart:ui';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import '../../../features/automation/engine/business/business_facts_providers.dart';
-import '../../../features/automation/presentation/business/business_document_library_dialog.dart';
 import '../../../features/automation/presentation/business/business_library_section_tabs.dart';
-import 'nano_fab_menu_item.dart';
+import 'nano_fab_menu_items_list.dart';
 import 'nano_nav_mode_provider.dart';
+import 'nano_library_navigation.dart';
 
-/// Menú expandible vertical anclado visualmente sobre el Nano FAB.
+/// Menú expandible vertical flotante al aire sobre el Nano FAB, sin tarjeta envolvente.
 class NanoFabMenu extends ConsumerStatefulWidget {
   const NanoFabMenu({super.key, required this.brightness});
   final Brightness brightness;
@@ -40,6 +23,8 @@ class _NanoFabMenuState extends ConsumerState<NanoFabMenu>
   late final Animation<double> _scaleAnimation;
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
+  final _library = NanoLibraryNavigation();
+  bool _closing = false;
 
   @override
   void initState() {
@@ -68,35 +53,40 @@ class _NanoFabMenuState extends ConsumerState<NanoFabMenu>
     super.dispose();
   }
 
+  /// Revierte la animación de entrada y notifica al proveedor global el cierre del menú FAB.
   void _closeMenu() {
+    if (_closing) return;
+    _closing = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      ref.read(nanoNavModeProvider.notifier).closeFabMenu();
+      return;
+    }
     _controller.reverse().then((_) {
       if (mounted) ref.read(nanoNavModeProvider.notifier).closeFabMenu();
     });
   }
 
+  /// Espera la carga antes de cerrar: la ventana ya no depende de un menú desmontado.
   void _openSection(BusinessLibrarySection section) {
-    _closeMenu();
     HapticFeedback.selectionClick();
-    ref.read(businessFactsNotifierProvider.notifier).ready.then((_) {
-      if (!mounted) return;
-      BusinessDocumentLibraryDialog.show(
-        context,
-        ref.read(businessFactsNotifierProvider),
-        initialSection: section,
-      );
-    });
+    _library.open(
+      ownerContext: context,
+      ref: ref,
+      closeMenu: _closeMenu,
+      section: section,
+    );
   }
 
+  /// El movimiento reducido aplica directamente el estado final de apertura.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) _controller.value = 1;
+  }
+
+  /// Ancla los accesos sobre el buho y conserva la animacion del dock.
   @override
   Widget build(BuildContext context) {
-    final isDark = widget.brightness == Brightness.dark;
-    final bgColors = isDark
-        ? [const Color(0xDE1C2333), const Color(0xC8121724)]
-        : [const Color(0xF2FFFFFF), const Color(0xE2F1F5F9)];
-    final borderCol = isDark
-        ? Colors.white.withValues(alpha: 0.22)
-        : Colors.white.withValues(alpha: 0.85);
-
     return FadeTransition(
       opacity: _fadeAnimation,
       child: SlideTransition(
@@ -104,86 +94,17 @@ class _NanoFabMenuState extends ConsumerState<NanoFabMenu>
         child: ScaleTransition(
           scale: _scaleAnimation,
           alignment: Alignment.bottomRight,
-          child: Container(
-            width: 190,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.12),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                  spreadRadius: -2,
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: bgColors,
-                    ),
-                    border: Border.all(color: borderCol, width: 0.9),
-                  ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        NanoFabMenuItem(
-                          icon: CupertinoIcons.chat_bubble_2_fill,
-                          iconColor: const Color(0xFF007AFF),
-                          label: 'Mensajería',
-                          isDark: isDark,
-                          onTap: () {
-                            _closeMenu();
-                            HapticFeedback.selectionClick();
-                            context.push('/automation/messages');
-                          },
-                        ),
-                        _divider(isDark),
-                        NanoFabMenuItem(
-                          icon: Icons.storefront_rounded,
-                          iconColor: const Color(0xFF8B5CF6),
-                          label: 'Tienda',
-                          isDark: isDark,
-                          onTap: () => _openSection(BusinessLibrarySection.store),
-                        ),
-                        _divider(isDark),
-                        NanoFabMenuItem(
-                          icon: CupertinoIcons.folder_fill,
-                          iconColor: const Color(0xFF5856D6),
-                          label: 'Biblioteca',
-                          isDark: isDark,
-                          onTap: () => _openSection(BusinessLibrarySection.documents),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: NanoFabMenuItemsList(
+              onCloseMenu: _closeMenu,
+              onOpenSection: _openSection,
+              onOpenNavigation: () =>
+                  ref.read(nanoNavModeProvider.notifier).openDrawer(),
             ),
           ),
         ),
       ),
     );
   }
-
-  Widget _divider(bool isDark) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 14),
-    child: Divider(
-      height: 1,
-      thickness: 0.6,
-      color: isDark
-          ? Colors.white.withValues(alpha: 0.10)
-          : Colors.black.withValues(alpha: 0.06),
-    ),
-  );
 }

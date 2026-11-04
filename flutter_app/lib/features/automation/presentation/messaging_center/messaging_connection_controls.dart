@@ -1,31 +1,52 @@
+// messaging_connection_controls.dart
+//
+// QUÉ HACE:
+// Contenedor compacto de conexiones secundarias (WhatsApp Web y Meta Cloud)
+// implementado con chips Material 3 y divisor visual semántico.
+//
+// PARA QUÉ SIRVE:
+// Reemplaza el ExpansionTile y las tarjetas altas que desplazaban los chats
+// hacia abajo, ofreciendo una presentación limpia y de mínima altura.
+//
+// CÓMO FUNCIONA:
+// - Incorpora un Divider sutil Material 3 para delimitar filtros de conexiones.
+// - Alinea los chips con los filtros y permite que pasen a otra fila.
+//
+// DEPENDENCIAS:
+// - WhatsAppWebFeedSwitch (InputChip interactivo).
+// - MetaInboxShortcut (ActionChip para gestión de líneas Cloud).
+
 import 'package:flutter/material.dart';
 import 'meta_inbox_shortcut.dart';
 import 'whatsapp_web_feed_switch.dart';
 
-/// Conserva los controles reales, pero no desplaza todos los chats en poca altura.
+/// Contenedor de conexiones externas con divisor y chips compactos Material 3.
 class MessagingConnectionControls extends StatelessWidget {
   const MessagingConnectionControls({super.key});
 
+  /// Separa las conexiones con un divisor compacto y alinea sus accesos al inicio.
   @override
   Widget build(BuildContext context) {
-    const controls = Column(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.08);
+
+    return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        WhatsAppWebFeedSwitch(),
-        SizedBox(height: 8),
-        MetaInboxShortcut(),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Divider(height: 1, thickness: 0.8, color: dividerColor),
+        ),
+        const Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [WhatsAppWebFeedSwitch(), MetaInboxShortcut()],
+        ),
       ],
-    );
-    // Usa altura disponible, no la etiqueta teléfono/tablet u orientación sola.
-    if (MediaQuery.sizeOf(context).height >= 500) return controls;
-    return const ExpansionTile(
-      key: PageStorageKey('whatsapp-compact-connections'),
-      title: Text('Conexiones WhatsApp'),
-      leading: Icon(Icons.link_rounded),
-      dense: true,
-      tilePadding: EdgeInsets.symmetric(horizontal: 8),
-      childrenPadding: EdgeInsets.only(bottom: 8),
-      children: [controls],
     );
   }
 }

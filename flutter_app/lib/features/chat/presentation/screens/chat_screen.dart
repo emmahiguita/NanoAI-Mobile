@@ -15,7 +15,6 @@ import 'package:nanoai/core/models/chat_models.dart';
 import 'package:nanoai/core/providers/chat_provider.dart';
 import 'package:nanoai/core/widgets/navigation/nano_attach_sheet.dart';
 import 'package:nanoai/core/widgets/navigation/nano_navigation_panel.dart';
-import 'package:nanoai/core/widgets/navigation/nano_universal_input.dart';
 import '../widgets/chat_messages.dart';
 import '../widgets/nano_active_model_glass_card.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';

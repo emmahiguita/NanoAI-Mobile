@@ -32,9 +32,6 @@ abstract interface class ConversationOwnershipStore {
 /// PERSONA-STORAGE-04 — ownership durable: cache en memoria (consultas
 /// síncronas) + persistencia en la sección "ownership" de SQLite. La barrera
 /// global de hidratación llama [load] antes del primer evento del pipeline.
-///
-/// El control humano se activa en memoria antes de esperar la escritura.
-/// Devolver el control al bot requiere que la escritura haya terminado.
 final class SqliteConversationOwnershipStore
     implements ConversationOwnershipStore {
   final Map<String, ConversationOwnership> _byConversation = {};
@@ -92,32 +89,55 @@ final class SqliteConversationOwnershipStore
     String conversationId,
     ConversationOwner owner, {
     int? nowMs,
-  }) {
+  }) async {
     final id = canonicalConversationId(conversationId);
-    final ownership = ConversationOwnership(
-      conversationId: id,
-      owner: owner,
-      updatedAtMs: nowMs ?? DateTime.now().millisecondsSinceEpoch,
-    );
     if (id.isEmpty) {
+      throw StateError('Conversation identity is unavailable');
+    }
+    await setOwnersBatch([id], owner, nowMs: nowMs);
+    return _byConversation[id] ??
+        ConversationOwnership(
+          conversationId: id,
+          owner: owner,
+          updatedAtMs: nowMs ?? DateTime.now().millisecondsSinceEpoch,
+        );
+  }
+
+  /// Actualiza múltiples identidades en memoria en una sola pasada y ejecuta
+  /// una única escritura atómica en SQLite para máxima velocidad en lotes.
+  Future<void> setOwnersBatch(
+    Iterable<String> conversationIds,
+    ConversationOwner owner, {
+    int? nowMs,
+  }) {
+    final ts = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+    final ids = <String>{};
+    for (final raw in conversationIds) {
+      final id = canonicalConversationId(raw);
+      if (id.isNotEmpty) ids.add(id);
+    }
+    if (ids.isEmpty) {
       return Future.error(StateError('Conversation identity is unavailable'));
     }
-    final revision = (_revisions[id] ?? 0) + 1;
-    _revisions[id] = revision;
 
-    // Tomar control humano es inmediato. Liberarlo queda cerrado hasta que
-    // SQLite confirme la escritura, evitando autoenvíos tras un fallo.
-    _byConversation[id] = ConversationOwnership(
-      conversationId: id,
-      owner: ConversationOwner.human,
-      updatedAtMs: ownership.updatedAtMs,
-    );
+    final batchRevs = <String, int>{};
+    for (final id in ids) {
+      final rev = (_revisions[id] ?? 0) + 1;
+      _revisions[id] = rev;
+      batchRevs[id] = rev;
+      _byConversation[id] = ConversationOwnership(
+        conversationId: id,
+        owner: owner,
+        updatedAtMs: ts,
+      );
+    }
 
     final write = _writes.then((_) async {
-      // Una revisión nueva invalida esta escritura antes de tocar el disco.
-      if (_revisions[id] != revision) return;
+      final hasActiveRev = batchRevs.entries.any(
+        (e) => _revisions[e.key] == e.value,
+      );
+      if (!hasActiveRev) return;
       final snapshot = Map<String, ConversationOwnership>.of(_byConversation);
-      snapshot[id] = ownership;
       final ok = await AutomationDbStoreClient.instance.putSection(
         'ownership',
         jsonEncode({
@@ -129,12 +149,9 @@ final class SqliteConversationOwnershipStore
         }),
       );
       if (!ok) throw StateError('Ownership persistence rejected');
-      if (_revisions[id] == revision) {
-        _byConversation[id] = ownership;
-      }
     });
     _writes = write.catchError((Object _) {});
-    return write.then((_) => _byConversation[id] ?? ownership);
+    return write;
   }
 
   @override

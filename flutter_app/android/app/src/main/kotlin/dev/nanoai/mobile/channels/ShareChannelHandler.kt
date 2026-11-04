@@ -1,4 +1,4 @@
-﻿package dev.nanoai.mobile.channels
+package dev.nanoai.mobile.channels
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -33,6 +33,8 @@ class ShareChannelHandler(private val activity: Activity) : MethodChannel.Method
                 result.success(null)
             }
             "shareText" -> shareText(call, result)
+            "sendToRecipients" -> SequentialShareChannelHelper.handleText(activity, call, result)
+            "sendMediaToRecipients" -> SequentialShareChannelHelper.handleMedia(activity, call, result)
             "openChat" -> openChat(call, result)
             "copyToCatalog" -> copyToCatalog(call, result)
             "listCatalog" -> listCatalog(result)
@@ -158,6 +160,46 @@ class ShareChannelHandler(private val activity: Activity) : MethodChannel.Method
             result.error("empty_text", "No hay texto para compartir", null)
             return
         }
+        val autoSend = WhatsAppAutoSendPolicy.isRequested(args)
+        val targetContact = (args?.get("contact") as? String)?.takeIf { it.isNotBlank() }
+        val recipientsList = (args?.get("recipients") as? List<*>)?.mapNotNull { it?.toString() }
+        val targetAlias = if (!recipientsList.isNullOrEmpty()) recipientsList.joinToString(", ") else targetContact
+        val pkg = ((args?.get("package") ?: args?.get("packageName")) as? String)?.takeIf { it.isNotBlank() } ?: "com.whatsapp"
+
+        if (autoSend && !dev.nanoai.mobile.BuildConfig.PLAY_STORE_BUILD &&
+            AgentAccessibilityBridge.service != null && !targetAlias.isNullOrBlank()) {
+            AgentAccessibilityBridge.armAutoSendAndReturn(
+                targetPkg = pkg,
+                targetContact = null,
+                expectedAlias = targetAlias,
+                expectedText = text,
+                timeoutMs = 25_000L
+            )
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+                setPackage(pkg)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            activity.startActivity(send)
+            result.success(true)
+            return
+        }
+
+        if (!targetAlias.isNullOrBlank() || pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b") {
+            try {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, text)
+                    setPackage(pkg)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                activity.startActivity(send)
+                result.success(true)
+                return
+            } catch (_: Exception) {}
+        }
+
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
@@ -372,7 +414,9 @@ class ShareChannelHandler(private val activity: Activity) : MethodChannel.Method
             return
         }
 
-        val resolvedPhone = if (recipientKind == "group") null else resolveContactPhone(contact)
+        // Un destinatario ya identificado conserva su direcci?n original.
+        val resolvedPhone = if (recipientKind == "group" || recipientVerified) null
+            else resolveContactPhone(contact)
         val target = resolvedPhone ?: contact
         val backend = dev.nanoai.mobile.services.whatsapp.WhatsAppShareMediaBackend(activity)
         val success = backend.shareMedia(

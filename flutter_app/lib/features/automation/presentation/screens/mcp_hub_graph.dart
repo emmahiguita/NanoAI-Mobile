@@ -1,95 +1,139 @@
 part of 'mcp_skills_hub_screen.dart';
 
-/// Presentación MCP: graph; no ejecuta herramientas.
+/// Explora ramas reales del catálogo sin reducir toda la topología a una miniatura.
 extension _McpHubGraph on _McpSkillsHubScreenState {
+  /// Selecciona una rama y redistribuye sus nodos; inspeccionar nunca ejecuta tools.
   Widget _buildLiveGraphTab(AutomationVisualPalette visual) {
-    final mcpRegistry = ref.watch(mcpConnectionRegistryProvider);
-
-    final systemGraphAsync = ref.watch(systemGraphProvider);
-    final deviceModel =
-        systemGraphAsync.valueOrNull?.device.model ?? 'Android sin detectar';
-    final appsCount = systemGraphAsync.valueOrNull?.apps.length;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const canvasWidth = 1180.0;
-        const centerOffset = Offset(400, 320);
-        final nodes = _platformNodes(
-          visual,
-          centerOffset,
-          deviceModel,
-          appsCount,
-        );
-        final edges = [
-          for (final node in nodes.skip(1))
-            McpGraphEdge(from: 'core', to: node.id, color: node.statusColor),
-        ];
-        _appendServers(visual, nodes, edges);
-        final canvasHeight = nodes.fold<double>(
-          680,
-          (height, node) =>
-              height > node.offset.dy + 90 ? height : node.offset.dy + 90,
-        );
-        if (_graphTransform.value.isIdentity() && constraints.maxWidth > 0) {
-          final scale = (constraints.maxWidth / canvasWidth).clamp(0.45, 0.95);
-          final dx = (constraints.maxWidth - canvasWidth * scale) / 2;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            _graphTransform.value = Matrix4.identity()
-              ..setTranslationRaw(dx, 12, 0)
-              ..multiply(Matrix4.diagonal3Values(scale, scale, 1));
-          });
-        }
-        return Stack(
-          children: [
-            InteractiveViewer(
-              constrained: false,
-              transformationController: _graphTransform,
-              boundaryMargin: const EdgeInsets.all(350),
-              minScale: 0.45,
-              maxScale: 2.5,
-              child: SizedBox(
-                width: canvasWidth,
-                height: canvasHeight,
-                child: Stack(
-                  children: [
-                    CustomPaint(
-                      size: Size(canvasWidth, canvasHeight),
-                      painter: McpGraphEdgePainter(nodes: nodes, edges: edges),
-                    ),
-                    for (final node in nodes)
-                      Positioned(
-                        left: node.offset.dx - 66,
-                        top: node.offset.dy - 34,
-                        child: McpGraphNodeWidget(
-                          node: node,
+    final registry = ref.watch(mcpConnectionRegistryProvider);
+    final system = ref.watch(systemGraphProvider).valueOrNull;
+    final all = _platformNodes(
+      visual,
+      const Offset(390, 80),
+      system?.device.model ?? 'Android sin detectar',
+      system?.apps.length,
+    );
+    final edges = <McpGraphEdge>[];
+    _appendServers(visual, all, edges);
+    final servers = all.where((n) => n.type == McpGraphNodeType.mcp).toList();
+    final selected = servers.where((n) => n.id == _graphServer).firstOrNull;
+    final branch = selected == null
+        ? all
+              .where((n) => n.type != McpGraphNodeType.tool && n.id != 'core')
+              .toList()
+        : all
+              .where(
+                (n) =>
+                    n.metadata['server_id'] == selected.metadata['server_id'] &&
+                    n.type == McpGraphNodeType.tool,
+              )
+              .toList();
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final rowHeight = 160.0 * (textScale < 1 ? 1 : textScale);
+    final root = selected ?? all.first;
+    final nodes = <McpGraphNode>[_positionNode(root, const Offset(390, 80))];
+    for (var i = 0; i < branch.length; i++) {
+      nodes.add(
+        _positionNode(
+          branch[i],
+          Offset(150 + (i % 3) * 240, rowHeight + 90 + (i ~/ 3) * rowHeight),
+        ),
+      );
+    }
+    final links = [
+      for (final node in nodes.skip(1))
+        McpGraphEdge(from: root.id, to: node.id, color: node.statusColor),
+    ];
+    final height = rowHeight + 190 + ((branch.length + 2) ~/ 3) * rowHeight;
+    return Column(
+      children: [
+        GlassSurface(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          radius: 20,
+          borderWidth: 0,
+          depth: 0,
+          interactive: false,
+          child: DropdownButtonFormField<String>(
+            key: ValueKey(selected?.id),
+            initialValue: selected?.id ?? 'overview',
+            isExpanded: true,
+            style: TextStyle(color: visual.text, fontSize: 13),
+            decoration: const InputDecoration(
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(vertical: 10),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+            ),
+            items: [
+              const DropdownMenuItem(
+                value: 'overview',
+                child: Text('Nano · vista general'),
+              ),
+              for (final server in servers)
+                DropdownMenuItem(
+                  value: server.id,
+                  child: Text(server.title, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (value) => _update(() => _graphServer = value),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Text(
+            '${branch.length} nodos · arrastra y amplía · toca para inspeccionar',
+            style: TextStyle(fontSize: 11, color: visual.textMuted),
+          ),
+        ),
+        Expanded(
+          child: McpGraphViewport(
+            key: ValueKey('${root.id}:${nodes.map((n) => n.id).join(',')}'),
+            canvasSize: Size(780, height),
+            visual: visual,
+            child: Stack(
+              children: [
+                CustomPaint(
+                  size: Size(780, height),
+                  painter: McpGraphEdgePainter(nodes: nodes, edges: links),
+                ),
+                for (final node in nodes)
+                  Positioned(
+                    left: node.offset.dx - 90,
+                    top: node.offset.dy - 50,
+                    child: McpGraphNodeWidget(
+                      node: node,
+                      visual: visual,
+                      onTap: () => showMcpNodeDetailsSheet(
+                        context: context,
+                        node: node,
+                        visual: visual,
+                        onTestTool: (target) => showMcpToolTestDialog(
+                          context: context,
+                          node: target,
+                          registry: registry,
                           visual: visual,
-                          onTap: () => showMcpNodeDetailsSheet(
-                            context: context,
-                            node: node,
-                            visual: visual,
-                            onTestTool: (targetNode) => showMcpToolTestDialog(
-                              context: context,
-                              node: targetNode,
-                              registry: mcpRegistry,
-                              visual: visual,
-                            ),
-                          ),
                         ),
                       ),
-                  ],
-                ),
-              ),
+                    ),
+                  ),
+              ],
             ),
-            // Controles flotantes de zoom y centrado
-            Positioned(right: 16, bottom: 16, child: _graphControls(visual)),
-          ],
-        );
-      },
+          ),
+        ),
+      ],
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // TAB 2: TELEMETRÍA Y AUDITORÍA DE EJECUCIONES
-  // ---------------------------------------------------------------------------
+  /// Conserva identidad, esquema y estado observado al cambiar solo la posición.
+  McpGraphNode _positionNode(McpGraphNode node, Offset offset) => McpGraphNode(
+    id: node.id,
+    title: node.title,
+    subtitle: node.subtitle,
+    type: node.type,
+    offset: offset,
+    icon: node.icon,
+    statusColor: node.statusColor,
+    metadata: node.metadata,
+  );
 }

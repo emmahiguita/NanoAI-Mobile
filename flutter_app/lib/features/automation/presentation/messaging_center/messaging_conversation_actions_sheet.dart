@@ -9,6 +9,7 @@ import '../../personal_agent/application/conversation_ownership_policy.dart';
 import '../../personal_agent/domain/conversation_owner.dart';
 import '../widgets/nano_glass_dialog.dart';
 import 'conversation_hub_action_controller.dart';
+import 'messaging_chat_agent_icon.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
 
 part 'messaging_conversation_actions_view.part.dart';

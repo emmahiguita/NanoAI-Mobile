@@ -5,7 +5,7 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../../../core/services/nano_keystore_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nanoai/features/browser/domain/browser_credential_model.dart';
 import 'browser_vault_cipher.dart';
@@ -43,7 +43,7 @@ class BrowserCredentialVault {
 
   static Future<List<int>?> _loadOrCreateKeystoreSecret() async {
     try {
-      const storage = FlutterSecureStorage();
+      const storage = NanoKeystoreStorage.instance;
       var encoded = await storage.read(key: _keystoreMasterKey);
       if (encoded == null || encoded.isEmpty) {
         final rnd = Random.secure();

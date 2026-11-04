@@ -76,6 +76,7 @@ final class CanonicalMessageStore {
         CanonicalMessageProvider.androidNotification => 'android_notification',
         CanonicalMessageProvider.metaCloud => 'meta_cloud',
         CanonicalMessageProvider.whatsappMcp => 'whatsapp_mcp',
+        CanonicalMessageProvider.whatsappBackup => 'whatsapp_backup',
       };
 
   /// QUÉ HACE: Lee el último cursor `sequence` confirmado para un stream de sincronización MCP.

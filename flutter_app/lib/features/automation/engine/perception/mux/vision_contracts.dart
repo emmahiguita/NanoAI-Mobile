@@ -36,7 +36,16 @@ class VisionResult {
   final List<VisionObject> objects;
   final CoordinateSpace space;
 
-  const VisionResult({required this.objects, required this.space});
+  final bool hasLocalizedObjects;
+  final String? unavailableReason;
+
+  /// Distingue objetos localizados de etiquetas que describen toda la imagen.
+  const VisionResult({
+    required this.objects,
+    required this.space,
+    this.hasLocalizedObjects = true,
+    this.unavailableReason,
+  });
 }
 
 class VisionRequest {

@@ -69,8 +69,13 @@ abstract final class MessagingConversationIdentity {
     ].any(lower.startsWith);
   }
 
-  /// La cuenta desconocida no se interpreta como cualquiera de las conocidas.
-  static bool areSame(ConversationSummaryItem a, ConversationSummaryItem b) {
+  /// El envío exige evidencia técnica. La lectura puede conservar su comparación
+  /// histórica de títulos de grupo cuando faltan identificadores.
+  static bool areSame(
+    ConversationSummaryItem a,
+    ConversationSummaryItem b, {
+    bool requireTechnicalIdentity = false,
+  }) {
     if (a.packageName.trim().toLowerCase() !=
             b.packageName.trim().toLowerCase() ||
         a.isGroup != b.isGroup) {
@@ -99,7 +104,7 @@ abstract final class MessagingConversationIdentity {
     if (key.isNotEmpty && key == b.notificationKey?.trim()) return true;
 
     // Grupos verificados del mismo paquete: compara títulos normalizados si no hay JID explícito
-    if (a.isGroup && b.isGroup) {
+    if (!requireTechnicalIdentity && a.isGroup && b.isGroup) {
       final titleA = normalizeTitle(
         a.groupTitle?.isNotEmpty == true ? a.groupTitle! : a.displayName,
       );

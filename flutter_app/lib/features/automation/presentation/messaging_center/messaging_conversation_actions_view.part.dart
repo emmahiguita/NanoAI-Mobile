@@ -41,14 +41,13 @@ class _ConversationActionsMenu extends StatelessWidget {
             ),
             _action(
               context,
-              active
-                  ? Icons.pause_circle_outline_rounded
-                  : Icons.smart_toy_rounded,
+              null,
               active ? 'Pausar Nano en este chat' : 'Activar Nano en este chat',
               active
                   ? 'El control queda en tus manos.'
-                  : 'Habilita la regla y el agente asignado.',
+                  : 'Devuelve el control al agente asignado.',
               _ConversationAction.toggleBot,
+              leading: MessagingChatAgentIcon(active: active),
             ),
             _action(
               context,
@@ -60,8 +59,7 @@ class _ConversationActionsMenu extends StatelessWidget {
                   : _ConversationAction.archive,
             ),
             ExpansionTile(
-              title: const Text('Opciones avanzadas'),
-              subtitle: const Text('Agente y datos locales'),
+              title: const Text('Agente y datos locales'),
               expansionAnimationStyle: MediaQuery.disableAnimationsOf(context)
                   ? AnimationStyle.noAnimation
                   : null,
@@ -125,15 +123,26 @@ class _ConversationActionsMenu extends StatelessWidget {
   // ListTile hereda tipografía y objetivos táctiles Material, sin alturas rígidas.
   Widget _action(
     BuildContext context,
-    IconData icon,
+    IconData? icon,
     String title,
     String subtitle,
     _ConversationAction action, {
     bool destructive = false,
+    Widget? leading,
   }) {
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
-      leading: Icon(icon, color: destructive ? scheme.error : scheme.primary),
+      leading:
+          leading ??
+          Icon(
+            icon,
+            size: 20,
+            color: destructive ? scheme.error : scheme.onSurfaceVariant,
+          ),
+      titleTextStyle: Theme.of(context).textTheme.titleSmall,
+      subtitleTextStyle: Theme.of(
+        context,
+      ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
       title: Text(title),
       subtitle: Text(subtitle),
       onTap: () => Navigator.of(context).pop(action),

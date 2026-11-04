@@ -22,7 +22,7 @@ class BrowserFocusedWindow extends ConsumerWidget {
   final bool isEmbedded, isDesktopMode, isDarkModeWeb, showFindInPage;
   final Set<String> minimizedWindowIds;
   final String? maximizedWindowId;
-  final GlobalKey Function(String) instanceKeyForTab;
+  final Key Function(String) instanceKeyForTab;
   final VoidCallback? onExit, onToggleDesktopMode;
   final VoidCallback onAddTab, onCloseFindInPage, onOpenOptions;
   final ValueChanged<BrowserDisplayMode> onDisplayMode;
@@ -110,7 +110,12 @@ class BrowserFocusedWindow extends ConsumerWidget {
                 onClose: onCloseFindInPage,
               ),
             Expanded(
-              child: Padding(
+              child: Container(
+                color: carousel
+                    ? (Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF090D16)
+                        : const Color(0xFFF1F5F9))
+                    : null,
                 padding: EdgeInsets.only(bottom: bottomReserve),
                 child: carousel
                     ? _carousel(context, ref)

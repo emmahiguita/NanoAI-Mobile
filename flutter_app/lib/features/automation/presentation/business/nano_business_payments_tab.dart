@@ -19,19 +19,20 @@ import '../../engine/business/business_facts_providers.dart';
 import '../automation_visual_theme.dart';
 import '../widgets/dialogs/payment_methods_dialog.dart';
 import '../widgets/settings_tile_components.dart';
+import '../../../../core/widgets/payments/nano_payment_methods.dart';
+import 'business_payment_import.dart';
 
 class NanoBusinessPaymentsTab extends ConsumerWidget {
   const NanoBusinessPaymentsTab({super.key});
 
   @override
+  /// Conserva datos y acciones; el scope comun reserva el espacio de navegacion.
   Widget build(BuildContext context, WidgetRef ref) {
     final visual = AutomationVisual.of(context);
     final facts = ref.watch(businessFactsNotifierProvider);
-    final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 6, 16, isLandscape ? 24 : 90),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
         Container(
           padding: const EdgeInsets.all(12),
@@ -45,6 +46,10 @@ class NanoBusinessPaymentsTab extends ConsumerWidget {
             style: TextStyle(color: visual.textMuted, fontSize: 12),
           ),
         ),
+        const SizedBox(height: 16),
+        const AutomationSectionLabel('Cobro del propietario'),
+        const Padding(padding: EdgeInsets.all(12), child: NanoPaymentMethods()),
+        const BusinessPaymentImport(),
         const SizedBox(height: 16),
         const AutomationSectionLabel('Medios de Pago Configurados'),
         SettingsCard(

@@ -86,7 +86,7 @@ class WhatsAppWebRailScripts {
     ''';
   }
 
-  /// Construye el script detector y adaptador reactivo del rail izquierdo (`window.__nanoWaRailAdapter`).
+  /// Adapta la barra lateral a cambios del documento sin medir la pantalla en cada actualización.
   static String buildRailAdapterScript() {
     final css = buildRailStylesheet().replaceAll('\n', ' ').replaceAll("'", r"\'");
     return '''
@@ -130,7 +130,6 @@ class WhatsAppWebRailScripts {
       });
       var drawerHost = null, chatListHost = null, chatMainHost = null;
       siblings.forEach(function(el) {
-        el.classList.remove('nano-wa-content', 'nano-wa-content-inactive', 'nano-wa-drawer-host');
         var hasDrawerContent = !!(el.classList.contains('x1o0tod') && el.querySelector(':scope > div:first-child > div > span > div'));
         if (hasDrawerContent) drawerHost = el;
         else if (el.querySelector('#side') && !el.classList.contains('x10l6tqk')) chatListHost = el;
@@ -139,27 +138,12 @@ class WhatsAppWebRailScripts {
 
       var isWebChat = document.body.classList.contains('nano-web-chat') && !!chatMainHost;
       var activeContent = drawerHost || (isWebChat ? chatMainHost : chatListHost);
-      if (drawerHost) drawerHost.classList.add('nano-wa-drawer-host');
-
+      // Solo cambia las clases cuando cambia la función de cada panel.
       siblings.forEach(function(el) {
+        el.classList.toggle('nano-wa-drawer-host', el === drawerHost);
         el.classList.toggle('nano-wa-content', el === activeContent);
         el.classList.toggle('nano-wa-content-inactive', el !== activeContent);
       });
-
-      var railRect = rail.getBoundingClientRect();
-      var contentRect = activeContent ? activeContent.getBoundingClientRect() : { left: 0, right: 0, width: 0, height: 0 };
-      var overlap = activeContent ? (contentRect.left < railRect.right - 1.5) : false;
-      console.log('[NanoWA] rail detected');
-      console.log('[NanoWA] rail width: ' + Math.round(railRect.width));
-      console.log('[NanoWA] rail right: ' + Math.round(railRect.right));
-      console.log('[NanoWA] content left: ' + Math.round(contentRect.left));
-      console.log('[NanoWA] overlap: ' + overlap);
-      return {
-        railWidth: Math.round(railRect.width), railX: Math.round(railRect.left), railRight: Math.round(railRect.right),
-        contentLeft: Math.round(contentRect.left), contentWidth: Math.round(contentRect.width), overlap: overlap,
-        horizontalOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
-        railVisible: railRect.width > 0 && railRect.height > 0
-      };
     }
 
     if (window.__nanoWaRailAdapter?.disconnect) window.__nanoWaRailAdapter.disconnect();

@@ -110,6 +110,7 @@ class _NanoPersonalIdentityTabState
     decoration: InputDecoration(labelText: label),
   );
   @override
+  /// Usa el margen de contenido; NanoShellBarScope reserva la navegacion.
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_loadFailed) {
@@ -122,7 +123,7 @@ class _NanoPersonalIdentityTabState
     }
     final tone = ref.watch(toneProfileNotifierProvider);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
         Card.filled(
           child: Padding(

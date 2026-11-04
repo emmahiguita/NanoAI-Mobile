@@ -36,6 +36,7 @@ class ProfileEditAccordion extends StatelessWidget {
   final Widget child;
   final NanoColors colors;
   final Color? iconColor;
+  final bool initiallyExpanded;
 
   const ProfileEditAccordion({
     super.key,
@@ -45,6 +46,7 @@ class ProfileEditAccordion extends StatelessWidget {
     required this.child,
     required this.colors,
     this.iconColor,
+    this.initiallyExpanded = false,
   });
 
   @override
@@ -78,6 +80,7 @@ class ProfileEditAccordion extends StatelessWidget {
                 context,
               ).copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
+                initiallyExpanded: initiallyExpanded,
                 tilePadding: const EdgeInsets.symmetric(
                   horizontal: 14,
                   vertical: 2,

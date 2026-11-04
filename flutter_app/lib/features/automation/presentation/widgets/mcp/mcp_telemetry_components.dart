@@ -14,19 +14,20 @@ class McpTelemetryLogCard extends StatelessWidget {
   final ExecutionJournalEntry entry;
   final AutomationVisualPalette visual;
 
+  /// Diferencia evidencia final, salida sin verificar y fallo sin inferir entrega.
   @override
   Widget build(BuildContext context) {
-    final isSuccess =
-        entry.status == ExecutionJournalStatus.verified ||
-        entry.status == ExecutionJournalStatus.executed;
+    final isSuccess = entry.status == ExecutionJournalStatus.verified;
     final isPending =
         entry.status == ExecutionJournalStatus.executing ||
         entry.status == ExecutionJournalStatus.waitingConfirmation;
-    final statusColor = isSuccess
-        ? const Color(0xFF10B981)
-        : isPending
-        ? const Color(0xFF38BDF8)
-        : const Color(0xFFEF4444);
+    final isFailure = entry.status == ExecutionJournalStatus.failed;
+    final scheme = Theme.of(context).colorScheme;
+    final statusColor = isFailure
+        ? scheme.error
+        : isSuccess || isPending
+        ? visual.accent
+        : visual.textMuted;
 
     final timeStr =
         '${entry.timestamp.hour.toString().padLeft(2, '0')}:${entry.timestamp.minute.toString().padLeft(2, '0')}:${entry.timestamp.second.toString().padLeft(2, '0')}';
@@ -42,7 +43,10 @@ class McpTelemetryLogCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
                 width: 8,
@@ -61,7 +65,6 @@ class McpTelemetryLogCard extends StatelessWidget {
                   fontFamily: 'monospace',
                 ),
               ),
-              const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
@@ -69,7 +72,7 @@ class McpTelemetryLogCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  entry.status.name.toUpperCase(),
+                  _statusLabel(entry.status),
                   style: TextStyle(
                     color: statusColor,
                     fontSize: 10,
@@ -81,10 +84,10 @@ class McpTelemetryLogCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            entry.actionSignature.isNotEmpty
-                ? entry.actionSignature
-                : (entry.semanticAction.isNotEmpty
-                      ? entry.semanticAction
+            entry.semanticAction.isNotEmpty
+                ? entry.semanticAction
+                : (entry.actionSignature.isNotEmpty
+                      ? entry.actionSignature
                       : entry.stepId),
             style: TextStyle(
               color: visual.text,
@@ -104,4 +107,19 @@ class McpTelemetryLogCard extends StatelessWidget {
       ),
     );
   }
+
+  /// Usa etiquetas legibles y conserva el matiz de una finalización sin evidencia.
+  String _statusLabel(ExecutionJournalStatus status) => switch (status) {
+    ExecutionJournalStatus.planned => 'Planificada',
+    ExecutionJournalStatus.waitingConfirmation => 'Espera confirmación',
+    ExecutionJournalStatus.authorized => 'Autorizada',
+    ExecutionJournalStatus.executing => 'En ejecución',
+    ExecutionJournalStatus.executed => 'Ejecutada · sin verificar',
+    ExecutionJournalStatus.verifying => 'Verificando',
+    ExecutionJournalStatus.verified => 'Verificada',
+    ExecutionJournalStatus.completedUnverified => 'Finalizada · sin verificar',
+    ExecutionJournalStatus.outcomeUnknown => 'Resultado desconocido',
+    ExecutionJournalStatus.failed => 'Falló',
+    ExecutionJournalStatus.cancelled => 'Cancelada',
+  };
 }

@@ -1,4 +1,4 @@
-﻿part of 'conversation_detail_sheet.dart';
+part of 'conversation_detail_sheet.dart';
 
 /// [ConversationDetailSender]
 ///
@@ -10,14 +10,16 @@
 ///
 /// CÓMO FUNCIONA:
 /// 1. Si hay notificación activa en el sistema, responde en 2do plano vía RemoteInput.
-/// 2. Si no hay notificación en barra, delega la inyección a [ConversationDetailGroupSender]
-///    o [ConversationDetailDirectSender], dando por confirmado el destino al existir en el panel.
+/// 2. Si falta una acción directa verificada, conserva el texto y pide autorización
+///    antes de continuar con la ruta existente que puede abrir WhatsApp.
 /// 3. Guarda el mensaje saliente en memoria SQLite (ConversationMemoryStore).
 ///
 /// POR QUÉ:
 /// Cumple la regla de inyectar y enviar mensajes a cualquier contacto o grupo real
 /// confirmado en el panel de mensajería de Nano sin bloquear al usuario.
 extension ConversationDetailSender on _ConversationDetailSheetState {
+  /// Envía el borrador por la notificación del chat o pide permiso para abrir WhatsApp.
+  /// Usa la ruta del contacto seleccionado y conserva el borrador si no se despacha.
   Future<void> _sendReply() async {
     if (!mounted) return;
     final text = _inputController.text.trim();
@@ -54,23 +56,56 @@ extension ConversationDetailSender on _ConversationDetailSheetState {
 
       if (targetNotif != null) {
         final replyResult = await executor.confirmAndReply(targetNotif, text);
-        if (!replyResult.isAccepted) {
-          if (mounted) {
-            setState(() {
-              _statusText =
-                  'No se pudo enviar: ${replyResult.reason ?? replyResult.code}';
-            });
-          }
-          return;
-        }
-        if (mounted) {
+        if (!mounted) return;
+        if (replyResult.isAccepted) {
           setState(() {
             _inputController.clear();
-            _statusText = 'WhatsApp aceptó el mensaje en segundo plano';
+            _statusText =
+                'Android acept? la acci?n de respuesta. Env?o sin confirmar.';
           });
+          notificationReplyAccepted = true;
+        } else if (!(replyResult.isNotificationGone ||
+            replyResult.isReplyUnavailable ||
+            replyResult.isActionExpired ||
+            (replyResult.isContextChanged && !widget.item.isGroup))) {
+          // Un resultado incierto exige revisi?n antes de intentar otra ruta.
+          setState(() {
+            _statusText =
+                'No se pudo enviar: ${replyResult.reason ?? replyResult.code}';
+          });
+          return;
         }
-        notificationReplyAccepted = true;
-      } else {
+      }
+      // Solo los rechazos previos al despacho permiten usar otro canal.
+      if (!notificationReplyAccepted) {
+        // El env?o individual ya fue solicitado desde el editor del contacto.
+        if (widget.item.isGroup) {
+          final allowOpening = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('Respuesta directa no disponible'),
+              content: const Text(
+                'Nano no encontró una acción de respuesta verificable para este '
+                'chat. Puedes conservar el borrador o continuar en WhatsApp.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('Conservar borrador'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: const Text('Continuar en WhatsApp'),
+                ),
+              ],
+            ),
+          );
+          if (!mounted) return;
+          if (allowOpening != true) {
+            setState(() => _statusText = 'Borrador conservado en el editor.');
+            return;
+          }
+        }
         const share = WhatsAppMediaShare();
         final hasA11y = await share.isAccessibilityEnabled();
         if (!mounted) return;

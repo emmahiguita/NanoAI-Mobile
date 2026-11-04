@@ -2,6 +2,7 @@ part of 'nano_personal_phrases_tab.dart';
 
 // El editor modal posee sus controles; este módulo solo coordina persistencia.
 extension NanoPersonalPhraseActions on _NanoPersonalPhrasesTabState {
+  /// Carga ejemplos reales y conserva el error visible sin actualizar vistas desmontadas.
   Future<void> _loadExamples() async {
     if (!mounted) return;
     try {
@@ -15,7 +16,12 @@ extension NanoPersonalPhraseActions on _NanoPersonalPhrasesTabState {
         _error = null;
       });
     } catch (_) {
-      if (mounted) setState(() { _loading = false; _error = 'No se pudieron cargar los diálogos.'; });
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'No se pudieron cargar los diálogos.';
+        });
+      }
     }
   }
 

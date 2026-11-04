@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../automation_visual_theme.dart';
 
-import 'package:nanoai/core/widgets/feather_core_icon.dart';
+export 'settings_row.dart' show SettingsRow;
 
 /// Categorías temáticas de la configuración de automatización.
 enum AutomationSettingsCategory {
@@ -22,6 +22,7 @@ class SettingsCard extends StatelessWidget {
   final List<Widget> children;
 
   @override
+  /// Agrupa filas compartidas con un separador discreto alineado con el texto.
   Widget build(BuildContext context) => AutomationSurfaceCard(
     padding: EdgeInsets.zero,
     child: Column(
@@ -29,172 +30,11 @@ class SettingsCard extends StatelessWidget {
         for (var index = 0; index < children.length; index++) ...[
           children[index],
           if (index != children.length - 1)
-            const Divider(height: 1, indent: 74),
+            const Divider(height: 1, thickness: 0.5, indent: 60, endIndent: 12),
         ],
       ],
     ),
   );
-}
-
-/// Fila de configuración adaptable con icono estilizado FeatherCore, título, subtítulo
-/// y widget secundario (trailing o chevron).
-class SettingsRow extends StatelessWidget {
-  const SettingsRow({
-    super.key,
-    this.icon,
-    this.imageAsset,
-    this.featherType,
-    this.customIcon,
-    required this.title,
-    required this.subtitle,
-    this.trailing,
-    this.onTap,
-    this.showChevron = true,
-  }) : assert(
-         icon != null ||
-             imageAsset != null ||
-             featherType != null ||
-             customIcon != null,
-       );
-
-  final IconData? icon;
-  final String? imageAsset;
-  final FeatherCoreType? featherType;
-  final Widget? customIcon;
-  final String title;
-  final String subtitle;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-  final bool showChevron;
-
-  Widget _buildLeading(AutomationVisualPalette visual) {
-    if (customIcon != null) return customIcon!;
-    if (featherType != null) {
-      return FeatherCoreIcon(
-        type: featherType!,
-        size: 42,
-        accentColor: visual.accent,
-      );
-    }
-    if (imageAsset != null) {
-      if (imageAsset!.contains('whatsapp_business')) {
-        return FeatherCoreIcon(
-          type: FeatherCoreType.whatsappBusiness,
-          size: 42,
-          accentColor: visual.accent,
-        );
-      }
-      return Container(
-        width: 42,
-        height: 42,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: visual.accentSoft,
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(
-            color: visual.accent.withValues(alpha: visual.isDark ? 0.28 : 0.20),
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: visual.accent.withValues(alpha: 0.08),
-              blurRadius: 8,
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Image.asset(
-            imageAsset!,
-            width: 40,
-            height: 40,
-            fit: BoxFit.cover,
-          ),
-        ),
-      );
-    }
-    return FeatherCoreIcon.custom(
-      icon: icon!,
-      size: 42,
-      accentColor: visual.accent,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final visual = AutomationVisual.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth < 330 && trailing != null;
-        return InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildLeading(visual),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              title,
-                              softWrap: true,
-                              style: TextStyle(
-                                color: visual.text,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          if (!compact && trailing != null) ...[
-                            const SizedBox(width: 10),
-                            trailing!,
-                          ] else if (showChevron)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Icon(
-                                Icons.chevron_right_rounded,
-                                color: visual.textMuted,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        softWrap: true,
-                        style: TextStyle(
-                          color: visual.isDark
-                              ? const Color(0xFFE2E8F0)
-                              : visual.textMuted,
-                          fontSize: 12,
-                          height: 1.35,
-                        ),
-                      ),
-                      if (compact && trailing != null) ...[
-                        const SizedBox(height: 10),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: trailing,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
 /// Etiqueta de valor para indicar estados o selecciones actuales en las filas.

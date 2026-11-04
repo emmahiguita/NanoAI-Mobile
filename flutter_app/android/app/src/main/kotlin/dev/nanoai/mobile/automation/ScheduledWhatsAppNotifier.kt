@@ -1,28 +1,52 @@
 package dev.nanoai.mobile.automation
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
-import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import dev.nanoai.mobile.R
+import dev.nanoai.mobile.notifications.NanoOwnNotificationChannels
+import dev.nanoai.mobile.services.NanoOwlNotificationBadge
 
-// Publica fallos e incertidumbres desde alarmas y recuperación sin depender de una Activity viva.
+/**
+ * QUÉ HACE: Publica avisos de fallos o incertidumbres desde alarmas programadas
+ * de WhatsApp sin depender de una Activity viva.
+ * CÓMO FUNCIONA: Verifica el permiso POST_NOTIFICATIONS, usa el icono oficial de
+ * Nano, adjunta un PendingIntent hacia /automation y activa el badge del Búho.
+ * POR QUÉ: Evita SecurityException en Android 13+ y permite al usuario tocar la
+ * notificación para abrir directamente Nano y revisar la regla programada.
+ */
 internal object ScheduledWhatsAppNotifier {
     fun failure(context: Context, recipient: String, reason: String) {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        val channelId = "nano_scheduled_messages"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(channelId, "Mensajes programados", NotificationManager.IMPORTANCE_HIGH),
-            )
-        }
-        val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.stat_notify_error)
+        if (!NanoOwnNotificationChannels.canPostNotifications(context)) return
+        NanoOwnNotificationChannels.ensureChannels(context)
+
+        val notifId = ((recipient + System.currentTimeMillis()).hashCode() and 0x0FFF) + 0x4D00
+        val openPending = NanoOwnNotificationChannels.buildRoutePendingIntent(
+            context = context,
+            requestCode = notifId,
+            route = "/automation",
+        )
+        val notification = NotificationCompat.Builder(
+            context,
+            NanoOwnNotificationChannels.SCHEDULED_CHANNEL_ID,
+        )
+            .setSmallIcon(R.drawable.ic_nano_confirmation)
             .setContentTitle("Revisa el mensaje de $recipient")
             .setContentText(reason)
             .setStyle(NotificationCompat.BigTextStyle().bigText(reason))
+            .setContentIntent(openPending)
+            .addAction(0, "Revisar en Nano", openPending)
             .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .build()
-        manager.notify((recipient + System.currentTimeMillis()).hashCode(), notification)
+
+        try {
+            NotificationManagerCompat.from(context).notify(notifId, notification)
+            NanoOwlNotificationBadge.notifyPending("/automation")
+        } catch (_: SecurityException) {
+            // Permiso revocado en caliente: degradación silenciosa sin crash.
+        }
     }
 }

@@ -53,16 +53,21 @@ class _NanoPersonalPhrasesTabState extends State<NanoPersonalPhrasesTab> {
   }
 
   @override
+  /// Usa el margen de contenido; NanoShellBarScope reserva la navegacion.
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     final visual = AutomationVisual.of(context);
     final displayed = _filteredExamples;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
         if (_writing) const LinearProgressIndicator(),
-        if (_error != null) TextButton(onPressed: _loadExamples, child: Text('$_error Reintentar')),
+        if (_error != null)
+          TextButton(
+            onPressed: _loadExamples,
+            child: Text('$_error Reintentar'),
+          ),
         // Selector horizontal de Temas / Categorías
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,

@@ -88,7 +88,14 @@ class SessionGateNotifier extends StateNotifier<AuthState> {
 
   /// Actualiza los datos del perfil tanto en almacenamiento como en la máquina de estado.
   Future<void> updateProfile(AccountProfile updated) async {
+    final owner = state.user.uid;
+    if (!state.isAuthenticated || owner.isEmpty || updated.uid != owner) {
+      throw StateError('La sesión cambió. Vuelve a abrir el perfil.');
+    }
     await _accountRepository.updateProfile(updated);
+    if (!mounted || state.user.uid != owner || !state.isAuthenticated) {
+      throw StateError('La sesión cambió durante el guardado.');
+    }
     if (state.status == AuthStatus.authenticated) {
       state = AuthState.authenticated(user: state.user, profile: updated);
     } else {

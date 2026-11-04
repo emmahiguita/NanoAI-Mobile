@@ -10,6 +10,7 @@ enum CanonicalMessageProvider {
   androidNotification,
   metaCloud,
   whatsappMcp,
+  whatsappBackup,
 }
 
 enum CanonicalMessageDirection { inbound, outbound, unknown }
@@ -106,6 +107,7 @@ final class CanonicalMessage {
       CanonicalMessageProvider.androidNotification => 'android_notification',
       CanonicalMessageProvider.metaCloud => 'meta_cloud',
       CanonicalMessageProvider.whatsappMcp => 'whatsapp_mcp',
+      CanonicalMessageProvider.whatsappBackup => 'whatsapp_backup',
     },
     'providerMessageId': providerMessageId,
     'direction': direction.name,
@@ -153,6 +155,7 @@ final class CanonicalMessage {
     'android_notification' => CanonicalMessageProvider.androidNotification,
     'meta_cloud' => CanonicalMessageProvider.metaCloud,
     'whatsapp_mcp' => CanonicalMessageProvider.whatsappMcp,
+    'whatsapp_backup' => CanonicalMessageProvider.whatsappBackup,
     _ => CanonicalMessageProvider.whatsappWeb,
   };
 

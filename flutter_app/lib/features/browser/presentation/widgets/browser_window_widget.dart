@@ -10,6 +10,8 @@ import 'package:nanoai/features/browser/presentation/widgets/browser_focused_win
 import 'package:nanoai/features/browser/presentation/widgets/browser_options_launcher.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_window_stack_view.dart';
 
+import '../../infrastructure/browser_google_web_session.dart';
+
 part 'browser_window_widget_actions.part.dart';
 
 /// Coordina pestañas con IndexedStack estable en modo focused para navegación fluida.
@@ -33,7 +35,6 @@ class BrowserWindowWidget extends ConsumerStatefulWidget {
 
 class _BrowserWindowWidgetState extends ConsumerState<BrowserWindowWidget> {
   final Set<String> _minimizedWindowIds = {};
-  final Map<String, GlobalKey> _instanceKeys = {};
   late final ScrollController _scrollController;
   late final ProviderSubscription<BrowserTabState> _tabsSubscription;
   String? _maximizedWindowId;

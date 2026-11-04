@@ -7,7 +7,7 @@ extension _McpHubChrome on _McpSkillsHubScreenState {
   /// POR QUÉ: Permite habilitar/deshabilitar dominios de plugins de Nano sin salir del Hub.
   Widget _buildHeader(BuildContext context, AutomationVisualPalette visual) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       child: Row(
         children: [
           Semantics(
@@ -26,17 +26,13 @@ extension _McpHubChrome on _McpSkillsHubScreenState {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Conexiones y herramientas',
+                  'MCP y APIs',
                   style: TextStyle(
                     color: visual.text,
-                    fontSize: 18,
+                    fontSize: 17,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.4,
                   ),
-                ),
-                Text(
-                  'MCP y Linux · capacidades observadas',
-                  style: TextStyle(color: visual.textMuted, fontSize: 12),
                 ),
               ],
             ),
@@ -63,41 +59,56 @@ extension _McpHubChrome on _McpSkillsHubScreenState {
     );
   }
 
+  /// Cápsula flotante con el cristal compartido, sin marco ni banda rectangular.
+  /// Los chips envuelven etiquetas completas y conservan el TabController existente.
   Widget _buildTabBar(AutomationVisualPalette visual) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: visual.cardStart,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: visual.cardBorder),
-      ),
-      child: TabBar(
-        controller: _tabController,
-        indicator: BoxDecoration(
-          color: visual.accent.withValues(alpha: 0.16),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: visual.accent.withValues(alpha: 0.6)),
-        ),
-        indicatorSize: TabBarIndicatorSize.tab,
-        dividerColor: Colors.transparent,
-        labelColor: visual.accent,
-        unselectedLabelColor: visual.textMuted,
-        labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-        unselectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w500,
-          fontSize: 13,
-        ),
-        tabs: const [
-          Tab(
-            icon: Icon(Icons.account_tree_outlined, size: 18),
-            text: 'Herramientas',
+    return Align(
+      alignment: Alignment.center,
+      child: GlassSurface(
+        margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        padding: const EdgeInsets.all(4),
+        radius: 26,
+        borderWidth: 0,
+        depth: 0.35,
+        interactive: false,
+        child: AnimatedBuilder(
+          animation: _tabController,
+          builder: (context, _) => Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final tab in [
+                (0, 'Herramientas'),
+                (1, 'Registro'),
+                (2, 'Conexiones'),
+              ])
+                ChoiceChip(
+                  label: Text(tab.$2),
+                  selected: _tabController.index == tab.$1,
+                  showCheckmark: false,
+                  side: BorderSide.none,
+                  shape: const StadiumBorder(),
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: Colors.transparent,
+                  selectedColor: visual.accentSoft,
+                  labelStyle: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _tabController.index == tab.$1
+                        ? visual.accent
+                        : visual.textMuted,
+                  ),
+                  onSelected: (_) => _tabController.animateTo(
+                    tab.$1,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                  ),
+                ),
+            ],
           ),
-          Tab(icon: Icon(Icons.analytics_outlined, size: 18), text: 'Registro'),
-          Tab(
-            icon: Icon(Icons.extension_outlined, size: 18),
-            text: 'Conexiones',
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -105,14 +116,30 @@ extension _McpHubChrome on _McpSkillsHubScreenState {
   /// Alterna lectura agrupada y topología; ambas usan la misma instantánea.
   Widget _buildCapabilitiesTab(AutomationVisualPalette visual) => Column(
     children: [
-      Align(
-        alignment: Alignment.centerRight,
-        child: TextButton.icon(
-          onPressed: () => _update(() => _showGraph = !_showGraph),
-          icon: Icon(
-            _showGraph ? Icons.view_list_rounded : Icons.account_tree_outlined,
-          ),
-          label: Text(_showGraph ? 'Ver lista' : 'Ver grafo'),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Catálogo de capacidades',
+                style: TextStyle(color: visual.textMuted, fontSize: 12),
+              ),
+            ),
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                textStyle: const TextStyle(fontSize: 12),
+              ),
+              onPressed: () => _update(() => _showGraph = !_showGraph),
+              icon: Icon(
+                _showGraph
+                    ? Icons.view_list_rounded
+                    : Icons.account_tree_outlined,
+              ),
+              label: Text(_showGraph ? 'Ver lista' : 'Mapa visual'),
+            ),
+          ],
         ),
       ),
       Expanded(

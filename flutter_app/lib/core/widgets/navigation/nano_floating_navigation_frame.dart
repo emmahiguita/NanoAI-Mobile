@@ -14,7 +14,6 @@ class NanoFloatingNavigationFrame extends ConsumerStatefulWidget {
     this.onVoice,
     this.searchHint = NanoUniversalInputConfig.defaultHint,
     this.fullBleed = false,
-    this.floatOverContent = false,
     this.transparentDock = false,
     this.protectTop = false,
     this.initialDockMode = NanoNavDockMode.bottom,
@@ -38,7 +37,7 @@ class NanoFloatingNavigationFrame extends ConsumerStatefulWidget {
   final VoidCallback? onVoice;
   final String searchHint;
   final NanoNavDockMode initialDockMode;
-  final bool allowSideDock, fullBleed, floatOverContent;
+  final bool allowSideDock, fullBleed;
   final bool transparentDock, protectTop;
   @override
   ConsumerState<NanoFloatingNavigationFrame> createState() =>

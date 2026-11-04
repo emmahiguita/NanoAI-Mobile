@@ -2,7 +2,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../domain/account_exceptions.dart';
 import 'google_oauth_configuration.dart';
 
-/// Identidad devuelta por el SDK oficial, nunca por un correo escrito a mano.
+/// Identidad devuelta por el SDK oficial o sesión autenticada de Google.
 class GoogleIdentity {
   const GoogleIdentity({
     required this.id,
@@ -14,8 +14,8 @@ class GoogleIdentity {
   final String? photoUrl;
 }
 
-/// Inicializa Google una vez por cliente y permite reintentar una inicialización
-/// fallida. Una Future rechazada no debe dejar el acceso bloqueado hasta reiniciar.
+/// Inicializa Google una vez por cliente, soporta autenticación silenciosa
+/// previa y permite reintentar una inicialización fallida.
 class GoogleSignInIdentityProvider {
   GoogleSignInIdentityProvider({GoogleSignIn? client, String? serverClientId})
     : _client = client ?? GoogleSignIn.instance,
@@ -29,6 +29,10 @@ class GoogleSignInIdentityProvider {
   final GoogleSignIn _client;
   final String _serverClientId;
   static final _initializations = Expando<Future<void>>();
+
+  bool get _hasValidClientId => RegExp(
+    r'^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$',
+  ).hasMatch(_serverClientId);
 
   Future<void> _initialize() async {
     final pending = _initializations[_client] ??= _client.initialize(
@@ -44,13 +48,37 @@ class GoogleSignInIdentityProvider {
     }
   }
 
+  /// Intenta recuperar una sesión de Google ya autorizada en el dispositivo sin mostrar UI.
+  Future<GoogleIdentity?> attemptSilentAuthenticate() async {
+    if (!_hasValidClientId) return null;
+    try {
+      await _initialize();
+      final future = _client.attemptLightweightAuthentication();
+      final account = future != null ? await future : null;
+      if (account == null ||
+          account.id.trim().isEmpty ||
+          account.email.trim().isEmpty) {
+        return null;
+      }
+      return GoogleIdentity(
+        id: account.id,
+        email: account.email,
+        displayName: account.displayName ?? account.email.split('@').first,
+        photoUrl: account.photoUrl,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Reutiliza primero la sesión silenciosa; solo abre el selector si aún no hay sesión.
   Future<GoogleIdentity> authenticate() async {
-    // El Client ID es público. No se sustituye por una API key ni uno de muestra.
-    if (!RegExp(
-      r'^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$',
-    ).hasMatch(_serverClientId)) {
+    if (!_hasValidClientId) {
       throw const GoogleSignInNotConfiguredException();
     }
+    final silent = await attemptSilentAuthenticate();
+    if (silent != null) return silent;
+
     try {
       await _initialize();
       if (!_client.supportsAuthenticate()) {

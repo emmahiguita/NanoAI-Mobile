@@ -24,6 +24,7 @@ class MessagingAppsBar extends ConsumerWidget {
     MessagingPlatform.whatsappBusiness,
   ];
 
+  /// Conserva filtro y contadores con insignias más pequeñas y sin contorno.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(selectedPlatformFilterProvider);
@@ -44,9 +45,15 @@ class MessagingAppsBar extends ConsumerWidget {
             };
 
             return FilterChip(
+              side: BorderSide.none,
+              visualDensity: VisualDensity.compact,
+              labelStyle: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
               avatar: MessagingPlatformIcon(
                 platform: platform,
-                size: 24,
+                size: 18,
                 borderRadius: 6,
               ),
               label: Text(

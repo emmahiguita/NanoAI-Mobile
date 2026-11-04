@@ -1,4 +1,4 @@
-﻿part of 'conversation_detail_sheet.dart';
+part of 'conversation_detail_sheet.dart';
 
 /// Manages matching Android system notifications with the active conversation.
 extension ConversationDetailNotifications on _ConversationDetailSheetState {
@@ -27,9 +27,11 @@ extension ConversationDetailNotifications on _ConversationDetailSheetState {
     return raw;
   }
 
+  /// Para responder o redactar, exige la misma identidad técnica del chat.
   bool _notificationMatches(
     DeviceNotification n, {
     bool requireCanReply = false,
+    bool requireTechnicalIdentity = false,
   }) {
     if (requireCanReply && !n.canReply) return false;
     if (n.packageName != widget.item.packageName) return false;
@@ -51,29 +53,42 @@ extension ConversationDetailNotifications on _ConversationDetailSheetState {
       isGroup: value.isGroup,
       groupTitle: value.isGroup
           ? (value.conversationTitle.isNotEmpty
-              ? value.conversationTitle
-              : value.title)
+                ? value.conversationTitle
+                : value.title)
           : null,
       notificationKey: value.key,
     );
-    return ConversationHistoryResolver.belongsTo(widget.item, observed);
+    return MessagingConversationIdentity.areSame(
+      widget.item,
+      observed,
+      requireTechnicalIdentity: requireTechnicalIdentity,
+    );
   }
 
+  /// Prefiere la notificación exacta observada. Una coincidencia ambigua se descarta.
   DeviceNotification? _findMatchingNotification(
     List<DeviceNotification> list, {
     bool requireCanReply = false,
   }) {
-    for (final n in list) {
-      if (_notificationMatches(n, requireCanReply: requireCanReply)) return n;
-    }
-    return null;
+    final matches = list
+        .where(
+          (n) => _notificationMatches(
+            n,
+            requireCanReply: requireCanReply,
+            requireTechnicalIdentity: true,
+          ),
+        )
+        .toList();
+    final exact = matches.where((n) => n.key == widget.item.notificationKey);
+    if (exact.length == 1) return exact.single;
+    return matches.length == 1 ? matches.single : null;
   }
 
   List<DeviceNotification> _findAllMatchingNotifications(
     List<DeviceNotification> list,
   ) {
     return list
-        .where((n) => _notificationMatches(n, requireCanReply: false))
+        .where((n) => _notificationMatches(n, requireTechnicalIdentity: true))
         .toList();
   }
 }

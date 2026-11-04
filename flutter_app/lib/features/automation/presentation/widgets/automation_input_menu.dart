@@ -1,3 +1,8 @@
+// automation_input_menu.dart
+// QUÉ HACE: Despliega el menú anclado de opciones del botón (+) en el compositor.
+// CÓMO FUNCIONA: Usa showNanoAnchoredPopover con opciones de cámara, fotos, archivos, biblioteca y WhatsApp.
+// POR QUÉ: Permite adjuntar multimedia o documentos comerciales de forma modular (< 70 líneas).
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/nano_anchored_popover.dart';
@@ -6,7 +11,7 @@ import '../../../../core/widgets/navigation/nano_input_tool_logo.dart';
 part 'automation_input_menu_view.dart';
 
 /// Devuelve una intención al compositor, que conserva permisos y ejecución.
-enum AutomationInputChoice { camera, photos, files, whatsapp }
+enum AutomationInputChoice { camera, photos, files, library, whatsapp }
 
 /// Abre una única superficie anclada al botón de adjuntos.
 ///
@@ -28,30 +33,23 @@ class _AutomationInputMenu extends StatefulWidget {
 
   final bool whatsAppSelected;
 
-  /// La navegación pertenece a esta apertura y se descarta al cerrar la ruta.
   @override
   State<_AutomationInputMenu> createState() => _AutomationInputMenuState();
 }
 
-/// Cambia el contenido sin retener vistas salientes ni recursos temporales.
 class _AutomationInputMenuState extends State<_AutomationInputMenu> {
   bool _showComplements = false;
   bool _closing = false;
 
-  /// Actualiza la misma superficie; AnimatedSize del presentador adapta su alto.
   void _openComplements() => setState(() => _showComplements = true);
-
-  /// Vuelve a las opciones de adjuntos sin cerrar ni abrir otra ruta.
   void _backToAttachments() => setState(() => _showComplements = false);
 
-  /// Cierra una vez con la intención; el padre decide sus efectos posteriores.
   void _choose(AutomationInputChoice choice) {
     if (_closing) return;
     _closing = true;
     Navigator.of(context).pop(choice);
   }
 
-  /// Delega la lista visual y deja el movimiento reducido al presentador común.
   @override
   Widget build(BuildContext context) => _AutomationInputMenuView(
     showComplements: _showComplements,

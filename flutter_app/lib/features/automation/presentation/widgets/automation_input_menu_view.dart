@@ -34,14 +34,19 @@ class _AutomationInputMenuView extends StatelessWidget {
       onTap: () => onChoose(AutomationInputChoice.camera),
     ),
     _AutomationInputMenuRow(
-      label: 'Fotos',
+      label: 'Fotos y galería',
       leading: const Icon(Icons.photo_outlined, size: 18),
       onTap: () => onChoose(AutomationInputChoice.photos),
     ),
     _AutomationInputMenuRow(
-      label: 'Archivos',
+      label: 'Archivos y PDFs',
       leading: const Icon(Icons.attach_file, size: 18),
       onTap: () => onChoose(AutomationInputChoice.files),
+    ),
+    _AutomationInputMenuRow(
+      label: 'Biblioteca de Nano',
+      leading: const Icon(Icons.folder_outlined, size: 18),
+      onTap: () => onChoose(AutomationInputChoice.library),
     ),
     const Divider(height: 9),
     _AutomationInputMenuRow(

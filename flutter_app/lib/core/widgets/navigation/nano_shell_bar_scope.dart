@@ -1,16 +1,23 @@
-// nano_shell_bar_scope.dart — Scope heredado para la barra de navegación del shell.
-// QUÉ HACE: Expone información del shell a pantallas hijas para coordinar insets y visibilidad.
-// CÓMO FUNCIONA: Widget que propaga estado de la barra y slotId de entrada universal en el sub-árbol.
-// POR QUÉ: Extraído de nano_navigation_panel.dart para cumplir SOLID (SRP) y mantener código < 200 líneas.
-library;
-
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'nano_nav_constants.dart';
+import 'nano_nav_mode_provider.dart';
 
-class NanoShellBarScope extends StatelessWidget {
-  final Widget child;
-  final bool hasFloatingBar;
-  final String? slotId;
-
+/// Inyecta la reserva inferior del dock flotante mediante `MediaQuery` sin recortar el viewport.
+///
+/// 1. Qué hace: Calcula el espacio requerido por la cápsula de navegación inferior y lo
+///    expone en `MediaQueryData.padding.bottom` y `viewPadding.bottom` para las listas hijas.
+/// 2. Para qué sirve: Permite que el contenido scrolleable fluya hasta el borde físico
+///    inferior de la pantalla por detrás del cristal Liquid Glass, evitando cortes horizontales.
+/// 3. Cómo funciona: Reemplaza el antiguo `Padding(bottom)` externo (que guillotina las listas)
+///    por un `MediaQuery` heredado protegido con `_ConsumedDockSpace` para no duplicar reservas.
+/// 4. Entradas y salidas: Recibe [child], [hasFloatingBar] y [slotId]; retorna el subárbol.
+/// 5. Dependencias: Riverpod ([nanoNavModeProvider]) y constantes [kNanoInitialDockHeight].
+/// 6. Estado modificado: Ninguno (ConsumerWidget sin estado mutable).
+/// 7. Errores controlados: Anula la reserva cuando el teclado virtual está visible.
+/// 8. Responsabilidad arquitectónica: Capa Core/Presentation (coordinador de insets del dock).
+class NanoShellBarScope extends ConsumerWidget {
   const NanoShellBarScope({
     super.key,
     required this.child,
@@ -18,8 +25,44 @@ class NanoShellBarScope extends StatelessWidget {
     this.slotId,
   });
 
+  final Widget child;
+  final bool hasFloatingBar;
+  final String? slotId;
+
+  /// Propaga la reserva inferior en `MediaQuery` manteniendo el área de pintado a pantalla completa.
   @override
-  Widget build(BuildContext context) {
-    return child;
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!hasFloatingBar || _ConsumedDockSpace.maybeOf(context)) return child;
+    final media = MediaQuery.of(context);
+    final bottomBar = ref.watch(
+      nanoNavModeProvider.select((s) => s.isBottomBarMode),
+    );
+    final view = View.of(context);
+    final keyboard = view.viewInsets.bottom > 0;
+    final safeBottom = view.viewPadding.bottom / view.devicePixelRatio;
+    final bottom = keyboard
+        ? 0.0
+        : math.max(
+            media.padding.bottom,
+            bottomBar ? kNanoInitialDockHeight + 16 + safeBottom : safeBottom,
+          );
+    return _ConsumedDockSpace(
+      child: MediaQuery(
+        data: media.copyWith(
+          padding: media.padding.copyWith(bottom: bottom),
+          viewPadding: media.viewPadding.copyWith(bottom: bottom),
+        ),
+        child: child,
+      ),
+    );
   }
+}
+
+/// Marca en el árbol de widgets que la reserva inferior del dock ya fue aplicada.
+class _ConsumedDockSpace extends InheritedWidget {
+  const _ConsumedDockSpace({required super.child});
+  static bool maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ConsumedDockSpace>() != null;
+  @override
+  bool updateShouldNotify(_ConsumedDockSpace oldWidget) => false;
 }

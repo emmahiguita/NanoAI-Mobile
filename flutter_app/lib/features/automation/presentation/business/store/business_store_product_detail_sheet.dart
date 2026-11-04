@@ -9,30 +9,33 @@ part 'business_store_product_detail_actions.part.dart';
 part 'business_store_product_detail_widgets.part.dart';
 part 'business_store_product_detail_body.part.dart';
 
+enum _ProductDetailAction { edit, share }
+
 /// Ficha flotante con un solo cristal y cierre. El contenido puede desplazarse
 /// mientras editar y compartir siguen visibles, sin alterar el producto guardado.
 class BusinessStoreProductDetailSheet extends StatelessWidget {
-  const BusinessStoreProductDetailSheet({
-    super.key,
-    required this.product,
-    required this.onEdit,
-    required this.onShare,
-  });
+  const BusinessStoreProductDetailSheet({super.key, required this.product});
   final BusinessProduct product;
-  final ValueChanged<BusinessProduct> onEdit, onShare;
 
+  /// Ejecuta la acción elegida después de cerrar únicamente la ficha.
   static Future<void> show(
     BuildContext context, {
     required BusinessProduct product,
     required ValueChanged<BusinessProduct> onEdit,
     required ValueChanged<BusinessProduct> onShare,
-  }) => showNanoGlassWindow(
-    context: context,
-    useRootNavigator: true,
-    chrome: NanoWindowChrome.contentOwned,
-    builder: (_) => BusinessStoreProductDetailSheet(product: product, onEdit: onEdit, onShare: onShare),
-  );
+  }) async {
+    final action = await showNanoGlassWindow<_ProductDetailAction>(
+      context: context,
+      useRootNavigator: true,
+      chrome: NanoWindowChrome.contentOwned,
+      builder: (_) => BusinessStoreProductDetailSheet(product: product),
+    );
+    if (!context.mounted) return;
+    if (action == _ProductDetailAction.edit) onEdit(product);
+    if (action == _ProductDetailAction.share) onShare(product);
+  }
 
+  /// Mantiene el contenido desplazable y las acciones fuera del área de lectura.
   @override
   Widget build(BuildContext context) => SizedBox(
     height: MediaQuery.sizeOf(context).height * .94,
@@ -46,12 +49,20 @@ class BusinessStoreProductDetailSheet extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 10, 8, 8),
             child: Row(
               children: [
-                Expanded(child: Text('Detalle del producto', style: Theme.of(context).textTheme.titleMedium)),
+                Expanded(
+                  child: Text(
+                    'Detalle del producto',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
                 IconButton(
                   tooltip: 'Cerrar producto',
                   onPressed: () => Navigator.of(context).pop(),
                   icon: const Icon(Icons.close_rounded),
-                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
                 ),
               ],
             ),
@@ -67,14 +78,8 @@ class BusinessStoreProductDetailSheet extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(16),
             child: _ProductDetailActions(
-              onEdit: () {
-                Navigator.pop(context);
-                onEdit(product);
-              },
-              onShare: () {
-                Navigator.pop(context);
-                onShare(product);
-              },
+              onEdit: () => Navigator.pop(context, _ProductDetailAction.edit),
+              onShare: () => Navigator.pop(context, _ProductDetailAction.share),
             ),
           ),
         ],

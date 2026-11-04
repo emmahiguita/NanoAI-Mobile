@@ -57,6 +57,7 @@ open class NanoOwlWindowService : Service() {
             contentDescription = "Asistente Nano sobre otras apps"
             isClickable = true
             addView(owl, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER))
+            NanoOwlNotificationBadge.attach(this@NanoOwlWindowService, this)
         }
         placement = NanoOverlayWindowLayout.bubble(this)
         touch = NanoBubbleTouchHelper(this, placement, ::updateBubble,
@@ -70,7 +71,7 @@ open class NanoOwlWindowService : Service() {
         NanoFlutterPanelHost.action = { action, args -> when (action) {
             "collapse" -> collapse()
             "close" -> stopSelf()
-            "openNano" -> openNano()
+            "openNano" -> openNano(args?.get("broadcast") == true)
             "resize" -> resize((args?.get("height") as? Number)?.toDouble())
             "mood" -> (args?.get("state") as? String)?.let { motion.mood(it) }
             "executionVisibility" -> {
@@ -98,6 +99,7 @@ open class NanoOwlWindowService : Service() {
     /** Usa el mismo engine. Sin conexión informa el límite, sin UI alternativa. */
     private fun expand() {
         if (!isActive || hostVisible || executionHidden || panel != null) return
+        NanoOwlNotificationBadge.clear()
         refreshAppearance()
         val view = NanoFlutterPanelHost.create(this) ?: run {
             Toast.makeText(this, "Abre Nano una vez para conectar el búho.", Toast.LENGTH_LONG).show()
@@ -169,16 +171,22 @@ open class NanoOwlWindowService : Service() {
         super.onConfigurationChanged(config)
         refreshAppearance()
     }
-    private fun openNano() {
+    /** Traslada Difusion a la actividad que posee el canal de envio. */
+    private fun openNano(broadcast: Boolean = false) {
+        val pendingRoute = if (broadcast) "/automation/messages?nano_action=open_composer"
+            else NanoOwlNotificationBadge.lastPendingRoute
+        if (!broadcast) NanoOwlNotificationBadge.clear()
         collapse()
         packageManager.getLaunchIntentForPackage(packageName)?.apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            if (!pendingRoute.isNullOrBlank()) putExtra("route", pendingRoute)
             startActivity(this)
         }
     }
     /** Libera ventanas y listeners propios; no cancela tareas de otro dueño. */
     override fun onDestroy() {
         isActive = false
+        NanoOwlNotificationBadge.detach()
         NanoFlutterPanelHost.action = null
         if (::visibility.isInitialized) visibility.detach()
         if (::lifecycle.isInitialized) lifecycle.detach()

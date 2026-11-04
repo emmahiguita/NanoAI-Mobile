@@ -44,6 +44,8 @@ class NanoNavSearchInputRow extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
   final VoidCallback onClear;
 
+  /// Integra la escritura sin un segundo marco dentro del cristal del dock.
+  /// Conserva foco, adjuntos y callbacks de envío, voz y cancelación existentes.
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -53,10 +55,7 @@ class NanoNavSearchInputRow extends StatelessWidget {
     // duplicaba el desenfoque y lavaba el texto, especialmente en gris.
     return Material(
       color: colors.surface.withValues(alpha: transparent ? .10 : .20),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colors.outlineVariant),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Row(
         children: [
           // El + permanece separado del componente activo en todos los estados.

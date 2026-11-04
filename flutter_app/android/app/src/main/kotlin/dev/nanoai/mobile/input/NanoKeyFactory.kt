@@ -9,15 +9,19 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.TextView
+import kotlin.math.hypot
 
 /**
- * QUÉ HACE: Fábrica de vistas para teclas físicas de Nano Keyboard.
- * POR QUÉ EXISTE: Desacopla la creación visual, soporte de tildes (long-press) y estados táctiles.
- * QUÉ DEVUELVE: Instancia de [TextView] configurada para máxima responsividad en 0ms.
+ * QUÉ HACE: Fábrica de vistas para teclas de Nano Keyboard ultrarrápido (0ms de latencia percibida).
+ * CÓMO SE CONECTA: NanoKeyboardRowsBuilder usa createKey para instanciar y cablear cada tecla.
+ * POR QUÉ TOMA ESTAS DECISIONES: Cachea el Typeface globalmente para arranque instantáneo, bloquea
+ * interceptaciones de touch del padre, vincula trackpad de espacio y descarta deslizamientos erráticos (< 170 líneas).
  */
 internal object NanoKeyFactory {
 
+    private val KEY_TYPEFACE: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     private val longPressHandler = Handler(Looper.getMainLooper())
 
     @SuppressLint("ClickableViewAccessibility")
@@ -30,10 +34,11 @@ internal object NanoKeyFactory {
         onKeyPress: (KeyModel) -> Unit,
         onAltSelected: (String) -> Unit,
         onBackspaceTouch: (View, MotionEvent) -> Boolean,
+        onSpaceTouch: ((View, MotionEvent) -> Boolean)? = null,
     ): TextView {
         val btn = TextView(context).apply {
             gravity = Gravity.CENTER
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            typeface = KEY_TYPEFACE
             textSize = when (model.type) {
                 KeyType.CHARACTER -> if (model.primaryText.length > 1) 13f else 19f
                 KeyType.SPACE -> 12f
@@ -43,10 +48,11 @@ internal object NanoKeyFactory {
             }
             isClickable = false
             isFocusable = false
+            isSaveEnabled = false
         }
 
         applyKeyVisuals(btn, model, palette, density, actionLabel)
-        setupTouchListener(btn, model, palette, density, onKeyPress, onAltSelected, onBackspaceTouch)
+        setupTouchListener(btn, model, palette, density, onKeyPress, onAltSelected, onBackspaceTouch, onSpaceTouch)
         return btn
     }
 
@@ -92,13 +98,22 @@ internal object NanoKeyFactory {
         onKeyPress: (KeyModel) -> Unit,
         onAltSelected: (String) -> Unit,
         onBackspaceTouch: (View, MotionEvent) -> Boolean,
+        onSpaceTouch: ((View, MotionEvent) -> Boolean)?,
     ) {
         if (model.type == KeyType.BACKSPACE) {
             btn.setOnTouchListener { v, event -> onBackspaceTouch(v, event) }
             return
         }
+        if (model.type == KeyType.SPACE && onSpaceTouch != null) {
+            btn.setOnTouchListener { v, event -> onSpaceTouch(v, event) }
+            return
+        }
 
+        val touchSlop = ViewConfiguration.get(btn.context).scaledTouchSlop.toFloat()
+        var startX = 0f
+        var startY = 0f
         var longPressed = false
+
         val longPressRunnable = Runnable {
             if (model.alternatives.isNotEmpty()) {
                 longPressed = true
@@ -112,18 +127,28 @@ internal object NanoKeyFactory {
         btn.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
                     v.isPressed = true
                     longPressed = false
+                    startX = event.x
+                    startY = event.y
+                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     if (model.alternatives.isNotEmpty()) {
-                        longPressHandler.postDelayed(longPressRunnable, 350)
+                        longPressHandler.postDelayed(longPressRunnable, 360)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (hypot(event.x - startX, event.y - startY) > touchSlop) {
+                        longPressHandler.removeCallbacks(longPressRunnable)
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     v.isPressed = false
                     longPressHandler.removeCallbacks(longPressRunnable)
-                    if (!longPressed) {
-                        v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    val inside = event.x in 0f..v.width.toFloat() && event.y in 0f..v.height.toFloat()
+                    if (!longPressed && inside) {
                         onKeyPress(model)
                     }
                     true

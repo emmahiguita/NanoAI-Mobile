@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'nano_keystore_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum InferenceExecutionTarget {
@@ -28,7 +28,7 @@ abstract final class RemoteInferenceSettingsStore {
   static const _targetKey = 'nano_inference_target_v1';
   static const _urlKey = 'nano_inference_server_url_v1';
   static const _apiKeySecret = 'nano_inference_api_key_v1';
-  static const _secureStorage = FlutterSecureStorage();
+  static const _secureStorage = NanoKeystoreStorage.instance;
 
   static Future<RemoteInferenceConfig> load() async {
     final prefs = await SharedPreferences.getInstance();

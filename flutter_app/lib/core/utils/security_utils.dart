@@ -1,13 +1,42 @@
-/// Utilidades compartidas de seguridad y sanitización.
+import 'dart:io';
+
+/// QUÉ HACE:
+/// Utilidades centrales de endurecimiento, sanitización e integridad del entorno.
 ///
-/// Centraliza lógica de sanitización de input para evitar duplicación
-/// entre shell_executor y terminal_audit_logger.
+/// CÓMO FUNCIONA:
+/// 1. Sanitiza inputs y redacta rutas internas de la app y secretos de sesión.
+/// 2. Bloquea bytes nulos para prevenir ataques de truncamiento C-string.
+/// 3. Realiza verificaciones pasivas de integridad del sistema operativo
+///    (OWASP MASVS-RESILIENCE) detectando binarios de superusuario (su).
+///
+/// POR QUÉ:
+/// Protege la confidencialidad de datos en logs y previene abusos de comandos
+/// en entornos potencialmente comprometidos (< 100 líneas).
 class SecurityUtils {
+  static const List<String> _suPaths = [
+    '/system/app/Superuser.apk',
+    '/sbin/su',
+    '/system/bin/su',
+    '/system/xbin/su',
+    '/data/local/xbin/su',
+    '/data/local/bin/su',
+    '/system/sd/xbin/su',
+    '/system/bin/failsafe/su',
+    '/data/local/su',
+  ];
+
+  /// Comprueba de forma no intrusiva si el dispositivo presenta rastros de root.
+  static bool isDeviceRooted() {
+    if (!Platform.isAndroid) return false;
+    try {
+      for (final path in _suPaths) {
+        if (File(path).existsSync()) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   /// Sanitiza una cadena de texto para prevenir inyección y loggear información sensible.
-  ///
-  /// - Redacta paths de sistema (app-data, user-paths)
-  /// - Redacta tokens/passwords/secrets
-  /// - Trunca strings largos (>500 caracteres)
   static String sanitizeInput(String value) {
     var s = value;
 
@@ -34,8 +63,6 @@ class SecurityUtils {
   }
 
   /// Sanitiza un comando para prevenir inyección de caracteres nulos y desbordamientos.
-  /// En el entorno sandbox / rootfs, variables de entorno ($PATH, $HOME) y
-  /// secuencias multilínea son sintaxis de shell válida y se ejecutan aisladas.
   static String sanitizeCommand(String cmd) {
     // Bloquear bytes nulos para prevenir ataques de truncamiento C-string
     if (cmd.contains('\x00')) {

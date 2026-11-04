@@ -47,118 +47,99 @@ extension _ChatScreenLayout on _ChatScreenState {
           _handleBack(context);
         }
       },
-      child: NanoInputScope(
-        scopeId: 'chat',
-        hint: 'Escribe un mensaje...',
-        controller: _textController,
-        focusNode: _focusNode,
-        initialText: _dictatedText.isEmpty ? null : _dictatedText,
-        onSubmit: (text) {
-          notifier.send(text);
-          _textController.clear();
-          setState(() => _dictatedText = '');
-        },
-        onVoice: _toggleMic,
-        onAttach: _attachFile,
-        isGenerating: state.generating,
-        isListening: _listening,
-        onStop: notifier.stop,
-        keepFocusOnSubmit: true,
-        keepDockVisible: true,
-        child: NanoScreenShell(
-          title: 'Chat',
-          showBack: true,
-          onBack: () => _handleBack(context),
-          backgroundColor: colors.backgroundPrimary,
-          hideHeader: _isReadingMode,
-          resizeToAvoidBottomInset: true,
-          trailing: _isReadingMode
-              ? null
-              : _chatActions(state, notifier, colors, landscape: isLandscape),
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              // 1. Z0/Z1 Fondo Espacial con Iluminación Subsuperficial Cyan/Navy
-              Positioned.fill(
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        colors.backgroundPrimary,
-                        colors.backgroundSecondary,
-                      ],
-                    ),
+      child: NanoScreenShell(
+        title: 'Chat',
+        showBack: true,
+        onBack: () => _handleBack(context),
+        backgroundColor: colors.backgroundPrimary,
+        hideHeader: _isReadingMode,
+        resizeToAvoidBottomInset: true,
+        trailing: _isReadingMode
+            ? null
+            : _chatActions(state, notifier, colors, landscape: isLandscape),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            // 1. Z0/Z1 Fondo Espacial con Iluminación Subsuperficial Cyan/Navy
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      colors.backgroundPrimary,
+                      colors.backgroundSecondary,
+                    ],
                   ),
                 ),
               ),
-              Positioned(
-                top: -80,
-                right: -40,
-                child: Container(
-                  width: 320,
-                  height: 320,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        colors.accentSky.withValues(alpha: isDark ? 0.12 : 0.07),
-                        Colors.transparent,
-                      ],
-                    ),
+            ),
+            Positioned(
+              top: -80,
+              right: -40,
+              child: Container(
+                width: 320,
+                height: 320,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      colors.accentSky.withValues(alpha: isDark ? 0.12 : 0.07),
+                      Colors.transparent,
+                    ],
                   ),
                 ),
               ),
+            ),
 
-              // 2. Contenido del Chat / Modo Lectura / Modo Landscape
-              Positioned.fill(
-                child: _isReadingMode
-                    ? _ReadingMode(
-                        messages: state.messages,
-                        model: state.activeModel,
-                        onExit: () => setState(() => _isReadingMode = false),
-                      )
-                    : isLandscape
-                    ? _buildLandscapeChat(state, notifier, mediaQuery)
-                    : Column(
-                        children: [
-                          // Tarjeta Flotante 3D del Modelo Activo
-                          NanoActiveModelGlassCard(
-                            modelName: state.activeModel,
-                            isOnline: state.engineOnline,
-                            isGenerating: state.generating,
-                            tps: state.messages.isNotEmpty
-                                ? state.messages.last.tps
-                                : null,
-                            onTap: () => context.go('/models'),
-                          ),
+            // 2. Contenido del Chat / Modo Lectura / Modo Landscape
+            Positioned.fill(
+              child: _isReadingMode
+                  ? _ReadingMode(
+                      messages: state.messages,
+                      model: state.activeModel,
+                      onExit: () => setState(() => _isReadingMode = false),
+                    )
+                  : isLandscape
+                  ? _buildLandscapeChat(state, notifier, mediaQuery)
+                  : Column(
+                      children: [
+                        // Tarjeta Flotante 3D del Modelo Activo
+                        NanoActiveModelGlassCard(
+                          modelName: state.activeModel,
+                          isOnline: state.engineOnline,
+                          isGenerating: state.generating,
+                          tps: state.messages.isNotEmpty
+                              ? state.messages.last.tps
+                              : null,
+                          onTap: () => context.go('/models'),
+                        ),
 
-                          // Lista de Conversación con Scroll
-                          Expanded(
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: isCompactLandscape ? 1440 : 1400,
-                                ),
-                                child: _messageList(
-                                  state,
-                                  notifier,
-                                  bottomPadding: 8.0,
-                                  emptyBottomPadding: 16,
-                                  sidePadding: isCompactLandscape ? 8.0 : 10.0,
-                                ),
+                        // Lista de Conversación con Scroll
+                        Expanded(
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: isCompactLandscape ? 1440 : 1400,
+                              ),
+                              child: _messageList(
+                                state,
+                                notifier,
+                                bottomPadding: 8.0,
+                                emptyBottomPadding: 16,
+                                sidePadding: isCompactLandscape ? 8.0 : 10.0,
                               ),
                             ),
                           ),
+                        ),
 
-                          // iOS Floating Glass Dock de Composición
-                          _buildComposerBar(context, state, notifier, colors),
-                        ],
-                      ),
-              ),
-            ],
-          ),
+                        // iOS Floating Glass Dock de Composición
+                        _buildComposerBar(context, state, notifier, colors),
+                      ],
+                    ),
+            ),
+          ],
         ),
       ),
     );

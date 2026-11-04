@@ -29,6 +29,7 @@ class NanoNavSideDrawer extends StatelessWidget {
   final ValueChanged<NanoDestination> onDestinationSelected;
   final VoidCallback onRestoreBottom;
 
+  /// Presenta la navegación lateral sin contorno exterior y conserva su retorno al dock.
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -40,13 +41,15 @@ class NanoNavSideDrawer extends StatelessWidget {
     return RepaintBoundary(
       child: GestureDetector(
         onHorizontalDragEnd: (details) {
-          if (details.primaryVelocity != null && details.primaryVelocity! > 200) {
+          if (details.primaryVelocity != null &&
+              details.primaryVelocity! > 200) {
             onRestoreBottom();
           }
         },
         child: SizedBox(
           width: 260,
           child: GlassSurface(
+            borderWidth: 0,
             radius: 22,
             blur: 20,
             opacity: isDark ? 0.88 : 0.92,
@@ -65,9 +68,13 @@ class NanoNavSideDrawer extends StatelessWidget {
                         height: 32,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(9),
-                          color: scheme.primary.withValues(alpha: isDark ? 0.22 : 0.12),
+                          color: scheme.primary.withValues(
+                            alpha: isDark ? 0.22 : 0.12,
+                          ),
                           border: Border.all(
-                            color: scheme.primary.withValues(alpha: isDark ? 0.32 : 0.20),
+                            color: scheme.primary.withValues(
+                              alpha: isDark ? 0.32 : 0.20,
+                            ),
                             width: 0.8,
                           ),
                         ),
@@ -109,7 +116,10 @@ class NanoNavSideDrawer extends StatelessWidget {
                       IconButton(
                         tooltip: 'Restaurar barra inferior',
                         iconSize: 20,
-                        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
                         padding: EdgeInsets.zero,
                         icon: Icon(
                           CupertinoIcons.chevron_down_circle,
@@ -147,7 +157,10 @@ class NanoNavSideDrawer extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     onTap: onRestoreBottom,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 10,
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [

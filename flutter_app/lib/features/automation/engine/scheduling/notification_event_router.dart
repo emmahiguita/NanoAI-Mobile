@@ -82,8 +82,8 @@ class NotificationEventRouter {
     required String source,
   }) async {
     if (_sub == null || generation != _generation) return;
-    // No admite trabajo en la UI pausada; el inbox queda para el runtime headless.
-    if (!await canRecoverNotificationBacklog()) return;
+    // Para backlog en disco exige UI activa o headless; en live stream procesa directo.
+    if (source != 'event_channel' && !await canRecoverNotificationBacklog()) return;
     if (_sub == null || generation != _generation) return;
     if (!await _canAdmitThermally(source)) return;
     if (_sub == null || generation != _generation) return;

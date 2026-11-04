@@ -1,12 +1,43 @@
 part of 'nano_floating_assistant.dart';
 
-/// Layout reads policy but does not own animation clocks.
+/// Capa visual del Búho flotante: renderizado geométrico, transiciones y límites seguros.
+///
+/// 1. Qué hace: Posiciona la esfera interactiva [NanoFloatingOrb] o el panel expandido [NanoAssistantPanel].
+/// 2. Para qué sirve: Ofrece asistencia de IA omnipresente con cristal líquido iOS sin obstruir la navegación.
+/// 3. Cómo funciona: Aplica clamp estricto en el eje Y protegiendo el AppBar (`kToolbarHeight` + safe area + 48dp)
+///    y el dock inferior (`kNanoInitialDockHeight` + safe bottom + 32dp) para evitar solapamientos con botones.
+/// 4. Entradas y salidas: Lee `position`, `expanded`, `isVisible` y despacha gestos a la política de movimiento.
+/// 5. Dependencias: [Nano3dFlipTransition], [NanoFloatingOrb], [NanoAssistantPanel], [NanoGlassWindowTracker].
+/// 6. Estado modificado: `expanded`, `position`, `_dragging`.
+/// 7. Errores controlados: Se oculta ante modales activos o teclado virtual sin destruir el borrador de entrada.
+/// 8. Responsabilidad arquitectónica: Capa Presentation/Everywhere (vista desacoplada del Búho flotante).
 extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
-  /// Keeps expansion geometry and curves; snap ticks apply their position directly.
+  /// Respeta el acceso integrado, los modales y el teclado conservando el editor.
   Widget buildView(BuildContext context) {
-    if (!isVisible) return const SizedBox.shrink();
+    if (!isVisible || (!expanded && !widget.showCollapsedOrb)) {
+      return const SizedBox.shrink();
+    }
 
-    final window = MediaQuery.sizeOf(context);
+    // El viewport puede consumir los insets: la vista mantiene el teclado real.
+    MediaQuery.of(context);
+    final keyboardVisible = View.of(context).viewInsets.bottom > 0;
+    return ValueListenableBuilder<int>(
+      valueListenable: NanoGlassWindowTracker.activeModalsCount,
+      builder: (context, modals, child) {
+        final hidden = modals > 0 || (keyboardVisible && !expanded);
+        return Offstage(
+          offstage: hidden,
+          child: TickerMode(enabled: !hidden, child: child!),
+        );
+      },
+      child: _buildAssistantLayout(context),
+    );
+  }
+
+  /// Construye la geometría interactiva protegiendo las zonas del AppBar y del dock inferior.
+  Widget _buildAssistantLayout(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final window = media.size;
     final reduce = !motionEnabled;
 
     return LayoutBuilder(
@@ -27,16 +58,20 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
                       : (h - 24).clamp(0.0, 560.0))
                   .toDouble()
             : orbSize;
-        final maxX = (w - width - 8).clamp(0.0, w).toDouble();
+
+        // Límites seguros: jamás invadir la barra superior (AppBar) ni el dock inferior
+        final safeTop = media.padding.top + kToolbarHeight + 48.0;
+        final safeBottom = media.padding.bottom + 92.0;
+        final maxX = (w - width - 12).clamp(0.0, w).toDouble();
         final maxY = (h - height - 12).clamp(0.0, h).toDouble();
-        final x = position.dx.clamp(maxX < 8 ? maxX : 8.0, maxX).toDouble();
-        final y = position.dy.clamp(maxY < 8 ? maxY : 8.0, maxY).toDouble();
+        final minY = safeTop.clamp(0.0, maxY);
+        final effectiveMaxY = (h - height - safeBottom).clamp(minY, maxY);
+
+        final x = position.dx.clamp(maxX < 12 ? maxX : 12.0, maxX).toDouble();
+        final y = position.dy.clamp(minY, effectiveMaxY).toDouble();
 
         return Stack(
           children: [
-            // Toque fuera del panel: contrae por el mismo camino que la X.
-            // Es transparente para conservar el cristal aprobado y solo existe
-            // con el panel abierto; el orbe compacto no bloquea la pantalla.
             if (expanded)
               Positioned.fill(
                 child: Semantics(
@@ -88,10 +123,20 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
                         onPanUpdate: (d) => setState(() {
                           position = Offset(
                             (position.dx + d.delta.dx).clamp(0.0, maxX),
-                            (position.dy + d.delta.dy).clamp(0.0, maxY),
+                            (position.dy + d.delta.dy).clamp(
+                              minY,
+                              effectiveMaxY,
+                            ),
                           );
                         }),
-                        onPanEnd: (_) => _handlePanEnd(w, maxX, maxY, orbSize),
+                        onPanEnd: (_) => _handlePanEnd(
+                          w,
+                          maxX,
+                          maxY,
+                          orbSize,
+                          minY,
+                          effectiveMaxY,
+                        ),
                       ),
                     ),
                   ),
@@ -113,9 +158,7 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
     );
   }
 
-  /// Contrae el panel a orbe: libera la voz propia y reinicia el reposo.
-  /// Compartido por la X y el toque exterior; no cancela la consulta en curso
-  /// ni borra el borrador, que vive en el controlador de entrada del estado.
+  /// Contrae el panel al orbe compacto y restaura el estado de voz y reposo.
   void _collapsePanel() {
     widget.onStopVoice?.call();
     setState(() => expanded = false);

@@ -1,11 +1,12 @@
 // nano_m3_drawer_destinations.dart — Lista limpia de destinos para el Drawer Liquid Glass.
-// QUÉ HACE: Presenta los 4 accesos canónicos de Nano: Inicio, Modelos, Terminal y Ajustes.
+// QUÉ HACE: Presenta los accesos canónicos de Nano: Inicio, Modelos, Terminal, Ajustes y Mi Perfil.
 // CÓMO FUNCIONA: Usa NanoIosDrawerTile con badges de color semántico, estado activo y feedback háptico.
-// POR QUÉ: Diseño minimalista Liquid Glass sin textos redundantes (< 70 líneas).
+// POR QUÉ: Diseño minimalista Liquid Glass sin textos redundantes (< 90 líneas).
 library;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../router/app_router.dart';
 import 'nano_destination.dart';
 import 'nano_ios_drawer_section.dart';
 import 'nano_ios_drawer_tile.dart';
@@ -15,10 +16,12 @@ class NanoM3DrawerDestinations extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onSelect,
+    this.onOpenAccount,
   });
 
   final NanoDestination selected;
   final ValueChanged<NanoDestination> onSelect;
+  final VoidCallback? onOpenAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -54,8 +57,16 @@ class NanoM3DrawerDestinations extends StatelessWidget {
           iconColor: const Color(0xFF8E8E93),
           title: 'Ajustes',
           isSelected: selected == NanoDestination.settings,
-          showDivider: false,
+          showDivider: true,
           onTap: () => onSelect(NanoDestination.settings),
+        ),
+        NanoIosDrawerTile(
+          icon: CupertinoIcons.person_crop_circle_fill,
+          iconColor: const Color(0xFFFF2D55),
+          title: 'Mi Perfil',
+          isSelected: false,
+          showDivider: false,
+          onTap: onOpenAccount ?? () => AppRouter.router.push('/account'),
         ),
       ],
     );

@@ -33,10 +33,11 @@ class FirestoreAccountAdapter implements AccountRepository {
     final existing = await getProfile(user.uid);
     if (existing != null) {
       final updated = existing.copyWith(
-        email: user.email,
-        displayName: user.displayName.isNotEmpty
-            ? user.displayName
-            : existing.displayName,
+        // La reentrada no sobrescribe los datos que el usuario ya guardó.
+        email: existing.email.isNotEmpty ? existing.email : user.email,
+        displayName: existing.displayName.isNotEmpty
+            ? existing.displayName
+            : user.displayName,
         lastLoginAt: DateTime.now(),
       );
       await _localStorage.saveProfile(updated);

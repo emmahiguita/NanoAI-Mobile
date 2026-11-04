@@ -30,10 +30,10 @@ class ProfileMediaPicker {
     required String title,
     required bool hasExisting,
   }) async {
+    final isAvatar = title == 'avatar';
     final action = await showNanoGlassWindow<String>(
       context: context,
       useRootNavigator: true,
-
       builder: (ctx) => SafeArea(
         top: false,
         child: Column(
@@ -41,7 +41,7 @@ class ProfileMediaPicker {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: Text('Elegir $title'),
+              title: Text(isAvatar ? 'Elegir foto de perfil' : 'Elegir $title'),
               subtitle: const Text('Seleccionar imagen de la galería'),
               onTap: () => Navigator.of(ctx).pop('choose'),
             ),
@@ -52,7 +52,7 @@ class ProfileMediaPicker {
                   color: Colors.red,
                 ),
                 title: Text(
-                  'Quitar $title',
+                  isAvatar ? 'Eliminar foto de perfil' : 'Quitar $title',
                   style: const TextStyle(color: Colors.red),
                 ),
                 onTap: () => Navigator.of(ctx).pop('remove'),
@@ -68,10 +68,10 @@ class ProfileMediaPicker {
     try {
       final result = await FilePicker.pickFiles(type: FileType.image);
       final tempPath = result?.files.single.path;
-      if (tempPath != null && tempPath.isNotEmpty) {
-        return await copyToAppDirectory(tempPath, title);
-      }
-    } catch (_) {}
-    return null;
+      if (tempPath == null || tempPath.isEmpty) return null;
+      return await copyToAppDirectory(tempPath, title);
+    } catch (_) {
+      return null;
+    }
   }
 }

@@ -87,7 +87,7 @@ internal class ConversationSqlStore(
                 put("updated_at_ms", now)
             }
             db.insertWithOnConflict(SCOPES, null, scope, SQLiteDatabase.CONFLICT_IGNORE)
-            db.execSQL("UPDATE $SCOPES SET active = CASE WHEN scope_id = ? THEN 1 ELSE 0 END, updated_at_ms = ? WHERE address_key = ?", arrayOf(scopeId, now, addressKey))
+            db.execSQL("UPDATE $SCOPES SET active = CASE WHEN scope_id = ? THEN 1 ELSE 0 END, updated_at_ms = ? WHERE address_key = ?", arrayOf<Any?>(scopeId, now, addressKey))
             if (previousAgentId != null && previousAgentId != agentId) {
                 val transfer = ContentValues().apply {
                     put("address_key", addressKey)

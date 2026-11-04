@@ -1,20 +1,32 @@
+// nano_glass_window.dart
+//
+// QUÉ HACE:
+// Abre ventanas flotantes y modales con diseño translúcido GlassSurface y animación elástica iOS.
+//
+// CÓMO FUNCIONA:
+// - Notifica a [NanoGlassWindowTracker] al abrirse y cerrarse para ocultar el dock inferior
+//   y evitar cualquier solapamiento de navegación.
+// - Adapta sus dimensiones al teclado y a la orientación de la pantalla mediante [SafeArea] y [_NanoGlassWindow].
+// - Protege el cierre accidental y coordina el marco administrado ([NanoWindowChrome]).
+//
+// POR QUÉ:
+// Centraliza la presentación de ventanas modales en un solo componente limpio y mantenible (< 190 líneas).
+
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/theme/nano_motion.dart';
 import 'glass_surface.dart';
+import 'nano_glass_window_tracker.dart';
 
-export 'nano_glass_list_window.dart'
-    show NanoGlassListWindow, NanoGlassListTile;
+export 'nano_glass_list_window.dart' show NanoGlassListWindow, NanoGlassListTile;
+export 'nano_glass_window_tracker.dart' show NanoGlassWindowTracker;
 
-/// Un solo responsable dibuja el marco y el cierre. Los diálogos que ya
-/// tienen cabecera y superficie propias no reciben una segunda ventana.
+/// Controla si el marco y botón de cierre lo administra la ventana o el contenido hijo.
 enum NanoWindowChrome { managed, contentOwned }
 
-/// Abre una ventana flotante centrada con cristal iOS y animación fluida.
-/// Conserva el Future y el Navigator del selector original: cerrar devuelve
-/// null; elegir devuelve el valor real.
+/// Despliega una ventana flotante de cristal en el Navigator raíz o local.
 Future<T?> showNanoGlassWindow<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -23,69 +35,75 @@ Future<T?> showNanoGlassWindow<T>({
   Color? barrierColor,
   AnimationStyle? animationStyle,
   NanoWindowChrome chrome = NanoWindowChrome.managed,
-}) {
+}) async {
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
   final reduced = MediaQuery.disableAnimationsOf(context);
-  return showGeneralDialog<T>(
-    context: context,
-    useRootNavigator: useRootNavigator,
-    barrierDismissible: true,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: barrierColor ?? Colors.black.withValues(alpha: .36),
-    transitionDuration: reduced
-        ? Duration.zero
-        : (animationStyle?.duration ?? NanoMotionDurations.hero),
-    pageBuilder: (routeContext, _, _) => themes.wrap(
-      Material(
-        type: MaterialType.transparency,
-        child: Overlay.wrap(
-          child: _NanoGlassWindow(
-            constraints: constraints,
-            builder: builder,
-            chrome: chrome,
+
+  NanoGlassWindowTracker.notifyOpened();
+  try {
+    return await showGeneralDialog<T>(
+      context: context,
+      useRootNavigator: useRootNavigator,
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: barrierColor ?? Colors.black.withValues(alpha: .52),
+      transitionDuration: reduced
+          ? Duration.zero
+          : (animationStyle?.duration ?? NanoMotionDurations.hero),
+      pageBuilder: (routeContext, _, _) => themes.wrap(
+        Material(
+          type: MaterialType.transparency,
+          child: Overlay.wrap(
+            child: _NanoGlassWindow(
+              constraints: constraints,
+              builder: builder,
+              chrome: chrome,
+            ),
           ),
         ),
       ),
-    ),
-    transitionBuilder: (context, animation, secondary, child) {
-      if (reduced) {
-        return FadeTransition(opacity: animation, child: child);
-      }
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: NanoMotionCurves.glassSpring,
-        reverseCurve: NanoMotionCurves.standardAccel,
-      );
-      return AnimatedBuilder(
-        animation: curved,
-        child: child,
-        builder: (context, content) {
-          final t = curved.value;
-          final opacity = animation.value.clamp(0.0, 1.0);
-          final scale = lerpDouble(0.94, 1.0, t)!;
-          final dy = lerpDouble(10.0, 0.0, t)!;
-          return Opacity(
-            opacity: opacity,
-            child: Transform.translate(
-              offset: Offset(0, dy),
-              child: Transform.scale(scale: scale, child: content),
-            ),
-          );
-        },
-      );
-    },
-  );
+      transitionBuilder: (context, animation, secondary, child) {
+        if (reduced) {
+          return FadeTransition(opacity: animation, child: child);
+        }
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: NanoMotionCurves.glassSpring,
+          reverseCurve: NanoMotionCurves.standardAccel,
+        );
+        return AnimatedBuilder(
+          animation: curved,
+          child: child,
+          builder: (context, content) {
+            final t = curved.value;
+            final opacity = animation.value.clamp(0.0, 1.0);
+            final scale = lerpDouble(0.94, 1.0, t)!;
+            final dy = lerpDouble(10.0, 0.0, t)!;
+            return Opacity(
+              opacity: opacity,
+              child: Transform.translate(
+                offset: Offset(0, dy),
+                child: Transform.scale(scale: scale, child: content),
+              ),
+            );
+          },
+        );
+      },
+    );
+  } finally {
+    NanoGlassWindowTracker.notifyClosed();
+  }
 }
 
-/// El marco reserva espacio seguro y teclado una sola vez. La altura disponible
-/// se comunica al contenido para que sus listas y formularios sigan adaptándose.
+/// Contenedor interno que aplica el cristal esmerilado y calcula los límites de visualización.
 class _NanoGlassWindow extends StatelessWidget {
   const _NanoGlassWindow({
     required this.builder,
     required this.chrome,
     this.constraints,
   });
+
   final WidgetBuilder builder;
   final BoxConstraints? constraints;
   final NanoWindowChrome chrome;
@@ -93,8 +111,7 @@ class _NanoGlassWindow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final owned = chrome == NanoWindowChrome.contentOwned;
 
     return SafeArea(
@@ -168,7 +185,13 @@ class _NanoGlassWindow extends StatelessWidget {
                                   padding: EdgeInsets.zero,
                                   visualDensity: VisualDensity.compact,
                                   onPressed: () => Navigator.of(context).pop(),
-                                  icon: Icon(CupertinoIcons.xmark_circle_fill, size: 20, color: isDark ? Colors.white.withValues(alpha: 0.40) : Colors.black.withValues(alpha: 0.28)),
+                                  icon: Icon(
+                                    CupertinoIcons.xmark_circle_fill,
+                                    size: 20,
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.40)
+                                        : Colors.black.withValues(alpha: 0.28),
+                                  ),
                                 ),
                               ),
                             ),

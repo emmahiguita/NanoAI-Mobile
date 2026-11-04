@@ -66,13 +66,20 @@ final class BusinessFactsNotifier extends StateNotifier<BusinessFacts> {
   Future<bool> setBusinessName(String name) =>
       _persist((current) => current.copyWith(businessName: name.trim()));
 
-  Future<bool> upsertProduct(BusinessProduct product) {
-    return _persist(
-      (current) => current.copyWith(
-        products: _mergeProducts(current.products, [product]),
-      ),
+  /// Guarda una ficha manual sin sobrescribir otra que tenga el mismo nombre.
+  Future<bool> upsertProduct(BusinessProduct product) => _persist((current) {
+    final name = normalizeText(product.name.trim());
+    final conflict = current.products.any(
+      (item) =>
+          item.id != product.id && normalizeText(item.name.trim()) == name,
     );
-  }
+    if (name.isEmpty || product.id.trim().isEmpty || conflict) {
+      throw StateError('Ficha inválida o nombre duplicado');
+    }
+    return current.copyWith(
+      products: _mergeProducts(current.products, [product]),
+    );
+  });
 
   /// QUÉ HACE:
   /// Importa un lote de productos al catálogo comercial de Nano.

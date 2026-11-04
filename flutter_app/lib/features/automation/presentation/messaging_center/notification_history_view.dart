@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../engine/messaging/conversation_memory.dart';
 import 'notification_history_provider.dart';
+import 'outbound_history_reconciliation.dart';
 
 /// Vista estilizada de mensajes de historial de notificaciones Android estilo iOS (< 160 líneas).
 class NotificationHistoryView extends ConsumerStatefulWidget {
@@ -26,6 +27,12 @@ class _NotificationHistoryViewState
     extends ConsumerState<NotificationHistoryView> {
   final Map<String, Map<String, dynamic>> _rows = {};
   bool _busy = false;
+  bool _hasMore = false;
+  bool _refreshPending = false;
+  bool _failed = false;
+  bool _retryOlder = false;
+  int _generation = 0;
+  Map<String, dynamic>? _cursor;
   Timer? _debounce;
 
   @override
@@ -38,7 +45,11 @@ class _NotificationHistoryViewState
   void didUpdateWidget(NotificationHistoryView old) {
     super.didUpdateWidget(old);
     if (old.historyId != widget.historyId) {
+      _generation++;
+      _debounce?.cancel();
       _rows.clear();
+      _cursor = null;
+      _busy = _hasMore = _refreshPending = _failed = false;
       _read();
     }
   }
@@ -56,26 +67,53 @@ class _NotificationHistoryViewState
     });
   }
 
-  Future<void> _read() async {
-    if (_busy) return;
-    setState(() => _busy = true);
+  /// Conserva el cursor de páginas anteriores al refrescar los mensajes nuevos.
+  /// Los resultados de otro chat se descartan aunque terminen después del cambio.
+  Future<void> _read({bool older = false}) async {
+    if (_busy) {
+      if (!older) _refreshPending = true;
+      return;
+    }
+    if (older && (!_hasMore || _cursor == null)) return;
+    final generation = _generation;
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
     try {
-      final client = ref.read(notificationHistoryClientProvider);
-      final results = await client.messages(
-        widget.historyId,
-        limit: 500,
-      );
-      if (mounted) {
+      final result = await ref
+          .read(notificationHistoryClientProvider)
+          .page(widget.historyId, before: older ? _cursor : null);
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        final overlaps = result.rows.any(
+          (row) => _rows.containsKey(row['eventId']),
+        );
+        // Un lote nuevo sin cruce obliga a reconstruir la ventana sin saltos.
+        if (!older && !overlaps) _rows.clear();
+        for (final row in result.rows) {
+          _rows[row['eventId'] as String] = row;
+        }
+        if (older || !overlaps) {
+          _cursor = result.rows.isEmpty ? null : result.rows.last;
+          _hasMore = result.hasMore && _cursor != null;
+        }
+      });
+    } catch (_) {
+      if (mounted && generation == _generation) {
         setState(() {
-          for (final r in results) {
-            _rows['${r['eventId']}'] = r;
-          }
+          _failed = true;
+          _retryOlder = older;
         });
       }
-    } catch (_) {
-      // Conserva el estado previo sin romper la UI.
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && generation == _generation) {
+        setState(() => _busy = false);
+        if (_refreshPending) {
+          _refreshPending = false;
+          _scheduleRefresh();
+        }
+      }
     }
   }
 
@@ -96,57 +134,68 @@ class _NotificationHistoryViewState
             : ConversationMemoryEntryKind.inbound,
       );
 
+  /// Fusiona la evidencia local con SQLite sin equiparar despacho a entrega.
+  List<ConversationMemoryEntry> _entries() {
+    final captured = _ordered().map(_entry).toList();
+    final entries = OutboundHistoryReconciliation.collapse([
+      ...captured,
+      for (final entry in widget.fallback)
+        if (captured.isEmpty ||
+            OutboundHistoryReconciliation.isProvisional(entry.kind))
+          entry,
+    ]);
+    return entries..sort((a, b) {
+      final time = b.atMs.compareTo(a.atMs);
+      return time != 0 ? time : b.eventId.compareTo(a.eventId);
+    });
+  }
+
+  /// Etiqueta los estados que todavía requieren confirmación del proveedor.
+  Widget _bubble(ConversationMemoryEntry entry) {
+    final status = switch (entry.kind) {
+      ConversationMemoryEntryKind.outboundDispatched =>
+        'Despachado · envío sin confirmar',
+      ConversationMemoryEntryKind.effectUnknown => 'Resultado desconocido',
+      _ => null,
+    };
+    if (status == null) return widget.bubble(entry);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        widget.bubble(entry),
+        Text(status, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
+
+  /// Permite recorrer el historial guardado y reintentar errores de lectura.
   @override
   Widget build(BuildContext context) {
     ref.listen(
       notificationHistoryEventsProvider,
       (_, __) => _scheduleRefresh(),
     );
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final rows = _ordered();
-    final entries = rows.isNotEmpty
-        ? rows.map(_entry).toList()
-        : widget.fallback.reversed
-              .where(
-                (entry) =>
-                    entry.kind == ConversationMemoryEntryKind.inbound ||
-                    entry.kind ==
-                        ConversationMemoryEntryKind.outboundObservedManual ||
-                    entry.kind == ConversationMemoryEntryKind.outboundVerified,
-              )
-              .toList();
-
-    return Column(
-      children: [
-        if (_busy && entries.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 1.8),
-            ),
+    final entries = _entries();
+    final showAction = _busy || _failed || _hasMore;
+    if (entries.isEmpty && !showAction) {
+      return const Center(child: Text('Sin mensajes previos'));
+    }
+    return ListView.builder(
+      reverse: entries.isNotEmpty,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      itemCount: entries.length + (showAction ? 1 : 0),
+      itemBuilder: (_, index) {
+        if (index < entries.length) return _bubble(entries[index]);
+        if (_busy) return const LinearProgressIndicator();
+        return TextButton(
+          onPressed: () => _read(older: _failed ? _retryOlder : true),
+          child: Text(
+            _failed
+                ? 'Error de lectura · Reintentar'
+                : 'Cargar mensajes anteriores',
           ),
-        Expanded(
-          child: entries.isEmpty
-              ? Center(
-                  child: Text(
-                    _busy ? 'Cargando mensajes…' : 'Sin mensajes previos',
-                    style: TextStyle(
-                      color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
-                      fontSize: 13,
-                    ),
-                  ),
-                )
-              : ListView.builder(
-                  reverse: true,
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  itemCount: entries.length,
-                  itemBuilder: (_, index) => widget.bubble(entries[index]),
-                ),
-        ),
-      ],
+        );
+      },
     );
   }
 }

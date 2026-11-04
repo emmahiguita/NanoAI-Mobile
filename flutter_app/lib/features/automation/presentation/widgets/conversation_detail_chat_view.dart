@@ -30,10 +30,7 @@ extension ConversationDetailChatView on _ConversationDetailSheetState {
               Container(
                 width: 5,
                 height: 5,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                ),
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
               const SizedBox(width: 6),
               Text(
@@ -58,7 +55,9 @@ extension ConversationDetailChatView on _ConversationDetailSheetState {
 
   /// Una preview no demuestra dirección/fecha y un borrador no está enviado.
   Widget _buildFallbackLastMessage(AutomationVisualPalette visual) {
-    final preview = widget.item.lastMessage.trim();
+    final preview = LocalAttachmentHistory.preview(
+      widget.item.lastMessage,
+    ).trim();
     if (preview.isEmpty) return _buildNewChatEmptyState(visual);
     return Center(
       child: Padding(

@@ -335,28 +335,10 @@ class AgentChannelHandler : MethodChannel.MethodCallHandler {
                 }
             }
 
-            "visionLabel" -> {
-                val png = call.argument<ByteArray>("png")
-                if (png == null) {
-                    result.error("ARG", "sin imagen PNG", null)
-                    return
-                }
-                ocrExecutor.execute {
-                    try {
-                        val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
-                        val labels = visionService.label(bitmap)
-                        result.success(labels.map {
-                            mapOf(
-                                "label" to it.text,
-                                "confidence" to it.confidence.toDouble(),
-                                "bounds" to listOf(it.left, it.top, it.right, it.bottom),
-                            )
-                        })
-                        bitmap.recycle()
-                    } catch (e: Exception) {
-                        result.error("VISION_ERR", e.message ?: "error vision", null)
-                    }
-                }
+            "visionLabel", "visionRegion" -> {
+                AgentVisionRequest.run(
+                    call, result, mainHandler, ocrExecutor, label = { visionService.label(it) },
+                )
             }
 
             "scanQr" -> {

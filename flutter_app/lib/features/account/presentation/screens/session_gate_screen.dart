@@ -51,7 +51,7 @@ class SessionGateScreen extends ConsumerWidget {
               children: [
                 const NanoOwlAvatar(size: 64, state: NanoOwlState.error),
                 const SizedBox(height: NanoSpacing.lg),
-                Text('Cuenta Inhabilitada', style: NanoType.headline(colors.error)),
+                Text('Cuenta inhabilitada', style: NanoType.headline(colors.error)),
                 const SizedBox(height: 8),
                 Text(
                   'Esta cuenta ha sido desactivada. Por favor ponte en contacto con soporte técnico.',

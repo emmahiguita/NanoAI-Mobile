@@ -22,6 +22,7 @@ import '../../automation/presentation/widgets/automation_input_menu.dart';
 import 'nano_assistant_tools.dart';
 import 'nano_assistant_tool_selector.dart';
 import '../../automation/presentation/widgets/whatsapp_automation_menu.dart';
+import '../../automation/presentation/multimedia_composer/whatsapp_message_composer.dart';
 part 'nano_assistant_workspace_menu.dart';
 part 'nano_assistant_panel_actions.dart';
 part 'nano_assistant_attachments.dart';
@@ -39,7 +40,8 @@ class NanoAssistantPanel extends StatefulWidget {
     required this.onDismiss,
     this.onCollapseForAction,
     this.onOpenApp,
-    this.onShowHistory,
+    this.onOpenBroadcast,
+    this.showHistory = true,
   });
 
   final NanoAiController controller;
@@ -48,11 +50,17 @@ class NanoAssistantPanel extends StatefulWidget {
   final VoidCallback? onVoice;
   final ValueChanged<String>? onSpeak;
   final VoidCallback onCollapse;
+
   /// Permite esperar a que Android retire la ventana antes de leer otra app.
   final Future<void> Function()? onCollapseForAction;
   final VoidCallback onDismiss;
   final VoidCallback? onOpenApp;
-  final VoidCallback? onShowHistory;
+
+  /// El overlay Android entrega el compositor a la actividad con canal de envio.
+  final Future<void> Function()? onOpenBroadcast;
+
+  /// Habilita el historial en superficies con el espacio de la app.
+  final bool showHistory;
 
   @override
   State<NanoAssistantPanel> createState() => _NanoAssistantPanelState();

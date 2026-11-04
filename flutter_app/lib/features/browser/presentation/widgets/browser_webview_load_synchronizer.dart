@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:nanoai/features/browser/application/browser_history_notifier.dar
 import 'package:nanoai/features/browser/application/browser_pip_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_tab_notifier.dart';
 import 'package:nanoai/features/browser/domain/browser_tab_model.dart';
+import 'package:nanoai/features/browser/infrastructure/browser_google_web_session.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_scripts.dart';
 
 /// Sincroniza el estado del navegador tras cargar una página.
@@ -74,6 +76,7 @@ class BrowserWebViewLoadSynchronizer {
           canGoForward: canForward,
         );
     ref.read(browserHistoryProvider.notifier).recordVisit(address, title ?? '');
+    unawaited(BrowserGoogleWebSession.syncFromController(controller, url: url));
 
     final host = url.uriValue.host;
     if (host.isEmpty) return;

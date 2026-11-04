@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../application/nano_share_coordinator.dart';
+import '../../domain/nano_share_payload.dart';
 import '../../engine/business/business_facts.dart';
 import '../../engine/business/catalog_pdf_generator.dart';
 import '../automation_visual_theme.dart';
 import '../widgets/dialogs/dialog_container_shell.dart';
 
-// Genera, previsualiza e imprime el PDF con datos reales del negocio.
-// Comparte por el selector del sistema para no fingir un contacto de WhatsApp.
-// DialogContainerShell aporta un Overlay válido dentro del modal.
-
+/// Genera, previsualiza e imprime el PDF con datos reales del negocio.
+/// Conecta con NanoShareCoordinator para enviar directamente a contactos verificados de WhatsApp.
+/// DialogContainerShell aporta un Overlay válido dentro del modal.
 class CatalogPdfPreviewDialog extends StatefulWidget {
   final BusinessFacts facts;
   const CatalogPdfPreviewDialog({super.key, required this.facts});
@@ -30,21 +31,28 @@ class CatalogPdfPreviewDialog extends StatefulWidget {
 class _CatalogPdfPreviewDialogState extends State<CatalogPdfPreviewDialog> {
   bool _generating = false;
 
+  /// Genera el archivo PDF del catálogo y abre el selector verificado de contactos de Nano.
   Future<void> _shareCatalog() async {
     setState(() => _generating = true);
     try {
       final file = await CatalogPdfGenerator.generateAndSaveFile(
         facts: widget.facts,
       );
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [
-            XFile(file.path, mimeType: 'application/pdf', name: 'catalogo.pdf'),
-          ],
-          text: 'Catálogo oficial de productos',
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      await NanoShareCoordinator.showPicker(
+        context: context,
+        payload: NanoSharePayload(
+          title: 'Catálogo comercial',
+          text: '📄 Catálogo oficial de productos',
+          type: NanoShareContentType.document,
+          mediaFile: XFile(
+            file.path,
+            mimeType: 'application/pdf',
+            name: 'catalogo.pdf',
+          ),
         ),
       );
-      if (mounted) Navigator.of(context).pop();
     } on Object {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -176,7 +184,7 @@ class _CatalogPdfPreviewDialogState extends State<CatalogPdfPreviewDialog> {
                   : const Text('Compartir catálogo'),
               style: FilledButton.styleFrom(
                 backgroundColor: visual.accent,
-                foregroundColor: Colors.black,
+                foregroundColor: visual.isDark ? Colors.black : Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
             ),

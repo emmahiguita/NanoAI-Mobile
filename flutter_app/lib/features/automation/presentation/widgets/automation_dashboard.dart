@@ -32,6 +32,7 @@ import '../../engine/business/business_facts_providers.dart';
 import '../../engine/governance/action_confirmation.dart';
 import '../../engine/messaging/messaging_package.dart';
 import '../../engine/voice/voice_runtime.dart';
+import '../business/business_document_library_dialog.dart';
 import 'automation_dashboard_content.dart';
 import 'automation_input_context_controller.dart';
 import '../../application/automation_access_controller.dart';
@@ -64,7 +65,6 @@ class AutomationDashboard extends ConsumerStatefulWidget {
   });
 
   final VoidCallback? onSettingsTap, onMessagesTap, onRulesTap;
-  // El contexto pertenece a la tarjeta: permite medir su origen, no el dashboard.
   final ValueChanged<BuildContext>? onBusinessTap, onPersonalAgentTap;
   final VoidCallback? onDevTap;
 
@@ -121,7 +121,6 @@ class _AutomationDashboardState extends ConsumerState<AutomationDashboard> {
     super.dispose();
   }
 
-  /// La extensión de ejecución solicita cambios; el State es dueño de setState.
   void _updateExecutionState(VoidCallback update) {
     if (mounted) setState(update);
   }

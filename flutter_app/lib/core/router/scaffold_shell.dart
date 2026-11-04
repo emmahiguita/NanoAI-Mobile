@@ -11,13 +11,13 @@ import '../../features/home/buho_wallpaper.dart';
 import '../../features/chat/nano_everywhere/nano_floating_wrapper.dart';
 import '../../features/chat/nano_everywhere/nano_providers.dart';
 
-/// Shell principal: conserva los stacks de cada pestaña y separa el área
-/// de navegación inferior y barra de búsqueda/escritura del contenido scrolleable.
+/// Conserva las ramas de navegación y da a cada pantalla el espacio de su dock.
 class ScaffoldShell extends ConsumerWidget {
   const ScaffoldShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
+  /// Ajusta el espacio del dock a las pantallas de listas que necesitan un borde libre.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentIndex = shell.currentIndex;
@@ -42,7 +42,7 @@ class ScaffoldShell extends ConsumerWidget {
       builder: (viewportContext) => MediaQuery.removePadding(
         context: viewportContext,
         removeTop: false,
-        removeBottom: true,
+        removeBottom: false,
         removeLeft: true,
         removeRight: true,
         child: shell,
@@ -60,7 +60,8 @@ class ScaffoldShell extends ConsumerWidget {
     final returnsHome = !branchCanPop && currentIndex != 0;
 
     return PopScope(
-      canPop: !branchCanPop &&
+      canPop:
+          !branchCanPop &&
           !returnsHome &&
           !navState.isDrawerOpen &&
           !navState.isFabMenuOpen,
@@ -94,9 +95,8 @@ class ScaffoldShell extends ConsumerWidget {
             NanoFloatingNavigationFrame(
               allowSideDock: true,
               selectedIndex: currentIndex,
+              slotId: branchCanPop ? 'branch_subroute_$currentIndex' : null,
               fullBleed: false,
-              // Reserva el espacio medido del dock para mantener accesible el contenido.
-              floatOverContent: false,
               transparentDock: true,
               protectTop: !isDashboardHome,
               onDestinationSelected: (index) {
@@ -104,6 +104,10 @@ class ScaffoldShell extends ConsumerWidget {
               },
               child: NanoFloatingWrapper(
                 enabled: !isBrowser,
+                // El drawer abierto ya presenta su propio control de navegación.
+                showCollapsedOrb:
+                    !navState.isDrawerOpen &&
+                    (currentIndex != 0 || branchCanPop),
                 webProviders: webProviders,
                 actions: actionPort,
                 audioLevel: audioLevel,

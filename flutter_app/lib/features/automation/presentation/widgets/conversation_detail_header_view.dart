@@ -2,6 +2,7 @@ part of 'conversation_detail_sheet.dart';
 
 /// [ConversationDetailHeaderView] — Cabecera de conversación conectada al tema del sistema (< 180 líneas).
 extension ConversationDetailHeaderView on _ConversationDetailSheetState {
+  /// Usa Atrás del navegador para regresar a la pantalla de origen.
   Widget _buildHeader(AutomationVisualPalette visual) {
     final title = _cleanName(widget.item.displayName);
     final isLandscape =
@@ -16,15 +17,11 @@ extension ConversationDetailHeaderView on _ConversationDetailSheetState {
       ),
       decoration: BoxDecoration(
         color: visual.surface.withValues(alpha: visual.isDark ? 0.35 : 0.60),
-        border: Border(
-          bottom: BorderSide(
-            color: visual.line,
-            width: 0.7,
-          ),
-        ),
+        border: Border(bottom: BorderSide(color: visual.line, width: 0.7)),
       ),
       child: Row(
         children: [
+          BackButton(color: visual.textMuted),
           // Avatar circular con presencia de estado
           Stack(
             clipBehavior: Clip.none,
@@ -78,10 +75,7 @@ extension ConversationDetailHeaderView on _ConversationDetailSheetState {
                   decoration: BoxDecoration(
                     color: visual.success,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: visual.surface,
-                      width: 1.6,
-                    ),
+                    border: Border.all(color: visual.surface, width: 1.6),
                   ),
                 ),
               ),
@@ -149,40 +143,6 @@ extension ConversationDetailHeaderView on _ConversationDetailSheetState {
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
-            ),
-          ),
-          // Botón de reasignación sutil
-          IconButton(
-            tooltip: 'Asignar a otro agente',
-            icon: Icon(
-              Icons.swap_horiz_rounded,
-              color: visual.textMuted,
-              size: isLandscape ? 19 : 21,
-            ),
-            onPressed: _busy
-                ? null
-                : () => _showTransferAgentPicker(context, visual),
-          ),
-          // Botón de cierre iOS circular
-          InkWell(
-            onTap: () => Navigator.of(context).pop(),
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: visual.textMuted.withValues(
-                  alpha: visual.isDark ? 0.18 : 0.08,
-                ),
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: Icon(
-                  CupertinoIcons.xmark,
-                  size: 15,
-                  color: visual.textMuted,
-                ),
-              ),
             ),
           ),
         ],

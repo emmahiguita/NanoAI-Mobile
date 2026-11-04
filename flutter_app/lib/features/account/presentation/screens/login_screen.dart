@@ -3,11 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../application/account_providers.dart';
 import '../../domain/account_exceptions.dart';
+import '../../domain/auth_state.dart';
 import '../widgets/frost_login_surface.dart';
 import '../widgets/login_access_form.dart';
 import '../widgets/login_page_layout.dart';
 
-/// Coordina acceso y navegación; delega presentación sin duplicar autenticación.
+/// Coordina acceso y navegación; redirige automáticamente si se detecta sesión activa de Google.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
   @override
@@ -61,7 +62,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  // Una pulsación abre el selector oficial; cancelar no equivale a iniciar sesión.
+  // Reutiliza la sesión de Google detectada en el navegador o abre el selector si no existe.
   void _handleGoogle() => _submit(
     () => ref.read(authControllerProvider.notifier).continueWithGoogle(),
   );
@@ -86,57 +87,65 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => FrostLoginSurface(
-    child: Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: LoginPageLayout(
-          form: Form(
-            key: _formKey,
-            child: LoginAccessForm(
-              email: _email,
-              password: _password,
-              busy: _isLoading,
-              error: _errorMessage,
-              onLogin: _handleLogin,
-              onGoogle: _handleGoogle,
-              onLocal: _handleAutonomousLocal,
-              onForgot: () => context.push('/auth/forgot-password'),
+  Widget build(BuildContext context) {
+    ref.listen<AuthState>(sessionGateProvider, (previous, next) {
+      if (mounted && next.isAuthenticated) {
+        context.go('/dashboard');
+      }
+    });
+    return FrostLoginSurface(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: LoginPageLayout(
+            form: Form(
+              key: _formKey,
+              child: LoginAccessForm(
+                email: _email,
+                password: _password,
+                busy: _isLoading,
+                error: _errorMessage,
+                onLogin: _handleLogin,
+                onGoogle: _handleGoogle,
+                onLocal: _handleAutonomousLocal,
+                onForgot: () => context.push('/auth/forgot-password'),
+              ),
             ),
-          ),
-          // Footer estilo iOS con tipografía limpia y sin subrayados.
-          footer: Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  '¿No tienes cuenta? ',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13.5,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-                GestureDetector(
-                  onTap: _isLoading ? null : () => context.push('/auth/register'),
-                  child: Text(
-                    'Crear cuenta',
+            footer: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '¿No tienes cuenta? ',
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).colorScheme.primary,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       decoration: TextDecoration.none,
                     ),
                   ),
-                ),
-              ],
+                  GestureDetector(
+                    onTap: _isLoading
+                        ? null
+                        : () => context.push('/auth/register'),
+                    child: Text(
+                      'Crear cuenta',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).colorScheme.primary,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

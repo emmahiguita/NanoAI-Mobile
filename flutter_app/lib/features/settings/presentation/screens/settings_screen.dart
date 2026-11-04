@@ -2,26 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/core/providers/app_providers.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
-import 'package:nanoai/core/widgets/navigation/nano_navigation_panel.dart';
+import 'package:nanoai/core/widgets/navigation/nano_glyph.dart';
 import '../widgets/account_settings_card.dart';
+import '../widgets/automation_runtime_settings_section.dart';
+import '../widgets/automation_tools_settings_section.dart';
 import '../widgets/ai_engine_settings_card.dart';
 import '../widgets/appearance_settings_card.dart';
 import '../widgets/desktop_vnc_settings_card.dart';
 import '../widgets/device_permissions_section.dart';
 import '../widgets/floating_assistant_section.dart';
 import '../widgets/glass_settings_card.dart';
+import '../widgets/settings_group.dart';
 import '../widgets/settings_header_section.dart';
 
-/// Pantalla de Ajustes de Nano AI con diseño iOS Glassed Metálico compacto y optimizado.
+/// Ajustes por categoría dentro del área de contenido del shell.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
+  /// Construye accesos plegables por finalidad con holgura segura bajo el dock.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final colors = NanoThemeExtension.of(context).colors;
-    final navState = ref.watch(nanoNavModeProvider);
+    final bottomSafeClearance = MediaQuery.paddingOf(context).bottom + 16;
 
     return Material(
       type: MaterialType.transparency,
@@ -32,58 +36,81 @@ class SettingsScreen extends ConsumerWidget {
           decoration: TextDecoration.none,
         ),
         child: SafeArea(
-          top: false,
+          top: true,
+          bottom: false,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
               final twoColumns = constraints.maxWidth >= 720 * scale;
 
+              // Grupos por finalidad; el orden va de lo visual a lo técnico.
               final col1 = [
-                AppearanceSettingsCard(
-                  colors: colors,
-                  currentThemeMode: state.themeMode,
-                  onThemeChanged: notifier.setThemeMode,
+                SettingsGroup(
+                  key: const PageStorageKey('settings-appearance'),
+                  label: 'Apariencia',
+                  description: 'Tema, colores y efecto cristal',
+                  icon: NanoGlyphType.tuning,
+                  cards: [
+                    AppearanceSettingsCard(
+                      colors: colors,
+                      currentThemeMode: state.themeMode,
+                      onThemeChanged: notifier.setThemeMode,
+                    ),
+                    GlassSettingsCard(
+                      state: state,
+                      notifier: notifier,
+                      colors: colors,
+                    ),
+                  ],
                 ),
-                GlassSettingsCard(
-                  state: state,
-                  notifier: notifier,
-                  colors: colors,
+                SettingsGroup(
+                  key: const PageStorageKey('settings-assistant'),
+                  label: 'Asistente e IA',
+                  description: 'Motor de IA y asistente flotante',
+                  icon: NanoGlyphType.assistant,
+                  cards: [
+                    AiEngineSettingsCard(
+                      state: state,
+                      notifier: notifier,
+                      colors: colors,
+                    ),
+                    const FloatingAssistantSection(),
+                  ],
                 ),
-                const FloatingAssistantSection(),
               ];
 
-              final col2 = [
-                AiEngineSettingsCard(
-                  state: state,
-                  notifier: notifier,
-                  colors: colors,
+              const col2 = [
+                SettingsGroup(
+                  key: PageStorageKey('settings-automation'),
+                  label: 'Automatización',
+                  description: 'Ejecución y herramientas del agente',
+                  icon: NanoGlyphType.automation,
+                  cards: [
+                    AutomationRuntimeSettingsSection(),
+                    AutomationToolsSettingsSection(),
+                  ],
                 ),
-                const DevicePermissionsSection(),
-                const DesktopVncSettingsCard(),
+                SettingsGroup(
+                  key: PageStorageKey('settings-system'),
+                  label: 'Sistema y permisos',
+                  description: 'Accesos del dispositivo y escritorio remoto',
+                  icon: NanoGlyphType.security,
+                  cards: [DevicePermissionsSection(), DesktopVncSettingsCard()],
+                ),
               ];
-
-              final isBottomBar = navState.isBottomBarMode;
-              final bottomPadding = isBottomBar
-                  ? ((MediaQuery.orientationOf(context) == Orientation.landscape
-                          ? kNanoBarScrollReserveLandscape
-                          : kNanoBarScrollReserve) +
-                      28)
-                  : (MediaQuery.paddingOf(context).bottom + 20);
 
               return ListView(
                 physics: const BouncingScrollPhysics(
                   parent: AlwaysScrollableScrollPhysics(),
                 ),
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(14, 10, 14, bottomPadding),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(14, 10, 14, bottomSafeClearance),
                 children: [
-                  SettingsHeaderSection(
-                    colors: colors,
-                    themeMode: state.themeMode,
-                  ),
+                  SettingsHeaderSection(colors: colors),
                   const SizedBox(height: 12),
                   const AccountSettingsSection(),
-                  const SizedBox(height: 10),
+                  const Divider(height: 16),
                   if (twoColumns)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,12 +131,13 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _sections(List<Widget> cards) => Column(
+  /// Separa las categorías sin envolverlas en tarjetas.
+  Widget _sections(List<Widget> groups) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      for (var i = 0; i < cards.length; i++) ...[
-        if (i > 0) const SizedBox(height: 12),
-        cards[i],
+      for (var i = 0; i < groups.length; i++) ...[
+        if (i > 0) const Divider(height: 1),
+        groups[i],
       ],
     ],
   );

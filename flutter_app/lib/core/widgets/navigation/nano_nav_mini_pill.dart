@@ -23,8 +23,8 @@ class NanoNavMiniPill extends StatelessWidget {
   final String semanticLabel;
   final NanoInputToolContext? toolContext;
 
-
-
+  /// Restaura navegación o tarea desde una píldora de cristal sin marco.
+  /// Conserva el nombre accesible y el callback del propietario del dock.
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -48,7 +48,7 @@ class NanoNavMiniPill extends StatelessWidget {
         },
         child: Padding(
           // QUÉ: Franja táctil con píldora translúcida reducida.
-          // CÓMO: Usa GlassSurface con intensity baja (0.05) y borde fino de 0.75px.
+          // CÓMO: Usa GlassSurface con intensity baja (0.05) y sin borde.
           // POR QUÉ: Elimina el halo blanco grueso al colapsar la barra de navegación.
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: GlassSurface(
@@ -56,7 +56,7 @@ class NanoNavMiniPill extends StatelessWidget {
             radius: 999,
             opacity: .88,
             intensity: .05,
-            borderWidth: 0.75,
+            borderWidth: 0,
             padding: EdgeInsets.zero,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 36),

@@ -1,5 +1,11 @@
 part of 'whatsapp_integration_cards.dart';
 
+/// QUÉ HACE: Construye las filas de estado factual de automatización en segundo
+/// plano, incluyendo ahora el estado del permiso `POST_NOTIFICATIONS` (avisos propios).
+/// CÓMO FUNCIONA: Consulta `postNotificationsGranted` devuelto por
+/// `AutomationBackgroundChannelHandler` y permite abrir los ajustes del sistema.
+/// POR QUÉ: Hace visible en Android 13+ si el usuario bloqueó las notificaciones
+/// propias de Nano (avisos de reglas, borradores y confirmaciones).
 Widget _buildBackgroundAutomationSettings({
   required BuildContext context,
   required WidgetRef ref,
@@ -9,13 +15,17 @@ Widget _buildBackgroundAutomationSettings({
   required Future<void> Function() onRefresh,
   required Future<void> Function(bool enabled) onSetEnabled,
   required Future<void> Function() onOpenListenerSettings,
+  required Future<void> Function() onOpenOwnNotificationSettings,
   required Future<void> Function() onOpenBatteryExemption,
+  Future<void> Function(bool enabled)? onSetAlwaysShowInPanel,
 }) {
   final settings = ref.watch(settingsProvider);
   final engine = ref.watch(runtimeEngineProvider);
 
   final enabled = status['backgroundEnabled'] == true;
+  final alwaysShowInPanel = status['alwaysShowInPanel'] != false;
   final listenerGranted = status['listenerGranted'] == true;
+  final postNotificationsGranted = status['postNotificationsGranted'] != false;
   final batteryIgnored = status['batteryIgnored'] == true;
   final runtimeRunning = status['runtimeRunning'] == true;
   final pending = (status['pendingCount'] as num?)?.toInt() ?? 0;
@@ -46,7 +56,8 @@ Widget _buildBackgroundAutomationSettings({
       engine.phase == EnginePhase.ready &&
       modelSelected &&
       engine.modelPath == selectedModelPath;
-  final backgroundReady = enabled && listenerGranted && batteryIgnored;
+  final backgroundReady =
+      enabled && listenerGranted && batteryIgnored && postNotificationsGranted;
 
   return SettingsCard(
     children: [
@@ -89,8 +100,8 @@ Widget _buildBackgroundAutomationSettings({
             : Icons.cloud_off_outlined,
         title: '3. Capacidad en segundo plano',
         subtitle: backgroundReady
-            ? 'Runtime, listener y batería habilitados'
-            : 'Activa runtime, notificaciones y exención de batería',
+            ? 'Runtime, avisos propios, listener y batería habilitados'
+            : 'Activa runtime, avisos propios, listener y exención de batería',
         trailing: ValueBadge(label: backgroundReady ? 'LISTO' : 'FALTA'),
         showChevron: false,
       ),
@@ -119,6 +130,28 @@ Widget _buildBackgroundAutomationSettings({
             ? 'Responder con Nano cerrada y pantalla apagada'
             : 'Solo con Nano abierta',
         trailing: Switch(value: enabled, onChanged: onSetEnabled),
+        showChevron: false,
+      ),
+      SettingsRow(
+        icon: Icons.notification_important_outlined,
+        title: 'Mostrar siempre en el panel',
+        subtitle: alwaysShowInPanel
+            ? 'Notificación interactiva con icono Nano siempre visible'
+            : 'Solo en segundo plano o con borradores pendientes',
+        trailing: Switch(
+          value: alwaysShowInPanel,
+          onChanged: onSetAlwaysShowInPanel,
+        ),
+        showChevron: false,
+      ),
+      SettingsRow(
+        icon: Icons.mark_chat_unread_outlined,
+        title: 'Notificaciones propias de Nano',
+        subtitle: postNotificationsGranted
+            ? 'Activas — avisos de reglas, borradores y confirmaciones'
+            : 'Bloqueadas en Android — toca para activarlas',
+        trailing: ValueBadge(label: postNotificationsGranted ? 'SÍ' : 'FALTA'),
+        onTap: onOpenOwnNotificationSettings,
         showChevron: false,
       ),
       SettingsRow(

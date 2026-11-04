@@ -76,11 +76,11 @@ extension _DashboardView on _AutomationDashboardState {
         onRulesTap: widget.onRulesTap,
         onSettingsTap: widget.onSettingsTap,
         onMcpTap: () => context.push('/automation/skills-mcp'),
-        onModelsTap: () => context.push('/models'),
+        onModelsTap: () => context.go('/models'),
         onAiWebTap: () => AiWebSessionsSheet.show(context),
         onBrowserTap: () => context.push('/browser'),
         onChatTap: () => context.push('/chat'),
-        onTerminalTap: () => context.push('/terminal'),
+        onTerminalTap: () => context.go('/terminal'),
         onWhatsAppWebTap: () => WhatsAppWebScreen.navigateTo(context),
       ),
     );

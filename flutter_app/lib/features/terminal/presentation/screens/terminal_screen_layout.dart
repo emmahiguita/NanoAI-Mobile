@@ -52,9 +52,19 @@ extension _TerminalLayout on _TerminalTabScreenState {
                         _update(() => _isSquareMode = !_isSquareMode),
                   ),
                   Expanded(
-                    child: _isSquareMode && !compact
-                        ? Center(child: AspectRatio(aspectRatio: 1, child: box))
-                        : box,
+                    child: LayoutBuilder(
+                      builder: (context, area) {
+                        final square = _isSquareMode && !compact;
+                        final side = area.biggest.shortestSide;
+                        return Center(
+                          child: SizedBox(
+                            width: square ? side : area.maxWidth,
+                            height: square ? side : area.maxHeight,
+                            child: box,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                   TerminalCommandBar(
                     controller: _commandController,

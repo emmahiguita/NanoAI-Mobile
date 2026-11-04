@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_options_content.dart';
 import 'browser_options_header.dart';
+import 'browser_account_identity.dart';
 
 class BrowserOptionsSheet extends StatelessWidget {
   final BrowserTabModel tab;
@@ -33,36 +34,34 @@ class BrowserOptionsSheet extends StatelessWidget {
     required bool isDarkModeWeb,
     required String externalAppModeLabel,
     required ValueChanged<String> onAction,
-  }) =>
-      showGeneralDialog<void>(
-        context: context,
-        useRootNavigator: true,
-        barrierDismissible: true,
-        barrierLabel: 'Cerrar opciones',
-        barrierColor: Colors.black.withValues(alpha: 0.45),
-        transitionDuration: const Duration(milliseconds: 200),
-        pageBuilder: (context, _, __) => Center(
-          child: BrowserOptionsSheet(
-            tab: tab,
-            isBookmarked: isBookmarked,
-            isDesktopMode: isDesktopMode,
-            isDarkModeWeb: isDarkModeWeb,
-            externalAppModeLabel: externalAppModeLabel,
-            onAction: onAction,
-          ),
+  }) => showGeneralDialog<void>(
+    context: context,
+    useRootNavigator: true,
+    barrierDismissible: true,
+    barrierLabel: 'Cerrar opciones',
+    barrierColor: Colors.black.withValues(alpha: 0.45),
+    transitionDuration: const Duration(milliseconds: 200),
+    pageBuilder: (context, _, __) => Center(
+      child: BrowserOptionsSheet(
+        tab: tab,
+        isBookmarked: isBookmarked,
+        isDesktopMode: isDesktopMode,
+        isDarkModeWeb: isDarkModeWeb,
+        externalAppModeLabel: externalAppModeLabel,
+        onAction: onAction,
+      ),
+    ),
+    transitionBuilder: (context, anim, _, child) {
+      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.93, end: 1.0).animate(curved),
+          child: child,
         ),
-        transitionBuilder: (context, anim, _, child) {
-          final curved =
-              CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
-          return FadeTransition(
-            opacity: curved,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.93, end: 1.0).animate(curved),
-              child: child,
-            ),
-          );
-        },
       );
+    },
+  );
 
   void _trigger(BuildContext context, String action) {
     HapticFeedback.selectionClick();
@@ -125,13 +124,22 @@ class BrowserOptionsSheet extends StatelessWidget {
                     child: SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: BrowserOptionsContent(
-                        tab: tab,
-                        isBookmarked: isBookmarked,
-                        isDesktopMode: isDesktopMode,
-                        isDarkModeWeb: isDarkModeWeb,
-                        externalAppModeLabel: externalAppModeLabel,
-                        onAction: (action) => _trigger(context, action),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 14),
+                            child: BrowserAccountIdentity(),
+                          ),
+                          BrowserOptionsContent(
+                            tab: tab,
+                            isBookmarked: isBookmarked,
+                            isDesktopMode: isDesktopMode,
+                            isDarkModeWeb: isDarkModeWeb,
+                            externalAppModeLabel: externalAppModeLabel,
+                            onAction: (action) => _trigger(context, action),
+                          ),
+                        ],
                       ),
                     ),
                   ),

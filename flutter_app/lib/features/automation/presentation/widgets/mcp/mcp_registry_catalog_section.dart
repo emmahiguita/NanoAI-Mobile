@@ -4,6 +4,7 @@ import '../../../engine/mcp/mcp_registry_catalog_source.dart';
 import '../../../engine/mcp/mcp_store_catalog.dart';
 import '../../automation_visual_theme.dart';
 import 'mcp_registry_entry_card.dart';
+import 'mcp_hub_search_field.dart';
 
 /// Directorio de metadatos públicos; los registros no se tratan como paquetes instalados.
 class McpRegistryCatalogSection extends StatefulWidget {
@@ -73,6 +74,7 @@ class _McpRegistryCatalogSectionState extends State<McpRegistryCatalogSection> {
     }
   }
 
+  /// Usa el buscador compartido sin marco; solo Enter o el botón consultan la red.
   @override
   Widget build(BuildContext context) {
     final visual = widget.visual;
@@ -96,20 +98,10 @@ class _McpRegistryCatalogSectionState extends State<McpRegistryCatalogSection> {
         Row(
           children: [
             Expanded(
-              child: TextField(
+              child: McpHubSearchField(
                 controller: _search,
-                style: TextStyle(color: visual.text, fontSize: 14),
-                textInputAction: TextInputAction.search,
+                hint: 'Buscar por nombre MCP',
                 onSubmitted: (_) => _load(),
-                decoration: InputDecoration(
-                  hintText: 'Buscar por nombre MCP',
-                  hintStyle: TextStyle(color: visual.textMuted, fontSize: 13),
-                  filled: true,
-                  fillColor: visual.cardStart,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
               ),
             ),
             const SizedBox(width: 8),

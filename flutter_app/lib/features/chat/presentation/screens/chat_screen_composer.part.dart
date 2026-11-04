@@ -1,11 +1,12 @@
 part of 'chat_screen.dart';
 
-// chat_screen_composer.part.dart — Barra de redacción Liquid Glass Dock.
-// QUÉ HACE: Aloja el compositor inferior flotante con botón (+), campo de texto, dictado y envío.
-// CÓMO FUNCIONA: Usa GlassSurface como motor óptico auténtico, adaptándose a pantalla y teclado.
-// POR QUÉ: Sustituye contenedores opacos manuales por cristal líquido soberano iOS (< 160 líneas).
+// chat_screen_composer.part.dart — Barra de redacción Liquid Glass Dock estilo iOS.
+// QUÉ HACE: Renderiza la cápsula flotante de redacción sin bordes con botón (+), campo, mic y enviar.
+// CÓMO FUNCIONA: Despeja la altura del dock inferior cuando no hay teclado y se ajusta suavemente.
+// POR QUÉ: Evita solapamiento con la navegación inferior, distorsiones de altura y respeta < 190 líneas.
 
 extension _ChatScreenComposer on _ChatScreenState {
+  /// Conserva el compositor existente; borderWidth cero omite el marco del cristal.
   Widget _buildComposerBar(
     BuildContext context,
     ChatState state,
@@ -15,6 +16,14 @@ extension _ChatScreenComposer on _ChatScreenState {
   }) {
     final hasText = _textController.text.trim().isNotEmpty;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final media = MediaQuery.of(context);
+    final keyboardVisible = media.viewInsets.bottom > 0;
+    final reduceMotion = media.disableAnimations;
+
+    // QUÉ: Despeje ergonómico para situar la fila por encima de la barra de navegación.
+    // CÓMO: Cuando el dock está visible (sin teclado), añade reserva de 74dp (portrait) o 66dp.
+    // Con teclado activo, la reserva pasa a 0 para situarse inmediatamente sobre el teclado.
+    final dockReserve = keyboardVisible ? 0.0 : (compact ? 66.0 : 74.0);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -29,28 +38,33 @@ extension _ChatScreenComposer on _ChatScreenState {
             ),
           ),
 
-        // iOS Liquid Glass Dock
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              compact ? 8 : 12,
-              2,
-              compact ? 8 : 12,
-              compact ? 6 : 8,
-            ),
+        // iOS Liquid Glass Dock con elevación sobre la barra de navegación
+        AnimatedPadding(
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.fromLTRB(
+            compact ? 8 : 12,
+            2,
+            compact ? 8 : 12,
+            (compact ? 6 : 8) + dockReserve,
+          ),
+          child: SafeArea(
+            top: false,
+            bottom: keyboardVisible,
             child: GlassSurface(
-              radius: 26,
-              blur: 24,
-              opacity: isDark ? 0.72 : 0.88,
-              borderWidth: 0.8,
+              radius: 28,
+              blur: 28,
+              opacity: isDark ? 0.42 : 0.62,
+              borderWidth: 0.0,
               interactive: false,
               padding: EdgeInsets.symmetric(
-                horizontal: compact ? 6 : 8,
-                vertical: compact ? 3 : 4,
+                horizontal: compact ? 8 : 10,
+                vertical: compact ? 4 : 5,
               ),
               child: SizedBox(
-                height: compact ? 38 : 42,
+                height: compact ? 40 : 46,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -74,13 +88,7 @@ extension _ChatScreenComposer on _ChatScreenState {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: colors.surfaceVariant.withValues(
-                                alpha: isDark ? 0.45 : 0.65,
-                              ),
-                              border: Border.all(
-                                color: colors.outlineVariant.withValues(
-                                  alpha: isDark ? 0.35 : 0.25,
-                                ),
-                                width: 0.7,
+                                alpha: isDark ? 0.35 : 0.55,
                               ),
                             ),
                             child: Center(
@@ -96,7 +104,7 @@ extension _ChatScreenComposer on _ChatScreenState {
                     ),
                     const SizedBox(width: 8),
 
-                    // 2. Campo de texto limpio y fluido
+                    // 2. Campo de texto limpio, ergonómico y fluido
                     Expanded(
                       child: TextField(
                         controller: _textController,
@@ -117,7 +125,7 @@ extension _ChatScreenComposer on _ChatScreenState {
                             fontSize: 15,
                             fontWeight: FontWeight.w400,
                             color: colors.onSurfaceVariant.withValues(
-                              alpha: 0.75,
+                              alpha: 0.70,
                             ),
                           ),
                           filled: false,

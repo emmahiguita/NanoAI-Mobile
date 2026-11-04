@@ -1,7 +1,7 @@
 // nano_nav_floating_row.dart — Fila de destino estilo iOS Liquid Glass.
 // QUÉ HACE: Renderiza cada opción de navegación con icono, tipografía e indicador activo circular.
-// CÓMO FUNCIONA: Usa cápsula tintada activa, acento azul de marca (#2563EB) y dot indicador a la derecha.
-// POR QUÉ: Consistencia visual 100% idéntica a la guía de referencia iOS manteniendo SRP (< 100 líneas).
+// CÓMO FUNCIONA: Usa cápsula tintada activa, acento del color primario del tema y dot indicador.
+// POR QUÉ: Consistencia visual universal y fidelidad iOS manteniendo SRP (< 115 líneas).
 library;
 
 import 'package:flutter/material.dart';
@@ -24,27 +24,28 @@ class NanoNavFloatingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    const brandBlue = Color(0xFF2563EB);
+    final primary = scheme.primary;
 
     final label = destination == NanoDestination.automation
         ? 'Inicio'
         : destination.label;
 
     final activeBg = isDark
-        ? brandBlue.withValues(alpha: 0.22)
-        : const Color(0xFFEFF6FF);
+        ? primary.withValues(alpha: 0.22)
+        : primary.withValues(alpha: 0.12);
 
     final iconColor = isSelected
-        ? brandBlue
+        ? primary
         : (isDark
             ? Colors.white.withValues(alpha: 0.75)
             : const Color(0xFF475569));
 
     final textColor = isSelected
-        ? brandBlue
+        ? (isDark ? Colors.white : primary)
         : (isDark
-            ? Colors.white.withValues(alpha: 0.88)
+            ? Colors.white.withValues(alpha: 0.90)
             : const Color(0xFF1E293B));
 
     return Padding(
@@ -58,7 +59,16 @@ class NanoNavFloatingRow extends StatelessWidget {
             HapticFeedback.selectionClick();
             onTap();
           },
-          child: Padding(
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isSelected
+                    ? primary.withValues(alpha: isDark ? 0.40 : 0.28)
+                    : Colors.transparent,
+                width: 0.8,
+              ),
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8.5),
             child: Row(
               children: [
@@ -83,9 +93,15 @@ class NanoNavFloatingRow extends StatelessWidget {
                   Container(
                     width: 6,
                     height: 6,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: brandBlue,
+                      color: primary,
+                      boxShadow: [
+                        BoxShadow(
+                          color: primary.withValues(alpha: 0.6),
+                          blurRadius: 4,
+                        ),
+                      ],
                     ),
                   ),
               ],

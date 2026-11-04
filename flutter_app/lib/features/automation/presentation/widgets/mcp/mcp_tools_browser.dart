@@ -5,6 +5,7 @@ import '../../../engine/mcp/mcp_connection_registry.dart';
 import '../../../engine/mcp/mcp_local_tool_policy.dart';
 import '../../../engine/mcp/mcp_tool.dart';
 import 'mcp_tool_preparation.dart';
+import 'mcp_hub_search_field.dart';
 
 /// Catálogo observado, agrupado por servidor. Buscar o abrir no invoca herramientas.
 class McpToolsBrowser extends StatefulWidget {
@@ -16,6 +17,8 @@ class McpToolsBrowser extends StatefulWidget {
 
 class _McpToolsBrowserState extends State<McpToolsBrowser> {
   String _query = '';
+
+  /// Busca en el catálogo local y abre detalles sin ejecutar herramientas.
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -28,24 +31,7 @@ class _McpToolsBrowserState extends State<McpToolsBrowser> {
             )
             .toList()
           ..sort((a, b) => a.qualifiedName.compareTo(b.qualifiedName));
-    final rows = <Widget>[
-      TextField(
-        onChanged: (text) => setState(() => _query = text.trim().toLowerCase()),
-        decoration: const InputDecoration(
-          labelText: 'Buscar herramientas y servidores',
-          prefixIcon: Icon(Icons.search_rounded),
-        ),
-      ),
-      const SizedBox(height: 12),
-      Text(
-        '${tools.length} herramientas en el catálogo observado.',
-        style: Theme.of(context).textTheme.bodyMedium,
-      ),
-      const SizedBox(height: 8),
-      const Text(
-        'El catálogo describe capacidades; una conexión no demuestra que una herramienta se haya ejecutado.',
-      ),
-    ];
+    final rows = <Widget>[];
     String? lastServer;
     for (final tool in tools) {
       if (lastServer != tool.serverId) {
@@ -53,7 +39,7 @@ class _McpToolsBrowserState extends State<McpToolsBrowser> {
         final client = widget.registry.client(tool.serverId);
         rows.add(
           Padding(
-            padding: const EdgeInsets.only(top: 22, bottom: 8),
+            padding: const EdgeInsets.only(top: 12, bottom: 8),
             child: Text(
               '${client?.descriptor.displayName ?? tool.serverId} · ${_stateLabel(client?.state)}',
               style: Theme.of(context).textTheme.titleSmall,
@@ -63,12 +49,20 @@ class _McpToolsBrowserState extends State<McpToolsBrowser> {
       }
       rows.add(
         Card(
+          elevation: 0,
+          color: scheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
-            contentPadding: const EdgeInsets.all(12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 6,
+            ),
             leading: FeatherCoreIcon(
               type: _icon(tool.name),
-              size: 38,
+              size: 26,
               framed: false,
             ),
             title: Text(
@@ -84,6 +78,8 @@ class _McpToolsBrowserState extends State<McpToolsBrowser> {
                     tool.description.isEmpty
                         ? 'Sin descripción publicada.'
                         : tool.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -113,9 +109,35 @@ class _McpToolsBrowserState extends State<McpToolsBrowser> {
         ),
       );
     }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      children: rows,
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: McpHubSearchField(
+            hint: 'Buscar herramienta o servidor',
+            onChanged: (text) =>
+                setState(() => _query = text.trim().toLowerCase()),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${tools.length} herramientas · catálogo observado',
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            children: rows,
+          ),
+        ),
+      ],
     );
   }
 

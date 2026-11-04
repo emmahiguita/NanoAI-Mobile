@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import '../../../core/widgets/nano_glass_window_tracker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,6 +25,7 @@ class NanoFloatingAssistant extends StatefulWidget {
     this.onSpeak,
     this.onStopVoice,
     this.initiallyExpanded = false,
+    this.showCollapsedOrb = true,
     this.inputController,
   });
 
@@ -33,6 +35,7 @@ class NanoFloatingAssistant extends StatefulWidget {
   final VoidCallback? onStopVoice;
   final ValueChanged<String>? onSpeak;
   final bool initiallyExpanded;
+  final bool showCollapsedOrb;
   final TextEditingController? inputController;
 
   @override
@@ -45,7 +48,8 @@ class _NanoFloatingAssistantState extends State<NanoFloatingAssistant>
   late bool expanded;
   bool isVisible = false;
   bool _dragging = false;
-  Offset position = const Offset(12, 300);
+  // Posición inicial segura en el costado derecho, libre del AppBar y del dock
+  Offset position = const Offset(280, 420);
 
   // Animador magnético iOS (snap-to-edge)
   late final AnimationController _snapController;
@@ -110,7 +114,10 @@ class _NanoFloatingAssistantState extends State<NanoFloatingAssistant>
       _snapAnimation = null;
       final size = MediaQuery.sizeOf(context);
       setState(() {
-        position = Offset(10, size.height * 0.35);
+        position = Offset(
+          (size.width - 86).clamp(12.0, size.width),
+          size.height * 0.55,
+        );
       });
     }
     _lastOrientation = ori;
@@ -148,7 +155,6 @@ class _NanoFloatingAssistantState extends State<NanoFloatingAssistant>
       isVisible = true;
       _wakeUp();
     }
-    // Un retorno restaura el orbe compacto, no un panel que quedó abierto.
     if (!isVisible) {
       expanded = false;
       _settleSnap();

@@ -64,29 +64,14 @@ abstract final class CanonicalPromptMemory {
         omitted = true;
         continue;
       }
-      final kind = _kind(message);
-      if (kind == null) {
+      final entry = toObservedEntry(message);
+      if (entry == null) {
         // Un efecto desconocido no demuestra que se haya despachado texto.
         omitted = true;
         continue;
       }
       if (!seen.add('${message.provider.name}:${message.id}')) continue;
-      final body = message.body.trim();
-      final media = message.mediaType.trim();
-      if (body.isEmpty && media.isEmpty) continue;
-      entries.add(
-        ConversationMemoryEntry(
-          kind: kind,
-          text: [
-            if (body.isNotEmpty) body,
-            if (media.isNotEmpty)
-              '[Adjunto $media observado; contenido no interpretado]',
-          ].join('\n'),
-          sender: message.sender,
-          atMs: message.occurredAtMs,
-          eventId: message.id,
-        ),
-      );
+      entries.add(entry);
     }
     entries.sort((a, b) => a.atMs.compareTo(b.atMs));
     final usableEntries = PromptHistoryQuality.filter(entries);
@@ -113,6 +98,37 @@ abstract final class CanonicalPromptMemory {
       lastManualInterventionMs: previous?.lastManualInterventionMs,
       canonicalHistory: true,
       historyNotice: notice,
+    );
+  }
+
+  static final _localOutboundId = RegExp(r'^out:[0-9a-f]{32}$');
+
+  /// Comparte la interpretación de evidencia entre la vista y el modelo.
+  static ConversationMemoryEntry? toObservedEntry(CanonicalMessage message) {
+    final kind = _kind(message);
+    final body = message.body.trim();
+    final media = message.mediaType.trim();
+    if (kind == null ||
+        message.occurredAtMs <= 0 ||
+        (body.isEmpty && media.isEmpty)) {
+      return null;
+    }
+    return ConversationMemoryEntry(
+      kind: kind,
+      text: [
+        if (body.isNotEmpty) body,
+        if (media.isNotEmpty)
+          '[Adjunto $media observado; contenido no interpretado]',
+      ].join('\n'),
+      sender: message.sender,
+      atMs: message.occurredAtMs,
+      // SQLite may wrap a local dispatch in a canonical row ID. Keep the
+      // original Nano event ID so the same record in RAM is not another bubble.
+      eventId:
+          message.provider == CanonicalMessageProvider.androidNotification &&
+              _localOutboundId.hasMatch(message.providerMessageId)
+          ? message.providerMessageId
+          : message.id,
     );
   }
 

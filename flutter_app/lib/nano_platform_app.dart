@@ -65,18 +65,23 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
+  /// Aplica la paleta global y conserva las preferencias de cristal.
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
 
-    final darkColors =
-        (settings.themeMode == 'Grisáceo' || settings.themeMode == 'Opaco')
-        ? const NanoSpaceGrayColors()
-        : const NanoDarkColors();
+    final darkColors = switch (settings.themeMode) {
+      'Negro y Violeta' => const NanoVioletDarkColors(),
+      'Gris Espacial' || 'Grisáceo' || 'Opaco' => const NanoSpaceGrayColors(),
+      'Sistema' => const NanoSystemDarkColors(),
+      _ => const NanoBlueDarkColors(),
+    };
 
-    final lightColors = (settings.themeMode == 'Sistema')
-        ? const NanoSystemLightColors()
-        : const NanoLightColors();
+    final lightColors = switch (settings.themeMode) {
+      'Violeta y Blanco' => const NanoVioletLightColors(),
+      'Sistema' => const NanoSystemLightColors(),
+      _ => const NanoClassicLightColors(),
+    };
 
     final lightTheme = AppTheme.buildTheme(
       lightColors,
@@ -126,7 +131,9 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  NanoDrawerContentInset(child: child ?? const SizedBox.shrink()),
+                  NanoDrawerContentInset(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                   const BrowserPipOverlay(),
                   const NanoUniversalDrawerOverlay(),
                 ],

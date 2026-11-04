@@ -168,30 +168,37 @@ class PerceptionMux {
     ObservationPolicy policy,
     PerceptionResult fallback,
   ) async {
-    // AUT-VIS-03: la política de recursos puede negar la carga del modelo
-    // visual (RAM/térmica). La degradación conserva la evidencia anterior
-    // SIN tocar el backend — la visión nunca es requisito.
-    final resourcePolicy = this.resourcePolicy;
-    if (resourcePolicy != null) {
-      await resourcePolicy.refresh();
-      if (!resourcePolicy.mayLoad()) {
-        return fallback;
+    final vision = visionSource;
+    if (!policy.allowVision ||
+        vision == null ||
+        budget.maxVisionCalls <= 0 ||
+        (request.region == null &&
+            (!policy.allowFullScreenVision ||
+                budget.maxFullScreenVisionCalls <= 0))) {
+      return fallback;
+    }
+
+    // Consulta RAM solo cuando hay un escalado visual que ejecutar.
+    final resources = resourcePolicy;
+    if (resources != null) {
+      await resources.refresh();
+      if (!resources.mayLoad()) return fallback;
+    }
+    final visual = _enforceMinimum(
+      await vision.perceive(request, budget),
+      request,
+      PerceptionEvidenceSource.vision,
+    );
+    if (visual is PerceptionInsufficient && visual.sceneLabels.isNotEmpty) {
+      if (fallback is PerceptionInsufficient) {
+        return PerceptionInsufficient(
+          reason: fallback.reason,
+          recommendedSource: fallback.recommendedSource,
+          sceneLabels: visual.sceneLabels,
+        );
       }
     }
-    final vision = visionSource;
-    if (policy.allowVision &&
-        vision != null &&
-        budget.maxVisionCalls > 0 &&
-        (request.region != null || policy.allowFullScreenVision)) {
-      final visionResult = _enforceMinimum(
-        await vision.perceive(request, budget),
-        request,
-        PerceptionEvidenceSource.vision,
-      );
-      if (visionResult is PerceptionResolved) return visionResult;
-      return _preferStructured(fallback, visionResult);
-    }
-    return fallback;
+    return _preferStructured(fallback, visual);
   }
 
   /// Compat legacy (selector string) para el AutomationCoordinator actual.

@@ -3,11 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../engine/business/business_facts_providers.dart';
 import '../business/business_document_library_dialog.dart';
 import '../business/business_library_section_tabs.dart';
-import 'dashboard_action_card.dart';
 
-/// Entradas compartidas por Inicio y Nano Personal al MISMO almacén existente.
-/// Biblioteca conserva archivos; Tienda edita el catálogo de Nano Negocio.
-/// Abrirlas no adjunta documentos a contactos ni concede permisos de envío.
+/// Acceso único al catálogo y a los documentos de Nano Negocio.
 class NanoWorkspaceResources extends ConsumerStatefulWidget {
   const NanoWorkspaceResources({super.key});
   @override
@@ -19,7 +16,7 @@ class _ResourcesState extends ConsumerState<NanoWorkspaceResources> {
 
   /// Espera la hidratación del catálogo antes de abrirlo para evitar datos vacíos
   /// de arranque. El guard impide dos modales al pulsar rápidamente.
-  Future<void> _open(BusinessLibrarySection section) async {
+  Future<void> _open() async {
     if (_opening) return;
     setState(() => _opening = true);
     try {
@@ -28,7 +25,7 @@ class _ResourcesState extends ConsumerState<NanoWorkspaceResources> {
       await BusinessDocumentLibraryDialog.show(
         context,
         ref.read(businessFactsNotifierProvider),
-        initialSection: section,
+        initialSection: BusinessLibrarySection.store,
       );
     } catch (_) {
       if (mounted) {
@@ -41,22 +38,18 @@ class _ResourcesState extends ConsumerState<NanoWorkspaceResources> {
     }
   }
 
+  /// Presenta una fila discreta con una única acción para las dos secciones.
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      DashboardActionCard(
-        title: 'Biblioteca',
-        subtitle: 'Archivos, carpetas y documentos para compartir.',
-        icon: Icons.folder_outlined,
-        onTap: _opening ? null : () => _open(BusinessLibrarySection.documents),
-      ),
-      const SizedBox(height: 10),
-      DashboardActionCard(
-        title: 'Tienda',
-        subtitle: 'Productos, precios y stock de Nano Negocio.',
-        icon: Icons.storefront_outlined,
-        onTap: _opening ? null : () => _open(BusinessLibrarySection.store),
+      ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        leading: const Icon(Icons.storefront_outlined),
+        title: const Text('Tienda y Biblioteca'),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: _opening ? null : _open,
       ),
       if (_opening) const LinearProgressIndicator(minHeight: 2),
     ],

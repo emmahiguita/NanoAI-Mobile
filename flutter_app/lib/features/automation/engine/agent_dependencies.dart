@@ -567,12 +567,16 @@ final perceptionMuxProvider = Provider<PerceptionMux>((ref) {
       const AccessibilityScreenImageProvider(),
       const MlKitVisionBackend(),
     ),
-    // AUT-VIS-03: política de recursos del modelo visual. La fuente de RAM
-    // real se conecta aquí cuando el canal exponga el campo; sin fuente, la
-    // política permite (degradación = comportamiento actual, sin romper).
+    // Consulta RAM solo al escalar a visi?n mediante la pol?tica existente.
     resourcePolicy: MobileVisualResourcePolicy(
       minAvailableRamMb: 512,
-      availableRamMb: null,
+      availableRamMb: () async {
+        final metrics = await NanoRuntimeApi.instance.getMetrics();
+        final available = metrics?['ramAvailableMb'];
+        return available is num && available.isFinite && available >= 0
+            ? available.floor()
+            : null;
+      },
     ),
   );
 });

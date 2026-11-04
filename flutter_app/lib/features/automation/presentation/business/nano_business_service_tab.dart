@@ -26,15 +26,14 @@ class NanoBusinessServiceTab extends ConsumerWidget {
   const NanoBusinessServiceTab({super.key});
 
   @override
+  /// Conserva datos y acciones; el scope comun reserva el espacio de navegacion.
   Widget build(BuildContext context, WidgetRef ref) {
     final tone = ref.watch(businessToneProfileNotifierProvider);
     final toneNotifier = ref.read(businessToneProfileNotifierProvider.notifier);
     final facts = ref.watch(businessFactsNotifierProvider);
-    final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 6, 16, isLandscape ? 24 : 90),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
         const AutomationSectionLabel('Estrategia de Venta'),
         SettingsCard(

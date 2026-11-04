@@ -1,5 +1,8 @@
+import 'package:nanoai/core/widgets/glass_surface.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/navigation/nano_shell_bar_scope.dart';
 import '../widgets/mcp/mcp_tools_browser.dart';
+import '../widgets/mcp/mcp_hub_search_field.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/core/providers/settings_provider.dart';
 
@@ -9,6 +12,7 @@ import '../../engine/orchestration/execution_journal.dart';
 import '../automation_visual_theme.dart';
 import '../widgets/mcp/api_provider_settings_card.dart';
 import '../widgets/mcp/mcp_graph_components.dart';
+import '../widgets/mcp/mcp_graph_viewport.dart';
 import '../widgets/mcp/mcp_store_components.dart';
 import '../widgets/mcp/mcp_telemetry_components.dart';
 import '../widgets/mcp/mcp_tool_test_dialog.dart';
@@ -23,7 +27,6 @@ part 'mcp_hub_refresh.dart';
 part 'mcp_hub_graph.dart';
 part 'mcp_hub_platform_nodes.dart';
 part 'mcp_hub_server_nodes.dart';
-part 'mcp_hub_graph_controls.dart';
 part 'mcp_hub_journal.dart';
 part 'mcp_hub_store.dart';
 part 'mcp_hub_store_filters.dart';
@@ -40,7 +43,7 @@ class McpSkillsHubScreen extends ConsumerStatefulWidget {
 class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
-  late final TransformationController _graphTransform;
+  String? _graphServer;
 
   // Estado local para telemetría
   DateTime? _journalCapturedAt;
@@ -60,14 +63,12 @@ class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
-    _graphTransform = TransformationController();
     _loadJournal();
   }
 
   @override
   void dispose() {
     _tabController.dispose();
-    _graphTransform.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -91,6 +92,7 @@ class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
   }
 
   @override
+  /// Consume la reserva inferior compartida sin cambiar la capsula flotante ni sus acciones.
   Widget build(BuildContext context) {
     final visualMode = AutomationVisual.modeFromSetting(
       ref.watch(settingsProvider.select((settings) => settings.themeMode)),
@@ -98,7 +100,9 @@ class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
 
     return AnimatedTheme(
       data: AutomationVisual.theme(context, mode: visualMode),
-      duration: const Duration(milliseconds: 280),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 280),
       curve: Curves.easeOutCubic,
       child: Builder(
         builder: (context) {
@@ -109,23 +113,26 @@ class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
               fit: StackFit.expand,
               children: [
                 const AutomationBackdrop(),
-                SafeArea(
-                  child: Column(
-                    children: [
-                      _buildHeader(context, visual),
-                      _buildTabBar(visual),
-                      Expanded(
-                        child: TabBarView(
-                          controller: _tabController,
-                          physics: const NeverScrollableScrollPhysics(),
-                          children: [
-                            _buildCapabilitiesTab(visual),
-                            _buildTelemetryTab(visual),
-                            _buildStoreTab(visual),
-                          ],
+                NanoShellBarScope(
+                  slotId: 'mcp_hub',
+                  child: SafeArea(
+                    child: Column(
+                      children: [
+                        _buildHeader(context, visual),
+                        _buildTabBar(visual),
+                        Expanded(
+                          child: TabBarView(
+                            controller: _tabController,
+                            physics: const NeverScrollableScrollPhysics(),
+                            children: [
+                              _buildCapabilitiesTab(visual),
+                              _buildTelemetryTab(visual),
+                              _buildStoreTab(visual),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],

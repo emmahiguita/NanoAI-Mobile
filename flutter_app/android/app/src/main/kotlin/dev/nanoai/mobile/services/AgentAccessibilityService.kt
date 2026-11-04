@@ -677,6 +677,7 @@ class AgentAccessibilityService : AccessibilityService() {
 
     /**
      * QUÉ HACE: Delega el auto-envío de WhatsApp al controlador especializado.
+     * CÓMO FUNCIONA: Pasa los parámetros de verificación y la bandera [returnToNano] a [WhatsAppAutoSendController].
      * POR QUÉ: Permite reutilizar InteractiveWindowFinder y WhatsAppMediaVerifier sin abultar este servicio.
      */
     fun performAutoSendAndReturn(
@@ -684,10 +685,11 @@ class AgentAccessibilityService : AccessibilityService() {
         targetContact: String? = null,
         expectedAlias: String? = null,
         expectedText: String? = null,
-        documentName: String? = null
+        documentName: String? = null,
+        returnToNano: Boolean = true,
     ): Boolean {
         return dev.nanoai.mobile.services.whatsapp.WhatsAppAutoSendController.performAutoSendAndReturn(
-            this, targetPkg, targetContact, expectedAlias, expectedText, documentName
+            this, targetPkg, targetContact, expectedAlias, expectedText, documentName, returnToNano
         )
     }
 }
