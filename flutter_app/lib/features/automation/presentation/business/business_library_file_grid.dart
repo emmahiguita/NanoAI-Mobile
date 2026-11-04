@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../engine/business/business_document_library.dart';
 import 'business_library_grid_card.dart';
@@ -25,33 +26,46 @@ class BusinessLibraryFileGrid extends StatelessWidget {
     required this.onDeleteDocument,
   });
 
+  /// Calcula columnas y altura con el espacio disponible y la escala de texto.
   @override
-  Widget build(BuildContext context) => SliverPadding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-    sliver: SliverGrid.builder(
-      // El ancho máximo agrega columnas en horizontal sin estirar tarjetas.
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 210,
-        mainAxisExtent: 190,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-      ),
-      itemCount: documents.length,
-      itemBuilder: (_, index) {
-        final document = documents[index];
-        return BusinessLibraryGridCard(
-          document: document,
-          selected: selectedPaths.contains(document.file.path),
-          isSelectionMode: isSelectionMode,
-          isDark: isDark,
-          onSelect: onSelectDocument,
-          onOpen: onOpen,
-          onShare: onShare,
-          onAnalyze: onAnalyzeDocument,
-          onRename: onRenameDocument,
-          onDelete: onDeleteDocument,
-        );
-      },
-    ),
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, constraints) {
+      final scaler = MediaQuery.textScalerOf(context);
+      final width = math.max(1.0, constraints.crossAxisExtent - 32);
+      final minimum = 145 * math.max(1.0, scaler.scale(14) / 14);
+      final columns = ((width + 10) / (minimum + 10)).floor().clamp(1, 5);
+      return SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        sliver: SliverGrid.builder(
+          // El ancho máximo agrega columnas en horizontal sin estirar tarjetas.
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            mainAxisExtent:
+                150 +
+                scaler.scale(14) * 2.5 +
+                scaler.scale(12) * 2.5 +
+                scaler.scale(11),
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+          ),
+          itemCount: documents.length,
+          itemBuilder: (_, index) {
+            final document = documents[index];
+            return BusinessLibraryGridCard(
+              document: document,
+              selected: selectedPaths.contains(document.file.path),
+              isSelectionMode: isSelectionMode,
+              isDark: isDark,
+              onSelect: onSelectDocument,
+              onOpen: onOpen,
+              onShare: onShare,
+              onAnalyze: onAnalyzeDocument,
+              onRename: onRenameDocument,
+              onDelete: onDeleteDocument,
+            );
+          },
+        ),
+      );
+    },
   );
 }

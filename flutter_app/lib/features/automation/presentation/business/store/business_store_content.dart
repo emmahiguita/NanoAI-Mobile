@@ -19,6 +19,7 @@ import 'business_store_product_grid.dart';
 import 'business_store_product_detail_sheet.dart';
 import 'business_store_product_list_row.dart';
 import 'business_store_toolbar.dart';
+import 'business_store_projects.dart';
 
 part 'business_store_queries.part.dart';
 
@@ -50,12 +51,18 @@ class _BusinessStoreContentState extends State<BusinessStoreContent> {
     context,
     product: p,
     onEdit: widget.onEditProduct,
-    onShare: widget.onShareProduct,
+    onShare: (prod) {
+      Navigator.of(context).pop();
+      widget.onShareProduct(prod);
+    },
   );
 
+  /// Comparte la busqueda entre proyectos y productos del inventario.
   @override
   Widget build(BuildContext context) {
     final products = _filteredProducts;
+    final showProjects =
+        _selectedCategory.isEmpty && BusinessStoreProjects.hasMatches(_query);
     final isFiltering = _query.isNotEmpty || _selectedCategory.isNotEmpty;
     final colors = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -73,6 +80,8 @@ class _BusinessStoreContentState extends State<BusinessStoreContent> {
             onAddProduct: widget.onAddProduct,
           ),
         ),
+        if (showProjects)
+          SliverToBoxAdapter(child: BusinessStoreProjects(query: _query)),
         if (_categories.isNotEmpty)
           SliverToBoxAdapter(
             child: Padding(
@@ -82,45 +91,52 @@ class _BusinessStoreContentState extends State<BusinessStoreContent> {
                 categoryCounts: _categoryCounts,
                 selectedCategory: _selectedCategory,
                 totalCount: widget.products.length,
-                onCategorySelected: (cat) => setState(() => _selectedCategory = cat),
+                onCategorySelected: (cat) =>
+                    setState(() => _selectedCategory = cat),
               ),
             ),
           ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    isFiltering ? 'Resultados' : 'Productos',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+        if (products.isNotEmpty || !showProjects)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Productos del negocio',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
                     ),
                   ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerHighest.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '${products.length}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: colors.onSurfaceVariant,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerHighest.withValues(
+                        alpha: 0.3,
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${products.length}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-        if (products.isEmpty)
+        if (products.isEmpty && !showProjects)
           SliverFillRemaining(
             hasScrollBody: false,
             child: BusinessStoreEmptyState(
@@ -133,6 +149,8 @@ class _BusinessStoreContentState extends State<BusinessStoreContent> {
                   : widget.onAddProduct,
             ),
           )
+        else if (products.isEmpty)
+          const SliverToBoxAdapter(child: SizedBox(height: 20))
         else if (_isGridView)
           BusinessStoreProductGrid(
             products: products,

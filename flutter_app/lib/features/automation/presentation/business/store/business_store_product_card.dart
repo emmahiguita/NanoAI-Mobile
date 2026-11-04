@@ -17,15 +17,18 @@ class BusinessStoreProductCard extends StatelessWidget {
   final BusinessProduct product;
   final ValueChanged<BusinessProduct> onTap, onEdit, onShare;
 
+  /// Presenta la ficha con colores del tema y una accion de apertura comun.
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final category = product.category?.trim() ?? '';
+    final cardBg = colors.surfaceContainerLow;
+    final cardBorder = colors.outlineVariant;
     return Material(
-      color: colors.surface.withValues(alpha: .62),
+      color: cardBg,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: colors.outlineVariant.withValues(alpha: .65)),
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: cardBorder, width: 0.85),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -39,7 +42,10 @@ class BusinessStoreProductCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    BusinessStoreMediaView(mediaPath: product.imagePath, fit: BoxFit.contain),
+                    BusinessStoreMediaView(
+                      mediaPath: product.imagePath,
+                      fit: BoxFit.contain,
+                    ),
                     Positioned(
                       top: 6,
                       right: 6,
@@ -64,7 +70,11 @@ class BusinessStoreProductCard extends StatelessWidget {
                       category.isEmpty ? 'Sin categoría' : category,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, height: 1.25, color: colors.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.25,
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 5),
                     Text(
