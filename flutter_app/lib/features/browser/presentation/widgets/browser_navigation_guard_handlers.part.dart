@@ -1,10 +1,19 @@
-// QUÉ: Manejadores de esquemas de navegación (web interna, intents, esquemas no soportados).
-// CÓMO: Implementa las ramas de decisión específicas de NavigationTargetType para el guard.
-// POR QUÉ: Extraído de BrowserWebViewNavigationGuard para mantener el límite estricto de 200 líneas.
-
 part of 'browser_webview_navigation_guard.dart';
 
+/// Resuelve las ramas del guard según el destino de la navegación.
 extension _BrowserNavigationGuardHandlers on BrowserWebViewNavigationGuard {
+  /// Permite la navegación de Google, YouTube y cuentas dentro del WebView de Nano.
+  Future<bool> _handleGoogleNavigation(
+    Uri uri,
+    Uri? site,
+    NavigationAction action,
+  ) async {
+    if (!isAlive()) return true;
+    // Permite que la navegación a cuentas Google, YouTube y servicios web
+    // se mantenga dentro del navegador integrado de Nano sin desviar fuera.
+    return false;
+  }
+
   NavigationActionPolicy _handleInternalWeb(
     Uri uri,
     String scheme,
@@ -122,8 +131,7 @@ extension _BrowserNavigationGuardHandlers on BrowserWebViewNavigationGuard {
         origin: origin,
         targetType: targetType,
         userGesture: true,
-        decision:
-            launched ? 'LAUNCH_EXTERNAL_INTENT' : 'PROMPT_EXTERNAL_APP',
+        decision: launched ? 'LAUNCH_EXTERNAL_INTENT' : 'PROMPT_EXTERNAL_APP',
       );
       if (!launched) onExternalPrompt?.call(uri.toString());
     } else {
@@ -159,7 +167,8 @@ extension _BrowserNavigationGuardHandlers on BrowserWebViewNavigationGuard {
       );
       _dialogs.showBlocked(
         url: uri.toString(),
-        reason: eval.reason ??
+        reason:
+            eval.reason ??
             'Esquema local o no permitido bloqueado por seguridad.',
       );
     } else {

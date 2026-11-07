@@ -4,7 +4,6 @@
 // POR QUÉ: Elimina dobles bordes (azul/verde), resaltado verde excesivo y apariencia recargada (< 175 líneas).
 library;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../domain/browser_url_resolver.dart';
@@ -155,19 +154,8 @@ class _NanoAddressBarState extends State<NanoAddressBar> {
                         letterSpacing: -0.2,
                       ),
                       // El TextField NO dibuja bordes para evitar doble contorno
-                      decoration: InputDecoration(
-                        hintText: 'Buscar o ingresar dirección web',
-                        hintStyle: TextStyle(
-                          fontSize: 13.5,
-                          color: isDark ? Colors.white38 : Colors.black38,
-                        ),
-                        isCollapsed: true,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        errorBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.zero,
+                      decoration: BrowserAddressLabel.buildInputDecoration(
+                        isDark: isDark,
                       ),
                       onSubmitted: (_) => _submit(),
                       onChanged: (_) => setState(() {}),
@@ -186,16 +174,9 @@ class _NanoAddressBarState extends State<NanoAddressBar> {
                     ),
             ),
             if (_isEditing && _controller.text.isNotEmpty)
-              IconButton(
-                tooltip: 'Borrar dirección',
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                icon: Icon(
-                  CupertinoIcons.clear_circled_solid,
-                  size: 17,
-                  color: isDark ? Colors.white54 : Colors.black45,
-                ),
-                onPressed: () {
+              BrowserAddressLabel.buildClearButton(
+                isDark: isDark,
+                onClear: () {
                   _controller.clear();
                   _focusNode.requestFocus();
                   setState(() {});

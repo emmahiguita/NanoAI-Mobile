@@ -101,4 +101,40 @@ class BrowserAddressLabel extends StatelessWidget {
       color: isDark ? Colors.white60 : Colors.black45,
     );
   }
+
+  /// Construye la decoración sin bordes internos para el campo de edición de URL.
+  static InputDecoration buildInputDecoration({required bool isDark}) {
+    return InputDecoration(
+      hintText: 'Buscar o ingresar dirección web',
+      hintStyle: TextStyle(
+        fontSize: 13.5,
+        color: isDark ? Colors.white38 : Colors.black38,
+      ),
+      isCollapsed: true,
+      border: InputBorder.none,
+      enabledBorder: InputBorder.none,
+      focusedBorder: InputBorder.none,
+      errorBorder: InputBorder.none,
+      disabledBorder: InputBorder.none,
+      contentPadding: EdgeInsets.zero,
+    );
+  }
+
+  /// Construye el botón compacto para limpiar el texto de la barra de dirección.
+  static Widget buildClearButton({
+    required bool isDark,
+    required VoidCallback onClear,
+  }) {
+    return IconButton(
+      tooltip: 'Borrar dirección',
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      icon: Icon(
+        CupertinoIcons.clear_circled_solid,
+        size: 17,
+        color: isDark ? Colors.white54 : Colors.black45,
+      ),
+      onPressed: onClear,
+    );
+  }
 }

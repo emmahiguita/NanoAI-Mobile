@@ -1,6 +1,6 @@
 // QUÉ: Capa emergente que aloja el popup nativo del flujo OAuth federado.
 // CÓMO: Abre ventana segura vinculada al windowId con timeout y guardia de navegación.
-// POR QUÉ: Permite autenticación con Google/OAuth sin romper la sesión del marco principal (< 170 líneas).
+// POR QUÉ: Permite autenticación con Google/OAuth sin romper la sesión del marco principal (< 180 líneas).
 
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -17,12 +17,14 @@ class BrowserOAuthPopupLayer extends StatefulWidget {
     required this.initialRequest,
     required this.onPopupClosed,
     required this.onPopupCompleted,
+    this.onGoogleSignIn,
   });
 
   final int windowId;
   final URLRequest initialRequest;
   final VoidCallback onPopupClosed;
   final VoidCallback onPopupCompleted;
+  final VoidCallback? onGoogleSignIn;
 
   @override
   State<BrowserOAuthPopupLayer> createState() => _BrowserOAuthPopupLayerState();
@@ -33,10 +35,9 @@ class _BrowserOAuthPopupLayerState extends State<BrowserOAuthPopupLayer> {
   bool _sawAllowedNavigation = false;
   Timer? _abandonTimeout;
 
-  URLRequest get _initialRequest =>
-      widget.initialRequest.url != null
-          ? widget.initialRequest
-          : URLRequest(url: WebUri('about:blank'));
+  URLRequest get _initialRequest => widget.initialRequest.url != null
+      ? widget.initialRequest
+      : URLRequest(url: WebUri('about:blank'));
 
   @override
   void initState() {
@@ -53,6 +54,7 @@ class _BrowserOAuthPopupLayerState extends State<BrowserOAuthPopupLayer> {
     super.dispose();
   }
 
+  /// El popup federado valida navegación segura en el WebView.
   Future<NavigationActionPolicy> _guardNavigation(
     InAppWebViewController controller,
     NavigationAction action,

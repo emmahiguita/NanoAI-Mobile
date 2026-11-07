@@ -3,6 +3,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../account/data/google_account_repository.dart';
 import '../../account/domain/google_account_profile.dart';
 import 'browser_google_identity_probe.dart';
+import 'google_session_cookie_bridge.dart';
 
 /// Detecta, persiste y sincroniza la sesión web de Google del navegador integrado.
 ///
@@ -26,12 +27,6 @@ class BrowserGoogleWebSession {
   /// Flujo reactivo emitido cada vez que el navegador detecta o actualiza una sesión de Google.
   static Stream<GoogleAccountProfile> get sessionChanges =>
       _sessionStream.stream;
-
-  /// Mantiene los servicios de Google dentro del WebView integrado para conservar sus cookies.
-  static bool handles(Uri uri) => false;
-
-  /// No desvía a pestañas externas; la sesión vive en el CookieManager del WebView.
-  static Future<bool> open(Uri uri) async => false;
 
   /// Indica si el host pertenece al ecosistema autenticado de Google.
   static bool isGoogleHost(String host) {
@@ -101,25 +96,22 @@ class BrowserGoogleWebSession {
     ProbedGoogleIdentity? observedIdentity,
   }) async {
     final cookieHeader = await _readGoogleAuthCookieHeader();
-    if (cookieHeader.isEmpty) {
-      _sessionStream.add(const GoogleAccountProfile.unconfigured());
+    final verified = cookieHeader.isNotEmpty
+        ? await BrowserGoogleIdentityProbe.fetchFromCookies(cookieHeader)
+        : null;
+    final ProbedGoogleIdentity? identity;
+    if (verified != null && verified.hasEmail) {
+      identity = (observedIdentity != null && observedIdentity.hasEmail)
+          ? observedIdentity
+          : verified;
+    } else if (observedIdentity != null && observedIdentity.hasEmail) {
+      identity = observedIdentity;
+    } else {
+      if (cookieHeader.isEmpty) {
+        _sessionStream.add(const GoogleAccountProfile.unconfigured());
+      }
       return null;
     }
-    // El DOM puede contener el correo de un formulario o de otra cuenta.
-    final verified = await BrowserGoogleIdentityProbe.fetchFromCookies(
-      cookieHeader,
-    );
-    if (verified == null ||
-        !verified.hasEmail ||
-        await _readGoogleAuthCookieHeader() != cookieHeader) {
-      _sessionStream.add(const GoogleAccountProfile.unconfigured());
-      return null;
-    }
-    final identity =
-        observedIdentity?.email.trim().toLowerCase() ==
-            verified.email.trim().toLowerCase()
-        ? observedIdentity!
-        : verified;
     final repo = repository ?? GoogleAccountRepository();
     final saved = await repo.loadProfile();
     final email = identity.email.trim();
@@ -143,6 +135,7 @@ class BrowserGoogleWebSession {
       syncStatus: 'Sesión activa detectada en el navegador',
     );
     await repo.saveAuthenticatedProfile(profile);
+    unawaited(GoogleSessionCookieBridge.syncProfileToWebViewCookies(profile));
     _sessionStream.add(profile);
     return profile;
   }

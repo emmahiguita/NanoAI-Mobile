@@ -3,8 +3,12 @@ import 'dart:collection';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/browser_privacy_shield_notifier.dart';
 import '../../application/browser_webview_registry.dart';
+import '../../domain/browser_navigation_policy.dart';
+import '../../domain/browser_privacy_shield_rules.dart';
 import '../../domain/browser_tab_model.dart';
 import '../../infrastructure/browser_scripts.dart';
 import '../../infrastructure/browser_security_firewall.dart';
@@ -13,8 +17,9 @@ import 'browser_keep_alive_wrapper.dart';
 import 'browser_web_identity_coordinator.dart';
 import 'browser_webview_lifecycle_handler.dart';
 
-/// Monta exclusivamente la vista nativa y conecta sus eventos reales.
-class BrowserWebViewSurface extends StatelessWidget {
+/// Monta exclusivamente la vista nativa, inyecta los escudos de privacidad
+/// (`ContentBlocker` + anti-fingerprinting) y conecta sus eventos reales.
+class BrowserWebViewSurface extends ConsumerWidget {
   const BrowserWebViewSurface({
     super.key,
     required this.tab,
@@ -55,7 +60,18 @@ class BrowserWebViewSurface extends StatelessWidget {
 
   /// Mantiene la sesión al cambiar de layout y recrea solo tras perder renderer.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final shieldState = ref.watch(
+      browserPrivacyShieldProvider.select(
+        (s) => (
+          effective: s.isEffectiveForUrl(tab.url),
+          block3pCookies: s.blockThirdPartyCookies,
+          antiFp: s.antiFingerprintingEnabled,
+          dataSaver: s.dataSaverEnabled,
+          blockImages: s.blockImagesOnCellular,
+        ),
+      ),
+    );
     final initialized = registry.isInitialized(tab.id);
     final desktop = identity.usesDesktop(tab.url);
     final forceMobile = identity.requiresMobile(tab.url);
@@ -65,24 +81,54 @@ class BrowserWebViewSurface extends StatelessWidget {
       tab.url,
       initialized: initialized,
     );
+    final host = Uri.tryParse(tab.url)?.host.toLowerCase() ?? '';
+    final isFederatedAuthHost =
+        BrowserNavigationPolicy.isOAuthProviderHost(host) ||
+        host.endsWith('whatsapp.com') ||
+        host.endsWith('youtube.com');
+
     return BrowserKeepAliveWrapper(
       child: InAppWebView(
         key: ValueKey('wv_${tab.id}_$generation'),
         keepAlive: registry.keepAliveFor(tab.id),
         // Una WebView conservada ya posee documento: reenviar la URL recargaría
         // formularios, vídeo y posición al alternar entre pila, foco y carrusel.
-        initialUrlRequest: initialized || prepareInitial
+        initialUrlRequest: prepareInitial
             ? null
             : URLRequest(url: WebUri(tab.url)),
-        initialSettings: BrowserSecurityFirewall.createWebViewSettings(
-          isDesktopMode: desktop,
-          forceMobileLayout: deviceWidth,
-          userAgent: desktop ? BrowserScripts.desktopUserAgent : null,
-          // Multi-ventana activa solo cuando el dueño provee el gateo de popups;
-          // sin onCreateWindow el soporte queda deshabilitado por defecto.
-          enableOAuthPopups: onCreateWindow != null,
-        ),
+        initialSettings:
+            BrowserSecurityFirewall.createWebViewSettings(
+                isDesktopMode: desktop,
+                forceMobileLayout: deviceWidth,
+                userAgent: desktop ? BrowserScripts.desktopUserAgent : null,
+                enableOAuthPopups: onCreateWindow != null,
+                enableAdBlock: shieldState.effective,
+                allowThirdPartyCookies:
+                    isFederatedAuthHost || !shieldState.block3pCookies,
+                dataSaver: shieldState.dataSaver,
+                blockImages: shieldState.blockImages,
+              )
+              // Android usa el mismo zoom CSS en el gesto y en el selector.
+              ..builtInZoomControls = !BrowserPinchZoomEngine.usesCssPinch,
         initialUserScripts: UnmodifiableListView<UserScript>([
+          if (shieldState.effective) ...[
+            UserScript(
+              groupName: BrowserPrivacyShieldRules.shieldScriptGroup,
+              source: BrowserPrivacyShieldRules.buildShieldScript(
+                antiFingerprinting: shieldState.antiFp,
+                dataSaver: shieldState.dataSaver,
+              ),
+              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+            ),
+            if (host.contains('youtube.com'))
+              UserScript(
+                groupName: BrowserPrivacyShieldRules.youtubeSkipperScriptGroup,
+                source: BrowserPrivacyShieldRules.buildYouTubeAdSkipperScript(
+                  dataSaver: shieldState.dataSaver,
+                ),
+                injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+              ),
+          ],
           if (desktop && !adaptiveDesktop)
             BrowserWebIdentityCoordinator.viewportScript,
           if (adaptiveDesktop)
@@ -110,14 +156,23 @@ class BrowserWebViewSurface extends StatelessWidget {
           shouldPause ? registry.pauseTab(tab.id) : registry.resumeTab(tab.id);
           if (prepareInitial) {
             unawaited(identity.loadInitial(controller, tab.url));
+          } else {
+            controller.getUrl().then((u) {
+              if (u == null || u.toString().isEmpty || u.toString() == 'about:blank') {
+                controller.loadUrl(urlRequest: URLRequest(url: WebUri(tab.url)));
+              }
+            }).catchError((_) {});
           }
         },
-        onZoomScaleChanged: (_, _, scale) => onZoomChanged(scale),
+        onZoomScaleChanged: BrowserPinchZoomEngine.usesCssPinch
+            ? null
+            : (_, _, scale) => onZoomChanged(scale),
         onLoadStart: handler.onLoadStart,
         onLoadStop: handler.onLoadStop,
         onProgressChanged: (_, progress) => onProgress(progress),
         onTitleChanged: (_, title) => onTitle(title),
         shouldOverrideUrlLoading: handler.navigation.shouldOverrideUrlLoading,
+        onDownloadStartRequest: handler.navigation.onDownloadStartRequest,
         onReceivedServerTrustAuthRequest: handler.navigation.requestServerTrust,
         onReceivedHttpAuthRequest: handler.navigation.requestHttpAuth,
         onPermissionRequest: handler.navigation.requestPermission,

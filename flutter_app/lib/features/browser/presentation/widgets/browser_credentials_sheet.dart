@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nanoai/core/widgets/nano_glass_window.dart';
+import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import 'package:nanoai/features/browser/application/browser_credential_notifier.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_add_credential_dialog.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_credential_tile.dart';
+import 'browser_floating_panel.dart';
 
 part 'browser_credentials_search.part.dart';
 part 'browser_credentials_sheet_views.part.dart';
@@ -19,14 +20,14 @@ class BrowserCredentialsSheet extends ConsumerStatefulWidget {
     this.onAutofill,
   });
 
+  /// Usa el panel compartido con el contexto de autocompletado existente.
   static Future<void> show({
     required BuildContext context,
     String? currentDomain,
     void Function(String username, String password)? onAutofill,
   }) {
-    return showNanoGlassWindow(
+    return showBrowserFloatingPanel<void>(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (_) => BrowserCredentialsSheet(
         currentDomain: currentDomain,
         onAutofill: onAutofill,
@@ -51,12 +52,12 @@ class _BrowserCredentialsSheetState
     super.dispose();
   }
 
+  /// Mantiene el buscador y la lista accesibles con el teclado abierto.
   @override
   Widget build(BuildContext context) {
     final credentials = ref.watch(browserCredentialProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final mq = MediaQuery.of(context);
 
     final filtered = credentials.where((c) {
       if (_query.isEmpty) return true;
@@ -65,12 +66,22 @@ class _BrowserCredentialsSheetState
           c.username.toLowerCase().contains(q);
     }).toList();
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: mq.size.height * 0.80),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    return NanoViewportColumn(
+      header: Column(
         children: [
-          _CredentialsHeader(theme: theme, currentDomain: widget.currentDomain),
+          BrowserFloatingHeader(
+            title: 'Contraseñas guardadas',
+            subtitle: widget.currentDomain,
+            icon: Icons.vpn_key_outlined,
+            action: IconButton(
+              tooltip: 'Agregar credencial',
+              icon: const Icon(Icons.add_rounded),
+              onPressed: () => BrowserAddCredentialDialog.show(
+                context,
+                initialDomain: widget.currentDomain,
+              ),
+            ),
+          ),
           _CredentialsSearchBar(
             theme: theme,
             isDark: isDark,
@@ -87,30 +98,25 @@ class _BrowserCredentialsSheetState
             color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
             height: 1,
           ),
-          Flexible(
-            child: _CredentialsListView(
-              filtered: filtered,
-              theme: theme,
-              currentDomain: widget.currentDomain,
-              revealedIds: _revealedIds,
-              onToggleReveal: (id) => setState(
-                () => _revealedIds.contains(id)
-                    ? _revealedIds.remove(id)
-                    : _revealedIds.add(id),
-              ),
-              onAutofill: (cred, user, pass) {
-                widget.onAutofill?.call(user, pass);
-                ref
-                    .read(browserCredentialProvider.notifier)
-                    .updateLastUsed(cred.id);
-                Navigator.pop(context);
-              },
-              onDelete: (id) => ref
-                  .read(browserCredentialProvider.notifier)
-                  .deleteCredential(id),
-            ),
-          ),
         ],
+      ),
+      body: _CredentialsListView(
+        filtered: filtered,
+        theme: theme,
+        currentDomain: widget.currentDomain,
+        revealedIds: _revealedIds,
+        onToggleReveal: (id) => setState(
+          () => _revealedIds.contains(id)
+              ? _revealedIds.remove(id)
+              : _revealedIds.add(id),
+        ),
+        onAutofill: (cred, user, pass) {
+          widget.onAutofill?.call(user, pass);
+          ref.read(browserCredentialProvider.notifier).updateLastUsed(cred.id);
+          Navigator.pop(context);
+        },
+        onDelete: (id) =>
+            ref.read(browserCredentialProvider.notifier).deleteCredential(id),
       ),
     );
   }

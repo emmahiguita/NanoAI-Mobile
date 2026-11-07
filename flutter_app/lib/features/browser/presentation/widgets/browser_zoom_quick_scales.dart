@@ -3,11 +3,11 @@ import 'package:flutter/services.dart';
 
 /// QUÉ HACE:
 /// Componente de selección rápida de escalas de zoom y reducción completa.
-/// 
+///
 /// CÓMO FUNCIONA:
 /// Muestra botones de porcentaje táctiles M3 Expressive
-/// (5%, 10%, 20%, 30%, 50%, 75%, 100%, 150%, 200%, 300%) y botón de ajuste total.
-/// 
+/// (5%, 10%, 20%, 30%, 50%, 75%, 100%, 150%, 200%, 300%, 400%, 500%) y botón de ajuste total.
+///
 /// POR QUÉ:
 /// Permite reducción extrema libre por debajo de 30% y ajuste rápido (< 135 líneas).
 class BrowserZoomQuickScales extends StatelessWidget {
@@ -34,7 +34,9 @@ class BrowserZoomQuickScales extends StatelessWidget {
     1.00, // 100% Normal
     1.50, // 150% Grande
     2.00, // 200% Detalle
-    3.00, // 300% Máximo
+    3.00,
+    4.00,
+    5.00,
   ];
 
   @override
@@ -78,21 +80,25 @@ class BrowserZoomQuickScales extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF007AFF))
+                      ? (isDark
+                            ? const Color(0xFF38BDF8)
+                            : const Color(0xFF007AFF))
                       : (isDark
-                          ? (isUltraZoomOut
-                              ? const Color(0x2238BDF8)
-                              : Colors.white.withValues(alpha: 0.06))
-                          : (isUltraZoomOut
-                              ? const Color(0x18007AFF)
-                              : Colors.black.withValues(alpha: 0.05))),
+                            ? (isUltraZoomOut
+                                  ? const Color(0x2238BDF8)
+                                  : Colors.white.withValues(alpha: 0.06))
+                            : (isUltraZoomOut
+                                  ? const Color(0x18007AFF)
+                                  : Colors.black.withValues(alpha: 0.05))),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: isSelected
                         ? Colors.transparent
                         : (isUltraZoomOut
-                            ? (isDark ? const Color(0x5538BDF8) : const Color(0x44007AFF))
-                            : Colors.transparent),
+                              ? (isDark
+                                    ? const Color(0x5538BDF8)
+                                    : const Color(0x44007AFF))
+                              : Colors.transparent),
                     width: 1,
                   ),
                 ),
@@ -123,7 +129,9 @@ class BrowserZoomQuickScales extends StatelessWidget {
           ),
           style: FilledButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         ),
       ],

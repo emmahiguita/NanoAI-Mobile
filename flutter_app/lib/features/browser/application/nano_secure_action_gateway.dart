@@ -1,7 +1,7 @@
 // nano_secure_action_gateway.dart — Puerta de enlace de seguridad para acciones del navegador y Skills.
 // QUÉ HACE: Filtra, audita y valida solicitudes de acción web antes de delegar en AgentToolDispatcher.
 // CÓMO FUNCIONA: Verifica orígenes con BrowserSecurityFirewall, bloquea privilegios nativos y exige confirmación.
-// POR QUÉ: Previene ataques de prompt injection indirecto y acceso no autorizado a Shizuku, terminal o DB (<190 líneas).
+// POR QUÉ: Previene ataques de prompt injection indirecto y acceso no autorizado a Shizuku, terminal o DB (< 199 líneas).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,12 +28,13 @@ class GatewayActionEvaluation {
     this.reason,
   });
 
-  factory GatewayActionEvaluation.deny(String reason) => GatewayActionEvaluation(
-    isAllowed: false,
-    requiresUserConfirmation: false,
-    risk: BrowserActionRisk.forbidden,
-    reason: reason,
-  );
+  factory GatewayActionEvaluation.deny(String reason) =>
+      GatewayActionEvaluation(
+        isAllowed: false,
+        requiresUserConfirmation: false,
+        risk: BrowserActionRisk.forbidden,
+        reason: reason,
+      );
 
   factory GatewayActionEvaluation.allow({
     required BrowserActionRisk risk,
@@ -50,8 +51,19 @@ class GatewayActionEvaluation {
 class NanoSecureActionGateway {
   final Ref _ref;
 
-  /// Herramientas explícitamente permitidas para la interacción web/asistida.
+  /// Herramientas explícitamente permitidas para la interacción web/asistida,
+  /// sincronizadas con `AgentToolExecutionRouter` y `BotSkillsCatalog`.
   static const Set<String> _allowedBrowserTools = {
+    'open_url',
+    'fetch_web',
+    'search_knowledge',
+    'browser.open',
+    'browser.extract',
+    'browser.search',
+    'browser.ai.ask',
+    'browser.ai.providers',
+    'browser.ai.open',
+    'browser.ai.get_response',
     'browser.navigate',
     'browser.read_page',
     'browser.inspect_dom',
@@ -82,7 +94,6 @@ class NanoSecureActionGateway {
   }) {
     final cleanTool = toolName.trim().toLowerCase();
 
-    // 1. Bloqueo inmediato de herramientas del sistema y almacenamiento privado
     if (_forbiddenBrowserTools.contains(cleanTool) ||
         cleanTool.startsWith('shizuku.') ||
         cleanTool.startsWith('linux.') ||
@@ -92,21 +103,24 @@ class NanoSecureActionGateway {
       );
     }
 
-    // 2. Comprobar si la herramienta está en la lista blanca de capacidades del navegador
     if (!_allowedBrowserTools.contains(cleanTool)) {
       return GatewayActionEvaluation.deny(
         'La herramienta "$toolName" no está autorizada en el entorno del navegador.',
       );
     }
 
-    // 2b. El plugin propietario debe estar activo en NanoPluginManager.
-    if (!_ref.read(nanoPluginManagerProvider.notifier).isToolEnabled(cleanTool)) {
+    final normalizedPluginTool = cleanTool.startsWith('browser.') ||
+            cleanTool.startsWith('whatsapp.')
+        ? cleanTool
+        : 'browser.$cleanTool';
+    if (!_ref
+        .read(nanoPluginManagerProvider.notifier)
+        .isToolEnabled(normalizedPluginTool)) {
       return GatewayActionEvaluation.deny(
         'El plugin que contiene "$toolName" está desactivado.',
       );
     }
 
-    // 3. Evaluar el origen de red con BrowserSecurityFirewall (anti-SSRF y loopback)
     if (currentOrigin != null) {
       final firewall = BrowserSecurityFirewall.evaluateUri(currentOrigin);
       if (!firewall.isAllowed) {
@@ -116,27 +130,14 @@ class NanoSecureActionGateway {
       }
     }
 
-    // 4. Asignar requerimiento de confirmación explícita según riesgo
     return switch (cleanTool) {
-      'browser.fill_form' => GatewayActionEvaluation.allow(
-        risk: BrowserActionRisk.high,
-        requiresConfirmation: true,
-      ),
-      'browser.click' => GatewayActionEvaluation.allow(
+      'browser.fill_form' || 'browser.click' => GatewayActionEvaluation.allow(
         risk: BrowserActionRisk.high,
         requiresConfirmation: true,
       ),
       'browser.download' => GatewayActionEvaluation.allow(
         risk: BrowserActionRisk.medium,
         requiresConfirmation: true,
-      ),
-      'whatsapp.prepare_reply' => GatewayActionEvaluation.allow(
-        risk: BrowserActionRisk.medium,
-        requiresConfirmation: false,
-      ),
-      'browser.navigate' => GatewayActionEvaluation.allow(
-        risk: BrowserActionRisk.medium,
-        requiresConfirmation: false,
       ),
       _ => GatewayActionEvaluation.allow(risk: BrowserActionRisk.low),
     };
@@ -190,9 +191,6 @@ class NanoSecureActionGateway {
   }
 }
 
-/// Provider global de Riverpod para NanoSecureActionGateway.
-final nanoSecureActionGatewayProvider = Provider<NanoSecureActionGateway>((
-  ref,
-) {
+final nanoSecureActionGatewayProvider = Provider<NanoSecureActionGateway>((ref) {
   return NanoSecureActionGateway(ref);
 });

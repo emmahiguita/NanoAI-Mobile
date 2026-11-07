@@ -175,11 +175,19 @@ class BrowserSecurityFirewall {
     String? userAgent,
     bool enableGeolocation = false,
     bool enableOAuthPopups = false,
+    bool enableAdBlock = true,
+    bool allowThirdPartyCookies = false,
+    bool dataSaver = false,
+    bool blockImages = false,
   }) => BrowserWebViewSettingsFactory.create(
     isDesktopMode: isDesktopMode,
     forceMobileLayout: forceMobileLayout,
     userAgent: userAgent,
     enableGeolocation: enableGeolocation,
     enableOAuthPopups: enableOAuthPopups,
+    enableAdBlock: enableAdBlock,
+    allowThirdPartyCookies: allowThirdPartyCookies,
+    dataSaver: dataSaver,
+    blockImages: blockImages,
   );
 }

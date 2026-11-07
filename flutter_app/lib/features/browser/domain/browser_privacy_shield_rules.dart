@@ -1,0 +1,118 @@
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'browser_adblock_catalog.dart';
+import 'browser_adblock_scripts.dart';
+
+/// Motor de reglas de privacidad, bloqueo de anuncios/rastreadores y protección
+/// anti-fingerprinting para Nano Browser (inspirado en Brave Shields / EasyList).
+///
+/// - QUÉ HACE: Compila reglas nativas `ContentBlocker` ejecutadas en el hilo de
+///   fondo del WebView, filtra dominios de rastreo/publicidad, limpia parámetros
+///   de seguimiento (`utm_*`, `fbclid`, `gclid`) e inyecta defensas cosméticas.
+/// - CÓMO SE CONECTA: Consumido por `BrowserWebViewSettingsFactory`,
+///   `BrowserWebViewNavigationGuard` y `BrowserWebViewSurface`.
+/// - POR QUÉ: Bloquea anuncios y telemetría directamente en el motor nativo sin
+///   saturar el MethodChannel de Flutter por cada sub-recurso.
+abstract final class BrowserPrivacyShieldRules {
+  static const String shieldScriptGroup = 'nano_privacy_shield';
+  static const String youtubeSkipperScriptGroup = 'nano_yt_ad_skipper';
+
+  /// Dominios principales de redes publicitarias y rastreadores (EasyList / EasyPrivacy).
+  static Set<String> get blockedDomains => BrowserAdblockCatalog.blockedDomains;
+
+  /// Parámetros de seguimiento en URL que se eliminan para proteger la privacidad.
+  static Set<String> get trackingQueryParams =>
+      BrowserAdblockCatalog.trackingQueryParams;
+
+  /// Selectores CSS cosméticos seguros para ocultar contenedores de banners residuales.
+  static String get cosmeticSelectors =>
+      BrowserAdblockCatalog.cosmeticSelectors;
+
+  /// Determina si un host coincide con un dominio bloqueado o subdominio suyo.
+  static bool isBlockedHost(String rawHost) {
+    final host = rawHost.trim().toLowerCase();
+    if (host.isEmpty) return false;
+    if (blockedDomains.contains(host)) return true;
+    for (final domain in blockedDomains) {
+      if (host.endsWith('.$domain')) return true;
+    }
+    return false;
+  }
+
+  /// Verifica si el host de la página actual está en la lista de excepciones del usuario.
+  static bool isSiteAllowlisted(String? pageHost, Set<String> allowlistedHosts) {
+    if (pageHost == null || pageHost.isEmpty || allowlistedHosts.isEmpty) {
+      return false;
+    }
+    final clean = pageHost.trim().toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
+    return allowlistedHosts.contains(clean);
+  }
+
+  /// Evalúa si una URL debe bloquearse considerando el origen de la página y las excepciones.
+  static bool shouldBlockUrl(
+    Uri uri, {
+    String? pageHost,
+    Set<String> allowlistedHosts = const {},
+  }) {
+    if (isSiteAllowlisted(pageHost, allowlistedHosts)) return false;
+    final host = uri.host.toLowerCase();
+    if (host.isEmpty) return false;
+    if (isBlockedHost(host)) return true;
+    return BrowserAdblockCatalog.adPathRegex.hasMatch(uri.path);
+  }
+
+  /// Elimina parámetros conocidos de rastreo conservando el resto de la query intacta.
+  static Uri stripTrackingParameters(Uri uri) {
+    if (!uri.hasQuery) return uri;
+    final params = uri.queryParametersAll;
+    var modified = false;
+    final cleaned = <String, List<String>>{};
+    for (final entry in params.entries) {
+      if (trackingQueryParams.contains(entry.key.toLowerCase())) {
+        modified = true;
+      } else {
+        cleaned[entry.key] = entry.value;
+      }
+    }
+    if (!modified) return uri;
+    return uri.replace(
+      queryParameters: cleaned.isEmpty ? null : cleaned,
+      query: cleaned.isEmpty ? null : uri.query,
+    );
+  }
+
+  /// Construye la lista nativa de `ContentBlocker` para `InAppWebViewSettings`.
+  static final List<ContentBlocker> nativeContentBlockers = _buildBlockers();
+
+  static List<ContentBlocker> _buildBlockers() {
+    final blockers = <ContentBlocker>[
+      for (final domain in blockedDomains)
+        ContentBlocker(
+          trigger: ContentBlockerTrigger(
+            urlFilter: 'https?://([a-z0-9-]+\\.)*${RegExp.escape(domain)}/.*',
+          ),
+          action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
+        ),
+      ContentBlocker(
+        trigger: ContentBlockerTrigger(urlFilter: '.*'),
+        action: ContentBlockerAction(
+          type: ContentBlockerActionType.CSS_DISPLAY_NONE,
+          selector: cosmeticSelectors,
+        ),
+      ),
+    ];
+    return List<ContentBlocker>.unmodifiable(blockers);
+  }
+
+  /// Construye el script para bloquear telemetría y proteger contra huella digital.
+  static String buildShieldScript({
+    required bool antiFingerprinting,
+    bool dataSaver = false,
+  }) => BrowserAdblockScripts.buildShieldScript(
+    antiFingerprinting: antiFingerprinting,
+    dataSaver: dataSaver,
+  );
+
+  /// Construye el script auto-skipper para anuncios de YouTube con ahorro de datos en música.
+  static String buildYouTubeAdSkipperScript({bool dataSaver = false}) =>
+      BrowserAdblockScripts.buildYouTubeAdSkipperScript(dataSaver: dataSaver);
+}

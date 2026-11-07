@@ -10,7 +10,11 @@ import 'package:nanoai/features/browser/presentation/widgets/browser_focused_win
 import 'package:nanoai/features/browser/presentation/widgets/browser_options_launcher.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_window_stack_view.dart';
 
-import '../../infrastructure/browser_google_web_session.dart';
+import '../../../account/application/account_providers.dart';
+import '../../../account/presentation/google_account_provider.dart';
+import '../../infrastructure/browser_system_web_session.dart';
+import '../../infrastructure/google_session_cookie_bridge.dart';
+import 'browser_system_session_notice.dart';
 
 part 'browser_window_widget_actions.part.dart';
 
@@ -65,6 +69,7 @@ class _BrowserWindowWidgetState extends ConsumerState<BrowserWindowWidget> {
     super.dispose();
   }
 
+  /// Solo el navegador de pantalla completa aloja el Drawer en sus barras.
   @override
   Widget build(BuildContext context) {
     final tabState = ref.watch(browserTabProvider);
@@ -73,6 +78,7 @@ class _BrowserWindowWidgetState extends ConsumerState<BrowserWindowWidget> {
 
     if (_displayMode == BrowserDisplayMode.verticalStack) {
       return BrowserWindowStackView(
+        drawerInHeader: !widget.isEmbedded,
         tabState: tabState,
         minimizedWindowIds: _minimizedWindowIds,
         maximizedWindowId: _maximizedWindowId,
@@ -109,7 +115,7 @@ class _BrowserWindowWidgetState extends ConsumerState<BrowserWindowWidget> {
       onExit: widget.onClose,
       onAddTab: () => notifier.addTab(),
       onCloseFindInPage: () => _mutate(() => _showFindInPage = false),
-      onOpenOptions: () => _openOptionsMenu(activeTab),
+      onOpenOptions: (anchor) => _openOptionsMenu(activeTab, anchor),
       onDisplayMode: _setMode,
       onCloseTab: _closeTab,
       onSelectTab: (id) => _selectTab(id),
@@ -119,7 +125,8 @@ class _BrowserWindowWidgetState extends ConsumerState<BrowserWindowWidget> {
           ? (_) => widget.onFullscreen!()
           : _toggleMaximize,
       onNavigate: (id, url) => _onUrlSubmit(url, id),
-      onToggleDesktopMode: () => _mutate(() => _isDesktopMode = !_isDesktopMode),
+      onToggleDesktopMode: () =>
+          _mutate(() => _isDesktopMode = !_isDesktopMode),
     );
   }
 }

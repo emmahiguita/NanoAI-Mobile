@@ -18,27 +18,33 @@ class BrowserResizableSplit extends StatefulWidget {
 
 class _BrowserResizableSplitState extends State<BrowserResizableSplit> {
   static const _dividerWidth = 18.0;
+  static const _minimumPaneWidth = 220.0;
   double _leftFraction = 0.5;
 
+  /// El separador conserva espacio para la dirección y el menú de cada pestaña.
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final available = (constraints.maxWidth - _dividerWidth).clamp(
-        1.0,
-        double.infinity,
-      );
+      final dividerWidth = _dividerWidth.clamp(0.0, constraints.maxWidth);
+      final available = constraints.maxWidth - dividerWidth;
+      final minFraction = available > 0
+          ? (_minimumPaneWidth / available).clamp(0.22, 0.5)
+          : 0.5;
+      final fraction = _leftFraction.clamp(minFraction, 1 - minFraction);
       return Row(
         children: [
-          SizedBox(width: available * _leftFraction, child: widget.left),
+          SizedBox(width: available * fraction, child: widget.left),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onDoubleTap: () => setState(() => _leftFraction = 0.5),
-            onHorizontalDragUpdate: (details) => setState(() {
-              _leftFraction = (_leftFraction + details.delta.dx / available)
-                  .clamp(0.22, 0.78);
-            }),
+            onHorizontalDragUpdate: available <= 0
+                ? null
+                : (details) => setState(() {
+                    _leftFraction = (fraction + details.delta.dx / available)
+                        .clamp(minFraction, 1 - minFraction);
+                  }),
             child: SizedBox(
-              width: _dividerWidth,
+              width: dividerWidth,
               child: Center(
                 child: Container(
                   width: 3,

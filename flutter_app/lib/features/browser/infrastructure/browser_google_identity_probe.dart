@@ -35,14 +35,14 @@ class BrowserGoogleIdentityProbe {
       var avatar = '';
       var emailRe = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}/;
 
-      var dataEl = document.querySelector('[data-email], [data-identifier]');
+      var dataEl = document.querySelector('[data-email], [data-identifier], [data-authuser], [data-profile-identifier]');
       if (dataEl) {
-        email = (dataEl.getAttribute('data-email') || dataEl.getAttribute('data-identifier') || '').trim();
+        email = (dataEl.getAttribute('data-email') || dataEl.getAttribute('data-identifier') || dataEl.getAttribute('data-authuser') || dataEl.getAttribute('data-profile-identifier') || '').trim();
         name = (dataEl.getAttribute('data-name') || dataEl.getAttribute('aria-label') || '').trim();
       }
 
       if (!email) {
-        var ariaNodes = document.querySelectorAll('a[aria-label*="@"], button[aria-label*="@"], div[aria-label*="@"]');
+        var ariaNodes = document.querySelectorAll('a[aria-label*="@"], button[aria-label*="@"], div[aria-label*="@"], span[aria-label*="@"], img[aria-label*="@"]');
         for (var i = 0; i < ariaNodes.length; i++) {
           var label = ariaNodes[i].getAttribute('aria-label') || '';
           var m = label.match(emailRe);
@@ -50,6 +50,18 @@ class BrowserGoogleIdentityProbe {
             email = m[0];
             var clean = label.replace(m[0], '').replace(/[():]/g, ' ').replace(/Cuenta de Google|Google Account/gi, '').trim();
             if (clean && !name) name = clean;
+            break;
+          }
+        }
+      }
+
+      if (!email) {
+        var links = document.querySelectorAll('a[href*="SignOutOptions"], a[href*="accounts.google.com"]');
+        for (var j = 0; j < links.length; j++) {
+          var href = links[j].getAttribute('href') || '';
+          var mHref = href.match(emailRe);
+          if (mHref) {
+            email = mHref[0];
             break;
           }
         }

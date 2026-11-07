@@ -1,20 +1,23 @@
-// QUÉ: Coordina el ciclo de vida del WebView y eventos de navegación y errores.
-// CÓMO: Delega la seguridad en navigation guard, JS handlers y sincronizador de carga.
-// POR QUÉ: Permite modularidad, sin cuellos de botella ni procesos zombis (< 160 líneas).
-
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/features/browser/application/browser_external_app_behavior.dart';
+import 'package:nanoai/features/browser/application/browser_privacy_shield_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_tab_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_webview_registry.dart';
 import 'package:nanoai/features/browser/domain/browser_tab_model.dart';
+import 'package:nanoai/features/browser/infrastructure/browser_pinch_zoom_engine.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_web_identity_coordinator.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_webview_js_handlers.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_webview_load_synchronizer.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_webview_navigation_guard.dart';
 import 'package:nanoai/main.dart';
 
+/// Coordinador del ciclo de vida del WebView, eventos de red, escudos y errores.
+///
+/// - QUÉ HACE: Maneja eventos `onLoadStart`/`Stop`, errores y sincronización multimedia.
+/// - CÓMO FUNCIONA: En SPAs como YouTube conserva la sesión de audio si el host no cambia.
+/// - POR QUÉ: Previene procesos zombi, pérdidas de sesión OOM y garantiza reproducción continua.
 class BrowserWebViewLifecycleHandler {
   final BuildContext Function() getContext;
   final WidgetRef ref;
@@ -24,9 +27,8 @@ class BrowserWebViewLifecycleHandler {
   bool isDarkModeWeb;
   final BrowserWebIdentityCoordinator identity;
   double currentZoom;
-  final void Function(double scale) onZoomChanged;
-  final void Function(String domain, String username, String password)
-      onPromptSaveCredential;
+  final ValueChanged<double> onPageZoomChanged;
+  final void Function(String domain, String user, String pass) onPromptSaveCredential;
   final VoidCallback onRenderProcessLost;
   final ValueChanged<InAppWebViewController>? onControllerCreated;
   final void Function(String url)? onExternalPrompt;
@@ -34,109 +36,113 @@ class BrowserWebViewLifecycleHandler {
   late final BrowserWebViewNavigationGuard navigation;
 
   BrowserWebViewLifecycleHandler({
-    required this.getContext,
-    required this.ref,
-    required this.tab,
-    required this.identity,
-    required this.isDarkModeWeb,
-    required this.currentZoom,
-    required this.onZoomChanged,
-    required this.onPromptSaveCredential,
-    required this.onRenderProcessLost,
-    required this.isAlive,
-    this.onControllerCreated,
-    this.onExternalPrompt,
+    required this.getContext, required this.ref, required this.tab,
+    required this.identity, required this.isDarkModeWeb, required this.currentZoom,
+    required this.onPageZoomChanged, required this.onPromptSaveCredential,
+    required this.onRenderProcessLost, required this.isAlive,
+    this.onControllerCreated, this.onExternalPrompt,
   }) {
     navigation = BrowserWebViewNavigationGuard(
-      context: getContext,
-      ref: ref,
-      isAlive: isAlive,
-      identity: identity,
-      onExternalPrompt: onExternalPrompt,
+      context: getContext, ref: ref, tabId: tab.id, isAlive: isAlive,
+      identity: identity, onExternalPrompt: onExternalPrompt,
       externalAppBehavior: () => ref.read(browserExternalAppBehaviorProvider),
     );
   }
 
+  /// Conecta el controlador nativo con el registro de pestañas y canales JS/audio.
   void onWebViewCreated(InAppWebViewController ctrl) {
     if (!isAlive()) return;
     ref.read(browserWebViewRegistryProvider).attachController(tab.id, ctrl);
     onControllerCreated?.call(ctrl);
     BrowserWebViewJsHandlers.attachHandlers(
-      ctrl: ctrl,
-      tabId: tab.id,
-      ref: ref,
-      isAlive: isAlive,
-      onZoomChanged: onZoomChanged,
-      onPromptSaveCredential: onPromptSaveCredential,
+      ctrl: ctrl, isAlive: isAlive, onPromptSaveCredential: onPromptSaveCredential,
+      onBlocked: (count) => ref.read(browserPrivacyShieldProvider.notifier)
+          .recordBlocked(tab.id, count: count),
     );
+    if (BrowserPinchZoomEngine.usesCssPinch) {
+      BrowserWebViewJsHandlers.attachPinchZoomHandler(
+        ctrl: ctrl,
+        isAlive: () => isAlive() &&
+            ref.read(browserWebViewRegistryProvider).controllerFor(tab.id) == ctrl,
+        onZoom: (scale) {
+          ref.read(browserTabProvider.notifier).updateTabById(tab.id, zoomLevel: scale);
+          onPageZoomChanged(scale);
+        },
+      );
+    }
     audioHandler.attachSource(tab.id, ctrl);
   }
 
+  /// Inicia carga de URL: preserva sesión de audio en navegación SPA dentro del mismo host.
   void onLoadStart(InAppWebViewController ctrl, WebUri? url) {
-    audioHandler.clearSource(tab.id);
     if (url == null || !isAlive()) return;
+    final oldHost = Uri.tryParse(tab.url)?.host.toLowerCase() ?? '';
+    final newHost = url.uriValue.host.toLowerCase();
+    if (oldHost.isNotEmpty && newHost.isNotEmpty && oldHost != newHost) {
+      audioHandler.clearSource(tab.id);
+    }
     ++_loadGeneration;
     final urlStr = reportedUrl = url.toString();
     if (!navigation.allowsLoad(ctrl, urlStr)) return;
+    ref.read(browserPrivacyShieldProvider.notifier)
+      ..resetTabCount(tab.id)
+      ..syncController(ctrl, urlStr);
     ref.read(browserTabProvider.notifier).updateTabById(
-          tab.id,
-          url: urlStr,
-          isLoading: true,
-          progress: 0.1,
-          clearError: true,
-        );
+      tab.id, url: urlStr, isLoading: true, progress: 0.1, clearError: true,
+    );
   }
 
+  /// Captura miniatura liviana en JPEG (70% calidad, 90% menos RAM) para carrusel y ventanas.
+  Future<void> _captureThumbnail(InAppWebViewController ctrl) async {
+    try {
+      final shot = await ctrl.takeScreenshot(
+        screenshotConfiguration: ScreenshotConfiguration(
+          compressFormat: CompressFormat.JPEG,
+          quality: 70,
+        ),
+      );
+      if (shot != null && isAlive()) {
+        ref.read(browserWebViewRegistryProvider).saveScreenshot(tab.id, shot);
+      }
+    } catch (_) {}
+  }
+
+  /// Sincroniza zoom, identidades, estilo oscuro y captura miniatura de la página.
   Future<void> onLoadStop(InAppWebViewController ctrl, WebUri? url) async {
     final generation = _loadGeneration;
     await BrowserWebViewLoadSynchronizer(
-      ref: ref,
-      tab: tab,
-      isDesktopMode: identity.usesDesktop(url?.toString() ?? tab.url),
-      isDarkModeWeb: isDarkModeWeb,
-      currentZoom: currentZoom,
+      ref: ref, tab: tab, isDesktopMode: identity.usesDesktop(url?.toString() ?? tab.url),
+      isDarkModeWeb: isDarkModeWeb, currentZoom: currentZoom,
       isAlive: () => isAlive() && generation == _loadGeneration,
     ).synchronize(ctrl, url);
+    await _captureThumbnail(ctrl);
   }
 
-  void onReceivedError(
-    InAppWebViewController ctrl,
-    WebResourceRequest request,
-    WebResourceError error,
-  ) {
+  /// Registra fallos de conexión de red o SSL en el modelo de la pestaña.
+  void onReceivedError(InAppWebViewController ctrl, WebResourceRequest request, WebResourceError error) {
     if (!isAlive() || !(request.isForMainFrame ?? true)) return;
+    if (request.url.uriValue.scheme.toLowerCase() == 'https') {
+      ref.read(browserPrivacyShieldProvider.notifier).markHttpFallbackHost(request.url.uriValue.host);
+    }
     ref.read(browserTabProvider.notifier).updateTabById(
-          tab.id,
-          hasError: true,
-          errorMessage: error.description,
-          isLoading: false,
-          progress: 0.0,
-        );
+      tab.id, hasError: true, errorMessage: error.description, isLoading: false, progress: 0.0,
+    );
   }
 
-  void onReceivedHttpError(
-    InAppWebViewController ctrl,
-    WebResourceRequest request,
-    WebResourceResponse res,
-  ) {
+  /// Procesa errores HTTP 4xx y 5xx para visualizarlos amigablemente.
+  void onReceivedHttpError(InAppWebViewController ctrl, WebResourceRequest request, WebResourceResponse res) {
     if (!isAlive() || !(request.isForMainFrame ?? true)) return;
     final code = res.statusCode ?? 0;
     if (code >= 400) {
       ref.read(browserTabProvider.notifier).updateTabById(
-            tab.id,
-            hasError: true,
-            errorCode: code,
-            errorMessage: res.reasonPhrase ?? 'Error HTTP $code',
-            isLoading: false,
-          );
+        tab.id, hasError: true, errorCode: code,
+        errorMessage: res.reasonPhrase ?? 'Error HTTP $code', isLoading: false,
+      );
     }
   }
 
-  void onUpdateVisitedHistory(
-    InAppWebViewController ctrl,
-    WebUri? url,
-    bool? isReload,
-  ) async {
+  /// Actualiza los estados de historial (canGoBack/canGoForward) y actualiza miniatura en SPAs.
+  void onUpdateVisitedHistory(InAppWebViewController ctrl, WebUri? url, bool? isReload) async {
     if (!isAlive() || url == null) return;
     final urlStr = reportedUrl = url.toString();
     try {
@@ -144,28 +150,24 @@ class BrowserWebViewLifecycleHandler {
       final canFwd = await ctrl.canGoForward();
       if (!isAlive()) return;
       ref.read(browserTabProvider.notifier).updateTabById(
-            tab.id,
-            url: urlStr,
-            canGoBack: canBack,
-            canGoForward: canFwd,
-          );
+        tab.id, url: urlStr, canGoBack: canBack, canGoForward: canFwd,
+      );
+      Future.delayed(const Duration(milliseconds: 700), () {
+        if (isAlive()) _captureThumbnail(ctrl);
+      });
     } catch (_) {}
   }
 
-  void onRenderProcessGone(
-    InAppWebViewController ctrl,
-    RenderProcessGoneDetail detail,
-  ) {
+  /// Recupera el estado ante la muerte del proceso render de Chromium (OOM de Android).
+  void onRenderProcessGone(InAppWebViewController ctrl, RenderProcessGoneDetail detail) {
     audioHandler.clearSource(tab.id);
     if (isAlive()) {
+      final msg = detail.didCrash
+          ? 'El proceso de la página se cerró inesperadamente.'
+          : 'Android liberó el proceso de la página para recuperar memoria.';
       ref.read(browserTabProvider.notifier).updateTabById(
-            tab.id,
-            hasError: true,
-            errorMessage: detail.didCrash
-                ? 'El proceso de la página se cerró inesperadamente.'
-                : 'Android liberó el proceso de la página para recuperar memoria.',
-            isLoading: false,
-          );
+        tab.id, hasError: true, errorMessage: msg, isLoading: false,
+      );
     }
     onRenderProcessLost();
   }

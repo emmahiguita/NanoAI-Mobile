@@ -5,11 +5,10 @@
 part of 'browser_window_widget.dart';
 
 extension _BrowserWindowActions on _BrowserWindowWidgetState {
-  /// Clave local estable por pestaña y modo visual. La sesión nativa persiste
-  /// en [BrowserWebViewRegistry] (`InAppWebViewKeepAlive`), evitando que un
-  /// `GlobalKey` retenido por un `Sliver` inactivo colisione al cambiar de vista.
+  /// Clave local estable por pestaña. La sesión nativa persiste en [BrowserWebViewRegistry]
+  /// con identidad constante para evitar recrear la vista al alternar entre foco y carrusel.
   Key _instanceKeyFor(String tabId) =>
-      ValueKey<String>('browser-instance-${_displayMode.name}-$tabId');
+      ValueKey<String>('browser-instance-tab-$tabId');
 
   void _mutate(VoidCallback change) {
     if (mounted) setState(change);
@@ -23,13 +22,26 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
     if (!ids.contains(_maximizedWindowId)) _maximizedWindowId = null;
   }
 
-  /// Abre servicios de Google desde la barra en el perfil web del sistema.
+  /// Abre los accesos con preparación de sesión Google activa integrada en Nano.
   Future<void> _onUrlSubmit(String input, [String? tabId]) async {
-    final url = BrowserUrlResolver.resolveUrl(input);
-    final id = tabId ?? ref.read(browserTabProvider).activeTab.id;
+    final rawUrl = BrowserUrlResolver.resolveUrl(input);
+    final activeEmail = ref.read(googleAccountProvider).email.trim().isNotEmpty
+        ? ref.read(googleAccountProvider).email.trim()
+        : ref.read(sessionGateProvider).user.email.trim();
+    final url = GoogleSessionCookieBridge.prepareGoogleUrl(
+      rawUrl,
+      activeEmail: activeEmail,
+    );
+    final state = ref.read(browserTabProvider);
+    final id = tabId ?? state.activeTab.id;
     final uri = Uri.tryParse(url);
-    if (uri != null && BrowserGoogleWebSession.handles(uri)) {
-      if (await BrowserGoogleWebSession.open(uri) || !mounted) return;
+    if (uri != null && BrowserSystemWebSession.isYouTubeSignIn(uri)) {
+      final source = state.tabs.where((tab) => tab.id == id).firstOrNull;
+      BrowserSystemSessionNotice.offerYouTube(
+        context,
+        Uri.tryParse(source?.url ?? ''),
+      );
+      return;
     }
     final controller = ref
         .read(browserWebViewRegistryProvider)
@@ -55,20 +67,42 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
     ref.read(browserTabProvider.notifier).closeTab(tabId);
   }
 
-  void _setMode(BrowserDisplayMode mode) => _mutate(() {
-    _displayMode = mode;
-    if (mode == BrowserDisplayMode.focused) {
-      final id = ref.read(browserTabProvider).activeTabId;
-      _minimizedWindowIds.remove(id);
-      ref.read(browserWebViewRegistryProvider).resumeTab(id);
+  void _setMode(BrowserDisplayMode mode) {
+    if (mode == BrowserDisplayMode.carousel3D ||
+        mode == BrowserDisplayMode.verticalStack) {
+      _snapActive();
     }
-  });
+    _mutate(() {
+      _displayMode = mode;
+      if (mode == BrowserDisplayMode.focused) {
+        final id = ref.read(browserTabProvider).activeTabId;
+        _minimizedWindowIds.remove(id);
+        ref.read(browserWebViewRegistryProvider).resumeTab(id);
+      }
+    });
+  }
 
   void _selectTab(String id, {bool focus = false}) {
+    if (ref.read(browserTabProvider).activeTabId != id) _snapActive();
     ref.read(browserWebViewRegistryProvider).resumeTab(id);
     _minimizedWindowIds.remove(id);
     ref.read(browserTabProvider.notifier).selectTab(id);
     if (focus) _setMode(BrowserDisplayMode.focused);
+  }
+
+  void _snapActive() {
+    final curId = ref.read(browserTabProvider).activeTabId;
+    final ctrl = ref.read(browserWebViewRegistryProvider).controllerFor(curId);
+    ctrl?.takeScreenshot(
+      screenshotConfiguration: ScreenshotConfiguration(
+        compressFormat: CompressFormat.JPEG,
+        quality: 70,
+      ),
+    ).then((shot) {
+      if (shot != null) {
+        ref.read(browserWebViewRegistryProvider).saveScreenshot(curId, shot);
+      }
+    }).catchError((_) {});
   }
 
   void _toggleMinimize(String id) => _mutate(() {
@@ -106,9 +140,11 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
     }
   });
 
-  void _openOptionsMenu(BrowserTabModel tab) {
+  /// El botón fija la posición del panel y esta vista conserva la pestaña.
+  void _openOptionsMenu(BrowserTabModel tab, BuildContext anchor) {
     BrowserOptionsLauncher.show(
       context: context,
+      anchor: anchor,
       ref: ref,
       tab: tab,
       isDesktopMode: _isDesktopMode,

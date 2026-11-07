@@ -7,31 +7,43 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'browser_webview_registry.dart';
 
-/// Publica medios reales y dirige los controles a su WebView de origen.
-/// BaseAudioHandler empieza en idle: abrir Nano no crea un reproductor.
+/// Publica medios reales en Android AudioService y dirige los controles al WebView.
+///
+/// - QUÉ HACE: Conecta la sesión nativa de Android (MediaSessionCompat / notificación)
+///   con las etiquetas `<audio>` y `<video>` del Chromium WebView.
+/// - CÓMO FUNCIONA: Escucha el handler JavaScript `audioState` inyectado en la página,
+///   publica metadatos y estado de reproducción, y responde a los botones de play/pause.
+///   Notifica qué pestaña tiene sonido activo (`playingTabIdNotifier`) para mostrar el icono.
+/// - POR QUÉ: Permite escuchar YouTube, YouTube Music y podcasts con la app minimizada
+///   o la pantalla apagada, sin ser silenciado por el sistema operativo.
 class BrowserAudioHandler extends BaseAudioHandler {
   BrowserAudioHandler(ProviderContainer container) {
-    // Cuando el registro libera un WebView, se retira su sesión y su handler JS.
-    container.read(browserWebViewRegistryProvider).onMediaSourceRemoved =
-        detachSource;
+    final registry = container.read(browserWebViewRegistryProvider);
+    registry.onMediaSourceRemoved = detachSource;
+    registry.isTabMediaActive = (tabId) =>
+        (_sourceId == tabId || playingTabIdNotifier.value == tabId) &&
+        (playbackState.value.playing ||
+            playbackState.value.processingState == AudioProcessingState.buffering ||
+            playbackState.value.processingState == AudioProcessingState.ready);
   }
 
   String? _sourceId;
   InAppWebViewController? _controller;
   int _commandGeneration = 0;
 
-  /// Controlador vigente por fuente (pestaña o PiP). Sirve para descartar
-  /// eventos de un WebView ya reemplazado o destruido.
+  /// Notifica el ID de la pestaña que tiene sonido activo (para el badge estilo laptop).
+  final ValueNotifier<String?> playingTabIdNotifier = ValueNotifier<String?>(null);
+  String? get playingTabId => playingTabIdNotifier.value;
+
+  /// Controlador vigente por fuente (pestaña o PiP) para descartar eventos caducados.
   final Map<String, InAppWebViewController> _sources = {};
 
-  /// El callback vive con el WebView conservado al salir del navegador.
-  /// No depende del widget visible: las pausas siguen llegando desde Home.
+  /// Registra el canal bidireccional JS -> Flutter para monitorear el estado multimedia.
   void attachSource(String sourceId, InAppWebViewController controller) {
     _sources[sourceId] = controller;
     controller.addJavaScriptHandler(
       handlerName: 'audioState',
       callback: (args) {
-        // Solo el controlador registrado actualmente puede publicar estado.
         if (identical(_sources[sourceId], controller) &&
             args.isNotEmpty &&
             args.first is Map) {
@@ -42,8 +54,7 @@ class BrowserAudioHandler extends BaseAudioHandler {
     );
   }
 
-  /// Solo una fuente que reproduce puede tomar posesión de la sesión.
-  /// Una pestaña silenciosa nunca sustituye el título de otra que suena.
+  /// Actualiza metadatos y controles multimedia solo si la fuente está sonando.
   void _update(String sourceId, InAppWebViewController controller, Map data) {
     final playing = data['playing'] == true;
     if (sourceId != _sourceId && !playing) return;
@@ -51,10 +62,10 @@ class BrowserAudioHandler extends BaseAudioHandler {
       clearSource(sourceId);
       return;
     }
-    // Cambiar de dueño invalida comandos en vuelo dirigidos a la fuente anterior.
     if (_sourceId != sourceId) ++_commandGeneration;
     _sourceId = sourceId;
     _controller = controller;
+    playingTabIdNotifier.value = playing ? sourceId : null;
     final duration = _duration(data['duration']);
     final title = data['title']?.toString().trim() ?? '';
     final item = MediaItem(
@@ -89,19 +100,18 @@ class BrowserAudioHandler extends BaseAudioHandler {
     );
   }
 
-  /// Cerrar/navegar la fuente retira la sesión y la referencia nativa.
+  /// Limpia la sesión y retira la notificación nativa de Android.
   void clearSource(String sourceId) {
     if (_sourceId != sourceId) return;
     ++_commandGeneration;
     _sourceId = null;
     _controller = null;
-    playbackState.add(
-      PlaybackState(processingState: AudioProcessingState.idle),
-    );
+    playingTabIdNotifier.value = null;
+    playbackState.add(PlaybackState(processingState: AudioProcessingState.idle));
     mediaItem.add(null);
   }
 
-  /// Al destruir la vista también invalida callbacks que lleguen tarde.
+  /// Desconecta el callback JS y limpia la sesión al destruirse la pestaña.
   void detachSource(String sourceId) {
     _sources
         .remove(sourceId)
@@ -109,8 +119,7 @@ class BrowserAudioHandler extends BaseAudioHandler {
     clearSource(sourceId);
   }
 
-  /// El evento DOM confirma el resultado; no anuncia playing si el sitio
-  /// rechaza play(). Cada comando apunta al mismo medio que informó la sesión.
+  /// Envía comandos (play, pause, seek, next, prev) al script inyectado en la página.
   Future<void> _command(String action, [double? position]) async {
     final controller = _controller;
     final source = _sourceId;
@@ -130,9 +139,17 @@ class BrowserAudioHandler extends BaseAudioHandler {
   }
 
   @override
-  Future<void> play() => _command('play');
+  Future<void> play() async {
+    await _command('play');
+    if (_sourceId != null) playingTabIdNotifier.value = _sourceId;
+  }
+
   @override
-  Future<void> pause() => _command('pause');
+  Future<void> pause() async {
+    await _command('pause');
+    playingTabIdNotifier.value = null;
+  }
+
   @override
   Future<void> seek(Duration position) =>
       _command('seek', position.inMilliseconds / 1000);
@@ -141,7 +158,6 @@ class BrowserAudioHandler extends BaseAudioHandler {
   @override
   Future<void> skipToPrevious() => _command('previous');
 
-  /// Detener desde Android pausa el elemento y elimina la notificación.
   @override
   Future<void> stop() async {
     final source = _sourceId;
@@ -152,11 +168,10 @@ class BrowserAudioHandler extends BaseAudioHandler {
   @override
   Future<void> onTaskRemoved() => stop();
 
-  /// Los valores externos del sitio se validan antes de enviarlos a Android.
   static double _positiveNumber(Object? value, double fallback) =>
       value is num && value.isFinite && value >= 0
-      ? value.toDouble()
-      : fallback;
+          ? value.toDouble()
+          : fallback;
   static Duration _duration(Object? value) => Duration(
     milliseconds: (_positiveNumber(value, 0).clamp(0, 31536000) * 1000).round(),
   );

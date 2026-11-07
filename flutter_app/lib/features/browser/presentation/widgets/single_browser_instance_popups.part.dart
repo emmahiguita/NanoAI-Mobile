@@ -1,6 +1,6 @@
 // QUÉ: Gestión de ventanas emergentes (popups) OAuth para la instancia de WebView.
 // CÓMO: Evalúa URLs con BrowserSecurityFirewall y controla el ciclo de vida de la capa de login.
-// POR QUÉ: Extraído de SingleBrowserInstanceWidget para modularizar responsabilidades (< 80 líneas).
+// POR QUÉ: Extraído de SingleBrowserInstanceWidget para modularizar responsabilidades (< 85 líneas).
 
 part of 'single_browser_instance_widget.dart';
 
@@ -23,6 +23,12 @@ extension _BrowserInstancePopups on _SingleBrowserInstanceWidgetState {
     CreateWindowAction action,
   ) async {
     final uri = action.request.url?.uriValue;
+    final site = Uri.tryParse(widget.tab.url);
+    if (uri != null &&
+        BrowserSystemWebSession.isYouTubeSignIn(uri, source: site)) {
+      if (mounted) BrowserSystemSessionNotice.offerYouTube(context, site);
+      return false;
+    }
     final evaluation = BrowserSecurityFirewall.evaluatePopupUri(
       uri,
       hasUserGesture: action.hasGesture ?? false,
@@ -34,11 +40,30 @@ extension _BrowserInstancePopups on _SingleBrowserInstanceWidgetState {
     );
 
     if (!evaluation.isAllowed) {
-      if (uri != null &&
-          BrowserSecurityFirewall.evaluateUri(uri).isAllowed &&
+      if (!(action.hasGesture ?? false) || uri == null) {
+        return false;
+      }
+      final shield = ref.read(browserPrivacyShieldProvider);
+      if (shield.shieldEnabled &&
+          BrowserPrivacyShieldRules.shouldBlockUrl(
+            uri,
+            pageHost: site?.host,
+            allowlistedHosts: shield.allowlistedHosts,
+          )) {
+        await ref
+            .read(browserPrivacyShieldProvider.notifier)
+            .recordBlocked(widget.tab.id);
+        return false;
+      }
+      if (BrowserSecurityFirewall.evaluateUri(uri).isAllowed &&
           BrowserNavigationPolicy.classifyUri(uri) ==
               NavigationTargetType.web) {
-        controller.loadUrl(urlRequest: action.request);
+        final cleanUri = shield.antiFingerprintingEnabled
+            ? BrowserPrivacyShieldRules.stripTrackingParameters(uri)
+            : uri;
+        controller.loadUrl(
+          urlRequest: URLRequest(url: WebUri(cleanUri.toString())),
+        );
       }
       return false;
     }
@@ -49,6 +74,11 @@ extension _BrowserInstancePopups on _SingleBrowserInstanceWidgetState {
       _pendingPopup = _PendingPopup(action: action);
     });
     return true;
+  }
+
+  void _offerGoogleSignIn() {
+    if (!mounted) return;
+    BrowserSystemSessionNotice.offerSite(context, Uri.tryParse(widget.tab.url));
   }
 
   /// El popup terminó (`window.close()` o cierre manual del usuario).

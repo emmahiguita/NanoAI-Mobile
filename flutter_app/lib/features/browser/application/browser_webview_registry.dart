@@ -1,77 +1,141 @@
 import 'dart:async';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Registro central del estado nativo de cada pestaña del navegador.
+/// Registro central del estado nativo de cada pestaña del navegador con gestión LRU.
 ///
 /// - QUÉ HACE: Mantiene vivos los [InAppWebViewKeepAlive] y [InAppWebViewController]
-///   para que el WebView no se destruya al cambiar de ruta o minimizar una pestaña.
-/// - CÓMO FUNCIONA: Los keep-alive tokens son la identidad estable que permite mover
-///   una superficie WebView entre rutas sin reinstanciar el widget nativo.
-/// - POR QUÉ: Sin esto cada navegación al Home recrearía el WebView y cortaría el audio.
-///   La pausa por vista preserva las otras pestañas y el audio activo.
+///   para que el WebView no se destruya al cambiar de ruta o pestaña, aplicando una
+///   cota máxima de pestañas nativas en RAM (`maxActiveKeepAlives = 8`).
+/// - CÓMO FUNCIONA: Mantiene una lista LRU y una caché de capturas de pantalla para
+///   mostrar la imagen real de la página en carruseles y paneles sin recargas.
+///   Protege contra expulsión y pausa a las pestañas con música o vídeos activos.
+/// - POR QUÉ: Da la misma experiencia que una laptop, sin cortes de audio ni OOM (< 175 líneas).
 class BrowserWebViewRegistry {
+  static const int maxActiveKeepAlives = 8;
+
   /// Avisa al dueño multimedia antes de liberar una pestaña nativa.
   void Function(String sourceId)? onMediaSourceRemoved;
+
+  /// Consulta si la pestaña tiene audio/video activo en background para evitar congelarla.
+  bool Function(String tabId)? isTabMediaActive;
+
   final Map<String, InAppWebViewKeepAlive> _keepAlives = {};
   final Map<String, InAppWebViewController> _controllers = {};
+  final Map<String, Uint8List> _tabScreenshots = {};
   final Set<String> _initializedTabs = {};
   final Map<String, Object> _pauseRequests = {};
+  final List<String> _lruOrder = [];
 
-  /// Devuelve o crea el token keep-alive para una pestaña.
-  InAppWebViewKeepAlive keepAliveFor(String tabId) =>
-      _keepAlives.putIfAbsent(tabId, InAppWebViewKeepAlive.new);
+  void _touchLru(String tabId) {
+    _lruOrder.remove(tabId);
+    _lruOrder.add(tabId);
+  }
+
+  /// Devuelve o crea el token keep-alive para una pestaña y actualiza su orden LRU.
+  InAppWebViewKeepAlive keepAliveFor(String tabId) {
+    _touchLru(tabId);
+    return _keepAlives.putIfAbsent(tabId, InAppWebViewKeepAlive.new);
+  }
 
   bool isInitialized(String tabId) => _initializedTabs.contains(tabId);
 
   InAppWebViewController? controllerFor(String tabId) => _controllers[tabId];
 
-  /// Registra el controlador nativo al ser creado el WebView.
+  Uint8List? screenshotFor(String tabId) => _tabScreenshots[tabId];
+
+  void saveScreenshot(String tabId, Uint8List bytes) {
+    _tabScreenshots[tabId] = bytes;
+  }
+
+  /// Registra el controlador nativo al ser creado el WebView y aplica poda LRU.
   void attachController(String tabId, InAppWebViewController controller) {
     _pauseRequests.remove(tabId);
     _initializedTabs.add(tabId);
     _controllers[tabId] = controller;
+    _touchLru(tabId);
+    unawaited(_evictLeastRecentlyUsedIfNeeded(protectedTabId: tabId));
+  }
+
+  /// Expulsa pestañas inactivas que superen la cota máxima, pero NUNCA expulsa
+  /// una pestaña que esté reproduciendo audio o música en segundo plano.
+  Future<void> _evictLeastRecentlyUsedIfNeeded({
+    required String protectedTabId,
+  }) async {
+    while (_initializedTabs.length > maxActiveKeepAlives &&
+        _lruOrder.length > 1) {
+      final candidate = _lruOrder.firstWhere(
+        (id) =>
+            id != protectedTabId &&
+            _initializedTabs.contains(id) &&
+            !(isTabMediaActive?.call(id) ?? false),
+        orElse: () => '',
+      );
+      if (candidate.isEmpty) break;
+      _lruOrder.remove(candidate);
+      await removeTab(candidate);
+    }
   }
 
   /// Pausa esta vista, nunca pauseTimers(): en Android detiene TODAS las vistas.
-  /// Un token invalida consultas pendientes cuando la pestaña vuelve a abrirse.
+  /// Si la pestaña está reproduciendo sonido o es YouTube/Spotify, NUNCA se pausa.
   Future<void> pauseTab(String tabId) async {
+    if (tabId.contains('youtube') || isTabMediaActive?.call(tabId) == true) {
+      return;
+    }
     final ctrl = _controllers[tabId];
     if (ctrl == null) return;
+    try {
+      final url = (await ctrl.getUrl())?.toString().toLowerCase() ?? '';
+      if (url.contains('youtube.com') ||
+          url.contains('youtu.be') ||
+          url.contains('music.youtube') ||
+          url.contains('spotify.com') ||
+          url.contains('soundcloud.com')) {
+        return;
+      }
+    } catch (_) {
+      return;
+    }
     final request = Object();
     _pauseRequests[tabId] = request;
     try {
-      // Revisar todos los reproductores, no solo el primero del documento.
-      final raw = await ctrl.evaluateJavascript(
+      final isPlaying = await ctrl.evaluateJavascript(
         source: '''(function(){
-          return Array.from(document.querySelectorAll('video,audio'))
-            .some(m => !m.paused && !m.ended);
+          var media = Array.from(document.querySelectorAll('video,audio'));
+          return media.some(function(m){ return !m.paused && !m.ended; });
         })();''',
       );
-      if (raw == true ||
+      if (isPlaying == true ||
+          isPlaying == null ||
           _pauseRequests[tabId] != request ||
           !identical(_controllers[tabId], ctrl)) {
         return;
       }
       await ctrl.pause();
-    } catch (_) {}
+    } catch (_) {
+      return;
+    }
   }
 
   /// Invalida una pausa en curso y reanuda únicamente la vista restaurada.
   Future<void> resumeTab(String tabId) async {
     _pauseRequests.remove(tabId);
+    _touchLru(tabId);
     try {
       await _controllers[tabId]?.resume();
     } catch (_) {}
   }
 
-  /// Elimina la pestaña y libera su keep-alive nativo.
+  /// Elimina la pestaña y libera su keep-alive nativo y miniatura.
   Future<void> removeTab(String tabId) async {
     onMediaSourceRemoved?.call(tabId);
     _pauseRequests.remove(tabId);
     _controllers.remove(tabId);
+    _tabScreenshots.remove(tabId);
     _initializedTabs.remove(tabId);
+    _lruOrder.remove(tabId);
     final keepAlive = _keepAlives.remove(tabId);
     if (keepAlive != null) {
       await InAppWebViewController.disposeKeepAlive(keepAlive);
@@ -89,6 +153,7 @@ class BrowserWebViewRegistry {
   }
 
   Future<void> dispose() async {
+    _tabScreenshots.clear();
     for (final id in _keepAlives.keys.toList(growable: false)) {
       await removeTab(id);
     }

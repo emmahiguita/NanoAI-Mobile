@@ -9,6 +9,8 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/browser_credential_notifier.dart';
+import '../../application/browser_privacy_shield_notifier.dart';
+import '../../domain/browser_privacy_shield_rules.dart';
 import '../../application/browser_tab_notifier.dart';
 import '../../application/browser_webview_registry.dart';
 import '../../domain/browser_navigation_policy.dart';
@@ -16,8 +18,10 @@ import '../../domain/browser_site_profile.dart';
 import '../../domain/browser_tab_model.dart';
 import '../../infrastructure/browser_scripts.dart';
 import '../../infrastructure/browser_security_firewall.dart';
+import '../../infrastructure/browser_system_web_session.dart';
 import 'browser_oauth_popup_layer.dart';
 import 'browser_site_theme.dart';
+import 'browser_system_session_notice.dart';
 import 'browser_web_identity_coordinator.dart';
 import 'browser_webview_lifecycle_handler.dart';
 import 'browser_webview_overlays.dart';
@@ -110,6 +114,7 @@ class _SingleBrowserInstanceWidgetState
         BrowserWebViewOverlays(
           tab: widget.tab,
           accentColor: accent,
+          cachedScreenshot: registry.screenshotFor(widget.tab.id),
           showSaveBanner: _showSaveBanner,
           pendingDomain: _pendingDomain,
           pendingUser: _pendingUser,
@@ -125,6 +130,7 @@ class _SingleBrowserInstanceWidgetState
             windowId: _pendingPopup!.action.windowId,
             initialRequest: _pendingPopup!.action.request,
             onPopupClosed: () => _onPopupClosed(),
+            onGoogleSignIn: _offerGoogleSignIn,
             onPopupCompleted: () => _onPopupClosed(completedByPage: true),
           ),
       ],

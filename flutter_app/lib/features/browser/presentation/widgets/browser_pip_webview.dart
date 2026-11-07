@@ -56,12 +56,6 @@ class BrowserPipWebView extends StatelessWidget {
           await controller.evaluateJavascript(
             source: BrowserScripts.mobileViewportAdapterScript,
           );
-          if (url.contains('youtube.com') || url.contains('youtu.be')) {
-            await controller.evaluateJavascript(
-              source:
-                  "document.addEventListener('visibilitychange', function(e) { e.stopImmediatePropagation(); }, true);",
-            );
-          }
         } catch (_) {}
         await notifier.synchronizePipPlayback();
       },

@@ -1,6 +1,6 @@
-// QUÉ: Página con transformación tridimensional para el carrusel de pestañas.
+// QUÉ: Página con transformación tridimensional e indicador de puntos para el carrusel de pestañas.
 // CÓMO: Aplica escala y opacidad suave mediante Matrix4 sin oscurecer las vistas con velos negros.
-// POR QUÉ: Permite previsualizar pestañas contiguas con sus colores y contenido web real (< 70 líneas).
+// POR QUÉ: Permite previsualizar pestañas contiguas con sus colores y contenido web real (< 120 líneas).
 
 import 'package:flutter/material.dart';
 
@@ -37,10 +37,7 @@ class Browser3DCarouselPage extends StatelessWidget {
 
       Widget card = IgnorePointer(
         ignoring: !isCurrent,
-        child: Opacity(
-          opacity: opacity,
-          child: pageChild,
-        ),
+        child: Opacity(opacity: opacity, child: pageChild),
       );
 
       if (!isCurrent) {
@@ -60,4 +57,59 @@ class Browser3DCarouselPage extends StatelessWidget {
       );
     },
   );
+}
+
+/// Indicador inferior de pestañas en cápsula esmerilada para el carrusel 3D.
+class Browser3DCarouselDots extends StatelessWidget {
+  final int count;
+  final int currentPage;
+  final bool isDark;
+  final bool isLandscape;
+
+  const Browser3DCarouselDots({
+    super.key,
+    required this.count,
+    required this.currentPage,
+    required this.isDark,
+    required this.isLandscape,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        top: isLandscape ? 2 : 4,
+        bottom: isLandscape ? 4 : 10,
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(count, (idx) {
+            final isSel = idx == currentPage;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              margin: const EdgeInsets.symmetric(horizontal: 2.5),
+              width: isSel ? 18 : 6,
+              height: 4,
+              decoration: BoxDecoration(
+                color: isSel
+                    ? (isDark
+                          ? const Color(0xFF38BDF8)
+                          : const Color(0xFF007AFF))
+                    : (isDark ? Colors.white24 : Colors.black12),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
+  }
 }

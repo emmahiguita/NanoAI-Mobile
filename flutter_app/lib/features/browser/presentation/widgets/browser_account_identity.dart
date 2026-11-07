@@ -1,20 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../../../account/application/account_providers.dart';
 import '../../../account/presentation/google_account_provider.dart';
 
 /// El navegador reconoce la misma cuenta que Perfil, sin copiar tokens a paginas.
 /// Cambiar o cerrar sesion actualiza esta vista mediante proveedores reactivos.
 class BrowserAccountIdentity extends ConsumerWidget {
-  const BrowserAccountIdentity({super.key});
+  const BrowserAccountIdentity({super.key, required this.onOpenProfile});
 
-  /// Abre el perfil existente tras cerrar unicamente el menu de opciones.
-  void _openProfile(BuildContext context) {
-    final router = GoRouter.of(context);
-    Navigator.of(context, rootNavigator: true).pop();
-    router.push('/account');
-  }
+  final VoidCallback onOpenProfile;
 
   /// La identidad de Nano no acredita la cuenta iniciada en el sitio visitado.
   @override
@@ -22,8 +16,10 @@ class BrowserAccountIdentity extends ConsumerWidget {
     final session = ref.watch(sessionGateProvider);
     final google = ref.watch(googleAccountProvider);
     final scheme = Theme.of(context).colorScheme;
-    final signedInWithGoogle =
-        session.isAuthenticated && session.user.uid.startsWith('goog_');
+    final signedInWithGoogle = session.isAuthenticated &&
+        (session.user.uid.startsWith('goog_') ||
+            session.user.email.trim().toLowerCase().endsWith('@gmail.com') ||
+            google.isConnected);
     final name = session.user.displayName.trim();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -32,7 +28,7 @@ class BrowserAccountIdentity extends ConsumerWidget {
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () => _openProfile(context),
+          onTap: onOpenProfile,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(

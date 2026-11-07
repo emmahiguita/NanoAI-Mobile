@@ -112,7 +112,7 @@ class BrowserScripts {
     } else {
       darkStyle = document.createElement('style');
       darkStyle.id = '__nano_dark_style';
-      darkStyle.innerHTML = `
+      darkStyle.textContent = `
         html { filter: invert(90%) hue-rotate(180deg) !important; background: #121212 !important; }
         img, video, iframe, canvas, svg { filter: invert(100%) hue-rotate(180deg) !important; }
       `;
@@ -127,7 +127,7 @@ class BrowserScripts {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
 
   // --- Delegaciones de Zoom y Viewport ---
-  static const String pinchZoomEngineScript =
+  static String get pinchZoomEngineScript =>
       BrowserPinchZoomEngine.pinchZoomScript;
   static String setZoomLevelScript(double scale) =>
       BrowserZoomScripts.setZoomLevelScript(scale);

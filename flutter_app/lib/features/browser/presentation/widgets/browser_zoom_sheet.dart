@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:nanoai/features/browser/domain/browser_tab_model.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_scripts.dart';
+import '../../domain/browser_zoom_range.dart';
 import 'browser_zoom_quick_scales.dart';
-import 'package:nanoai/core/widgets/nano_glass_window.dart';
+import 'browser_floating_panel.dart';
 
 /// QUÉ HACE:
 /// Control Material de escala libre por pestaña para Nano Browser.
 ///
 /// CÓMO FUNCIONA:
-/// Slider continuo libre desde 5% hasta 300% sin divisiones rígidas, permitiendo
+/// Slider continuo libre desde 5% hasta 500% sin divisiones rígidas, permitiendo
 /// reducción extrema (menor de 30%, 20%, 10%, 5%) y previsualización en tiempo real.
 ///
 /// POR QUÉ:
@@ -27,15 +28,15 @@ class BrowserZoomSheet extends StatefulWidget {
   final InAppWebViewController? controller;
   final ValueChanged<double> onZoomChanged;
 
+  /// Abre los controles del zoom en el panel compartido del navegador.
   static Future<void> show({
     required BuildContext context,
     required BrowserTabModel tab,
     required double currentZoom,
     required InAppWebViewController? controller,
     required ValueChanged<double> onZoomChanged,
-  }) => showNanoGlassWindow(
+  }) => showBrowserFloatingPanel<void>(
     context: context,
-    constraints: const BoxConstraints(maxWidth: 440),
     builder: (_) => BrowserZoomSheet(
       tab: tab,
       currentZoom: currentZoom,
@@ -55,14 +56,13 @@ class _BrowserZoomSheetState extends State<BrowserZoomSheet> {
   @override
   void initState() {
     super.initState();
-    _zoom = widget.currentZoom.isFinite
-        ? widget.currentZoom.clamp(0.05, 3.0)
-        : 1.0;
+    _zoom = BrowserZoomRange.normalize(widget.currentZoom);
   }
 
+  /// Aplica a la pestaña la escala elegida, con los límites del motor.
   void _applyZoom(double value) {
     if (!mounted) return;
-    final scale = value.clamp(0.05, 3.0);
+    final scale = BrowserZoomRange.normalize(value);
     setState(() => _zoom = scale);
     widget.onZoomChanged(scale);
   }
@@ -93,92 +93,67 @@ class _BrowserZoomSheetState extends State<BrowserZoomSheet> {
     }
   }
 
+  /// Permite desplazar los controles en horizontal o con letra ampliada.
   @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Zoom de página',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
+  Widget build(BuildContext context) => SingleChildScrollView(
+    primary: false,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        BrowserFloatingHeader(
+          title: 'Zoom de página',
+          subtitle: widget.tab.title,
+          icon: Icons.text_fields_rounded,
+        ),
+        Row(
+          children: [
+            Semantics(
+              label: 'Reducir zoom',
+              button: true,
+              child: IconButton(
+                onPressed: _zoom > BrowserZoomRange.minimum
+                    ? () => _applyZoom(_zoom - (_zoom <= 0.15 ? 0.02 : 0.05))
+                    : null,
+                icon: const Icon(Icons.remove_rounded),
               ),
-              Semantics(
-                label: 'Cerrar',
-                button: true,
-                child: IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ),
-            ],
-          ),
-          Text(
-            widget.tab.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Semantics(
-                label: 'Reducir zoom',
-                button: true,
-                child: IconButton(
-                  onPressed: _zoom > 0.05
-                      ? () => _applyZoom(
-                          (_zoom <= 0.15 ? _zoom - 0.02 : _zoom - 0.05)
-                              .clamp(0.05, 3.0),
-                        )
-                      : null,
-                  icon: const Icon(Icons.remove_rounded),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  '${(_zoom * 100).round()}%',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-              Semantics(
-                label: 'Ampliar zoom',
-                button: true,
-                child: IconButton(
-                  onPressed: _zoom < 3.0
-                      ? () => _applyZoom((_zoom + 0.05).clamp(0.05, 3.0))
-                      : null,
-                  icon: const Icon(Icons.add_rounded),
-                ),
-              ),
-            ],
-          ),
-          Slider(
-            value: _zoom.clamp(0.05, 3.0),
-            min: 0.05,
-            max: 3.0,
-            label: '${(_zoom * 100).round()}%',
-            onChanged: (value) => setState(() => _zoom = value),
-            onChangeEnd: _applyZoom,
-          ),
-          IgnorePointer(
-            ignoring: _adapting,
-            child: BrowserZoomQuickScales(
-              currentZoom: _zoom,
-              onSelectScale: _applyZoom,
-              onFitToScreen: _adapt,
-              onMobileAdapt: () => _adapt(mobile: true),
             ),
+            Expanded(
+              child: Text(
+                '${(_zoom * 100).round()}%',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            Semantics(
+              label: 'Ampliar zoom',
+              button: true,
+              child: IconButton(
+                onPressed: _zoom < BrowserZoomRange.maximum
+                    ? () => _applyZoom(_zoom + 0.05)
+                    : null,
+                icon: const Icon(Icons.add_rounded),
+              ),
+            ),
+          ],
+        ),
+        Slider(
+          value: _zoom,
+          min: BrowserZoomRange.minimum,
+          max: BrowserZoomRange.maximum,
+          label: '${(_zoom * 100).round()}%',
+          onChanged: (value) => setState(() => _zoom = value),
+          onChangeEnd: _applyZoom,
+        ),
+        IgnorePointer(
+          ignoring: _adapting,
+          child: BrowserZoomQuickScales(
+            currentZoom: _zoom,
+            onSelectScale: _applyZoom,
+            onFitToScreen: _adapt,
+            onMobileAdapt: () => _adapt(mobile: true),
           ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 }

@@ -1,19 +1,23 @@
 // QUÉ: conecta la hoja de opciones con las acciones reales del navegador.
 // CÓMO: crea el despachador con la pestaña, WebView y estado visual activos.
-// POR QUÉ: el coordinador de ventanas no debe construir menús ni diálogos.
+// POR QUÉ: el coordinador de ventanas no debe construir menús ni diálogos (< 75 líneas).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../application/browser_external_app_behavior.dart';
 import '../../application/browser_history_notifier.dart';
+import '../../application/browser_privacy_shield_notifier.dart';
 import '../../application/browser_webview_registry.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_menu_action_handler.dart';
 import 'browser_options_sheet.dart';
 
 abstract final class BrowserOptionsLauncher {
+  /// Ejecuta la selección desde la ruta del navegador, con el menú cerrado.
   static Future<void> show({
     required BuildContext context,
+    required BuildContext anchor,
     required WidgetRef ref,
     required BrowserTabModel tab,
     required bool isDesktopMode,
@@ -24,7 +28,7 @@ abstract final class BrowserOptionsLauncher {
     required VoidCallback onToggleDesktopMode,
     required VoidCallback onToggleDarkModeWeb,
     required VoidCallback onFindInPage,
-  }) {
+  }) async {
     final controller = ref
         .read(browserWebViewRegistryProvider)
         .controllerFor(tab.id);
@@ -43,15 +47,21 @@ abstract final class BrowserOptionsLauncher {
       onToggleDarkModeWeb: onToggleDarkModeWeb,
       onFindInPage: onFindInPage,
     );
-    return BrowserOptionsSheet.show(
-      context: context,
+    final isDataSaver = ref.read(browserPrivacyShieldProvider).dataSaverEnabled;
+    final action = await BrowserOptionsSheet.show(
+      anchor: anchor,
       tab: tab,
       isBookmarked: ref.read(browserHistoryProvider).isBookmarked(tab.url),
       isDesktopMode: isDesktopMode,
       isDarkModeWeb: isDarkModeWeb,
-      externalAppModeLabel:
-          ref.read(browserExternalAppBehaviorProvider).label,
-      onAction: handler.handleAction,
+      isDataSaver: isDataSaver,
+      externalAppModeLabel: ref.read(browserExternalAppBehaviorProvider).label,
     );
+    if (!context.mounted || action == null) return;
+    if (action == 'open_nano_account') {
+      context.push('/account');
+      return;
+    }
+    await handler.handleAction(action);
   }
 }

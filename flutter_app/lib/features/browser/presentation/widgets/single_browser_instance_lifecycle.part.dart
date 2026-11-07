@@ -35,8 +35,8 @@ mixin _BrowserInstanceLifecycle
       identity: _identity,
       isDarkModeWeb: widget.isDarkModeWeb,
       currentZoom: widget.currentZoom,
+      onPageZoomChanged: _triggerZoomBadge,
       isAlive: () => mounted,
-      onZoomChanged: _triggerZoomBadge,
       onPromptSaveCredential: _showCredentialPrompt,
       onRenderProcessLost: () => unawaited(_recoverRenderer(registry, tabId)),
       onControllerCreated: widget.onControllerCreated,
@@ -93,7 +93,10 @@ mixin _BrowserInstanceLifecycle
       ..isDarkModeWeb = widget.isDarkModeWeb
       ..currentZoom = widget.currentZoom;
     final urlChanged = !_areUrlsEquivalent(widget.tab.url, oldWidget.tab.url);
-    final notReported = !_areUrlsEquivalent(widget.tab.url, _handler.reportedUrl);
+    final notReported = !_areUrlsEquivalent(
+      widget.tab.url,
+      _handler.reportedUrl,
+    );
     if (urlChanged && notReported) {
       controller?.loadUrl(urlRequest: URLRequest(url: WebUri(widget.tab.url)));
     }

@@ -4,9 +4,10 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nanoai/core/widgets/nano_glass_window.dart';
+import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import 'package:nanoai/features/browser/application/browser_history_notifier.dart';
 import 'browser_history_tab_views.dart';
+import 'browser_floating_panel.dart';
 
 class BrowserHistoryBookmarksDialog extends ConsumerStatefulWidget {
   final int initialTabIndex;
@@ -18,18 +19,24 @@ class BrowserHistoryBookmarksDialog extends ConsumerStatefulWidget {
     required this.onSelectUrl,
   });
 
+  /// Navega desde la pestaña original después de cerrar el panel.
   static Future<void> show({
     required BuildContext context,
     int initialTabIndex = 0,
     required ValueChanged<String> onSelectUrl,
-  }) {
-    return showNanoGlassWindow(
+  }) async {
+    final url = await showBrowserFloatingPanel<String>(
       context: context,
-      builder: (_) => BrowserHistoryBookmarksDialog(
+      builder: (panel) => BrowserHistoryBookmarksDialog(
         initialTabIndex: initialTabIndex,
-        onSelectUrl: onSelectUrl,
+        onSelectUrl: (url) {
+          if (ModalRoute.of(panel)?.isCurrent == true) {
+            Navigator.of(panel).pop(url);
+          }
+        },
       ),
     );
+    if (context.mounted && url != null) onSelectUrl(url);
   }
 
   @override
@@ -58,96 +65,44 @@ class _BrowserHistoryBookmarksDialogState
     super.dispose();
   }
 
+  /// Acota cabecera y pestañas para mantener desplazable la lista.
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final state = ref.watch(browserHistoryProvider);
     final notifier = ref.read(browserHistoryProvider.notifier);
-    final mq = MediaQuery.of(context);
-    final isLand = mq.orientation == Orientation.landscape;
-
-    final bg = isDark
-        ? theme.colorScheme.surface.withValues(alpha: 0.94)
-        : theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.96);
-
-    return Center(
-      child: Container(
-        height: isLand ? mq.size.height * 0.90 : mq.size.height * 0.65,
-        constraints: const BoxConstraints(maxWidth: 500),
-        margin: EdgeInsets.fromLTRB(12, 0, 12, isLand ? 6 : 16),
-        padding: EdgeInsets.all(isLand ? 10 : 14),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: isDark ? Colors.white12 : theme.colorScheme.outlineVariant,
+    return NanoViewportColumn(
+      header: Column(
+        children: [
+          const BrowserFloatingHeader(title: 'Historial y marcadores'),
+          TabBar(
+            controller: _tabCtrl,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            dividerColor: Colors.transparent,
+            tabs: const [
+              Tab(text: 'Marcadores'),
+              Tab(text: 'Historial'),
+            ],
           ),
-          boxShadow: const [
-            BoxShadow(
-              color: Colors.black38,
-              blurRadius: 24,
-              offset: Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 32,
-              height: 4,
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white24 : Colors.black26,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              height: 36,
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white10 : Colors.black12,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: TabBar(
-                controller: _tabCtrl,
-                indicatorSize: TabBarIndicatorSize.tab,
-                dividerColor: Colors.transparent,
-                indicator: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF38BDF8)
-                      : const Color(0xFF007AFF),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                labelColor: Colors.white,
-                unselectedLabelColor: isDark ? Colors.white60 : Colors.black54,
-                labelStyle: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.bold,
-                ),
-                tabs: const [Tab(text: 'Marcadores'), Tab(text: 'Historial')],
-              ),
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: TabBarView(
-                controller: _tabCtrl,
-                children: [
-                  BrowserBookmarksView(
-                    bookmarks: state.bookmarks,
-                    isDark: isDark,
-                    onSelectUrl: widget.onSelectUrl,
-                    onDeleteBookmark: (url) => notifier.removeBookmark(url),
-                  ),
-                  BrowserHistoryView(
-                    history: state.history,
-                    onSelectUrl: widget.onSelectUrl,
-                    onClearHistory: () => notifier.clearHistory(),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        ],
+      ),
+      body: TabBarView(
+        controller: _tabCtrl,
+        children: [
+          BrowserBookmarksView(
+            bookmarks: state.bookmarks,
+            isDark: isDark,
+            onSelectUrl: widget.onSelectUrl,
+            onDeleteBookmark: (url) => notifier.removeBookmark(url),
+          ),
+          BrowserHistoryView(
+            history: state.history,
+            onSelectUrl: widget.onSelectUrl,
+            onClearHistory: () => notifier.clearHistory(),
+          ),
+        ],
       ),
     );
   }

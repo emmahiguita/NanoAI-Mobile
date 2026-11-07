@@ -1,10 +1,11 @@
-// QUÉ: Pastilla de pestaña individual estilo iOS Safari para Nano Browser.
-// CÓMO: Muestra favicon, título recortado y botón de cierre táctil con respuesta háptica.
-// POR QUÉ: Extraído de tabs strip para respetar el límite de 200 líneas y Clean Architecture.
+// QUÉ: Pastilla de pestaña individual estilo iOS Safari y Chrome Desktop para Nano Browser.
+// CÓMO: Favicon, título recortado, indicador de sonido activo estilo laptop y cierre táctil.
+// POR QUÉ: Permite identificar de inmediato qué pestaña reproduce música y cambiar sin lag (< 135 líneas).
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:nanoai/main.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_site_theme.dart';
 
@@ -80,15 +81,27 @@ class BrowserWindowTabPill extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: isLandscape ? 11 : 12.5,
-                      fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.w400,
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                       color: isSelected
                           ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                          : (isDark
-                              ? Colors.white70
-                              : const Color(0xFF475569)),
+                          : (isDark ? Colors.white70 : const Color(0xFF475569)),
                     ),
                   ),
+                ),
+                // Indicador de audio activo (estilo laptop Chrome/Safari):
+                ValueListenableBuilder<String?>(
+                  valueListenable: audioHandler.playingTabIdNotifier,
+                  builder: (context, playingId, _) {
+                    if (playingId != tab.id) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(left: 3, right: 2),
+                      child: Icon(
+                        Icons.volume_up_rounded,
+                        size: isLandscape ? 12 : 14,
+                        color: const Color(0xFF34D399),
+                      ),
+                    );
+                  },
                 ),
                 if (canClose) ...[
                   const SizedBox(width: 3),
@@ -99,13 +112,11 @@ class BrowserWindowTabPill extends StatelessWidget {
                       onCloseTab(tab.id);
                     },
                     child: Padding(
-                      padding: const EdgeInsets.all(3),
+                      padding: const EdgeInsets.all(2),
                       child: Icon(
                         CupertinoIcons.xmark,
-                        size: isLandscape ? 9 : 11,
-                        color: isSelected
-                            ? (isDark ? Colors.white70 : Colors.black54)
-                            : (isDark ? Colors.white38 : Colors.black38),
+                        size: isLandscape ? 10 : 12,
+                        color: isDark ? Colors.white54 : Colors.black45,
                       ),
                     ),
                   ),

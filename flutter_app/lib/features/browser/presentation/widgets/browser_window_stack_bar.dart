@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'browser_display_mode.dart';
 import 'browser_icon_button.dart';
+import 'browser_options_button.dart';
 import 'browser_view_mode_button.dart';
 
 /// Acciones globales de las ventanas; conserva las tres vistas existentes.
@@ -8,7 +9,8 @@ class BrowserWindowStackBar extends StatelessWidget {
   final int tabCount;
   final bool allMinimized;
   final VoidCallback onToggleAllMinimized, onAddTab, onOpenCarousel;
-  final VoidCallback onOpenFocused, onOpenOptions;
+  final VoidCallback onOpenFocused;
+  final ValueChanged<BuildContext> onOpenOptions;
   final VoidCallback? onExit;
   const BrowserWindowStackBar({
     super.key,
@@ -62,11 +64,7 @@ class BrowserWindowStackBar extends StatelessWidget {
             if (mode == BrowserDisplayMode.carousel3D) onOpenCarousel();
           },
         ),
-        BrowserIconButton(
-          icon: Icons.tune_rounded,
-          label: 'Opciones de página',
-          onPressed: onOpenOptions,
-        ),
+        BrowserOptionsButton(onOpen: onOpenOptions),
       ],
     ),
   );
@@ -74,7 +72,8 @@ class BrowserWindowStackBar extends StatelessWidget {
 
 /// Regreso desde una ventana ampliada sin duplicar todos sus controles.
 class BrowserWindowMaximizedBar extends StatelessWidget {
-  final VoidCallback onBackToStack, onOpenOptions;
+  final VoidCallback onBackToStack;
+  final ValueChanged<BuildContext> onOpenOptions;
   final VoidCallback? onExit;
   const BrowserWindowMaximizedBar({
     super.key,
@@ -98,11 +97,7 @@ class BrowserWindowMaximizedBar extends StatelessWidget {
         label: const Text('Pestañas'),
       ),
       const Spacer(),
-      BrowserIconButton(
-        icon: Icons.tune_rounded,
-        label: 'Opciones de página',
-        onPressed: onOpenOptions,
-      ),
+      BrowserOptionsButton(onOpen: onOpenOptions),
     ],
   );
 }

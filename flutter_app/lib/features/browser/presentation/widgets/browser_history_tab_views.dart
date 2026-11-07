@@ -64,7 +64,6 @@ class BrowserBookmarksView extends StatelessWidget {
           ),
           onTap: () {
             HapticFeedback.selectionClick();
-            Navigator.pop(context);
             onSelectUrl(item.url);
           },
         );
@@ -94,52 +93,50 @@ class BrowserHistoryView extends StatelessWidget {
       );
     }
 
-    return Column(
-      children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: () {
-              HapticFeedback.mediumImpact();
-              onClearHistory();
-            },
-            icon: const Icon(Icons.delete_sweep_rounded, size: 14),
-            label: const Text('Borrar historial', style: TextStyle(fontSize: 11)),
+    return ListView.separated(
+      physics: const BouncingScrollPhysics(),
+      itemCount: history.length + 1,
+      separatorBuilder: (_, _) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                onClearHistory();
+              },
+              icon: const Icon(Icons.delete_sweep_rounded, size: 14),
+              label: const Text(
+                'Borrar historial',
+                style: TextStyle(fontSize: 11),
+              ),
+            ),
+          );
+        }
+        final item = history[index - 1];
+        return ListTile(
+          dense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+          leading: const Icon(Icons.history_rounded, size: 16),
+          title: Text(
+            item.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
           ),
-        ),
-        Expanded(
-          child: ListView.separated(
-            physics: const BouncingScrollPhysics(),
-            itemCount: history.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final item = history[index];
-              return ListTile(
-                dense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                leading: const Icon(Icons.history_rounded, size: 16),
-                title: Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
-                ),
-                subtitle: Text(
-                  item.url,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10.5, color: Colors.grey),
-                ),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  Navigator.pop(context);
-                  onSelectUrl(item.url);
-                },
-              );
-            },
+          subtitle: Text(
+            item.url,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 10.5, color: Colors.grey),
           ),
-        ),
-      ],
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onSelectUrl(item.url);
+          },
+        );
+      },
     );
   }
 }
@@ -153,13 +150,16 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 36, color: Colors.grey.withValues(alpha: 0.5)),
-          const SizedBox(height: 6),
-          Text(msg, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-        ],
+      child: SingleChildScrollView(
+        primary: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 36, color: Colors.grey.withValues(alpha: 0.5)),
+            const SizedBox(height: 6),
+            Text(msg, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          ],
+        ),
       ),
     );
   }

@@ -1,9 +1,10 @@
 // QUÉ: Catálogo limpio de opciones reales del navegador Nano Browser estilo iOS Safari.
 // CÓMO: Define ítems con iconos Cupertino sobrios, título semántico, subtítulo y acción real.
-// POR QUÉ: Elimina colores estridentes y opciones simuladas para estética iOS profesional (< 115 líneas).
+// POR QUÉ: Integra los Escudos de Privacidad Nano, Ahorro de Datos y el análisis IA (< 175 líneas).
 
 import 'package:flutter/cupertino.dart';
 import '../../domain/browser_tab_model.dart';
+import '../../infrastructure/browser_system_web_session.dart';
 
 class BrowserOptionItemDef {
   final IconData icon;
@@ -24,9 +25,7 @@ class BrowserOptionsCatalog {
   const BrowserOptionsCatalog._();
 
   /// Acciones directas sobre la página web activa.
-  static List<BrowserOptionItemDef> pageItems({
-    required bool isBookmarked,
-  }) => [
+  static List<BrowserOptionItemDef> pageItems({required bool isBookmarked}) => [
     BrowserOptionItemDef(
       isBookmarked ? CupertinoIcons.star_fill : CupertinoIcons.star,
       isBookmarked ? 'Guardada en favoritos' : 'Añadir a favoritos',
@@ -39,23 +38,38 @@ class BrowserOptionsCatalog {
       'find_in_page',
     ),
     const BrowserOptionItemDef(
-      CupertinoIcons.doc_on_doc,
-      'Copiar enlace',
-      'copy_url',
+      CupertinoIcons.share,
+      'Compartir enlace',
+      'share',
     ),
     const BrowserOptionItemDef(
-      CupertinoIcons.lock_shield,
-      'Seguridad de la conexión',
-      'show_ssl',
+      CupertinoIcons.shield_lefthalf_fill,
+      'Escudos de privacidad',
+      'show_privacy_shield',
+      isHighlighted: true,
     ),
   ];
 
-  /// Ajustes reales de visualización, escala, desktop, modo oscuro y PiP.
+  /// Ajustes reales de visualización, escala, desktop, modo oscuro, IA y PiP.
   static List<BrowserOptionItemDef> displayItems({
     required BrowserTabModel tab,
     required bool isDesktopMode,
     required bool isDarkModeWeb,
   }) => [
+    const BrowserOptionItemDef(
+      CupertinoIcons.sparkles,
+      'Analizar página con Nano IA',
+      'ask_owl_context',
+      subtitle: 'Extrae y resume el contenido de forma segura',
+      isHighlighted: true,
+    ),
+    if (_isYouTube(tab))
+      const BrowserOptionItemDef(
+        CupertinoIcons.play_rectangle,
+        'Abrir en YouTube',
+        'open_youtube',
+        subtitle: 'Acceso con Google y reproducción en la app oficial',
+      ),
     BrowserOptionItemDef(
       CupertinoIcons.textformat_size,
       'Tamaño de texto y zoom',
@@ -76,18 +90,59 @@ class BrowserOptionsCatalog {
       subtitle: isDarkModeWeb ? 'Activado' : 'Desactivado',
       isHighlighted: isDarkModeWeb,
     ),
-    const BrowserOptionItemDef(
-      CupertinoIcons.play_rectangle,
-      'Vídeo flotante (PiP)',
-      'pip_mode',
-      subtitle: 'Reproductor web en miniatura',
-    ),
+    if (!_isYouTube(tab))
+      const BrowserOptionItemDef(
+        CupertinoIcons.play_rectangle,
+        'Vídeo flotante (PiP)',
+        'pip_mode',
+        subtitle: 'Reproductor web en miniatura',
+      ),
   ];
 
-  /// Datos reales: historial, contraseñas, apertura en apps externas y caché.
+  /// Las pestañas oficiales de YouTube ofrecen la ruta de reproducción del sitio.
+  static bool _isYouTube(BrowserTabModel tab) {
+    final uri = Uri.tryParse(tab.url);
+    return uri != null && BrowserSystemWebSession.isYouTube(uri);
+  }
+
+  /// Datos reales: escudos, modo de ahorro, historial, contraseñas, apertura en apps externas y caché.
   static List<BrowserOptionItemDef> dataItems({
     required String externalAppModeLabel,
+    bool isDataSaver = false,
   }) => [
+    BrowserOptionItemDef(
+      CupertinoIcons.bolt_fill,
+      'Modo Ahorro de Datos',
+      'toggle_data_saver',
+      subtitle: isDataSaver
+          ? 'Activado · Música en 144p y caché local'
+          : 'Desactivado · Toca para activar y ahorrar datos',
+      isHighlighted: isDataSaver,
+    ),
+    const BrowserOptionItemDef(
+      CupertinoIcons.doc_on_doc,
+      'Copiar enlace',
+      'copy_url',
+      subtitle: 'Copia la URL al portapapeles',
+    ),
+    const BrowserOptionItemDef(
+      CupertinoIcons.shield_fill,
+      'Escudos de privacidad y bloqueo',
+      'show_privacy_shield',
+      subtitle: 'Bloqueador de anuncios, rastreadores y cookies',
+    ),
+    const BrowserOptionItemDef(
+      CupertinoIcons.lock_shield,
+      'Seguridad de la conexión',
+      'show_ssl',
+      subtitle: 'Certificado HTTPS y estado del sitio',
+    ),
+    const BrowserOptionItemDef(
+      CupertinoIcons.globe,
+      'Abrir en el navegador del teléfono',
+      'open_system_browser',
+      subtitle: 'Usa la sesión web de ese navegador',
+    ),
     const BrowserOptionItemDef(
       CupertinoIcons.book,
       'Historial y marcadores',

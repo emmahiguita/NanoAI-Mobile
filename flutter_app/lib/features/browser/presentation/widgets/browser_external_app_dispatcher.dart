@@ -39,6 +39,10 @@ class BrowserExternalAppDispatcher {
     if (externalAppLauncher != null) {
       return externalAppLauncher!(uri);
     }
+    final behavior = externalAppBehavior?.call() ?? ExternalAppBehavior.stayInWeb;
+    if (behavior == ExternalAppBehavior.stayInWeb) {
+      return false;
+    }
     try {
       if (await canLaunchUrl(uri)) {
         return await launchUrl(uri, mode: LaunchMode.externalApplication);

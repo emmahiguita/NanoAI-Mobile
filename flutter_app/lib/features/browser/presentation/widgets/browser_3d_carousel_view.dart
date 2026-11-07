@@ -1,6 +1,6 @@
 // QUÉ: Visor de pestañas en carrusel animado estilo CoverFlow / iOS Safari.
 // CÓMO: PageView con escala suave y tarjetas que exponen preview, cabecera y cierre [X].
-// POR QUÉ: Permite alternar y elegir pestañas de forma visual sin cabeceras duplicadas (< 180 líneas).
+// POR QUÉ: Permite alternar y elegir pestañas de forma visual sin cabeceras duplicadas (< 190 líneas).
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +8,6 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_3d_carousel_page.dart';
 import 'browser_carousel_card.dart';
-import 'single_browser_instance_widget.dart';
 
 class Browser3DCarouselView extends StatefulWidget {
   final List<BrowserTabModel> tabs;
@@ -21,9 +20,11 @@ class Browser3DCarouselView extends StatefulWidget {
   final double currentZoom;
   final bool isDesktopMode, isDarkModeWeb;
   final Key Function(String tabId) instanceKeyForTab;
-  final void Function(String tabId, InAppWebViewController ctrl)? onControllerCreated;
+  final void Function(String tabId, InAppWebViewController ctrl)?
+  onControllerCreated;
   final ValueChanged<String>? onNavigate;
   final void Function(String url)? onExternalPrompt;
+  final Uint8List? Function(String tabId)? screenshotProvider;
 
   const Browser3DCarouselView({
     super.key,
@@ -37,6 +38,7 @@ class Browser3DCarouselView extends StatefulWidget {
     required this.minimizedWindowIds,
     this.maximizedWindowId,
     required this.instanceKeyForTab,
+    this.screenshotProvider,
     this.currentZoom = 1.0,
     this.isDesktopMode = false,
     this.isDarkModeWeb = false,
@@ -116,7 +118,6 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
             itemBuilder: (context, index) {
               final tab = widget.tabs[index];
               final isCurrent = index == _currentPage;
-              final isNearby = (index - _currentPage).abs() <= 1;
 
               return Browser3DCarouselPage(
                 controller: _pageController,
@@ -135,6 +136,7 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
                   child: BrowserCarouselCard(
                     tab: tab,
                     isCurrent: isCurrent,
+                    previewImage: widget.screenshotProvider?.call(tab.id),
                     onSelect: () {
                       if (isCurrent) {
                         widget.onOpenFocused();
@@ -147,61 +149,18 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
                       }
                     },
                     onClose: () => widget.onCloseTab(tab.id),
-                    child: SingleBrowserInstanceWidget(
-                      key: widget.instanceKeyForTab(tab.id),
-                      tab: tab,
-                      fillHeight: true,
-                      showCardHeader: false,
-                      isMinimized: false,
-                      isMaximized: true,
-                      isCurrentActive: isCurrent || isNearby,
-                      currentZoom: widget.currentZoom,
-                      isDesktopMode: widget.isDesktopMode,
-                      isDarkModeWeb: widget.isDarkModeWeb,
-                      onToggleMinimize: () => widget.onToggleMinimize(tab.id),
-                      onToggleMaximize: () => widget.onToggleMaximize(tab.id),
-                      onClose: () => widget.onCloseTab(tab.id),
-                      onControllerCreated: (c) =>
-                          widget.onControllerCreated?.call(tab.id, c),
-                      onNavigate: widget.onNavigate,
-                      onExternalPrompt: widget.onExternalPrompt,
-                    ),
+                    child: const SizedBox.shrink(),
                   ),
                 ),
               );
             },
           ),
         ),
-        // Indicador de pestañas en cápsula esmerilada
-        Padding(
-          padding: EdgeInsets.only(top: isLand ? 2 : 4, bottom: isLand ? 4 : 10),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: List.generate(widget.tabs.length, (idx) {
-                final isSel = idx == _currentPage;
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                  width: isSel ? 18 : 6,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: isSel
-                        ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF007AFF))
-                        : (isDark ? Colors.white24 : Colors.black12),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                );
-              }),
-            ),
-          ),
+        Browser3DCarouselDots(
+          count: widget.tabs.length,
+          currentPage: _currentPage,
+          isDark: isDark,
+          isLandscape: isLand,
         ),
       ],
     );

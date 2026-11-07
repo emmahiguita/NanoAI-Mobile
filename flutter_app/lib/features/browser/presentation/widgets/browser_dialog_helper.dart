@@ -28,6 +28,28 @@ class BrowserDialogHelper {
     BrowserConnectionDialog.show(context, tab);
   }
 
+  /// Muestra una notificación flotante unificada de estado en el navegador.
+  static void showFeedback(BuildContext context, String message) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xE60F172A),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        duration: const Duration(milliseconds: 1800),
+      ),
+    );
+  }
+
   /// La apertura externa siempre requiere confirmación del usuario.
   /// Cierra el Navigator del diálogo, no la ruta del navegador por accidente.
   static Future<void> promptExternalApp(

@@ -6,20 +6,20 @@ import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/widgets/navigation/nano_nav_mode_provider.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_display_mode.dart';
 import 'browser_icon_button.dart';
+import 'browser_options_button.dart';
 import 'browser_view_mode_button.dart';
 import 'browser_window_omnibox.dart';
 
-class BrowserWindowTopBar extends ConsumerStatefulWidget {
+class BrowserWindowTopBar extends StatefulWidget {
   final BrowserTabModel activeTab;
   final int tabCount;
   final BrowserDisplayMode displayMode;
   final InAppWebViewController? controller;
-  final VoidCallback onBack, onForward, onReload, onOpenOptionsMenu;
+  final VoidCallback onBack, onForward, onReload;
+  final ValueChanged<BuildContext> onOpenOptionsMenu;
   final VoidCallback? onExit, onMinimize, onMaximize, onClose;
   final ValueChanged<String> onNavigate;
   final ValueChanged<BrowserDisplayMode> onDisplayMode;
@@ -43,21 +43,19 @@ class BrowserWindowTopBar extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<BrowserWindowTopBar> createState() => _BrowserWindowTopBarState();
+  State<BrowserWindowTopBar> createState() => _BrowserWindowTopBarState();
 }
 
-class _BrowserWindowTopBarState extends ConsumerState<BrowserWindowTopBar> {
+class _BrowserWindowTopBarState extends State<BrowserWindowTopBar> {
   bool _isEditingAddress = false;
 
+  /// La barra usa el ancho que recibe del contenedor del navegador.
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
-    final isDrawerMode = ref.watch(
-      nanoNavModeProvider.select((s) => s.isDrawerMode),
-    );
 
     final bg = isDark
         ? theme.colorScheme.surface.withValues(alpha: 0.90)
@@ -78,7 +76,7 @@ class _BrowserWindowTopBarState extends ConsumerState<BrowserWindowTopBar> {
             bottom: false,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final isWide = constraints.maxWidth >= 520 || isLandscape;
+                final isWide = constraints.maxWidth >= 520;
                 final showForward = isWide || widget.activeTab.canGoForward;
                 final backAction = widget.activeTab.canGoBack
                     ? widget.onBack
@@ -105,20 +103,16 @@ class _BrowserWindowTopBarState extends ConsumerState<BrowserWindowTopBar> {
 
                 return Padding(
                   padding: EdgeInsets.only(
-                    left: (_isEditingAddress || !isDrawerMode) ? 8 : 62,
+                    left: 8,
                     right: 8,
                     top: isLandscape ? 2 : 5,
                     bottom: isLandscape ? 2 : 5,
                   ),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: _isEditingAddress
-                        ? _buildEditingRow(address, isDark)
-                        : _buildNormalRow(
-                            address: address,
-                            backAction: backAction,
-                            showForward: showForward,
-                          ),
+                  child: _buildAddressRow(
+                    address: address,
+                    backAction: backAction,
+                    showForward: showForward,
+                    isWide: isWide,
                   ),
                 );
               },
@@ -129,68 +123,50 @@ class _BrowserWindowTopBarState extends ConsumerState<BrowserWindowTopBar> {
     );
   }
 
-  /// Fila en modo edición: Omnibox expandido al 100% de ancho con botón nativo 'Cancelar'.
-  Widget _buildEditingRow(Widget address, bool isDark) {
-    final activeColor =
-        isDark ? const Color(0xFF38BDF8) : const Color(0xFF007AFF);
-
-    return Row(
-      key: const ValueKey('editing_address_row'),
-      children: [
-        Expanded(child: address),
-        CupertinoButton(
-          padding: const EdgeInsets.only(left: 10, right: 4),
-          minimumSize: const Size(44, 34),
-          onPressed: () {
-            FocusScope.of(context).unfocus();
-            setState(() => _isEditingAddress = false);
-          },
-          child: Text(
-            'Cancelar',
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w500,
-              color: activeColor,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Fila de navegación normal con Omnibox centralizado y botones directos iOS.
-  Widget _buildNormalRow({
+  /// Conserva montado el editor al cambiar los controles de navegación.
+  Widget _buildAddressRow({
     required Widget address,
     required VoidCallback backAction,
     required bool showForward,
+    required bool isWide,
   }) {
     return Row(
-      key: const ValueKey('normal_address_row'),
       children: [
-        BrowserIconButton(
-          icon: CupertinoIcons.chevron_left,
-          label: 'Atrás',
-          onPressed: backAction,
-        ),
-        if (showForward)
+        if (!_isEditingAddress) ...[
           BrowserIconButton(
-            icon: CupertinoIcons.chevron_right,
-            label: 'Adelante',
-            onPressed: widget.activeTab.canGoForward ? widget.onForward : null,
+            icon: CupertinoIcons.chevron_left,
+            label: 'Atrás',
+            onPressed: backAction,
           ),
-        const SizedBox(width: 4),
-        Expanded(child: address),
-        const SizedBox(width: 4),
-        BrowserViewModeButton(
-          mode: widget.displayMode,
-          tabCount: widget.tabCount,
-          onSelected: widget.onDisplayMode,
-        ),
-        BrowserIconButton(
-          icon: CupertinoIcons.ellipsis_circle,
-          label: 'Opciones del navegador',
-          onPressed: widget.onOpenOptionsMenu,
-        ),
+          if (showForward)
+            BrowserIconButton(
+              icon: CupertinoIcons.chevron_right,
+              label: 'Adelante',
+              onPressed: widget.activeTab.canGoForward
+                  ? widget.onForward
+                  : null,
+            ),
+          const SizedBox(width: 4),
+        ],
+        Expanded(key: const ValueKey('browser-address'), child: address),
+        if (_isEditingAddress)
+          IconButton(
+            tooltip: 'Cancelar edición',
+            icon: const Icon(CupertinoIcons.xmark, size: 19),
+            onPressed: () {
+              FocusScope.of(context).unfocus();
+              setState(() => _isEditingAddress = false);
+            },
+          )
+        else ...[
+          SizedBox(width: isWide ? 4 : 2),
+          BrowserViewModeButton(
+            mode: widget.displayMode,
+            tabCount: widget.tabCount,
+            onSelected: widget.onDisplayMode,
+          ),
+          BrowserOptionsButton(onOpen: widget.onOpenOptionsMenu),
+        ],
       ],
     );
   }

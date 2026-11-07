@@ -1,13 +1,64 @@
 // QUÉ: Registro seguro de handlers de JavaScript para el WebView de Nano Browser.
-// CÓMO: Valida firmas de origen (HTTPS, no WhatsApp/OAuth) para nanoZoomUpdate y nanoSaveCredential.
-// POR QUÉ: Aplica OWASP MASTG e impide inyección fraudulenta manteniendo archivos < 200 líneas.
+// CÓMO: Valida el origen HTTPS de las solicitudes de guardado de credenciales,
+//   sincroniza gestos de zoom y contabiliza bloqueos del escudo de privacidad.
+// POR QUÉ: Aplica OWASP MASTG e impide inyección fraudulenta manteniendo archivos < 199 líneas.
 
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../application/browser_tab_notifier.dart';
 import '../../domain/browser_navigation_policy.dart';
+import '../../domain/browser_zoom_range.dart';
 
 class BrowserWebViewJsHandlers {
+  /// Registra el receptor de telemetría local del escudo antirrastreo por pestaña.
+  static void attachShieldHandler({
+    required InAppWebViewController ctrl,
+    required bool Function() isAlive,
+    required void Function(int count) onBlocked,
+  }) {
+    ctrl.addJavaScriptHandler(
+      handlerName: 'nanoShieldBlocked',
+      callback: (args) {
+        if (!isAlive()) return null;
+        final raw = args.isNotEmpty ? args.first : 1;
+        final count = raw is num ? raw.toInt().clamp(1, 50) : 1;
+        onBlocked(count);
+        return null;
+      },
+    );
+  }
+
+  /// Acepta solo una escala numérica del documento que sigue abierto.
+  static void attachPinchZoomHandler({
+    required InAppWebViewController ctrl,
+    required bool Function() isAlive,
+    required void Function(double) onZoom,
+  }) {
+    var latestGesture = 0;
+    ctrl.addJavaScriptHandler(
+      handlerName: 'nanoPinchZoomEnded',
+      callback: (args) async {
+        if (!isAlive() || args.length != 2) return null;
+        final address = args[0];
+        final scale = args[1];
+        if (address is! String || scale is! num || !scale.isFinite) return null;
+        final url = Uri.tryParse(address);
+        if (url == null) return null;
+        final gesture = ++latestGesture;
+        try {
+          final current = await ctrl.getUrl();
+          if (isAlive() &&
+              gesture == latestGesture &&
+              current?.uriValue == url) {
+            onZoom(BrowserZoomRange.normalize(scale.toDouble()));
+          }
+        } on PlatformException {
+          // Un controlador cerrado no puede actualizar otra pestaña.
+        }
+        return null;
+      },
+    );
+  }
+
   static bool isExcludedCredentialHost(String host) {
     final h = host.trim().toLowerCase();
     if (h.isEmpty) return true;
@@ -21,28 +72,14 @@ class BrowserWebViewJsHandlers {
 
   static void attachHandlers({
     required InAppWebViewController ctrl,
-    required String tabId,
-    required WidgetRef ref,
     required bool Function() isAlive,
-    required void Function(double scale) onZoomChanged,
     required void Function(String domain, String username, String password)
-        onPromptSaveCredential,
+    onPromptSaveCredential,
+    void Function(int count)? onBlocked,
   }) {
-    ctrl.addJavaScriptHandler(
-      handlerName: 'nanoZoomUpdate',
-      callback: (args) {
-        if (!isAlive() || args.isEmpty || args[0] is! num) return null;
-        final value = (args[0] as num).toDouble();
-        if (!value.isFinite) return null;
-        final z = value.clamp(0.1, 3.0);
-        onZoomChanged(z);
-        ref
-            .read(browserTabProvider.notifier)
-            .updateTabById(tabId, zoomLevel: z);
-        return null;
-      },
-    );
-
+    if (onBlocked != null) {
+      attachShieldHandler(ctrl: ctrl, isAlive: isAlive, onBlocked: onBlocked);
+    }
     ctrl.addJavaScriptHandler(
       handlerName: 'nanoSaveCredential',
       callback: (args) async {
@@ -53,17 +90,12 @@ class BrowserWebViewJsHandlers {
         if (!isAlive() || currentUrl == null) return null;
         final scheme = currentUrl.scheme.toLowerCase();
         final actualHost = currentUrl.host.trim().toLowerCase();
-        final claimedHost =
-            (args[0]?.toString() ?? '').trim().toLowerCase();
+        final claimedHost = (args[0]?.toString() ?? '').trim().toLowerCase();
         if (scheme != 'https' || isExcludedCredentialHost(actualHost)) {
           return null;
         }
         if (claimedHost.isNotEmpty && claimedHost != actualHost) return null;
-        onPromptSaveCredential(
-          actualHost,
-          args[1]?.toString() ?? '',
-          password,
-        );
+        onPromptSaveCredential(actualHost, args[1]?.toString() ?? '', password);
         return null;
       },
     );

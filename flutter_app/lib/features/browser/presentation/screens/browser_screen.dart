@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nanoai/core/widgets/navigation/nano_nav_mode_provider.dart';
+import 'package:nanoai/core/widgets/navigation/nano_standalone_dock_layer.dart';
 
 import '../../application/browser_surface_notifier.dart';
 import '../../application/browser_tab_notifier.dart';
@@ -68,11 +70,16 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     context.go('/automation');
   }
 
+  /// Aplica el área segura y una sola reserva inferior a todas las vistas web.
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final mq = MediaQuery.of(context);
-    final isLandscape = mq.orientation == Orientation.landscape;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final navigation = ref.watch(nanoNavModeProvider);
+    final dockInset = NanoStandaloneDockLayer.contentReserve(
+      context,
+      navigation,
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // Ajusta los íconos del sistema al tema real, también en modo claro.
@@ -93,19 +100,13 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         child: Scaffold(
           // Fondo opaco oscuro: ELIMINA el solapamiento con el dashboard debajo.
           backgroundColor: colors.surface,
-          // false: el navegador gestiona su propio layout con las WebViews.
+          // El inset se aplica abajo y queda disponible para ocultar las pestañas.
           resizeToAvoidBottomInset: false,
           body: SafeArea(
-            // En landscape dejamos los insets laterales para el notch.
-            left: isLandscape,
-            right: isLandscape,
-            bottom:
-                true, // Protege controles y página de la barra de gestos del sistema.
             child: _surfaceReady
                 ? Padding(
-                    // Solo el notch horizontal necesita separación exterior.
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isLandscape ? 4 : 0,
+                    padding: EdgeInsets.only(
+                      bottom: keyboardInset > 0 ? keyboardInset : dockInset,
                     ),
                     child: BrowserWindowWidget(
                       isEmbedded: false,

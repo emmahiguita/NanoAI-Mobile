@@ -1,19 +1,22 @@
-// QUÉ: Aplica la política de navegación y permisos de seguridad sin mezclarla con la carga.
-// CÓMO: Evalúa URLs contra BrowserSecurityFirewall, intercepta identidad y delega diálogos y apps externas.
-// POR QUÉ: Puerta única de seguridad reutilizable, robusta y con Clean Architecture (< 180 líneas).
+// QUÉ: Aplica la política de navegación, escudos de privacidad (Brave-style) y permisos de seguridad.
+// CÓMO: Evalúa URLs contra BrowserSecurityFirewall y BrowserPrivacyShieldRules, actualiza HTTP->HTTPS,
+//   limpia parámetros de rastreo, intercepta identidad y delega diálogos y apps externas.
+// POR QUÉ: Puerta única de seguridad reutilizable, robusta y con Clean Architecture (< 190 líneas).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../application/browser_privacy_shield_notifier.dart';
 import '../../domain/browser_navigation_policy.dart';
+import '../../domain/browser_privacy_shield_rules.dart';
 import '../../domain/tiktok_web_policy.dart';
 import '../../infrastructure/browser_security_firewall.dart';
-import '../../infrastructure/browser_google_web_session.dart';
 import 'browser_external_app_dispatcher.dart';
 import 'browser_web_identity_coordinator.dart';
 import 'browser_webview_dialog_guard.dart';
 
 part 'browser_navigation_guard_handlers.part.dart';
+part 'browser_navigation_guard_shield.part.dart';
 
 class BrowserWebViewNavigationGuard {
   BrowserWebViewNavigationGuard({
@@ -21,20 +24,24 @@ class BrowserWebViewNavigationGuard {
     required WidgetRef ref,
     required this.isAlive,
     required this.identity,
+    this.tabId = 'default',
     this.onExternalPrompt,
     this.externalAppLauncher,
     this.externalAppBehavior,
-  })  : _dialogs = BrowserWebViewDialogGuard(
-          context: context,
-          ref: ref,
-          isAlive: isAlive,
-        ),
-        _dispatcher = BrowserExternalAppDispatcher(
-          externalAppLauncher: externalAppLauncher,
-          externalAppBehavior: externalAppBehavior,
-          onExternalPrompt: onExternalPrompt,
-        );
+  }) : _ref = ref,
+       _dialogs = BrowserWebViewDialogGuard(
+         context: context,
+         ref: ref,
+         isAlive: isAlive,
+       ),
+       _dispatcher = BrowserExternalAppDispatcher(
+         externalAppLauncher: externalAppLauncher,
+         externalAppBehavior: externalAppBehavior,
+         onExternalPrompt: onExternalPrompt,
+       );
 
+  final WidgetRef _ref;
+  final String tabId;
   final bool Function() isAlive;
   final BrowserWebIdentityCoordinator identity;
   final void Function(String url)? onExternalPrompt;
@@ -56,7 +63,8 @@ class BrowserWebViewNavigationGuard {
       controller.stopLoading();
       _dialogs.showBlocked(
         url: url,
-        reason: evaluation.reason ??
+        reason:
+            evaluation.reason ??
             'Dirección privada, puerto interno o protocolo no seguro bloqueado.',
       );
       return false;
@@ -78,7 +86,7 @@ class BrowserWebViewNavigationGuard {
     return false;
   }
 
-  /// Aplica el firewall y delega los servicios de Google al perfil web del sistema.
+  /// Aplica el firewall, el escudo antirrastreo/anuncios y las reglas de navegación.
   Future<NavigationActionPolicy> shouldOverrideUrlLoading(
     InAppWebViewController controller,
     NavigationAction action,
@@ -110,52 +118,34 @@ class BrowserWebViewNavigationGuard {
           );
           _dialogs.showBlocked(
             url: uri.toString(),
-            reason: evaluation.reason ??
+            reason:
+                evaluation.reason ??
                 'Dirección privada, puerto interno o protocolo no seguro bloqueado.',
           );
           return NavigationActionPolicy.CANCEL;
         }
+        final shield = await _applyPrivacyShield(
+          controller,
+          uri,
+          currentWebUri?.uriValue,
+          action,
+        );
+        if (shield != null) return shield;
         if (action.isForMainFrame &&
-            (action.request.method ?? 'GET') == 'GET' &&
-            BrowserGoogleWebSession.handles(uri) &&
-            await BrowserGoogleWebSession.open(uri)) {
+            await _handleGoogleNavigation(uri, currentWebUri?.uriValue, action)) {
           return NavigationActionPolicy.CANCEL;
         }
         if (await identity.intercept(controller, action.request)) {
-          _dispatcher.logNavigation(
-            navigation: 'WEB_IDENTITY_INTERCEPT',
-            scheme: scheme,
-            origin: origin,
-            targetType: targetType,
-            userGesture: userGesture,
-            decision: 'IDENTITY_INTERCEPT',
-          );
           return NavigationActionPolicy.CANCEL;
         }
-        _dispatcher.logNavigation(
-          navigation: 'WEB_ALLOWED',
-          scheme: scheme,
-          origin: origin,
-          targetType: targetType,
-          userGesture: userGesture,
-          decision: 'ALLOW',
-        );
         return NavigationActionPolicy.ALLOW;
 
       case NavigationTargetType.internalWeb:
         return _handleInternalWeb(uri, scheme, origin, targetType, userGesture);
-
       case NavigationTargetType.phone:
       case NavigationTargetType.email:
       case NavigationTargetType.store:
-        return _handleIntentScheme(
-          uri,
-          scheme,
-          origin,
-          targetType,
-          userGesture,
-        );
-
+        return _handleIntentScheme(uri, scheme, origin, targetType, userGesture);
       case NavigationTargetType.externalApp:
         return _handleExternalApp(
           controller,
@@ -165,33 +155,28 @@ class BrowserWebViewNavigationGuard {
           targetType,
           userGesture,
         );
-
       case NavigationTargetType.unsupported:
-        return _handleUnsupported(
-          uri,
-          scheme,
-          origin,
-          targetType,
-          userGesture,
-        );
+        return _handleUnsupported(uri, scheme, origin, targetType, userGesture);
     }
   }
+
+  Future<void> onDownloadStartRequest(
+    InAppWebViewController controller,
+    DownloadStartRequest request,
+  ) => _handleDownloadStart(controller, request);
 
   Future<ServerTrustAuthResponse?> requestServerTrust(
     InAppWebViewController controller,
     URLAuthenticationChallenge challenge,
-  ) =>
-      _dialogs.requestServerTrust(challenge);
+  ) => _dialogs.requestServerTrust(challenge);
 
   Future<HttpAuthResponse?> requestHttpAuth(
     InAppWebViewController controller,
     URLAuthenticationChallenge challenge,
-  ) =>
-      _dialogs.requestHttpAuth(challenge);
+  ) => _dialogs.requestHttpAuth(challenge);
 
   Future<PermissionResponse> requestPermission(
     InAppWebViewController controller,
     PermissionRequest request,
-  ) =>
-      _dialogs.requestPermission(request);
+  ) => _dialogs.requestPermission(request);
 }
