@@ -1,3 +1,7 @@
+// QUÉ: Monta la vista nativa WebView con escudos de privacidad y prevención de cuelgues.
+// CÓMO: Configura InAppWebView con ContentBlockers, handlers de diálogo JS, navegación y render.
+// POR QUÉ: Renderiza páginas de forma aislada, fluida y resiliente a procesos caídos (< 195 líneas).
+
 import 'dart:async';
 import 'dart:collection';
 
@@ -17,8 +21,6 @@ import 'browser_keep_alive_wrapper.dart';
 import 'browser_web_identity_coordinator.dart';
 import 'browser_webview_lifecycle_handler.dart';
 
-/// Monta exclusivamente la vista nativa, inyecta los escudos de privacidad
-/// (`ContentBlocker` + anti-fingerprinting) y conecta sus eventos reales.
 class BrowserWebViewSurface extends ConsumerWidget {
   const BrowserWebViewSurface({
     super.key,
@@ -120,14 +122,20 @@ class BrowserWebViewSurface extends ConsumerWidget {
               ),
               injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
             ),
-            if (host.contains('youtube.com'))
-              UserScript(
-                groupName: BrowserPrivacyShieldRules.youtubeSkipperScriptGroup,
-                source: BrowserPrivacyShieldRules.buildYouTubeAdSkipperScript(
-                  dataSaver: shieldState.dataSaver,
-                ),
-                injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+            // Interceptor + skipper se autolimitan a YouTube: van en toda carga para
+            // cubrir también la primera página y la navegación entre hosts.
+            UserScript(
+              groupName: BrowserPrivacyShieldRules.networkInterceptorScriptGroup,
+              source: BrowserPrivacyShieldRules.networkInterceptorScript,
+              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+            ),
+            UserScript(
+              groupName: BrowserPrivacyShieldRules.youtubeSkipperScriptGroup,
+              source: BrowserPrivacyShieldRules.buildYouTubeAdSkipperScript(
+                dataSaver: shieldState.dataSaver,
               ),
+              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+            ),
           ],
           if (desktop && !adaptiveDesktop)
             BrowserWebIdentityCoordinator.viewportScript,
@@ -176,6 +184,9 @@ class BrowserWebViewSurface extends ConsumerWidget {
         onReceivedServerTrustAuthRequest: handler.navigation.requestServerTrust,
         onReceivedHttpAuthRequest: handler.navigation.requestHttpAuth,
         onPermissionRequest: handler.navigation.requestPermission,
+        onJsAlert: handler.navigation.requestJsAlert,
+        onJsConfirm: handler.navigation.requestJsConfirm,
+        onJsPrompt: handler.navigation.requestJsPrompt,
         onReceivedError: handler.onReceivedError,
         onReceivedHttpError: handler.onReceivedHttpError,
         onUpdateVisitedHistory: handler.onUpdateVisitedHistory,

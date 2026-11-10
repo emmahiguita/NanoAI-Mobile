@@ -90,9 +90,13 @@ abstract final class BrowserPrivacyShieldRules {
   /// Construye la lista nativa de `ContentBlocker` para `InAppWebViewSettings`.
   static final List<ContentBlocker> nativeContentBlockers = _buildBlockers();
 
+  /// Arma la lista de reglas de bloqueo (rutas de anuncios de YouTube + dominios).
+  /// En Android el plugin evalúa cada regla con `Matcher.matches()` en
+  /// `shouldInterceptRequest`: la regex debe cubrir la URL COMPLETA, por eso cada
+  /// patrón de ruta va envuelto en `.*…`. No se incluye una regla cosmética `.*`:
+  /// el plugin ejecutaba `evaluateJavascript` con `innerHTML` por cada subrecurso
+  /// (bloqueado por Trusted Types en YouTube). La cosmética vive en el shield script.
   static List<ContentBlocker> _buildBlockers() {
-    // Reglas de URL específicas de YouTube ads (a nivel nativo Chromium, antes del JS).
-    // Estas rutas son exclusivas de los endpoints de publicidad; no afectan al contenido.
     const ytAdUrlPatterns = [
       r'youtube\.com/api/stats/ads',
       r'youtube\.com/pagead/',
@@ -104,10 +108,9 @@ abstract final class BrowserPrivacyShieldRules {
       r'googlesyndication\.com/pagead/js',
     ];
     final blockers = <ContentBlocker>[
-      // Bloqueo nativo de endpoints de anuncios de YouTube por patrón de ruta.
       for (final pattern in ytAdUrlPatterns)
         ContentBlocker(
-          trigger: ContentBlockerTrigger(urlFilter: pattern),
+          trigger: ContentBlockerTrigger(urlFilter: '.*$pattern.*'),
           action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
         ),
       // Bloqueo por dominio de redes publicitarias.
@@ -118,14 +121,6 @@ abstract final class BrowserPrivacyShieldRules {
           ),
           action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
         ),
-      // Supresión cosmética CSS de contenedores de anuncios.
-      ContentBlocker(
-        trigger: ContentBlockerTrigger(urlFilter: '.*'),
-        action: ContentBlockerAction(
-          type: ContentBlockerActionType.CSS_DISPLAY_NONE,
-          selector: cosmeticSelectors,
-        ),
-      ),
     ];
     return List<ContentBlocker>.unmodifiable(blockers);
   }

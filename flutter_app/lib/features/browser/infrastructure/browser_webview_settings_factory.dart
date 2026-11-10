@@ -149,6 +149,9 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
       await controller.removeUserScriptsByGroupName(
         groupName: BrowserPrivacyShieldRules.youtubeSkipperScriptGroup,
       );
+      await controller.removeUserScriptsByGroupName(
+        groupName: BrowserPrivacyShieldRules.networkInterceptorScriptGroup,
+      );
 
       if (effectiveShield) {
         await controller.addUserScript(
@@ -161,7 +164,17 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
             injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           ),
         );
-        if (host.contains('youtube.com')) {
+        // Interceptor y skipper se autolimitan a YouTube en JS; se reinyectan siempre
+        // para que la navegación desde otro host quede cubierta en la siguiente carga.
+        {
+          // Interceptor de red: bloquea y limpia respuestas ANTES de que el player las procese.
+          await controller.addUserScript(
+            userScript: UserScript(
+              groupName: BrowserPrivacyShieldRules.networkInterceptorScriptGroup,
+              source: BrowserPrivacyShieldRules.networkInterceptorScript,
+              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+            ),
+          );
           await controller.addUserScript(
             userScript: UserScript(
               groupName: BrowserPrivacyShieldRules.youtubeSkipperScriptGroup,

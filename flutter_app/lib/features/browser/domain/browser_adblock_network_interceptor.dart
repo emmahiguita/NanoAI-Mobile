@@ -1,78 +1,134 @@
-// QUÉ: Script de interceptación de red que bloquea manifests de anuncios de YouTube
-//      antes de que se descarguen, usando fetch y XMLHttpRequest wrapping.
-// CÓMO: Sobreescribe window.fetch y XMLHttpRequest.prototype.open/send en AT_DOCUMENT_START.
-//       Patrón ampliado con get_midroll_info, ad_query y adsense_ad para YouTube mid-roll.
-// POR QUÉ: Al cortar el manifest del anuncio en la red, YouTube no tiene datos para
-//           iniciar la reproducción del ad, eliminando el anuncio antes del skip (< 85 líneas).
+// QUÉ: Interceptor de red de YouTube: corta peticiones de anuncios y LIMPIA los
+//      datos de anuncios de las respuestas del reproductor (/youtubei/v1/player|next|reel).
+// CÓMO: Envuelve window.fetch y XMLHttpRequest en AT_DOCUMENT_START.
+//       - URLs de anuncio → respuesta vacía sintética (fetch) o XHR que dispara
+//         readystatechange/load/loadend para que la página no quede esperando.
+//       - Respuestas JSON del reproductor → se eliminan adPlacements/playerAds/adSlots
+//         antes de que el player las lea (técnica json-prune de uBlock Origin).
+// POR QUÉ: En la navegación SPA de m.youtube.com los anuncios llegan dentro de esas
+//          respuestas, no en ytInitialPlayerResponse; sin limpiarlas el ad se reproduce.
+//          Se autolimita a hosts de YouTube, así puede inyectarse en todas las cargas.
 
 abstract final class BrowserAdblockNetworkInterceptor {
-  /// Script que corta las peticiones de red de anuncios de YouTube en fetch y XHR.
-  /// Debe inyectarse con UserScriptInjectionTime.AT_DOCUMENT_START para actuar
-  /// antes de que el player de YouTube inicialice su capa de anuncios.
+  /// Script inyectado con UserScriptInjectionTime.AT_DOCUMENT_START.
   static const String script = r'''
 (function() {
+  if (!/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) return;
   if (window.__nanoNetInterceptorInstalled) return;
   window.__nanoNetInterceptorInstalled = true;
 
-  // Patrones de URL que corresponden a manifests, beacons o stats de anuncios de YouTube.
-  // No bloquear /api/stats/playback ni /api/stats/watchtime (necesarios para reproducción).
+  // Endpoints de anuncios/beacons. No incluir /api/stats/playback ni /watchtime.
   const AD_PATTERNS = [
-    /\/api\/stats\/ads/,
-    /\/pagead\//,
-    /\/get_video_info.*ad_flags/,
-    /\/get_midroll_info/,
-    /\/ad_query\?/,
-    /adsense_ad/,
-    /googlesyndication\.com/,
-    /doubleclick\.net/,
-    /googleadservices\.com/,
-    /\/ptracking\?/,
-    /\/api\/stats\/delayplay\?.*ad/
+    /\/api\/stats\/ads/, /\/pagead\//, /\/get_video_info.*ad_flags/,
+    /\/get_midroll_info/, /\/ad_query\?/, /adsense_ad/,
+    /googlesyndication\.com/, /doubleclick\.net/, /googleadservices\.com/,
+    /\/ptracking\?/, /\/api\/stats\/delayplay\?.*ad/
   ];
+  // Respuestas del reproductor que pueden traer anuncios embebidos.
+  const PLAYER_RE = /\/youtubei\/v1\/(player|next|reel\/reel_item_watch)/;
+  const AD_KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams'];
 
-  function isAdUrl(raw) {
-    if (!raw) return false;
-    const s = typeof raw === 'string' ? raw : (raw.url || raw.href || String(raw));
-    return AD_PATTERNS.some(r => r.test(s));
+  function urlOf(raw) {
+    if (!raw) return '';
+    return typeof raw === 'string' ? raw : (raw.url || raw.href || String(raw));
+  }
+  const isAdUrl = raw => { const s = urlOf(raw); return AD_PATTERNS.some(r => r.test(s)); };
+
+  // Elimina claves de anuncio en profundidad limitada (las respuestas anidan playerResponse).
+  function prune(o, depth) {
+    if (!o || typeof o !== 'object' || depth > 6) return false;
+    let hit = false;
+    for (const k of AD_KEYS) if (k in o) { delete o[k]; hit = true; }
+    for (const k in o) {
+      const v = o[k];
+      if (v && typeof v === 'object' && prune(v, depth + 1)) hit = true;
+    }
+    return hit;
+  }
+  function pruneText(text) {
+    try {
+      const obj = JSON.parse(text);
+      return prune(obj, 0) ? JSON.stringify(obj) : text;
+    } catch (_) { return text; }
+  }
+  function notify() {
+    try { window.flutter_inappwebview?.callHandler('nanoShieldBlocked', 1); } catch (_) {}
   }
 
-  // Intercepta fetch: devuelve respuesta vacía para URLs de anuncio.
-  const _origFetch = window.fetch;
-  if (_origFetch) {
+  // fetch: bloquea anuncios y reescribe respuestas del reproductor.
+  const _fetch = window.fetch;
+  if (_fetch) {
     window.fetch = function(input, init) {
       if (isAdUrl(input)) {
         return Promise.resolve(new Response('{}', {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' }
+          status: 200, headers: { 'Content-Type': 'application/json' }
         }));
       }
-      return _origFetch.apply(this, arguments);
+      const p = _fetch.apply(this, arguments);
+      if (!PLAYER_RE.test(urlOf(input))) return p;
+      return p.then(res => res.clone().text().then(text => {
+        const out = pruneText(text);
+        if (out === text) return res;
+        notify();
+        return new Response(out, {
+          status: res.status, statusText: res.statusText, headers: res.headers
+        });
+      }).catch(() => res));
     };
   }
 
-  // Intercepta XHR: cancela peticiones de anuncio antes del send().
-  const _origOpen = XMLHttpRequest.prototype.open;
-  const _origSend = XMLHttpRequest.prototype.send;
+  // XHR: bloqueo con eventos reales + limpieza de responseText/response.
+  const XP = XMLHttpRequest.prototype;
+  const _open = XP.open, _send = XP.send;
+  const rtDesc = Object.getOwnPropertyDescriptor(XP, 'responseText');
+  const rDesc = Object.getOwnPropertyDescriptor(XP, 'response');
 
-  XMLHttpRequest.prototype.open = function(method, url, async, user, pass) {
-    this._nanoBlocked = isAdUrl(url);
-    if (this._nanoBlocked) {
-      // Redirige a about:blank para que open() no falle pero send() se aborte.
-      return _origOpen.call(this, method, 'about:blank',
-        async !== false, user, pass);
-    }
-    return _origOpen.apply(this, arguments);
+  XP.open = function(method, url) {
+    this.__nanoUrl = urlOf(url);
+    this.__nanoBlocked = isAdUrl(url);
+    return _open.apply(this, arguments);
   };
 
-  XMLHttpRequest.prototype.send = function(body) {
-    if (this._nanoBlocked) {
-      // Simula respuesta vacía inmediata sin llegar al servidor.
-      Object.defineProperty(this, 'readyState', { get: () => 4 });
-      Object.defineProperty(this, 'status', { get: () => 200 });
-      Object.defineProperty(this, 'responseText', { get: () => '{}' });
+  XP.send = function(body) {
+    if (this.__nanoBlocked) {
+      const xhr = this;
+      Object.defineProperty(xhr, 'readyState', { get: () => 4 });
+      Object.defineProperty(xhr, 'status', { get: () => 200 });
+      Object.defineProperty(xhr, 'responseText', { get: () => '{}' });
+      Object.defineProperty(xhr, 'response', { get: () => '{}' });
+      // Dispara los eventos para que los callbacks de la página no queden colgados.
+      setTimeout(() => {
+        ['readystatechange', 'load', 'loadend'].forEach(t => {
+          try { xhr.dispatchEvent(new Event(t)); } catch (_) {}
+        });
+      }, 0);
       return;
     }
-    return _origSend.apply(this, arguments);
+    if (PLAYER_RE.test(this.__nanoUrl || '') && rtDesc && rDesc) {
+      let cache = null;
+      const cleaned = xhr => {
+        if (cache === null) cache = pruneText(rtDesc.get.call(xhr));
+        return cache;
+      };
+      Object.defineProperty(this, 'responseText', {
+        get() { return this.readyState === 4 ? cleaned(this) : rtDesc.get.call(this); }
+      });
+      Object.defineProperty(this, 'response', {
+        get() {
+          const t = this.responseType;
+          if (this.readyState !== 4 || (t && t !== 'text' && t !== 'json'))
+            return rDesc.get.call(this);
+          if (t === 'json') {
+            // Con responseType 'json' responseText lanza: se poda el objeto nativo.
+            const o = rDesc.get.call(this);
+            try { prune(o, 0); } catch (_) {}
+            return o;
+          }
+          return cleaned(this);
+        }
+      });
+    }
+    return _send.apply(this, arguments);
   };
 })();
 ''';
