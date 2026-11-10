@@ -8,28 +8,11 @@ import 'package:flutter/material.dart';
 class BrowserSiteTheme {
   BrowserSiteTheme._();
 
-  /// Retorna el color característico del sitio web o un azul eléctrico por defecto.
+  /// Retorna un color sobrio y neutro para barras de progreso e indicadores.
+  /// Se eliminaron los colores de marca saturados (rojo YouTube, verde OpenAI, etc.)
+  /// que producían bordes y barras estridentes incompatibles con la estética profesional.
   static Color getSiteColor(String url) {
-    final lower = url.toLowerCase();
-    if (lower.contains('deepseek') || lower.contains('deeksepp')) {
-      return const Color(0xFF8B5CF6);
-    }
-    if (lower.contains('chatgpt') || lower.contains('openai')) {
-      return const Color(0xFF10A37F);
-    }
-    if (lower.contains('youtube')) {
-      return const Color(0xFFEF4444);
-    }
-    if (lower.contains('facebook') || lower.contains('fb.com')) {
-      return const Color(0xFF1877F2);
-    }
-    if (lower.contains('github')) {
-      return const Color(0xFF8B949E);
-    }
-    if (lower.contains('wikipedia')) {
-      return const Color(0xFF64748B);
-    }
-    return const Color(0xFF2563EB); // Google / Azul eléctrico por defecto
+    return const Color(0xFF64748B);
   }
 
   /// Retorna el icono de marca correspondiente al servicio web.
