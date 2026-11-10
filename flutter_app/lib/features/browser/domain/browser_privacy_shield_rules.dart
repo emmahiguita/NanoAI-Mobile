@@ -1,5 +1,6 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'browser_adblock_catalog.dart';
+import 'browser_adblock_network_interceptor.dart';
 import 'browser_adblock_scripts.dart';
 
 /// Motor de reglas de privacidad, bloqueo de anuncios/rastreadores y protección
@@ -15,6 +16,12 @@ import 'browser_adblock_scripts.dart';
 abstract final class BrowserPrivacyShieldRules {
   static const String shieldScriptGroup = 'nano_privacy_shield';
   static const String youtubeSkipperScriptGroup = 'nano_yt_ad_skipper';
+  /// Nombre de grupo del interceptor de red de anuncios (inyectado antes del skipper).
+  static const String networkInterceptorScriptGroup = 'nano_ad_net_interceptor';
+
+  /// Script que intercepta fetch/XHR para bloquear manifests de anuncios antes de cargar.
+  static String get networkInterceptorScript =>
+      BrowserAdblockNetworkInterceptor.script;
 
   /// Dominios principales de redes publicitarias y rastreadores (EasyList / EasyPrivacy).
   static Set<String> get blockedDomains => BrowserAdblockCatalog.blockedDomains;
@@ -84,7 +91,26 @@ abstract final class BrowserPrivacyShieldRules {
   static final List<ContentBlocker> nativeContentBlockers = _buildBlockers();
 
   static List<ContentBlocker> _buildBlockers() {
+    // Reglas de URL específicas de YouTube ads (a nivel nativo Chromium, antes del JS).
+    // Estas rutas son exclusivas de los endpoints de publicidad; no afectan al contenido.
+    const ytAdUrlPatterns = [
+      r'youtube\.com/api/stats/ads',
+      r'youtube\.com/pagead/',
+      r'youtube\.com/ptracking',
+      r'youtube\.com/get_midroll_info',
+      r'youtube\.com/api/stats/delayplay.*ad',
+      r'googleads\.g\.doubleclick\.net/pagead/interaction',
+      r'static\.doubleclick\.net/instream/ad_status\.js',
+      r'googlesyndication\.com/pagead/js',
+    ];
     final blockers = <ContentBlocker>[
+      // Bloqueo nativo de endpoints de anuncios de YouTube por patrón de ruta.
+      for (final pattern in ytAdUrlPatterns)
+        ContentBlocker(
+          trigger: ContentBlockerTrigger(urlFilter: pattern),
+          action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
+        ),
+      // Bloqueo por dominio de redes publicitarias.
       for (final domain in blockedDomains)
         ContentBlocker(
           trigger: ContentBlockerTrigger(
@@ -92,6 +118,7 @@ abstract final class BrowserPrivacyShieldRules {
           ),
           action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
         ),
+      // Supresión cosmética CSS de contenedores de anuncios.
       ContentBlocker(
         trigger: ContentBlockerTrigger(urlFilter: '.*'),
         action: ContentBlockerAction(
