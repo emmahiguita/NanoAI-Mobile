@@ -34,21 +34,19 @@ class BrowserCarouselCard extends StatelessWidget {
         ? theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.95)
         : const Color(0xFFF8FAFC);
     final border = isCurrent
-        ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF007AFF))
-        : (isDark ? Colors.white12 : Colors.black12);
+        ? (isDark ? Colors.white.withValues(alpha: 0.22) : Colors.black.withValues(alpha: 0.16))
+        : (isDark ? Colors.white10 : Colors.black12);
 
     return Container(
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: border, width: isCurrent ? 2.0 : 1.0),
+        border: Border.all(color: border, width: isCurrent ? 1.4 : 1.0),
         boxShadow: [
           BoxShadow(
-            color: isCurrent
-                ? (isDark ? const Color(0x3838BDF8) : const Color(0x26007AFF))
-                : Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-            blurRadius: isCurrent ? 24 : 12,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: isDark ? (isCurrent ? 0.45 : 0.25) : (isCurrent ? 0.14 : 0.06)),
+            blurRadius: isCurrent ? 20 : 10,
+            offset: const Offset(0, 4),
           ),
         ],
       ),

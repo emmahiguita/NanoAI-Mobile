@@ -25,15 +25,10 @@ class BrowserTabBarWidget extends ConsumerWidget {
     return CupertinoIcons.globe;
   }
 
+  /// Retorna un color de acento sobrio y neutro para la pestaña según el tema.
+  /// Se eliminaron los bordes rojos/azules/verdes estilo arcoíris que saturaban la UI.
   static Color getBrandColor(String url, bool isDark) {
-    final lower = url.toLowerCase();
-    if (lower.contains('youtube')) return const Color(0xFFFF3B30);
-    if (lower.contains('facebook') || lower.contains('fb.com')) return const Color(0xFF1877F2);
-    if (lower.contains('google')) return const Color(0xFF4285F4);
-    if (lower.contains('deepseek')) return const Color(0xFF38BDF8);
-    if (lower.contains('chatgpt') || lower.contains('openai')) return const Color(0xFF10A37F);
-    if (lower.contains('reddit')) return const Color(0xFFFF4500);
-    return isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+    return isDark ? const Color(0xFFA9B9C8) : const Color(0xFF64748B);
   }
 
   @override
@@ -80,11 +75,19 @@ class BrowserTabBarWidget extends ConsumerWidget {
                               : (isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03)),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: active ? brand.withValues(alpha: 0.6) : (isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                            color: active
+                                ? (isDark ? Colors.white.withValues(alpha: 0.16) : Colors.black.withValues(alpha: 0.12))
+                                : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04)),
                             width: active ? 1.0 : 0.8,
                           ),
                           boxShadow: active
-                              ? [BoxShadow(color: brand.withValues(alpha: 0.2), blurRadius: 6, offset: const Offset(0, 1))]
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 1),
+                                  ),
+                                ]
                               : null,
                         ),
                         child: Row(

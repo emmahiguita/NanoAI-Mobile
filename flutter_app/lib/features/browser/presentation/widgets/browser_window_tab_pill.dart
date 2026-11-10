@@ -49,8 +49,8 @@ class BrowserWindowTabPill extends StatelessWidget {
         border: Border.all(
           color: isSelected
               ? (isDark
-                  ? const Color(0xFF38BDF8).withValues(alpha: 0.7)
-                  : const Color(0xFF007AFF).withValues(alpha: 0.4))
+                  ? Colors.white.withValues(alpha: 0.18)
+                  : Colors.black.withValues(alpha: 0.14))
               : (isDark
                   ? Colors.white.withValues(alpha: 0.06)
                   : Colors.black.withValues(alpha: 0.04)),

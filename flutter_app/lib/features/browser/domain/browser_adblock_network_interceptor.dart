@@ -25,9 +25,13 @@ abstract final class BrowserAdblockNetworkInterceptor {
     /googlesyndication\.com/, /doubleclick\.net/, /googleadservices\.com/,
     /\/ptracking\?/, /\/api\/stats\/delayplay\?.*ad/
   ];
-  // Respuestas del reproductor que pueden traer anuncios embebidos.
-  const PLAYER_RE = /\/youtubei\/v1\/(player|next|reel\/reel_item_watch)/;
-  const AD_KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams'];
+  // Respuestas del reproductor que pueden traer anuncios embebidos o listas de reproducción.
+  const PLAYER_RE = /\/youtubei\/v1\/(player|next|reel\/reel_item_watch|browse)/;
+  const AD_KEYS = [
+    'adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams',
+    'adPlacementRenderer', 'inFeedAdLayoutRenderer', 'promotedVideoRenderer',
+    'promotedSparklesWebRenderer', 'compactPromotedVideoRenderer'
+  ];
 
   function urlOf(raw) {
     if (!raw) return '';
