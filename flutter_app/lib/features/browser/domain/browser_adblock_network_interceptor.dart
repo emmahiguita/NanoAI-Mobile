@@ -60,25 +60,27 @@ abstract final class BrowserAdblockNetworkInterceptor {
     try { window.flutter_inappwebview?.callHandler('nanoShieldBlocked', 1); } catch (_) {}
   }
 
-  // fetch: bloquea anuncios y reescribe respuestas del reproductor.
+  // fetch: bloquea anuncios y reescribe respuestas del reproductor sin tocar streams.
   const _fetch = window.fetch;
   if (_fetch) {
     window.fetch = function(input, init) {
-      if (isAdUrl(input)) {
+      const u = urlOf(input);
+      if (isAdUrl(u)) {
         return Promise.resolve(new Response('{}', {
           status: 200, headers: { 'Content-Type': 'application/json' }
         }));
       }
-      const p = _fetch.apply(this, arguments);
-      if (!PLAYER_RE.test(urlOf(input))) return p;
-      return p.then(res => res.clone().text().then(text => {
-        const out = pruneText(text);
-        if (out === text) return res;
-        notify();
-        return new Response(out, {
-          status: res.status, statusText: res.statusText, headers: res.headers
+      if (!PLAYER_RE.test(u)) return _fetch.apply(this, arguments);
+      return _fetch.apply(this, arguments).then(res => {
+        return res.text().then(text => {
+          const out = pruneText(text);
+          if (out === text) return new Response(text, { status: res.status, headers: res.headers });
+          notify();
+          return new Response(out, { status: res.status, headers: res.headers });
         });
-      }).catch(() => res));
+      }).catch(err => {
+        return _fetch.apply(this, arguments);
+      });
     };
   }
 

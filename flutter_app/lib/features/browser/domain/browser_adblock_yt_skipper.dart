@@ -102,23 +102,16 @@ abstract final class BrowserAdblockYtSkipper {
 
     if (isAd) {
       try { if (!video.__nanoAdMuted) { video.__nanoAdMuted = true; video.muted = true; } } catch(_) {}
+      // Mantenemos velocidad normal o acelerada sin forzar video.currentTime para no corromper el buffer
       try { video.playbackRate = 16; } catch(_) {}
       try {
-        // En lugar de alterar artificialmente currentTime del video (lo cual causa pantalla negra
-        // por desincronización del buffer del player de YouTube), se usa skipAd() nativo
-        // o se pulsa el botón de skip de inmediato.
         const p = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
         if (p && typeof p.skipAd === 'function') {
           p.skipAd();
-        } else {
-          const d = video.duration;
-          if (Number.isFinite(d) && d > 0 && video.currentTime < d - 0.2) {
-            video.currentTime = d - 0.1;
-          }
         }
       } catch(_) {}
       notifyOnce();
-      if (!fastHandle) fastHandle = setInterval(runSkipper, 60);
+      if (!fastHandle) fastHandle = setInterval(runSkipper, 80);
     } else {
       // CAPA 4: Restaurar estado normal post-ad.
       try { if (video.playbackRate === 16) video.playbackRate = 1; } catch(_) {}
