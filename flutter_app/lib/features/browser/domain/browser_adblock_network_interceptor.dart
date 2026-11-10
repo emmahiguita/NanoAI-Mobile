@@ -17,10 +17,11 @@ abstract final class BrowserAdblockNetworkInterceptor {
   if (window.__nanoNetInterceptorInstalled) return;
   window.__nanoNetInterceptorInstalled = true;
 
-  // Endpoints de anuncios/beacons. No incluir /api/stats/playback ni /watchtime.
+  // Endpoints de anuncios/beacons y telemetría de interacción publicitaria (ytcs).
   const AD_PATTERNS = [
     /\/api\/stats\/ads/, /\/pagead\//, /\/get_video_info.*ad_flags/,
     /\/get_midroll_info/, /\/ad_query\?/, /adsense_ad/,
+    /\/ytcs\/adinteraction/,
     /googlesyndication\.com/, /doubleclick\.net/, /googleadservices\.com/,
     /\/ptracking\?/, /\/api\/stats\/delayplay\?.*ad/
   ];

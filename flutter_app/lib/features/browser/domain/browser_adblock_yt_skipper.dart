@@ -106,13 +106,24 @@ abstract final class BrowserAdblockYtSkipper {
       try {
         const d = video.duration;
         if (Number.isFinite(d) && d > 0) {
-          video.currentTime = d - 0.05;
-          if (video.currentTime >= d - 0.1)
-            video.dispatchEvent(new Event('ended', {bubbles:true}));
+          video.currentTime = d;
+          video.dispatchEvent(new Event('ended', {bubbles:true}));
+        }
+      } catch(_) {}
+      // Invocar next() del player de YouTube directamente si está disponible para saltar al instante
+      try {
+        const p = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
+        if (p) {
+          if (typeof p.nextVideo === 'function') p.nextVideo();
+          else if (typeof p.skipAd === 'function') p.skipAd();
+          else if (typeof p.stopVideo === 'function' && typeof p.playVideo === 'function') {
+            // Forzar avance si quedó atascado en pantalla negra de ad
+            video.currentTime = video.duration || 9999;
+          }
         }
       } catch(_) {}
       notifyOnce();
-      if (!fastHandle) fastHandle = setInterval(runSkipper, 50);
+      if (!fastHandle) fastHandle = setInterval(runSkipper, 40);
     } else {
       // CAPA 4: Restaurar estado normal post-ad.
       try { if (video.playbackRate === 16) video.playbackRate = 1; } catch(_) {}

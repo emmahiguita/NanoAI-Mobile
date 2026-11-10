@@ -102,6 +102,7 @@ abstract final class BrowserPrivacyShieldRules {
       r'youtube\.com/pagead/',
       r'youtube\.com/ptracking',
       r'youtube\.com/get_midroll_info',
+      r'youtube\.com/ytcs/adinteraction',
       r'youtube\.com/api/stats/delayplay.*ad',
       r'googleads\.g\.doubleclick\.net/pagead/interaction',
       r'static\.doubleclick\.net/instream/ad_status\.js',
