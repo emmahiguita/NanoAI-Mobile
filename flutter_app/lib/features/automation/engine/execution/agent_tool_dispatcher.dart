@@ -52,6 +52,7 @@ class AgentToolDispatcher extends _AgentDispatcherBase
     super.semanticLinuxHandler,
     super.mcpHandler,
     super.webHandler,
+    super.browserDomHandler,
     super.browserAgentHandler,
     super.browserAiAdapter,
     super.whatsAppHandler,

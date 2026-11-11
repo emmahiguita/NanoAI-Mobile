@@ -53,7 +53,7 @@ class WhatsAppWebScreen extends ConsumerStatefulWidget {
         builder: (_) =>
             WhatsAppWebScreen(chatTitle: chatTitle, chatAlias: chatAlias),
       );
-      await Navigator.of(context).push(route);
+      await Navigator.of(context, rootNavigator: true).push(route);
       // Pop completa antes de retirar el overlay; espera la disposición real.
       await route.completed;
     } finally {
@@ -161,7 +161,10 @@ class _WhatsAppWebScreenState extends ConsumerState<WhatsAppWebScreen> {
 
   bool _usesTablet(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    return size.shortestSide >= 600 && size.width >= 700;
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    return (size.shortestSide >= 600 && size.width >= 700) ||
+        (isLandscape && size.width >= 600);
   }
 
   @override

@@ -22,28 +22,43 @@ final class BotSkillsCatalog {
 
   static const skillLinux = BotSkill(
     id: 'skill_linux',
-    name: 'Linux & Scripts Locales',
+    name: 'Linux, Scripts & Antigravity CLI',
     category: 'Sistema y Archivos',
     description:
-        'Ejecución de scripts Python/Bash, procesamiento de datos y utilidades PTY en el sandbox móvil.',
+        'Ejecución de scripts Python/Bash, Antigravity CLI (agy headless), procesamiento de datos y utilidades en NanoShell.',
     icon: Icons.terminal_rounded,
     toolNames: [
       'linux.exec',
       'linux.file.read',
       'linux.file.write',
       'linux.script.run',
+      'linux.run',
+      'linux.list',
+      'linux.readFile',
+      'linux.writeFile',
+      'linux.agy',
     ],
     requiresPrivilege: false,
   );
 
   static const skillBrowser = BotSkill(
     id: 'skill_browser',
-    name: 'Navegación & Web',
+    name: 'Navegación & Automatización DOM',
     category: 'Conectividad',
     description:
-        'Apertura de sitios web, búsqueda factual y extracción automatizada de contenido DOM.',
+        'Apertura de sitios web, búsqueda factual, inspección DOM, llenado seguro de formularios y clics verificados.',
     icon: Icons.language_rounded,
-    toolNames: ['browser.open', 'browser.extract', 'browser.search'],
+    toolNames: [
+      'browser.open',
+      'browser.navigate',
+      'browser.extract',
+      'browser.read_page',
+      'browser.search',
+      'browser.inspect_dom',
+      'browser.fill_form',
+      'browser.click',
+      'browser.download',
+    ],
     requiresPrivilege: false,
   );
 

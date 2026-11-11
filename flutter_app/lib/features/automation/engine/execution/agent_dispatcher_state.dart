@@ -33,6 +33,7 @@ abstract class _AgentDispatcherBase implements _AgentDispatcherOperations {
     SemanticLinuxToolHandler? semanticLinuxHandler,
     McpToolHandler? mcpHandler,
     WebToolHandler? webHandler,
+    BrowserDomToolHandler? browserDomHandler,
     BrowserAgentToolHandler? browserAgentHandler,
     BrowserAiToolAdapter? browserAiAdapter,
     WhatsAppToolHandler? whatsAppHandler,
@@ -59,6 +60,8 @@ abstract class _AgentDispatcherBase implements _AgentDispatcherOperations {
        _currentSituationSource = currentSituationSource,
        _customUiHandler = uiHandler,
        _webHandler = webHandler ?? WebToolHandler(),
+       _browserDomHandler =
+           browserDomHandler ?? const BrowserDomToolHandler(),
        _browserAgentHandler =
            browserAgentHandler ?? const BrowserAgentToolHandler(),
        _browserAiAdapter = browserAiAdapter,
@@ -158,6 +161,7 @@ abstract class _AgentDispatcherBase implements _AgentDispatcherOperations {
   final SemanticLinuxToolHandler _semanticLinuxHandler;
   final McpToolHandler _mcpHandler;
   final WebToolHandler _webHandler;
+  final BrowserDomToolHandler _browserDomHandler;
   final BrowserAgentToolHandler _browserAgentHandler;
   final BrowserAiToolAdapter? _browserAiAdapter;
   final WhatsAppToolHandler _whatsAppHandler;

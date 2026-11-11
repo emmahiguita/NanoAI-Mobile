@@ -2,6 +2,7 @@ part of 'conversation_detail_sheet.dart';
 
 /// [ConversationDetailChatView] — Renderiza las capacidades y remitente sin banner tosco (< 150 líneas).
 extension ConversationDetailChatView on _ConversationDetailSheetState {
+  /// Mantiene legible el estado de envío con ancho reducido.
   Widget _buildAndroidCapabilityBadge(AutomationVisualPalette visual) {
     final cap = WhatsAppCapabilityResolver.resolve(_activeNotification);
     final isBg = cap.text == WhatsAppSendCapability.backgroundSupported;
@@ -33,17 +34,19 @@ extension ConversationDetailChatView on _ConversationDetailSheetState {
                 decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
               const SizedBox(width: 6),
-              Text(
-                isBg
-                    ? 'Segundo plano activo · Nano responde sin salir'
-                    : 'Sin notificación activa · Interacción local requerida',
-                style: TextStyle(
-                  color: color,
-                  fontFamily: 'Inter',
-                  fontFamilyFallback: ConversationDetailSheet._sfFallback,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: -0.15,
+              Flexible(
+                child: Text(
+                  isBg
+                      ? 'Segundo plano activo · Nano responde sin salir'
+                      : 'Sin notificación activa · Interacción local requerida',
+                  style: TextStyle(
+                    color: color,
+                    fontFamily: 'Inter',
+                    fontFamilyFallback: ConversationDetailSheet._sfFallback,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: -0.15,
+                  ),
                 ),
               ),
             ],
@@ -60,7 +63,8 @@ extension ConversationDetailChatView on _ConversationDetailSheetState {
     ).trim();
     if (preview.isEmpty) return _buildNewChatEmptyState(visual);
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
+        primary: false,
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -74,13 +78,15 @@ extension ConversationDetailChatView on _ConversationDetailSheetState {
               ),
             ),
             const SizedBox(height: 10),
-            Text(
-              preview,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: visual.text,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w500,
+            MessagingChatZoomText(
+              child: Text(
+                preview,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: visual.text,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
             if (widget.item.hasPendingReply) ...[

@@ -1,53 +1,126 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:nanoai/core/theme/design_tokens.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nanoai/core/widgets/nano_screen_shell.dart';
-import 'package:nanoai/core/widgets/navigation/nano_navigation_panel.dart'
-    show kNanoBarScrollReserve;
-import 'package:nanoai/features/automation/presentation/automation_visual_theme.dart';
+import 'package:nanoai/core/widgets/navigation/nano_glyph.dart';
+import 'package:nanoai/core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 
-import '../../domain/terminal_hub_card.dart';
-import '../widgets/perspective_carousel_item.dart';
-import '../widgets/perspective_hero_flight.dart';
-import '../widgets/terminal_coverflow_card.dart';
-
-part 'terminal_hub_cards.part.dart';
-part 'terminal_hub_view.part.dart';
-
-/// Centro único de acceso a las herramientas de sistema.
-///
-/// Implementa un Carrusel Cover Flow 3D con perspectiva física,
-/// Morph de tarjetas compartido con Hero y un Perspective Hinge
-/// durante el vuelo de apertura hacia la Ficha 3D Turntable (SOLID).
-class TerminalHubScreen extends StatefulWidget {
+/// Entrada de Terminal. Abre cada herramienta por su ruta y carga el entorno
+/// solo cuando se entra en él.
+class TerminalHubScreen extends StatelessWidget {
   const TerminalHubScreen({super.key});
 
+  /// Distribuye los accesos en dos columnas si el ancho y la letra lo permiten.
   @override
-  State<TerminalHubScreen> createState() => _TerminalHubScreenState();
-}
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
 
-class _TerminalHubScreenState extends State<TerminalHubScreen> {
-  late final PageController _pageController;
-  int _currentIndex = 1;
+    return NanoScreenShell(
+      title: 'Terminal',
+      drawerInHeader: true,
+      backgroundColor: scheme.surface,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          const horizontalPadding = 16.0;
+          const columnGap = 16.0;
+          final width = math.max(
+            0.0,
+            constraints.maxWidth - horizontalPadding * 2,
+          );
+          final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+          final tileWidth = width >= 560 * scale
+              ? (width - columnGap) / 2
+              : width;
 
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController(
-      initialPage: _currentIndex,
-      viewportFraction: 0.50,
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              horizontalPadding,
+              8,
+              horizontalPadding,
+              math.max(
+                isLandscape
+                    ? kNanoBarScrollReserveLandscape
+                    : kNanoBarScrollReserve,
+                MediaQuery.paddingOf(context).bottom + 20.0,
+              ),
+            ),
+            children: [
+              Wrap(
+                spacing: columnGap,
+                runSpacing: 4,
+                children: [
+                  for (final destination in _destinations)
+                    SizedBox(
+                      width: tileWidth,
+                      child: _TerminalDestinationTile(destination: destination),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
+}
 
+typedef _TerminalDestination = ({
+  String title,
+  String subtitle,
+  NanoGlyphType icon,
+  String route,
+});
+
+// Mantiene los destinos activos de consola, agente CLI Antigravity y datos.
+const List<_TerminalDestination> _destinations = [
+  (
+    title: 'Consola',
+    subtitle: 'Ejecuta comandos y cambia entre sesiones.',
+    icon: NanoGlyphType.terminal,
+    route: '/terminal/shell',
+  ),
+  (
+    title: 'Antigravity CLI',
+    subtitle: 'Inicia el agente interactivo agy en consola PTY.',
+    icon: NanoGlyphType.assistant,
+    route: '/terminal/shell?cmd=agy',
+  ),
+  (
+    title: 'Data Studio',
+    subtitle: 'Consulta archivos y bases de datos.',
+    icon: NanoGlyphType.files,
+    route: '/database',
+  ),
+];
+
+/// Toda la fila abre el destino. La flecha indica que Atrás vuelve a Terminal.
+class _TerminalDestinationTile extends StatelessWidget {
+  const _TerminalDestinationTile({required this.destination});
+
+  final _TerminalDestination destination;
+
+  /// Usa Material y los glifos del tema sin animación ambiental ni imágenes.
   @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListTile(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      leading: NanoIcon(
+        type: destination.icon,
+        color: scheme.onSurface,
+        glow: false,
+      ),
+      title: Text(destination.title),
+      subtitle: Text(destination.subtitle),
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        color: scheme.onSurfaceVariant,
+      ),
+      onTap: () => context.push(destination.route),
+    );
   }
-
-  void _selectPage(int index) {
-    if (mounted) setState(() => _currentIndex = index);
-  }
-
-  @override
-  Widget build(BuildContext context) => _buildHub(context);
 }

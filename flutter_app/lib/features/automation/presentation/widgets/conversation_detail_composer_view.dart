@@ -5,10 +5,7 @@ part of 'conversation_detail_sheet.dart';
 // CÓMO FUNCIONA: Conmuta entre el campo de texto y la barra de grabación activa con temporizador y descarte.
 // POR QUÉ: Divide la lógica de diseño para respetar el principio de responsabilidad única y límite < 200 líneas.
 extension ConversationDetailComposerView on _ConversationDetailSheetState {
-  Widget _buildComposerRow(
-    AutomationVisualPalette visual, {
-    required bool isLandscape,
-  }) {
+  Widget _buildComposerRow(AutomationVisualPalette visual) {
     if (_isRecordingVoiceNote) {
       return _buildVoiceRecordingRow(visual);
     }
@@ -31,53 +28,9 @@ extension ConversationDetailComposerView on _ConversationDetailSheetState {
               ),
               const SizedBox(width: 6),
               Expanded(
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 36),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: visual.isDark
-                        ? visual.cardStart.withValues(alpha: 0.35)
-                        : visual.inputFill.withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: visual.line,
-                      width: 0.8,
-                    ),
-                  ),
-                  child: TextField(
-                    controller: _inputController,
-                    enabled: !_busy,
-                    minLines: 1,
-                    maxLines: isLandscape ? 2 : 4,
-                    keyboardType: TextInputType.multiline,
-                    textCapitalization: TextCapitalization.sentences,
-                    cursorColor: visual.accent,
-                    style: TextStyle(
-                      color: visual.text,
-                      fontFamily: 'Inter',
-                      fontFamilyFallback: ConversationDetailSheet._sfFallback,
-                      fontSize: 14.5,
-                      height: 1.3,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'Mensaje',
-                      hintStyle: TextStyle(
-                        color: visual.textMuted.withValues(alpha: 0.70),
-                        fontFamily: 'Inter',
-                        fontFamilyFallback: ConversationDetailSheet._sfFallback,
-                        fontSize: 14.5,
-                      ),
-                      filled: false,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                    ),
-                  ),
+                child: MessagingChatMessageField(
+                  controller: _inputController,
+                  enabled: !_busy,
                 ),
               ),
               const SizedBox(width: 6),
@@ -86,7 +39,7 @@ extension ConversationDetailComposerView on _ConversationDetailSheetState {
                 transitionBuilder: (child, anim) =>
                     ScaleTransition(scale: anim, child: child),
                 child: hasText
-                    ? _buildIosSendButton(visual)
+                    ? _buildIosSendButton()
                     : Row(
                         key: const ValueKey('composer_idle_actions'),
                         mainAxisSize: MainAxisSize.min,
@@ -113,7 +66,11 @@ extension ConversationDetailComposerView on _ConversationDetailSheetState {
       children: [
         IconButton(
           tooltip: 'Descartar nota de voz',
-          icon: const Icon(CupertinoIcons.trash, color: Color(0xFFEF4444), size: 22),
+          icon: const Icon(
+            CupertinoIcons.trash,
+            color: Color(0xFFEF4444),
+            size: 22,
+          ),
           onPressed: _busy ? null : _cancelRecordingVoiceNote,
         ),
         const SizedBox(width: 6),
@@ -122,7 +79,9 @@ extension ConversationDetailComposerView on _ConversationDetailSheetState {
             height: 38,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFEF4444).withValues(alpha: visual.isDark ? 0.16 : 0.10),
+              color: const Color(
+                0xFFEF4444,
+              ).withValues(alpha: visual.isDark ? 0.16 : 0.10),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: const Color(0xFFEF4444).withValues(alpha: 0.40),
@@ -131,7 +90,11 @@ extension ConversationDetailComposerView on _ConversationDetailSheetState {
             ),
             child: Row(
               children: [
-                const Icon(CupertinoIcons.circle_fill, color: Color(0xFFEF4444), size: 10),
+                const Icon(
+                  CupertinoIcons.circle_fill,
+                  color: Color(0xFFEF4444),
+                  size: 10,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   '$min:$sec',

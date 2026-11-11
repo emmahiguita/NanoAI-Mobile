@@ -23,7 +23,7 @@ class NanoPersonalScreen extends ConsumerWidget {
   const NanoPersonalScreen({super.key, this.initialTabIndex = 0});
 
   @override
-  /// Conserva reglas y pestanas del perfil con reserva y presentacion compartidas.
+  /// Conserva reglas y pestañas del perfil con reserva y presentación compartidas.
   Widget build(BuildContext context, WidgetRef ref) {
     final compact = MediaQuery.sizeOf(context).height < 500;
 
@@ -40,30 +40,63 @@ class NanoPersonalScreen extends ConsumerWidget {
             bottom: false,
             child: Column(
               children: [
-                const AutomationBackHeader(),
-                NanoPersonalHeader(
-                  compact: compact,
-                  isActive: ref
-                      .watch(ruleRegistryProvider)
-                      .isWhatsAppRuleActive(MessagingPackage.whatsapp),
-                  activeChannels:
-                      ref
-                          .watch(ruleRegistryProvider)
-                          .isWhatsAppRuleActive(MessagingPackage.whatsapp)
-                      ? const ['WhatsApp · regla habilitada']
-                      : const [],
-                ),
-                const NanoAgentTabs(
-                  labels: [
-                    'Frases y Diálogos',
-                    'Tiempos y Envío',
-                    'Memorias',
-                    'Identidad',
-                    'Supervisión',
-                    'Contactos',
-                  ],
-                ),
-                const SizedBox(height: 8),
+                if (compact)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                        const SizedBox(width: 4),
+                        const Text(
+                          'Nano Personal',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: NanoAgentTabs(
+                            labels: [
+                              'Frases',
+                              'Tiempos',
+                              'Memorias',
+                              'Identidad',
+                              'Supervisión',
+                              'Contactos',
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else ...[
+                  const AutomationBackHeader(),
+                  NanoPersonalHeader(
+                    compact: compact,
+                    isActive: ref
+                        .watch(ruleRegistryProvider)
+                        .isWhatsAppRuleActive(MessagingPackage.whatsapp),
+                    activeChannels: ref
+                            .watch(ruleRegistryProvider)
+                            .isWhatsAppRuleActive(MessagingPackage.whatsapp)
+                        ? const ['WhatsApp · regla habilitada']
+                        : const [],
+                  ),
+                  const NanoAgentTabs(
+                    labels: [
+                      'Frases y Diálogos',
+                      'Tiempos y Envío',
+                      'Memorias',
+                      'Identidad',
+                      'Supervisión',
+                      'Contactos',
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 4),
                 const Expanded(
                   child: TabBarView(
                     children: [
@@ -73,8 +106,6 @@ class NanoPersonalScreen extends ConsumerWidget {
                       NanoPersonalIdentityTab(),
                       NanoPersonalChannelsTab(),
                       NanoPersonalContactsTab(),
-
-                      // Mismo almacén que Inicio y Centro de Mensajes; no se copia.
                     ],
                   ),
                 ),

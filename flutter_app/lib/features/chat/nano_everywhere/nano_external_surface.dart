@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'nano_assistant_panel.dart';
 import 'nano_floating_wrapper.dart';
 import '../../automation/whatsapp_workspace/owl_export_inbox.dart';
 import 'nano_ai_controller.dart';
+
+part 'nano_external_surface_panel.part.dart';
 
 /// Superficie del mismo panel/engine fuera de Nano. Conserva el árbol normal
 /// montado pero sin dibujarlo, y aporta Navigator para menús y diálogos propios.
@@ -53,6 +57,7 @@ class _NanoExternalSurfaceState extends State<NanoExternalSurface> {
       if (call.arguments == true) {
         session?.controller.expand();
       } else {
+        unawaited(session?.voice.stop());
         session?.controller.hide();
       }
       setState(() {
@@ -102,75 +107,6 @@ class _NanoExternalSurfaceState extends State<NanoExternalSurface> {
       'height': height,
     });
   }
-
-  /// Se ejecuta dentro de la ruta externa: historial/adjuntos encuentran su
-  /// Navigator en vez de intentar usar el navegador principal oculto.
-  Widget panelRoute(BuildContext _) => ValueListenableBuilder<int>(
-    valueListenable: NanoFloatingWrapper.externalRevision,
-    builder: (_, _, _) {
-      final session = NanoFloatingWrapper.externalSession;
-      if (session == null) return const SizedBox.shrink();
-      _attachControllerListener(session.controller);
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: Semantics(
-              label: 'Contraer panel flotante',
-              button: true,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => command('collapse'),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
-          Align(
-            alignment: Alignment.topCenter,
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: NotificationListener<SizeChangedLayoutNotification>(
-                onNotification: (_) {
-                  WidgetsBinding.instance.addPostFrameCallback(
-                    (_) => publishSize(),
-                  );
-                  return false;
-                },
-                child: SizeChangedLayoutNotifier(
-                  child: SizedBox(
-                    key: panelKey,
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: AnimatedBuilder(
-                        animation: session.controller,
-                        builder: (context, _) => NanoAssistantPanel(
-                          controller: session.controller,
-                          input: session.input,
-                          audioLevel: session.audio,
-                          onVoice: session.voice.toggle,
-                          onSpeak: session.voice.read,
-                          onCollapse: () => command('collapse'),
-                          onCollapseForAction: () => command('collapse'),
-                          onDismiss: () => command('close'),
-                          onOpenApp: () => command('openNano'),
-                          onOpenBroadcast: () =>
-                              NanoExternalSurface.channel.invokeMethod<void>(
-                                'openNano',
-                                {'broadcast': true},
-                              ),
-                          showHistory: false,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
-    },
-  );
 
   @override
   void dispose() {

@@ -21,8 +21,37 @@ internal final class NanoPermissionsHandler: NanoChannelHandler {
     channel = nil
   }
 
+  /// Mantiene el contrato booleano de Flutter y las consultas detalladas de iOS.
   private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
+    case "status":
+      result([
+        "microphone": checkPermission(name: "microphone") == "authorized",
+        "media": checkPermission(name: "photos") == "authorized",
+        "photos": checkPermission(name: "photos") == "authorized",
+        "camera": checkPermission(name: "camera") == "authorized",
+        "speech": checkPermission(name: "speech") == "authorized",
+        "accessibility": false,
+        "notificationAccess": false,
+        "allFiles": false
+      ])
+
+    case "requestRuntime":
+      requestPermission(name: "microphone") { [weak self] microphone in
+        guard let self = self else { result(false); return }
+        self.requestPermission(name: "photos") { photos in result(microphone && photos) }
+      }
+
+    case "openAppDetails":
+      guard let settings = URL(string: UIApplication.openSettingsURLString) else {
+        result(false)
+        return
+      }
+      UIApplication.shared.open(settings, options: [:]) { result($0) }
+
+    case "openAccessibility", "openNotificationAccess", "openAllFilesAccess":
+      result(false)
+
     case "getAll":
       result(allPermissionsStatus())
 
@@ -38,7 +67,8 @@ internal final class NanoPermissionsHandler: NanoChannelHandler {
 
     case "openUrl":
       if let urlStr = (call.arguments as? [String: Any])?["url"] as? String,
-         let url = URL(string: urlStr) {
+         let url = URL(string: urlStr), let scheme = url.scheme?.lowercased(),
+         ["http", "https"].contains(scheme), url.host?.isEmpty == false {
         UIApplication.shared.open(url, options: [:]) { success in
           result(success)
         }
@@ -60,6 +90,7 @@ internal final class NanoPermissionsHandler: NanoChannelHandler {
     ]
   }
 
+  /// Distingue la autorización limitada a fotos de la denegación completa.
   private func checkPermission(name: String) -> String {
     switch name.lowercased() {
     case "microphone":
@@ -88,7 +119,7 @@ internal final class NanoPermissionsHandler: NanoChannelHandler {
 
     case "photos":
       if #available(iOS 14, *) {
-        switch PHPhotoLibrary.authorizationStatus() {
+        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
         case .authorized, .limited: return "authorized"
         case .denied, .restricted: return "denied"
         case .notDetermined: return "not_determined"
@@ -108,6 +139,7 @@ internal final class NanoPermissionsHandler: NanoChannelHandler {
     }
   }
 
+  /// Entrega cada respuesta de privacidad en el hilo principal de Flutter.
   private func requestPermission(name: String, completion: @escaping (Bool) -> Void) {
     switch name.lowercased() {
     case "microphone":
@@ -124,7 +156,7 @@ internal final class NanoPermissionsHandler: NanoChannelHandler {
       }
     case "photos":
       if #available(iOS 14, *) {
-        PHPhotoLibrary.requestAuthorization { status in
+        PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
           DispatchQueue.main.async { completion(status == .authorized || status == .limited) }
         }
       } else {

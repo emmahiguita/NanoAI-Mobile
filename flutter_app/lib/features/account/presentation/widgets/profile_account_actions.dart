@@ -40,8 +40,11 @@ class _ProfileAccountActionsState extends ConsumerState<ProfileAccountActions> {
       }
       if (mounted) context.go('/auth/login');
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se completó la operación. Inténtalo de nuevo.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se completó la operación. Inténtalo de nuevo.')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

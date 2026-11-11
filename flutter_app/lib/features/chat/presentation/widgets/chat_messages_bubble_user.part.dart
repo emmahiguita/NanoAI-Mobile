@@ -1,6 +1,10 @@
 part of 'chat_messages.dart';
 
 /// Diseño de burbuja de mensaje del usuario estilo iOS iMessage puro.
+///
+/// Utiliza [AdaptiveMarkdownRenderer] con `isUser: true` para mantener el ajuste
+/// compacto de la burbuja cuando el mensaje es breve y expandir de forma segura
+/// si el usuario pega fragmentos de código o tablas.
 extension _MessageBubbleUserLayout on MessageBubble {
   Widget _buildUserMessage(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
@@ -12,7 +16,7 @@ extension _MessageBubbleUserLayout on MessageBubble {
     const iosBlueBottom = Color(0xFF0066D6);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8, left: 48, right: 10),
+      padding: const EdgeInsets.only(bottom: 8, left: 32, right: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -28,7 +32,7 @@ extension _MessageBubbleUserLayout on MessageBubble {
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                 child: Container(
-                  constraints: const BoxConstraints(maxWidth: 580),
+                  constraints: const BoxConstraints(maxWidth: 620),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
@@ -106,9 +110,10 @@ extension _MessageBubbleUserLayout on MessageBubble {
                         ),
                         const SizedBox(height: 5),
                       ],
-                      MarkdownBody(
+                      AdaptiveMarkdownRenderer(
                         data: text,
                         selectable: true,
+                        isUser: true,
                         styleSheet: _buildChatMarkdownStyleSheet(
                           context,
                           isUser: true,

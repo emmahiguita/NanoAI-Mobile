@@ -2,9 +2,14 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:nanoai/core/widgets/markdown/adaptive_markdown_renderer.dart';
 import 'nano_ai_models.dart';
 
 /// Tarjetas de respuestas en cristal líquido translúcido con alto contraste.
+///
+/// Utiliza [AdaptiveMarkdownRenderer] para que cualquier respuesta con listas,
+/// bloques de código o tablas emitida en el asistente flotante Nano Everywhere
+/// se adapte automáticamente al ancho del panel sin fragmentar palabras.
 class NanoAssistantAnswersView extends StatelessWidget {
   const NanoAssistantAnswersView({
     super.key,
@@ -38,19 +43,20 @@ class NanoAssistantAnswersView extends StatelessWidget {
           ),
           padding: const EdgeInsets.all(12),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SelectableText(
-                answer.ok
-                    ? answer.text
-                    : 'No pude generar una respuesta. Revisa la conexión e inténtalo de nuevo.',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontSize: 13.5,
-                  height: 1.48,
-                  fontWeight: FontWeight.w400,
+              if (answer.ok)
+                AdaptiveMarkdownRenderer(data: answer.text, selectable: true)
+              else
+                SelectableText(
+                  'No pude generar una respuesta. Revisa la conexión e inténtalo de nuevo.',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 13.5,
+                    height: 1.48,
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
-              ),
               const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,

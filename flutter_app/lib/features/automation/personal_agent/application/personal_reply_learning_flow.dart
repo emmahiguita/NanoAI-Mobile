@@ -5,75 +5,17 @@
 part of 'personal_reply_learning_service.dart';
 
 extension PersonalReplyLearningFlow on PersonalReplyLearningService {
+  /// Confía el conteo y vencimiento al almacén nativo compartido por los motores.
   Future<int> _recordPersistentObservation({
     required String patternFingerprint,
     required String responseFingerprint,
-    required String incoming,
-    required String reply,
-    required String source,
   }) async {
-    final now = DateTime.now().millisecondsSinceEpoch;
     try {
-      final observations = await _repository.listPersonalMemories(
-        scopeKey: PersonalReplyLearningService._observationScope,
-        limit: 120,
+      return await _repository.observePassiveReply(
+        patternFingerprint,
+        responseFingerprint,
       );
-      for (final obs in observations.where((o) => o.expired && o.id >= 0)) {
-        await _repository.deletePersonalMemory(obs.id);
-      }
-      final pendingForPrompt = observations
-          .where(
-            (item) =>
-                !item.expired &&
-                item.metadata['patternFingerprint'] == patternFingerprint,
-          )
-          .toList();
-      final existing =
-          pendingForPrompt
-              .where(
-                (item) =>
-                    item.metadata['responseFingerprint'] == responseFingerprint,
-              )
-              .firstOrNull ??
-          pendingForPrompt.firstOrNull;
-      final sameResponse =
-          existing?.metadata['responseFingerprint'] == responseFingerprint;
-      final prevCount = sameResponse
-          ? int.tryParse(existing?.metadata['count'] ?? '') ?? 0
-          : 0;
-      final nextCount = prevCount + 1;
-      final firstSeen = sameResponse
-          ? int.tryParse(existing?.metadata['firstSeenAt'] ?? '') ?? now
-          : now;
-      // Conserva evidencia pendiente hasta confirmar el ejemplo permanente.
-      if (existing != null && existing.id >= 0 && nextCount < 2) {
-        await _repository.deletePersonalMemory(existing.id);
-      }
-      if (nextCount < 2) {
-        await _repository.savePersonalMemory(
-          PersonalMemory(
-            scopeKey: PersonalReplyLearningService._observationScope,
-            key: patternFingerprint,
-            value: reply,
-            kind: 'pendingObservation',
-            observedAt: now,
-            metadata: {
-              'patternFingerprint': patternFingerprint,
-              'responseFingerprint': responseFingerprint,
-              'incoming': incoming,
-              'count': '$nextCount',
-              'firstSeenAt': '$firstSeen',
-              'lastSeenAt': '$now',
-              'expiresAt':
-                  '${now + PersonalReplyLearningService._observationTtlMs}',
-              'source': source,
-            },
-          ),
-        );
-      }
-      return nextCount;
     } catch (error, stackTrace) {
-      // SQLite es la fuente del conteo; una falla no se transforma en aprendizaje volátil.
       debugPrint(
         '[personal-learning][observation] persistence failed cause=${error.runtimeType}',
       );
@@ -82,21 +24,11 @@ extension PersonalReplyLearningFlow on PersonalReplyLearningService {
     }
   }
 
+  /// Una falla conserva la huella para que expire o se limpie al reintentar.
   Future<void> _clearPersistentObservation(String patternFingerprint) async {
     try {
-      final observations = await _repository.listPersonalMemories(
-        scopeKey: PersonalReplyLearningService._observationScope,
-        limit: 120,
-      );
-      for (final observation in observations.where(
-        (item) =>
-            item.metadata['patternFingerprint'] == patternFingerprint &&
-            item.id >= 0,
-      )) {
-        await _repository.deletePersonalMemory(observation.id);
-      }
+      await _repository.clearPassiveReply(patternFingerprint);
     } catch (error, stackTrace) {
-      // La observación vence por TTL; informar el fallo sin borrar evidencia.
       debugPrint(
         '[personal-learning][observation.cleanup] cause=${error.runtimeType}',
       );

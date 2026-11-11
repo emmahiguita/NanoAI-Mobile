@@ -14,11 +14,38 @@ import 'personal_language_policy.dart';
 abstract final class ChatSystemPrompt {
   static const int maxChars = 8500;
 
+  /// Construye el contexto efímero del turno (<CONTEXTO DEL TURNO>) con fecha,
+  /// dispositivo, ambiente, memoria y contexto MCP para aislarlo del KV Cache en GPU.
+  static String buildTurnContext({
+    required DateTime now,
+    required DeviceInfo device,
+    String ambientContext = '',
+    String memoryContext = '',
+    String mcpContext = '',
+    String skillContext = '',
+  }) {
+    final lines = <String>[
+      'Fecha y hora local: ${_formatFriendlyDate(now)} (${now.toIso8601String()}).',
+      if (ambientContext.trim().isNotEmpty) ambientContext.trim(),
+      _deviceLine(device),
+      if (memoryContext.trim().isNotEmpty)
+        'Memoria relevante de turnos anteriores:\n${memoryContext.trim()}',
+      if (mcpContext.trim().isNotEmpty)
+        'Herramientas externas relevantes:\n${mcpContext.trim()}',
+      if (skillContext.trim().isNotEmpty)
+        'Skill de contexto:\n${skillContext.trim()}',
+    ].where((line) => line.isNotEmpty).toList();
+    if (lines.isEmpty) return '';
+    return '<CONTEXTO DEL TURNO>\n${lines.join('\n')}\n</CONTEXTO DEL TURNO>';
+  }
+
+  /// Construye el System Prompt estable e inmutable del modelo.
+  /// No incluye variables dinámicas que invaliden la sesión de GPU / KV-cache.
   static String build({
     required ToolRegistry registry,
     required String modelName,
-    required DateTime now,
-    required DeviceInfo device,
+    DateTime? now,
+    DeviceInfo? device,
     String memoryContext = '',
     bool includeTools = true,
     String mcpContext = '',
@@ -37,9 +64,11 @@ abstract final class ChatSystemPrompt {
       'En español usa ortografía completa: tildes, «ñ», signos de apertura (¿ ¡) y puntuación correctos. '
           'Sé claro y directo. No inventes datos ni afirmes una acción sin evidencia de herramienta. '
           'Para MCP usa únicamente el catálogo real adjunto; si no hay herramientas listadas, dilo y no inventes nombres.',
-      'Modelo: $modelName. Fecha y hora local: ${_formatFriendlyDate(now)} (${now.toIso8601String()}).',
+      'Modelo: $modelName.',
+      if (now != null)
+        'Fecha y hora de referencia: ${_formatFriendlyDate(now)}.',
       if (ambientContext.trim().isNotEmpty) ambientContext.trim(),
-      _deviceLine(device),
+      if (device != null) _deviceLine(device),
     ].where((line) => line.isNotEmpty).join('\n');
 
     // El bloque de herramientas NUNCA se trunca a mitad: un formato de agente

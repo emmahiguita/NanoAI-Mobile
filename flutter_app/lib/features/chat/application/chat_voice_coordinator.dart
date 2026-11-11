@@ -16,6 +16,8 @@ class ChatVoiceCoordinator {
   final SpeechSynthesisBackend _synthesis;
   VoiceSessionManager? _voiceSessionCache;
   bool _voiceConversationActive = false;
+  bool _voiceConversationRunning = false;
+  final _conversationOwner = Object();
 
   ChatVoiceCoordinator(
     Ref ref, {
@@ -109,33 +111,44 @@ class ChatVoiceCoordinator {
 
   /// Inicia el modo de conversación continua.
   Future<bool> startVoiceConversation({
-    required Future<void> Function(String transcript) onTranscriptReady,
-    required String? Function() getLastAiText,
+    required Future<String?> Function(String transcript) onTranscriptReady,
     required bool Function() isMounted,
   }) async {
-    if (_voiceConversationActive) return false;
+    if (_voiceConversationRunning) return false;
+    _voiceConversationRunning = true;
     _voiceConversationActive = true;
     var turnsCompleted = 0;
     try {
-      await voiceSession.respond('Hola, soy Nano. ¿En qué puedo ayudarte?');
-      await voiceSession.waitForSpeechEnd();
-
       while (_voiceConversationActive && isMounted()) {
-        final turn = await voiceSession.pushToTalk();
-        if (!_voiceConversationActive) break;
+        final turn = await voiceSession.pushToTalk(
+          owner: _conversationOwner,
+          resolveGoal: false,
+        );
+        if (!_voiceConversationActive ||
+            !voiceSession.isOwnedBy(_conversationOwner)) {
+          break;
+        }
         final transcript = turn?.transcript.trim() ?? '';
         if (transcript.isEmpty) break;
-
-        await onTranscriptReady(transcript);
+        final answer = await onTranscriptReady(transcript);
         turnsCompleted++;
-        if (!_voiceConversationActive) break;
-
-        final aiText = getLastAiText();
-        if (aiText == null || aiText.isEmpty) break;
-        await voiceSession.respondAndListen(automationSpokenReason(aiText));
+        if (!_voiceConversationActive ||
+            !voiceSession.isOwnedBy(_conversationOwner) ||
+            answer == null ||
+            answer.isEmpty) {
+          break;
+        }
+        if (!await voiceSession.speakToCompletion(
+          automationSpokenReason(answer),
+          owner: _conversationOwner,
+        )) {
+          break;
+        }
       }
     } finally {
+      await voiceSession.stop(owner: _conversationOwner);
       _voiceConversationActive = false;
+      _voiceConversationRunning = false;
     }
     return turnsCompleted > 0;
   }
@@ -144,7 +157,7 @@ class ChatVoiceCoordinator {
   void stopVoiceConversation() {
     if (!_voiceConversationActive) return;
     _voiceConversationActive = false;
-    unawaited(voiceSession.stop());
+    unawaited(voiceSession.stop(owner: _conversationOwner));
   }
 
   Future<void> dispose() async {

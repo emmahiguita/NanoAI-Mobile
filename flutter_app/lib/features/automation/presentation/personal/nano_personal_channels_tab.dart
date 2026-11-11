@@ -2,6 +2,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/widgets/feather_core_icon.dart';
@@ -32,7 +34,14 @@ class NanoPersonalChannelsTab extends ConsumerWidget {
     );
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        MediaQuery.orientationOf(context) == Orientation.landscape
+            ? kNanoBarScrollReserveLandscape
+            : kNanoBarScrollReserve,
+      ),
       children: [
         const NanoPersonalCloudApiCard(),
         // 1. Modo de Supervisión

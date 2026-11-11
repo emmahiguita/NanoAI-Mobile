@@ -1,5 +1,6 @@
 part of 'noar_panel.dart';
 
+/// Tarjeta visual para un comando de Noar Library con botones de acción y descripción.
 class _NoarCommandCard extends StatefulWidget {
   final Map<String, dynamic> cmd;
   final String tagLabel;
@@ -35,37 +36,32 @@ class _NoarCommandCardState extends State<_NoarCommandCard> {
 
     final cardBg = isDark
         ? Colors.white.withValues(alpha: 0.05)
-        : Colors.white.withValues(alpha: 0.65);
+        : Colors.white.withValues(alpha: 0.75);
     final cardBorder = isDark
         ? Colors.white.withValues(alpha: 0.09)
-        : const Color(0xFFCBD5E1).withValues(alpha: 0.60);
+        : const Color(0xFFCBD5E1).withValues(alpha: 0.65);
     final descColor = isDark
         ? const Color(0xFFCBD5E1)
         : const Color(0xFF334155);
-
-    // Bloque de código terminal de alto contraste universal (siempre legible)
-    const codeBg = Color(0xFF090E17);
-    const codeBorder = Color(0xFF1E293B);
-    const codeTextColor = Color(0xFFF8FAFC);
 
     return GestureDetector(
       onTapDown: (_) => setState(() => _pressed = true),
       onTapUp: (_) => setState(() => _pressed = false),
       onTapCancel: () => setState(() => _pressed = false),
       child: AnimatedScale(
-        scale: _pressed ? 0.98 : 1.0,
+        scale: _pressed ? 0.985 : 1.0,
         duration: const Duration(milliseconds: 110),
         curve: Curves.easeOut,
         child: Container(
-          margin: const EdgeInsets.only(bottom: 9),
-          padding: const EdgeInsets.fromLTRB(14, 11, 11, 11),
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.fromLTRB(14, 11, 11, 12),
           decoration: BoxDecoration(
             color: cardBg,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: cardBorder, width: 0.8),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.04),
+                color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.04),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),
@@ -77,25 +73,23 @@ class _NoarCommandCardState extends State<_NoarCommandCard> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                     decoration: BoxDecoration(
-                      color: accent.withValues(alpha: isDark ? 0.16 : 0.12),
-                      borderRadius: BorderRadius.circular(7),
+                      color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.04),
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: accent.withValues(alpha: isDark ? 0.35 : 0.30),
+                        color: isDark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.08),
+                        width: 0.8,
                       ),
                     ),
                     child: Text(
                       widget.tagLabel.toUpperCase(),
                       style: TextStyle(
-                        fontFamily: 'JetBrainsMono',
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                        color: accent,
+                        fontFamily: 'Inter',
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.4,
+                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                       ),
                     ),
                   ),
@@ -103,25 +97,22 @@ class _NoarCommandCardState extends State<_NoarCommandCard> {
                     const SizedBox(width: 6),
                     Icon(
                       Icons.history_rounded,
-                      size: 13,
+                      size: 14,
                       color: isDark ? Colors.white38 : Colors.black38,
                     ),
                   ],
                   const Spacer(),
-                  Semantics(
-                    label: 'Copiar comando',
-                    button: true,
-                    child: IconButton(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                      icon: Icon(
-                        Icons.copy_rounded,
-                        size: 17,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                      ),
-                      onPressed: widget.onCopy,
+                  IconButton(
+                    tooltip: 'Copiar comando',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    icon: Icon(
+                      Icons.copy_rounded,
+                      size: 16,
+                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                     ),
+                    onPressed: widget.onCopy,
                   ),
                   const SizedBox(width: 4),
                   Semantics(
@@ -133,79 +124,34 @@ class _NoarCommandCardState extends State<_NoarCommandCard> {
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              accent,
-                              accent.withValues(alpha: 0.75),
-                            ],
-                          ),
+                          color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
                           shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: accent.withValues(alpha: 0.30),
-                              blurRadius: 8,
-                            ),
-                          ],
+                          border: Border.all(
+                            color: accent.withValues(alpha: isDark ? 0.32 : 0.22),
+                            width: 0.8,
+                          ),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.play_arrow_rounded,
-                          size: 20,
-                          color: Color(0xFF04202E),
+                          size: 19,
+                          color: accent,
                         ),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 9),
-              GestureDetector(
-                onTap: widget.onCopy,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: codeBg,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: codeBorder, width: 0.9),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        r'$ ',
-                        style: TextStyle(
-                          fontFamily: 'JetBrainsMono',
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
-                          color: accent,
-                          height: 1.4,
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          cmd,
-                          style: const TextStyle(
-                            fontFamily: 'JetBrainsMono',
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: codeTextColor,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              const SizedBox(height: 8),
+              _NoarCodeBox(
+                cmd: cmd,
+                accent: accent,
+                isDark: isDark,
+                onCopy: widget.onCopy,
               ),
               if (desc.isNotEmpty) ...[
                 const SizedBox(height: 7),
                 Padding(
-                  padding: const EdgeInsets.only(left: 2),
+                  padding: const EdgeInsets.only(left: 3),
                   child: Text(
                     desc,
                     style: TextStyle(

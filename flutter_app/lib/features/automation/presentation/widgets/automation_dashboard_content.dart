@@ -1,17 +1,31 @@
-/// Contenido desplazable de Automatización, separado del compositor del shell.
+// automation_dashboard_content.dart — Contenido desplazable adaptativo de Automatización.
 library;
 
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import '../../domain/automation_result.dart';
 import '../automation_layout.dart';
 import 'automation_active_card.dart';
-import 'automation_compact_status.dart';
 import 'automation_agent_header.dart';
+import 'automation_compact_status.dart';
 import 'automation_dashboard_actions.dart';
 import 'automation_history_panel.dart';
 
+/// Contenido scrolleable del dashboard de Automatización con protección geométrica de Dock.
+///
+/// 1. Qué hace: Ensambla cabecera, tarjeta activa/compacta de ejecución y acciones rápidas.
+/// 2. Para qué sirve: Ofrece la vista central de automatización asegurando visibilidad total.
+/// 3. Cómo funciona: Aplica [SingleChildScrollView] con reserva inferior [kNanoBarScrollReserve]
+///    dinámica según orientación para evitar que la última fila quede tapada por el Dock.
+/// 4. Entradas y salidas: Recibe ajustes, estado de ejecución, reglas y callbacks de navegación.
+/// 5. Dependencias: [SettingsState], [AutomationResultStatus], [QuickAutomationActions].
+/// 6. Estado modificado: No muta estado propio; delega al shell de Riverpod.
+/// 7. Errores controlados: Evita colisiones de scroll con la barra de navegación flotante.
+/// 8. Responsabilidad arquitectónica: Capa Presentation/Automation (scroll view contenedor).
 class AutomationDashboardContent extends StatelessWidget {
   const AutomationDashboardContent({
     super.key,
@@ -78,10 +92,14 @@ class AutomationDashboardContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
+    final isLandscape = media.orientation == Orientation.landscape;
     final width = media.size.width;
     final isCompact = width < 380;
     final horizontalPadding = isCompact ? 16.0 : 20.0;
-    final bottomPadding = media.padding.bottom + 16;
+    final bottomPadding = math.max(
+      isLandscape ? kNanoBarScrollReserveLandscape : kNanoBarScrollReserve,
+      media.padding.bottom + 20.0,
+    );
 
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

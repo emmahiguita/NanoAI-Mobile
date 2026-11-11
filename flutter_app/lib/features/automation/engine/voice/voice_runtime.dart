@@ -47,6 +47,11 @@ abstract interface class SpeechSynthesisBackend {
   Future<bool> isSpeaking();
 }
 
+/// Los motores con eventos distinguen audio finalizado de una solicitud aceptada.
+abstract interface class CompletedSpeechSynthesisBackend {
+  Future<bool> speakAndWait(String text, {bool onlineVoice = false});
+}
+
 /// Detector de wake word de bajo consumo. Solo despierta el pipeline; NUNCA
 /// pasa la frase de activación como goal. Impl: AlwaysOnHotwordDetector (modelo
 /// del sistema) o detector local.

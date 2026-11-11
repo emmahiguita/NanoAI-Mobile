@@ -1,6 +1,6 @@
 part of 'semantic_policy.dart';
 
-/// Contratos MCP y servicios auxiliares: el transporte no define consentimiento.
+/// Contratos MCP, Browser DOM y CLI agy: el transporte no define consentimiento.
 const _semanticMcpPolicies = <String, SemanticActionDefinition>{
   'mcp.read': SemanticActionDefinition(
     requiredInputs: ['mcpTool'],
@@ -41,6 +41,26 @@ const _semanticMcpPolicies = <String, SemanticActionDefinition>{
   ),
   'search_knowledge': SemanticActionDefinition(
     risk: SemanticActionRisk.observation,
+  ),
+  'browser.inspect_dom': SemanticActionDefinition(
+    risk: SemanticActionRisk.observation,
+  ),
+  'browser.fill_form': SemanticActionDefinition(
+    risk: SemanticActionRisk.reversibleWrite,
+    replayPolicy: SemanticReplayPolicy.safeReplace,
+    requiresConfirmation: true,
+  ),
+  'browser.click': SemanticActionDefinition(
+    risk: SemanticActionRisk.reversibleWrite,
+    requiresConfirmation: true,
+  ),
+  'browser.download': SemanticActionDefinition(
+    risk: SemanticActionRisk.reversibleWrite,
+    requiresConfirmation: true,
+  ),
+  'linux.agy': SemanticActionDefinition(
+    risk: SemanticActionRisk.reversibleWrite,
+    requiresConfirmation: true,
   ),
   'browser_ai_query': SemanticActionDefinition(
     risk: SemanticActionRisk.irreversibleCommit,

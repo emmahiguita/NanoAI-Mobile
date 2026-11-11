@@ -14,7 +14,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:nanoai/core/router/app_router.dart';
 import 'conversation_media_source.dart';
 
 class VideoPlayerSheet extends StatefulWidget {
@@ -122,7 +122,10 @@ class _VideoPlayerSheetState extends State<VideoPlayerSheet> {
                     onPressed: () {
                       final uri = source.launchUri;
                       if (uri != null) {
-                        launchUrl(uri, mode: LaunchMode.externalApplication);
+                        Navigator.of(context).pop();
+                        AppRouter.router.push(
+                          '/browser?url=${Uri.encodeComponent(uri.toString())}',
+                        );
                       }
                     },
                   ),

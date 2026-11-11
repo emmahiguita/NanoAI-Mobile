@@ -8,7 +8,7 @@ import '../../domain/browser_tab_model.dart';
 /// Lista de interruptores de configuración de privacidad y ahorro de datos para Nano Browser.
 ///
 /// QUÉ HACE:
-/// - Permite alternar bloqueo de anuncios, Ahorro Extremo de Datos, bloqueo de imágenes,
+/// - Mantiene el bloqueo activo y permite alternar ahorro de datos e imágenes,
 ///   actualización forzada HTTPS, bloqueo de cookies de terceros y anti-fingerprinting.
 ///
 /// CÓMO SE CONECTA:
@@ -27,6 +27,7 @@ class BrowserPrivacyShieldToggles extends ConsumerWidget {
     this.controller,
   });
 
+  /// Presenta el bloqueo permanente junto a las preferencias opcionales.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(browserPrivacyShieldProvider);
@@ -37,14 +38,10 @@ class BrowserPrivacyShieldToggles extends ConsumerWidget {
       children: [
         _tile(
           title: 'Bloquear anuncios y rastreadores',
-          subtitle: 'EasyList nativo y auto-skip instantáneo en YouTube',
+          subtitle: 'Integrado, gratuito y siempre activo',
           icon: CupertinoIcons.nosign,
           value: state.shieldEnabled,
-          onChanged: (val) async {
-            await notifier.setShieldEnabled(val);
-            await notifier.syncController(controller, tab.url);
-            await controller?.reload();
-          },
+          onChanged: null,
         ),
         _tile(
           title: 'Ahorro Extremo de Datos',
@@ -101,12 +98,13 @@ class BrowserPrivacyShieldToggles extends ConsumerWidget {
     );
   }
 
+  /// Comparte estilo; null reserva un indicador de protección no desactivable.
   Widget _tile({
     required String title,
     required String subtitle,
     required IconData icon,
     required bool value,
-    required ValueChanged<bool> onChanged,
+    required ValueChanged<bool>? onChanged,
   }) {
     return SwitchListTile.adaptive(
       dense: true,

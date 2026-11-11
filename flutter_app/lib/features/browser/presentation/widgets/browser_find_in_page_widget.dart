@@ -1,10 +1,13 @@
+// QUÉ: Barra de búsqueda de texto dentro de la página activa del navegador Nano.
+// CÓMO: Usa JavaScript window.find() bidireccional y limpia selecciones al cerrar.
+// POR QUÉ: Permite hallar términos sin artefactos visuales residuales ni fugas de foco (< 135 líneas).
+
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'browser_icon_button.dart';
 
-/// Búsqueda en la página, no en internet; conserva navegación de coincidencias.
 class BrowserFindInPageWidget extends StatefulWidget {
   final InAppWebViewController? controller;
   final VoidCallback onClose;
@@ -72,6 +75,9 @@ class _BrowserFindInPageWidgetState extends State<BrowserFindInPageWidget> {
     _pending?.cancel();
     _text.dispose();
     _focus.dispose();
+    widget.controller?.evaluateJavascript(
+      source: 'window.getSelection()?.removeAllRanges();',
+    );
     super.dispose();
   }
 
@@ -110,7 +116,12 @@ class _BrowserFindInPageWidgetState extends State<BrowserFindInPageWidget> {
           BrowserIconButton(
             icon: Icons.close_rounded,
             label: 'Cerrar búsqueda',
-            onPressed: widget.onClose,
+            onPressed: () {
+              widget.controller?.evaluateJavascript(
+                source: 'window.getSelection()?.removeAllRanges();',
+              );
+              widget.onClose();
+            },
           ),
         ],
       ),

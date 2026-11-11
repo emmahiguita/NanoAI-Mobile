@@ -93,19 +93,20 @@ final class PersonalMemory {
 
   String get importBatch => metadata['importBatch'] ?? '';
 
-  /// Ciclo 17: Resuelve contradicciones y supersession entre memorias del mismo sujeto/clave.
+  /// Resuelve contradicciones por ámbito y clave usando solo recuerdos habilitados.
   /// Ejemplo: "Trabajo en empresa A" -> "Ya no trabajo ahí; ahora estoy en B"
   /// o "Me gusta X" -> "Ya no me gusta X".
   static List<PersonalMemory> resolveSupersession(List<PersonalMemory> items) {
     if (items.length <= 1) return items;
     final sorted = [...items]
       ..sort((a, b) => b.observedAt.compareTo(a.observedAt));
-    final seenActiveByKey = <String, PersonalMemory>{};
+    final seenActiveByKey = <(String, String), PersonalMemory>{};
     final result = <PersonalMemory>[];
 
     for (final item in sorted) {
       final normKey = item.key.trim().toLowerCase();
-      final newer = seenActiveByKey[normKey];
+      final identity = (item.scopeKey, normKey);
+      final newer = seenActiveByKey[identity];
       if (newer != null && _supersedes(newer, item)) {
         result.add(
           item.copyWith(
@@ -117,8 +118,11 @@ final class PersonalMemory {
           ),
         );
       } else {
-        if (normKey.isNotEmpty) {
-          seenActiveByKey.putIfAbsent(normKey, () => item);
+        if (normKey.isNotEmpty &&
+            item.enabled &&
+            item.kind != 'pendingObservation' &&
+            item.metadata['lifecycle'] != 'superseded') {
+          seenActiveByKey.putIfAbsent(identity, () => item);
         }
         result.add(item);
       }

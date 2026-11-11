@@ -1,17 +1,3 @@
-// business_document_library_dialog.dart
-//
-// QUÉ HACE:
-// Controlador modal principal de la biblioteca comercial de Nano:
-// gestiona estados reactivos de carga, búsqueda, carpetas, ordenamiento, importación y tienda multimedia.
-//
-// CÓMO FUNCIONA:
-// - Abre una ventana flotante con una única superficie GlassSurface y proporciones adaptativas.
-// - Conecta BusinessDocumentLibrary con las acciones de archivos, carpetas y catálogo de tienda.
-// - Mantiene sincronizados los productos reales con el contexto del agente.
-//
-// POR QUÉ:
-// Aplica Clean Architecture separando el control de flujo de la vista de renderizado (< 180 líneas).
-
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -38,6 +24,8 @@ part 'business_document_library_dialog_view.part.dart';
 part 'business_document_library_dialog_actions.part.dart';
 part 'business_document_library_product_actions.part.dart';
 
+/// Comparte el catálogo y la biblioteca para mantener un único estado de
+/// inventario, documentos y selección al cambiar de sección.
 final class BusinessDocumentLibraryDialog extends ConsumerStatefulWidget {
   final BusinessFacts facts;
   final BusinessLibrarySection initialSection;
@@ -54,6 +42,8 @@ final class BusinessDocumentLibraryDialog extends ConsumerStatefulWidget {
     this.onSendProductToChat,
   });
 
+  /// Abre una página cuando se puede acceder a la Tienda, incluso si el acceso
+  /// empieza por Biblioteca. Un selector exclusivo de archivos sigue siendo modal.
   static Future<void> show(
     BuildContext context,
     BusinessFacts facts, {
@@ -61,24 +51,34 @@ final class BusinessDocumentLibraryDialog extends ConsumerStatefulWidget {
     bool documentsOnly = false,
     ValueChanged<List<BusinessDocument>>? onSendToChat,
     ValueChanged<BusinessProduct>? onSendProductToChat,
-  }) => showNanoGlassWindow(
-    context: context,
-    useRootNavigator: true,
-    chrome: NanoWindowChrome.contentOwned,
-    constraints: const BoxConstraints(maxWidth: 580),
-    builder: (context) => SizedBox(
-      height: math.min(720.0, MediaQuery.sizeOf(context).height * .88),
-      child: BusinessDocumentLibraryDialog(
-        facts: facts,
-        initialSection: documentsOnly
-            ? BusinessLibrarySection.documents
-            : initialSection,
-        documentsOnly: documentsOnly,
-        onSendToChat: onSendToChat,
-        onSendProductToChat: onSendProductToChat,
-      ),
-    ),
-  );
+  }) async {
+    final library = BusinessDocumentLibraryDialog(
+      facts: facts,
+      initialSection: documentsOnly
+          ? BusinessLibrarySection.documents
+          : initialSection,
+      documentsOnly: documentsOnly,
+      onSendToChat: onSendToChat,
+      onSendProductToChat: onSendProductToChat,
+    );
+    if (documentsOnly) {
+      await showNanoGlassWindow<void>(
+        context: context,
+        chrome: NanoWindowChrome.contentOwned,
+        constraints: const BoxConstraints(maxWidth: 580),
+        builder: (context) => SizedBox(
+          height: math.min(720.0, MediaQuery.sizeOf(context).height * .88),
+          child: library,
+        ),
+      );
+      return;
+    }
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final themes = InheritedTheme.capture(from: context, to: navigator.context);
+    await navigator.push<void>(
+      MaterialPageRoute(builder: (_) => themes.wrap(library)),
+    );
+  }
 
   @override
   ConsumerState<BusinessDocumentLibraryDialog> createState() =>

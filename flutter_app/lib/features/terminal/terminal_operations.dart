@@ -45,5 +45,6 @@ abstract interface class _TerminalOperations {
   Future<void> _loadHistory();
   Future<void> _saveHistory();
   void openCommandLibrary();
+  void openAgyControlPanel();
   Widget build(BuildContext context);
 }

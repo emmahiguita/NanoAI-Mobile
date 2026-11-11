@@ -7,9 +7,6 @@ mixin _TerminalCommands on _TerminalStateBase {
   }
 
   /// TER-10 — "usar" un comando de la Noar Library en el terminal activo.
-  /// Con bash PTY: bytes crudos + \r (mismo camino del KeyEvent, verificado
-  /// en device — el onSubmitted del IME no alimenta al PTY). Sin PTY:
-  /// insertar en el input y ejecutar vía dispatcher.
   @override
   void _useCommand(String cmd) {
     if (_ptyActive) {
@@ -22,22 +19,37 @@ mixin _TerminalCommands on _TerminalStateBase {
     }
   }
 
-  /// Expone la ejecución de comandos para que la Barra Universal
-  /// pueda inyectar comandos directamente en la sesión activa.
+  /// Expone la ejecución de comandos para la Barra Universal y el Panel de
+  /// Antigravity en español, interceptando acciones de cuenta (`cerrar-sesion`,
+  /// `cambiar-cuenta`) incluso cuando un PTY interactivo está abierto.
   @override
   Future<void> executeCommand(String cmd) async {
     if (!_alive || !mounted) return;
+    final trimmed = cmd.trim();
+    if (trimmed == 'agy cerrar-sesion' ||
+        trimmed == 'agy logout' ||
+        trimmed == 'agy cambiar-cuenta' ||
+        trimmed == 'agy login') {
+      if (_ptyActive) {
+        _pty?.writeBytes('/logout\r'.codeUnits);
+        await _ptyClose();
+      }
+      await CommandExecutor.execute(trimmed, _execCtx());
+      return;
+    }
+    if (trimmed == 'agy' || trimmed == 'antigravity') {
+      AgySessionHelper.ensureSpanishConfig(_baseDir);
+      if (_ptyActive) {
+        _pty!.writeBytes('agy 2>/dev/null\r'.codeUnits);
+        return;
+      }
+    }
     await CommandExecutor.execute(cmd, _execCtx());
   }
 
-  /// Construye el contexto de ejecución del CommandExecutor (T0.1B). Cada
-  /// campo mutable se toma del state en el momento de la llamada; el executor
-  /// es la única implementación del pipeline, el state solo presta sus campos.
+  /// Construye el contexto de ejecución del CommandExecutor (T0.1B).
   @override
   CmdExecCtx _execCtx() {
-    // TER-29: _hist crecía sin límite en memoria — el executor añade cada
-    // comando ejecutado y el cap de 500 solo se aplica al persistir. Trim
-    // vivo aquí, punto único de entrega al executor.
     if (_hist.length > 1000) {
       _hist.removeRange(0, _hist.length - 1000);
     }

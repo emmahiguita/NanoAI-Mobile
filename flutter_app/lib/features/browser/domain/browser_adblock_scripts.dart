@@ -14,7 +14,8 @@ abstract final class BrowserAdblockScripts {
   static String buildShieldScript({
     required bool antiFingerprinting,
     bool dataSaver = false,
-  }) => '''
+  }) =>
+      '''
 (function() {
   if (window.__nanoShieldActive) return;
   window.__nanoShieldActive = true;
@@ -65,7 +66,7 @@ abstract final class BrowserAdblockScripts {
 })();
 ''';
 
-  /// Skip ultrarrápido v4 — delega a BrowserAdblockYtSkipper (Trusted-Types-safe, 4 capas).
+  /// Delega audio y salto al controlador YouTube, separado del bloqueo de red.
   static String buildYouTubeAdSkipperScript({bool dataSaver = false}) =>
       BrowserAdblockYtSkipper.buildScript(dataSaver: dataSaver);
 }

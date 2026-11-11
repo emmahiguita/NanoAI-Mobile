@@ -75,12 +75,23 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
                       ),
                     ),
                   ),
+                if (widget.voice?.conversation.lastTranscript case final text?
+                    when widget.voice?.conversation.isActive == true)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      'Te escuché: $text',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
                 for (final res in controller.detectedMedia)
                   NanoMediaDownloadRow(
                     resource: res,
-                    onDownload: (url, audioOnly) {
-                      if (!_busy) controller.downloadMedia([res]);
-                    },
+                    onDownload: _busy
+                        ? null
+                        : () => controller.downloadMedia([res]),
                   ),
                 if (controller.answers.isNotEmpty) ...[
                   NanoAssistantAnswersView(
@@ -115,6 +126,8 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
                     icon: const Icon(Icons.keyboard_alt_outlined, size: 18),
                     label: const Text('Configurar Nano Input'),
                   ),
+                if (widget.voice case final voice? when _activeTool == 'Chat')
+                  NanoAssistantConversationControls(voice: voice, busy: _busy),
                 _attachmentView(),
                 NanoAssistantComposer(
                   input: widget.input,

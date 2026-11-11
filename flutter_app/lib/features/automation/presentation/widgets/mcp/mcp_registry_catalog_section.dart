@@ -85,16 +85,16 @@ class _McpRegistryCatalogSectionState extends State<McpRegistryCatalogSection> {
           'Directorio público MCP',
           style: TextStyle(
             color: visual.text,
-            fontSize: 16,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         Text(
-          'Metadatos oficiales en vista previa. La ficha no verifica ni instala el servidor.',
-          style: TextStyle(color: visual.textMuted, fontSize: 13, height: 1.35),
+          'Metadatos oficiales en vista previa.',
+          style: TextStyle(color: visual.textMuted, fontSize: 11, height: 1.25),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
         Row(
           children: [
             Expanded(
@@ -108,7 +108,7 @@ class _McpRegistryCatalogSectionState extends State<McpRegistryCatalogSection> {
             IconButton.filledTonal(
               tooltip: 'Buscar en el registro público',
               onPressed: _loading ? null : () => _load(),
-              icon: const Icon(Icons.search_rounded),
+              icon: const Icon(Icons.search_rounded, size: 20),
             ),
           ],
         ),

@@ -1,106 +1,119 @@
 part of 'mcp_store_components.dart';
 
-/// Tienda MCP: form; conserva validación y almacenamiento seguro.
-Widget _mcpConnectionForm(
-  AutomationVisualPalette visual,
-  TextEditingController idController,
-  TextEditingController nameController,
-  TextEditingController endpointController,
-  TextEditingController tokenController,
-  String? errorMsg,
-) => SizedBox(
-  width: 360,
-  child: SingleChildScrollView(
-    physics: const BouncingScrollPhysics(),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Identificador único del servidor:',
-          style: TextStyle(color: visual.textMuted, fontSize: 12),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: idController,
-          style: TextStyle(
-            color: visual.text,
-            fontSize: 13,
-            fontFamily: 'monospace',
+/// Formulario compartido por el catálogo y la conexión manual.
+/// Es dueño del token temporal y de la sesión que se usa para comprobarlo.
+class _McpConnectionScreen extends StatefulWidget {
+  const _McpConnectionScreen({
+    required this.item,
+    required this.registry,
+    required this.persistence,
+  });
+
+  final McpStoreItem item;
+  final McpConnectionRegistry registry;
+  final McpServerPersistence persistence;
+
+  @override
+  State<_McpConnectionScreen> createState() => _McpConnectionScreenState();
+}
+
+class _McpConnectionScreenState extends State<_McpConnectionScreen> {
+  late final _id = TextEditingController(
+    text: 'mcp-server-${DateTime.now().millisecondsSinceEpoch}',
+  );
+  late final _name = TextEditingController(text: widget.item.name);
+  late final _url = TextEditingController(text: widget.item.defaultEndpoint);
+  final _token = TextEditingController();
+  HttpMcpClient? _probe;
+  bool _busy = false;
+  bool _failed = false;
+  String? _feedback;
+
+  /// Libera los controladores con su ruta y cierra la sesión de prueba propia.
+  @override
+  void dispose() {
+    _probe?.disconnect();
+    _id.dispose();
+    _name.dispose();
+    _url.dispose();
+    _token.dispose();
+    super.dispose();
+  }
+
+  /// Mantiene accesibles los campos y acciones con teclado o en horizontal.
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const NanoDrawerHeader(child: Text('Conectar servidor MCP')),
+    ),
+    body: SafeArea(
+      top: false,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'Usa la URL Streamable HTTP del servidor. La prueba consulta su catálogo.',
           ),
-          decoration: const InputDecoration(
-            isDense: true,
-            hintText: 'calendar-mcp',
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Nombre para mostrar:',
-          style: TextStyle(color: visual.textMuted, fontSize: 12),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: nameController,
-          style: TextStyle(color: visual.text, fontSize: 13),
-          decoration: const InputDecoration(
-            isDense: true,
-            hintText: 'Mi calendario',
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Endpoint URL del servidor MCP:',
-          style: TextStyle(color: visual.textMuted, fontSize: 12),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: endpointController,
-          style: TextStyle(
-            color: visual.text,
-            fontSize: 13,
-            fontFamily: 'monospace',
-          ),
-          decoration: InputDecoration(
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 10,
+          const SizedBox(height: 16),
+          _field(_name, 'Nombre'),
+          _field(_url, 'URL del servidor', type: TextInputType.url),
+          _field(_token, 'Token Bearer (opcional)', secret: true),
+          _field(_id, 'Identificador único'),
+          if (_busy) const LinearProgressIndicator(),
+          if (_feedback case final feedback?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  feedback,
+                  style: TextStyle(
+                    color: _failed ? Theme.of(context).colorScheme.error : null,
+                  ),
+                ),
+              ),
             ),
-            filled: true,
-            fillColor: visual.inputFill,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Token de autorización (opcional):',
-          style: TextStyle(color: visual.textMuted, fontSize: 12),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: tokenController,
-          obscureText: true,
-          style: TextStyle(color: visual.text, fontSize: 13),
-          decoration: InputDecoration(
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 10,
-            ),
-            filled: true,
-            fillColor: visual.inputFill,
-            hintText: 'Bearer token o API Key',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        ),
-        if (errorMsg != null) ...[
-          const SizedBox(height: 10),
-          Text(
-            errorMsg,
-            style: const TextStyle(color: Colors.red, fontSize: 11),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              OutlinedButton(
+                onPressed: _busy ? null : () => _connect(save: false),
+                child: const Text('Probar conexión'),
+              ),
+              FilledButton(
+                onPressed: _busy ? null : () => _connect(save: true),
+                child: const Text('Conectar y guardar'),
+              ),
+            ],
           ),
         ],
-      ],
+      ),
     ),
-  ),
-);
+  );
+
+  /// Aplica el mismo estilo y evita sugerencias en URL, ID y credencial.
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    bool secret = false,
+    TextInputType? type,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(
+      controller: controller,
+      enabled: !_busy,
+      keyboardType: secret ? TextInputType.visiblePassword : type,
+      obscureText: secret,
+      autocorrect: false,
+      enableSuggestions: false,
+      onChanged: (_) {
+        if (_feedback != null) setState(() => _feedback = null);
+      },
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+    ),
+  );
+}

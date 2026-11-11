@@ -1,142 +1,152 @@
-// QUÉ: Interceptor de red de YouTube: corta peticiones de anuncios y LIMPIA los
-//      datos de anuncios de las respuestas del reproductor (/youtubei/v1/player|next|reel).
-// CÓMO: Envuelve window.fetch y XMLHttpRequest en AT_DOCUMENT_START.
-//       - URLs de anuncio → respuesta vacía sintética (fetch) o XHR que dispara
-//         readystatechange/load/loadend para que la página no quede esperando.
-//       - Respuestas JSON del reproductor → se eliminan adPlacements/playerAds/adSlots
-//         antes de que el player las lea (técnica json-prune de uBlock Origin).
-// POR QUÉ: En la navegación SPA de m.youtube.com los anuncios llegan dentro de esas
-//          respuestas, no en ytInitialPlayerResponse; sin limpiarlas el ad se reproduce.
-//          Se autolimita a hosts de YouTube, así puede inyectarse en todas las cargas.
-
+/// Complementa el bloqueo nativo en YouTube: elimina datos publicitarios del
+/// reproductor. No puede eliminar anuncios insertados en el propio vídeo.
 abstract final class BrowserAdblockNetworkInterceptor {
-  /// Script inyectado con UserScriptInjectionTime.AT_DOCUMENT_START.
+  /// Se instala en el mundo de la página antes de sus scripts, sin repetir red.
   static const String script = r'''
 (function() {
-  if (!/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) return;
-  if (window.__nanoNetInterceptorInstalled) return;
+  const youtube = h => /(^|\.)youtube(-nocookie)?\.com$/.test(h);
+  if (!youtube(location.hostname) || window.__nanoNetInterceptorInstalled) return;
   window.__nanoNetInterceptorInstalled = true;
-
-  // Endpoints de anuncios/beacons y telemetría de interacción publicitaria (ytcs).
-  const AD_PATTERNS = [
-    /\/api\/stats\/ads/, /\/pagead\//, /\/get_video_info.*ad_flags/,
-    /\/get_midroll_info/, /\/ad_query\?/, /adsense_ad/,
-    /\/ytcs\/adinteraction/,
-    /googlesyndication\.com/, /doubleclick\.net/, /googleadservices\.com/,
-    /\/ptracking\?/, /\/api\/stats\/delayplay\?.*ad/
-  ];
-  // Respuestas del reproductor que pueden traer anuncios embebidos o listas de reproducción.
-  const PLAYER_RE = /\/youtubei\/v1\/(player|next|reel\/reel_item_watch|browse)/;
-  const AD_KEYS = [
-    'adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams',
-    'adPlacementRenderer', 'inFeedAdLayoutRenderer', 'promotedVideoRenderer',
-    'promotedSparklesWebRenderer', 'compactPromotedVideoRenderer'
-  ];
-
+  const AD_PATH = /\/api\/stats\/ads|\/pagead\/|\/get_midroll_info|\/ad_query|\/ytcs\/adinteraction|\/ptracking/;
+  const AD_HOSTS = ['googlesyndication.com','doubleclick.net','googleadservices.com'];
+  const PLAYER_PATH = /\/youtubei\/v1\/(player|next|reel\/reel_item_watch|browse)(\/|$)/;
+  const AD_KEYS = new Set([
+    'adPlacements','playerAds','adSlots','adBreakHeartbeatParams',
+    'adPlacementRenderer','inFeedAdLayoutRenderer','promotedVideoRenderer',
+    'promotedSparklesWebRenderer','compactPromotedVideoRenderer'
+  ]);
   function urlOf(raw) {
-    if (!raw) return '';
-    return typeof raw === 'string' ? raw : (raw.url || raw.href || String(raw));
+    try { return new URL(typeof raw === 'string' ? raw : raw.url || String(raw), location.href); }
+    catch (_) { return null; }
   }
-  const isAdUrl = raw => { const s = urlOf(raw); return AD_PATTERNS.some(r => r.test(s)); };
-
-  // Elimina claves de anuncio en profundidad limitada (las respuestas anidan playerResponse).
-  function prune(o, depth) {
-    if (!o || typeof o !== 'object' || depth > 6) return false;
+  function isAd(u) {
+    return u && (AD_HOSTS.some(h => u.hostname === h || u.hostname.endsWith('.' + h)) ||
+      (youtube(u.hostname) && AD_PATH.test(u.pathname)));
+  }
+  const isPlayer = u => u && youtube(u.hostname) && PLAYER_PATH.test(u.pathname);
+  const nativeParse = JSON.parse;
+  const nativeJson = Response.prototype.json;
+  // Revivers y configuraciones globales pueden tener ciclos; se acota el trabajo.
+  function prune(o, depth, seen, budget) {
+    if (!o || typeof o !== 'object' || depth > 32 ||
+        seen.has(o) || ++budget.nodes > 10000) return false;
+    seen.add(o);
     let hit = false;
-    for (const k of AD_KEYS) if (k in o) { delete o[k]; hit = true; }
-    for (const k in o) {
-      const v = o[k];
-      if (v && typeof v === 'object' && prune(v, depth + 1)) hit = true;
+    for (const k of Object.keys(o)) {
+      if (AD_KEYS.has(k)) { delete o[k]; hit = true; }
+      else if (prune(o[k], depth + 1, seen, budget)) hit = true;
     }
     return hit;
   }
-  function pruneText(text) {
-    try {
-      const obj = JSON.parse(text);
-      return prune(obj, 0) ? JSON.stringify(obj) : text;
-    } catch (_) { return text; }
-  }
+  function clean(o) { return prune(o, 0, new WeakSet(), { nodes: 0 }); }
+  window.__nanoPruneYouTubeAds = clean;
   function notify() {
     try { window.flutter_inappwebview?.callHandler('nanoShieldBlocked', 1); } catch (_) {}
   }
-
-  // fetch: bloquea anuncios y reescribe respuestas del reproductor sin tocar streams.
-  const _fetch = window.fetch;
-  if (_fetch) {
+  function pruneText(text) {
+    try {
+      const obj = nativeParse(text);
+      if (!clean(obj)) return text;
+      notify();
+      return JSON.stringify(obj);
+    } catch (_) { return text; }
+  }
+  // YouTube también obtiene datos desde JSON.parse y Response.json, sin pasar
+  // por los wrappers fetch/XHR. Se limpia antes de entregar el objeto al player.
+  JSON.parse = function() {
+    const obj = nativeParse.apply(this, arguments);
+    try { if (clean(obj)) notify(); } catch (_) {}
+    return obj;
+  };
+  Response.prototype.json = function() {
+    return nativeJson.apply(this, arguments).then(obj => {
+      try { if (clean(obj)) notify(); } catch (_) {}
+      return obj;
+    });
+  };
+  const nativeFetch = window.fetch;
+  if (nativeFetch) {
     window.fetch = function(input, init) {
       const u = urlOf(input);
-      if (isAdUrl(u)) {
+      if (isAd(u)) {
+        notify();
         return Promise.resolve(new Response('{}', {
           status: 200, headers: { 'Content-Type': 'application/json' }
         }));
       }
-      if (!PLAYER_RE.test(u)) return _fetch.apply(this, arguments);
-      return _fetch.apply(this, arguments).then(res => {
-        return res.text().then(text => {
-          const out = pruneText(text);
-          if (out === text) return new Response(text, { status: res.status, headers: res.headers });
-          notify();
-          return new Response(out, { status: res.status, headers: res.headers });
-        });
-      }).catch(err => {
-        return _fetch.apply(this, arguments);
+      const pending = nativeFetch.apply(this, arguments);
+      if (!isPlayer(u)) return pending;
+      return pending.then(async res => {
+        // La copia protege el cuerpo original y sus metadatos ante cualquier fallo.
+        if (!res.ok || res.type === 'opaque') return res;
+        try {
+          const text = await res.clone().text();
+          const clean = pruneText(text);
+          if (clean === text) return res;
+          const headers = new Headers(res.headers);
+          headers.delete('content-length');
+          headers.delete('content-encoding');
+          const result = new Response(clean, {
+            status: res.status, statusText: res.statusText, headers
+          });
+          for (const key of ['url','redirected','type']) {
+            Object.defineProperty(result, key, { value: res[key] });
+          }
+          return result;
+        } catch (_) { return res; }
       });
     };
   }
-
-  // XHR: bloqueo con eventos reales + limpieza de responseText/response.
   const XP = XMLHttpRequest.prototype;
-  const _open = XP.open, _send = XP.send;
-  const rtDesc = Object.getOwnPropertyDescriptor(XP, 'responseText');
-  const rDesc = Object.getOwnPropertyDescriptor(XP, 'response');
-
+  const nativeOpen = XP.open, nativeSend = XP.send;
+  const rt = Object.getOwnPropertyDescriptor(XP, 'responseText');
+  const rr = Object.getOwnPropertyDescriptor(XP, 'response');
   XP.open = function(method, url) {
-    this.__nanoUrl = urlOf(url);
-    this.__nanoBlocked = isAdUrl(url);
-    return _open.apply(this, arguments);
-  };
-
-  XP.send = function(body) {
-    if (this.__nanoBlocked) {
-      const xhr = this;
-      Object.defineProperty(xhr, 'readyState', { get: () => 4 });
-      Object.defineProperty(xhr, 'status', { get: () => 200 });
-      Object.defineProperty(xhr, 'responseText', { get: () => '{}' });
-      Object.defineProperty(xhr, 'response', { get: () => '{}' });
-      // Dispara los eventos para que los callbacks de la página no queden colgados.
-      setTimeout(() => {
-        ['readystatechange', 'load', 'loadend'].forEach(t => {
-          try { xhr.dispatchEvent(new Event(t)); } catch (_) {}
-        });
-      }, 0);
-      return;
+    const u = urlOf(url);
+    this.__nanoAd = isAd(u);
+    this.__nanoPlayer = isPlayer(u);
+    this.__nanoCleanText = null;
+    // Una respuesta local usa el ciclo XHR nativo, incluidos abort y reutilización.
+    // Si CSP rechaza data:, se emite el error nativo sin descargar el anuncio.
+    if (this.__nanoAd) {
+      return nativeOpen.call(this, 'GET', 'data:application/json,%7B%7D',
+        arguments.length > 2 ? arguments[2] : true);
     }
-    if (PLAYER_RE.test(this.__nanoUrl || '') && rtDesc && rDesc) {
-      let cache = null;
-      const cleaned = xhr => {
-        if (cache === null) cache = pruneText(rtDesc.get.call(xhr));
-        return cache;
-      };
-      Object.defineProperty(this, 'responseText', {
-        get() { return this.readyState === 4 ? cleaned(this) : rtDesc.get.call(this); }
-      });
-      Object.defineProperty(this, 'response', {
+    return nativeOpen.apply(this, arguments);
+  };
+  XP.send = function() {
+    if (this.__nanoAd) notify();
+    return nativeSend.apply(this, arguments);
+  };
+  function cleaned(xhr) {
+    if (xhr.__nanoCleanText === null) xhr.__nanoCleanText = pruneText(rt.get.call(xhr));
+    return xhr.__nanoCleanText;
+  }
+  if (rt && rr) {
+    try {
+      Object.defineProperty(XP, 'responseText', {
+        configurable: true, enumerable: rt.enumerable,
         get() {
-          const t = this.responseType;
-          if (this.readyState !== 4 || (t && t !== 'text' && t !== 'json'))
-            return rDesc.get.call(this);
-          if (t === 'json') {
-            // Con responseType 'json' responseText lanza: se poda el objeto nativo.
-            const o = rDesc.get.call(this);
-            try { prune(o, 0); } catch (_) {}
-            return o;
-          }
-          return cleaned(this);
+          const textType = !this.responseType || this.responseType === 'text';
+          return this.__nanoPlayer && this.readyState === 4 && textType
+            ? cleaned(this) : rt.get.call(this);
         }
       });
-    }
-    return _send.apply(this, arguments);
-  };
+      Object.defineProperty(XP, 'response', {
+        configurable: true, enumerable: rr.enumerable,
+        get() {
+          if (!this.__nanoPlayer || this.readyState !== 4) return rr.get.call(this);
+          if (this.responseType === 'json') {
+            const obj = rr.get.call(this);
+            try { if (clean(obj)) notify(); } catch (_) {}
+            return obj;
+          }
+          return !this.responseType || this.responseType === 'text'
+            ? cleaned(this) : rr.get.call(this);
+        }
+      });
+    } catch (_) { /* Un prototipo protegido conserva las respuestas nativas. */ }
+  }
 })();
 ''';
 }

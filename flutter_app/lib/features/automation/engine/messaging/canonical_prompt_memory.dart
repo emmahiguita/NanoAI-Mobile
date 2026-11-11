@@ -10,6 +10,7 @@ import 'prompt_history_quality.dart';
 /// CÓMO: una lectura acotada, sin mezclar RAM/SQL legacy ni fusionar por nombre.
 /// POR QUÉ: comprensión, historial nativo y prompt deben usar la misma evidencia.
 abstract final class CanonicalPromptMemory {
+  /// Recupera evidencia canónica y conserva el estado del diálogo del mismo scope.
   static Future<ConversationMemory?> load({
     required String conversationId,
     required NotificationObject notification,
@@ -94,7 +95,9 @@ abstract final class CanonicalPromptMemory {
       scopeId: previous?.scopeId ?? conversationId,
       agentId: previous?.agentId,
       entries: List.unmodifiable(usableEntries),
-      lastAtMs: entries.isEmpty ? 0 : entries.last.atMs,
+      lastAtMs: usableEntries.isEmpty ? 0 : usableEntries.last.atMs,
+      unresolvedObligations: previous?.unresolvedObligations ?? const [],
+      activeTopic: previous?.activeTopic,
       lastManualInterventionMs: previous?.lastManualInterventionMs,
       canonicalHistory: true,
       historyNotice: notice,

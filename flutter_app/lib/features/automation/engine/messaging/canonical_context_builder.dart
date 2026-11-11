@@ -16,6 +16,10 @@
 
 library;
 
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+
 import '../business/business_facts.dart';
 import '../business/intelligence/conversation_intelligence_profile.dart';
 import '../business/intelligence/conversation_structured_extractor.dart';
@@ -56,6 +60,7 @@ final class CanonicalContextBuilder {
     this.structuredExtractor = const ConversationStructuredExtractor(),
   });
 
+  /// Conserva las filas verificadas si la cobertura auxiliar se demora o falla.
   Future<CanonicalConversationContext> build({
     required String conversationId,
     String historicalSummary = '',
@@ -68,7 +73,7 @@ final class CanonicalContextBuilder {
       conversationId,
       limit: recentLimit.clamp(1, 60),
     );
-    final coverage = await store.coverage(conversationId);
+    final coverage = await _readCoverage(conversationId);
     final report = coverageAnalyzer.analyze(coverage);
     // SQLite ya devuelve ascendente; ordenar explícitamente mantiene el
     // contrato también con otros adaptadores sin invertir la conversación.
@@ -155,6 +160,23 @@ final class CanonicalContextBuilder {
       hasKnownGaps: report.hasKnownGaps || verified.length != messages.length,
       hasStoredMessages: messages.isNotEmpty,
     );
+  }
+
+  /// Una cobertura ausente mantiene el contexto en estado parcial.
+  Future<List<ConversationCoverage>> _readCoverage(
+    String conversationId,
+  ) async {
+    try {
+      return await store
+          .coverage(conversationId)
+          .timeout(const Duration(milliseconds: 250));
+    } on TimeoutException {
+      return const [];
+    } on PlatformException {
+      return const [];
+    } on MissingPluginException {
+      return const [];
+    }
   }
 }
 

@@ -29,6 +29,27 @@ import 'nano_nav_mode_provider.dart';
 /// 7. Errores controlados: Respeta `media.disableAnimations` y bloquea toques con teclado activo.
 /// 8. Responsabilidad arquitectónica: Capa Core/Presentation (dock para rutas standalone).
 class NanoStandaloneDockLayer extends ConsumerStatefulWidget {
+  /// Altura adicional al área segura para páginas con controles junto al borde.
+  static double contentReserve(
+    BuildContext context,
+    NanoNavPresentationState state,
+  ) {
+    if (!state.isBottomBarMode) return 0;
+    final media = MediaQuery.of(context);
+    if (media.viewInsets.bottom > 0) return 0;
+    final gap = media.orientation == Orientation.landscape
+        ? kNanoDockGapLandscape
+        : kNanoDockGapPortrait;
+    const capsule =
+        NanoNavDestinationsDock.rowHeight +
+        2 * NanoNavBarContainer.verticalPadding;
+    final label = Theme.of(context).textTheme.labelMedium;
+    final labelHeight =
+        media.textScaler.scale(label?.fontSize ?? 12) * (label?.height ?? 1.3);
+    final pill = NanoNavMiniPill.heightForLabel(labelHeight);
+    return (state.isMinimizedPill ? pill : capsule) + gap;
+  }
+
   const NanoStandaloneDockLayer({super.key, this.selected});
 
   final NanoDestination? selected;
@@ -86,10 +107,11 @@ class _NanoStandaloneDockLayerState
             ),
           ),
         Positioned(
-          left: 16,
-          right: 16,
+          // El dock vive fuera del Scaffold; consume él mismo el área segura.
+          left: media.viewPadding.left + 16,
+          right: media.viewPadding.right + 16,
           bottom:
-              media.padding.bottom +
+              media.viewPadding.bottom +
               (media.orientation == Orientation.landscape
                   ? kNanoDockGapLandscape
                   : kNanoDockGapPortrait),

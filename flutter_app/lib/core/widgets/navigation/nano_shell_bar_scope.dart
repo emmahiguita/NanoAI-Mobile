@@ -38,7 +38,7 @@ class NanoShellBarScope extends ConsumerWidget {
       nanoNavModeProvider.select((s) => s.isBottomBarMode),
     );
     final view = View.of(context);
-    final keyboard = view.viewInsets.bottom > 0;
+    final keyboard = media.viewInsets.bottom > 0 || view.viewInsets.bottom > 0;
     final safeBottom = view.viewPadding.bottom / view.devicePixelRatio;
     final bottom = keyboard
         ? 0.0

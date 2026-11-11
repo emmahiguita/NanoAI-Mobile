@@ -5,6 +5,7 @@ class _CommandsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = NanoThemeExtension.of(context).colors;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
       child: Row(
@@ -12,17 +13,17 @@ class _CommandsHeader extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF0EA5E9).withValues(alpha: 0.15),
+              color: colors.accentSky.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.bolt_rounded,
-              color: Color(0xFF0EA5E9),
+              color: colors.accentSky,
               size: 24,
             ),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -32,7 +33,7 @@ class _CommandsHeader extends StatelessWidget {
                     fontFamily: 'Inter',
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: colors.textPrimary,
                   ),
                 ),
                 Text(
@@ -40,7 +41,7 @@ class _CommandsHeader extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 11,
-                    color: Colors.white60,
+                    color: colors.textSecondary,
                   ),
                 ),
               ],
@@ -50,7 +51,7 @@ class _CommandsHeader extends StatelessWidget {
             label: 'Cerrar comandos',
             button: true,
             child: IconButton(
-              icon: const Icon(Icons.close_rounded, color: Colors.white70),
+              icon: Icon(Icons.close_rounded, color: colors.textSecondary),
               onPressed: () => Navigator.pop(context),
             ),
           ),
@@ -67,41 +68,42 @@ class _CommandsSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = NanoThemeExtension.of(context).colors;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: TextField(
         onChanged: onChanged,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: colors.textPrimary,
           fontSize: 13,
           fontFamily: 'Inter',
         ),
         decoration: InputDecoration(
           hintText: 'Buscar comando, nmap, htop, red, ip...',
-          hintStyle: const TextStyle(color: Colors.white38, fontSize: 12.5),
-          prefixIcon: const Icon(
+          hintStyle: TextStyle(color: colors.textTertiary, fontSize: 12.5),
+          prefixIcon: Icon(
             Icons.search_rounded,
-            color: Color(0xFF0EA5E9),
+            color: colors.accentSky,
             size: 18,
           ),
           isDense: true,
           filled: true,
-          fillColor: Colors.white.withValues(alpha: 0.06),
+          fillColor: colors.borderSecondaryColor.withValues(alpha: 0.15),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 12,
             vertical: 10,
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+            borderSide: BorderSide(color: colors.borderSecondaryColor),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+            borderSide: BorderSide(color: colors.borderSecondaryColor),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFF0EA5E9)),
+            borderSide: BorderSide(color: colors.accentSky),
           ),
         ),
       ),

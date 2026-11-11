@@ -52,7 +52,11 @@ final googleAccountProvider = Provider<GoogleAccountProfile>((ref) {
   final browserProfile = ref.watch(_googleBrowserSessionProvider);
   final user = session.user;
 
-  if (session.isAuthenticated && user.uid.startsWith('goog_')) {
+  final isGoogleUser = session.isAuthenticated &&
+      (user.uid.startsWith('goog_') ||
+          user.email.trim().toLowerCase().endsWith('@gmail.com'));
+
+  if (isGoogleUser && user.email.trim().isNotEmpty) {
     final matchesBrowser =
         browserProfile.isConnected &&
         browserProfile.email.trim().toLowerCase() ==

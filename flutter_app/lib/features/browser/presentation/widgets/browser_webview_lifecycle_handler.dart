@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +26,7 @@ class BrowserWebViewLifecycleHandler {
   BrowserTabModel tab;
   String? reportedUrl;
   int _loadGeneration = 0;
+  Timer? _thumbnailTimer;
   bool isDarkModeWeb;
   final BrowserWebIdentityCoordinator identity;
   double currentZoom;
@@ -82,6 +85,7 @@ class BrowserWebViewLifecycleHandler {
       audioHandler.clearSource(tab.id);
     }
     ++_loadGeneration;
+    cancelThumbnail();
     final urlStr = reportedUrl = url.toString();
     if (!navigation.allowsLoad(ctrl, urlStr)) return;
     ref.read(browserPrivacyShieldProvider.notifier)
@@ -92,19 +96,27 @@ class BrowserWebViewLifecycleHandler {
     );
   }
 
-  /// Captura miniatura liviana en JPEG (70% calidad, 90% menos RAM) para carrusel y ventanas.
-  Future<void> _captureThumbnail(InAppWebViewController ctrl) async {
-    try {
-      final shot = await ctrl.takeScreenshot(
-        screenshotConfiguration: ScreenshotConfiguration(
-          compressFormat: CompressFormat.JPEG,
-          quality: 70,
-        ),
+  /// Cancela el trabajo diferido al navegar, cerrar o reemplazar el WebView.
+  void cancelThumbnail() {
+    _thumbnailTimer?.cancel();
+    _thumbnailTimer = null;
+  }
+
+  /// Agrupa las señales de carga e historial en una captura del documento vigente.
+  void _scheduleThumbnail(InAppWebViewController ctrl) {
+    cancelThumbnail();
+    final generation = _loadGeneration;
+    final address = reportedUrl;
+    bool isCurrent() =>
+        isAlive() && generation == _loadGeneration && address == reportedUrl;
+    _thumbnailTimer = Timer(const Duration(milliseconds: 700), () {
+      _thumbnailTimer = null;
+      if (!isCurrent()) return;
+      unawaited(
+        ref.read(browserWebViewRegistryProvider)
+            .captureThumbnail(tab.id, ctrl, isCurrent: isCurrent),
       );
-      if (shot != null && isAlive()) {
-        ref.read(browserWebViewRegistryProvider).saveScreenshot(tab.id, shot);
-      }
-    } catch (_) {}
+    });
   }
 
   /// Sincroniza zoom, identidades, estilo oscuro y captura miniatura de la página.
@@ -115,7 +127,7 @@ class BrowserWebViewLifecycleHandler {
       isDarkModeWeb: isDarkModeWeb, currentZoom: currentZoom,
       isAlive: () => isAlive() && generation == _loadGeneration,
     ).synchronize(ctrl, url);
-    await _captureThumbnail(ctrl);
+    if (isAlive() && generation == _loadGeneration) _scheduleThumbnail(ctrl);
   }
 
   /// Registra fallos de conexión de red o SSL en el modelo de la pestaña.
@@ -144,22 +156,25 @@ class BrowserWebViewLifecycleHandler {
   /// Actualiza los estados de historial (canGoBack/canGoForward) y actualiza miniatura en SPAs.
   void onUpdateVisitedHistory(InAppWebViewController ctrl, WebUri? url, bool? isReload) async {
     if (!isAlive() || url == null) return;
+    final generation = _loadGeneration;
     final urlStr = reportedUrl = url.toString();
     try {
       final canBack = await ctrl.canGoBack();
       final canFwd = await ctrl.canGoForward();
-      if (!isAlive()) return;
+      if (!isAlive() || generation != _loadGeneration || reportedUrl != urlStr) {
+        return;
+      }
       ref.read(browserTabProvider.notifier).updateTabById(
         tab.id, url: urlStr, canGoBack: canBack, canGoForward: canFwd,
       );
-      Future.delayed(const Duration(milliseconds: 700), () {
-        if (isAlive()) _captureThumbnail(ctrl);
-      });
+      _scheduleThumbnail(ctrl);
     } catch (_) {}
   }
 
   /// Recupera el estado ante la muerte del proceso render de Chromium (OOM de Android).
   void onRenderProcessGone(InAppWebViewController ctrl, RenderProcessGoneDetail detail) {
+    ++_loadGeneration;
+    cancelThumbnail();
     audioHandler.clearSource(tab.id);
     if (isAlive()) {
       final msg = detail.didCrash

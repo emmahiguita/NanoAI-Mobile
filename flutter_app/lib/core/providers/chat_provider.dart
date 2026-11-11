@@ -23,6 +23,7 @@ import '../services/llm_engine_client.dart';
 import '../services/runtime_engine.dart';
 
 part '../../features/chat/application/chat_notifier_actions.dart';
+part '../../features/chat/application/chat_notifier_voice.part.dart';
 
 /// Fachada del chat: expone estado y compone casos de uso separados.
 ///

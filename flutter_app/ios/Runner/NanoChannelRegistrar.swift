@@ -18,6 +18,7 @@ internal final class NanoChannelRegistrar {
     let messenger = controller.binaryMessenger
 
     handlers = [
+      NanoBrowserAdblockHandler(controller: controller),
       NanoRuntimeHandler(),
       NanoMetricsHandler(),
       NanoEngineHandler(),

@@ -18,6 +18,8 @@ import '../../theme/design_tokens.dart';
 ///    superficie limpia sin desenfoque para preservar rendimiento.
 /// 8. Responsabilidad arquitectónica: Capa Core/Presentation (lente Liquid Glass del dock).
 class NanoNavBarContainer extends StatelessWidget {
+  static const double verticalPadding = 4;
+
   const NanoNavBarContainer({
     super.key,
     required this.child,
@@ -62,7 +64,10 @@ class NanoNavBarContainer extends StatelessWidget {
         color: glassEnabled ? glassColor : scheme.surface,
       ),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8, vertical: 4),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 6 : 8,
+          vertical: verticalPadding,
+        ),
         child: Material(type: MaterialType.transparency, child: child),
       ),
     );
@@ -77,10 +82,7 @@ class NanoNavBarContainer extends StatelessWidget {
     return Semantics(
       container: true,
       label: 'Barra de navegación Nano',
-      child: ClipRRect(
-        borderRadius: borderRadius,
-        child: content,
-      ),
+      child: ClipRRect(borderRadius: borderRadius, child: content),
     );
   }
 }

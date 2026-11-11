@@ -11,7 +11,9 @@ import '../../../../core/providers/settings_provider.dart'
 import '../../../../core/services/execution_budget.dart';
 import '../../../../core/services/nano_runtime_api.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
+import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import '../../application/automation_coordinator_provider.dart';
+import '../../domain/notification_attachment_codec.dart';
 import '../../application/whatsapp_contacts_provider.dart'
     show allWhatsAppContactsProvider;
 import '../../engine/agent_dependencies.dart'
@@ -39,6 +41,9 @@ import '../../personal_agent/application/personal_reply_learning_service.dart';
 import '../../personal_agent/domain/conversation_owner.dart';
 import '../automation_visual_theme.dart';
 import '../business/business_document_library_dialog.dart';
+import '../messaging_center/messaging_chat_composer_controls.dart';
+import '../messaging_center/messaging_chat_scaffold.dart';
+import '../messaging_center/messaging_chat_zoom.dart';
 import '../messaging_center/messaging_center_providers.dart'
     show allHubConversationsProvider, liveNotificationStreamProvider;
 import '../messaging_center/whatsapp_web_history_view.dart';
@@ -50,7 +55,9 @@ import '../whatsapp_web/whatsapp_web_session_ownership.dart';
 import 'conversation_history_resolver.dart';
 import '../messaging_center/messaging_conversation_identity.dart';
 import '../../engine/messaging/canonical_message_store.dart';
+import '../../engine/messaging/canonical_message.dart';
 import '../../engine/messaging/canonical_prompt_memory.dart';
+import '../../engine/messaging/notification_canonical_mapper.dart';
 import 'conversation_media_bubble.dart';
 import 'conversation_phone_resolver.dart';
 import 'message_event_time.dart';

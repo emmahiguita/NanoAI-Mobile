@@ -1,0 +1,22 @@
+Nano Browser — componentes del bloqueo integrado
+
+Brave adblock-rust 0.13.5
+Copyright: Brave Software, Inc. y sus colaboradores.
+Licencia: Mozilla Public License 2.0 (MPL-2.0).
+Código fuente: https://github.com/brave/adblock-rust
+Versión exacta: https://crates.io/crates/adblock/0.13.5
+Licencia: https://www.mozilla.org/MPL/2.0/
+La adaptación FFI de Nano se encuentra en flutter_app/native/src/lib.rs.
+
+EasyList y EasyPrivacy
+Autores: The EasyList authors (https://easylist.to/).
+Listas originales incluidas sin modificar; versión indicada en su cabecera.
+Fuentes:
+https://easylist.to/easylist/easylist.txt
+https://easylist.to/easylist/easyprivacy.txt
+Estas listas se distribuyen bajo Creative Commons Attribution-ShareAlike
+3.0 Unported (CC BY-SA 3.0), una de sus licencias alternativas.
+Licencia: https://creativecommons.org/licenses/by-sa/3.0/legalcode
+Declaración del proyecto: https://easylist.to/pages/licence.html
+Las traducciones de estas listas a reglas WebKit conservan esa licencia.
+Las reglas propias de Nano se añaden por separado durante la compilación.

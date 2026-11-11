@@ -12,7 +12,7 @@ import 'nano_plugin_center_sheet.dart';
 ///
 /// QUÉ HACE:
 /// - Presenta estadísticas en tiempo real de anuncios bloqueados y estado del escudo por dominio.
-/// - Permite activar/desactivar la protección global o por sitio y acceder al centro de plugins.
+/// - Muestra el bloqueo permanente y permite acceder al centro de plugins.
 ///
 /// CÓMO SE CONECTA:
 /// - Lee reactivamente `browserPrivacyShieldProvider`.
@@ -41,12 +41,12 @@ class BrowserPrivacyShieldSheet extends ConsumerWidget {
     builder: (_) => BrowserPrivacyShieldSheet(tab: tab, controller: controller),
   );
 
+  /// Presenta contadores y protección permanente sin ofrecer excepciones por sitio.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final state = ref.watch(browserPrivacyShieldProvider);
-    final notifier = ref.read(browserPrivacyShieldProvider.notifier);
     final host = BrowserPrivacyShieldNotifier.normalizeHost(
       Uri.tryParse(tab.url)?.host ?? '',
     );
@@ -108,14 +108,7 @@ class BrowserPrivacyShieldSheet extends ConsumerWidget {
                   ),
                 ),
                 if (host.isNotEmpty)
-                  Switch.adaptive(
-                    value: siteActive,
-                    onChanged: (_) async {
-                      await notifier.toggleSiteShield(host);
-                      await notifier.syncController(controller, tab.url);
-                      await controller?.reload();
-                    },
-                  ),
+                  Switch.adaptive(value: siteActive, onChanged: null),
               ],
             ),
           ),

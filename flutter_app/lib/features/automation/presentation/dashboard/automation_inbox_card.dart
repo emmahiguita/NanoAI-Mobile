@@ -25,7 +25,7 @@ class _AutomationInboxCardState extends State<AutomationInboxCard> {
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
     final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     final reduceMotion = NanoMotionTokens.reduceMotion(context);
 
     return Semantics(
@@ -47,7 +47,7 @@ class _AutomationInboxCardState extends State<AutomationInboxCard> {
               : NanoMotionTokens.touchResponse,
           curve: NanoMotionTokens.touchPress,
           child: AspectRatio(
-            aspectRatio: isLandscape ? 2.3 : (16 / 9),
+            aspectRatio: isLandscape ? 2.4 : (16 / 9),
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),

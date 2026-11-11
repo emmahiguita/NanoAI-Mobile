@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nanoai/core/widgets/glass_surface.dart';
-import 'package:nanoai/core/widgets/nano_glass_window.dart';
+import 'package:nanoai/core/theme/nano_breakpoint.dart';
 import '../../../engine/business/business_product.dart';
 import 'business_store_media_view.dart';
 import 'business_store_stock_status.dart';
@@ -11,8 +10,7 @@ part 'business_store_product_detail_body.part.dart';
 
 enum _ProductDetailAction { edit, share }
 
-/// Ficha flotante con un solo cristal y cierre. El contenido puede desplazarse
-/// mientras editar y compartir siguen visibles, sin alterar el producto guardado.
+/// Página de producto con lectura desplazable y acceso fijo a editar y compartir.
 class BusinessStoreProductDetailSheet extends StatelessWidget {
   const BusinessStoreProductDetailSheet({super.key, required this.product});
   final BusinessProduct product;
@@ -24,65 +22,52 @@ class BusinessStoreProductDetailSheet extends StatelessWidget {
     required ValueChanged<BusinessProduct> onEdit,
     required ValueChanged<BusinessProduct> onShare,
   }) async {
-    final action = await showNanoGlassWindow<_ProductDetailAction>(
-      context: context,
-      useRootNavigator: true,
-      chrome: NanoWindowChrome.contentOwned,
-      builder: (_) => BusinessStoreProductDetailSheet(product: product),
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final themes = InheritedTheme.capture(from: context, to: navigator.context);
+    final action = await navigator.push<_ProductDetailAction>(
+      MaterialPageRoute(
+        builder: (_) =>
+            themes.wrap(BusinessStoreProductDetailSheet(product: product)),
+      ),
     );
     if (!context.mounted) return;
     if (action == _ProductDetailAction.edit) onEdit(product);
     if (action == _ProductDetailAction.share) onShare(product);
   }
 
-  /// Mantiene el contenido desplazable y las acciones fuera del área de lectura.
+  /// Usa la superficie de página de Nano y centra la ficha en pantallas amplias.
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: MediaQuery.sizeOf(context).height * .94,
-    child: GlassSurface(
-      padding: EdgeInsets.zero,
-      interactive: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 8, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Detalle del producto',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Detalle del producto')),
+    body: SafeArea(
+      top: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: NanoBreakpoints.mediumMax,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: _ProductDetailBody(product: product),
                 ),
-                IconButton(
-                  tooltip: 'Cerrar producto',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded),
-                  constraints: const BoxConstraints(
-                    minWidth: 44,
-                    minHeight: 44,
-                  ),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: _ProductDetailActions(
+                  onEdit: () =>
+                      Navigator.pop(context, _ProductDetailAction.edit),
+                  onShare: () =>
+                      Navigator.pop(context, _ProductDetailAction.share),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const Divider(height: 1),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: _ProductDetailBody(product: product),
-            ),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: _ProductDetailActions(
-              onEdit: () => Navigator.pop(context, _ProductDetailAction.edit),
-              onShare: () => Navigator.pop(context, _ProductDetailAction.share),
-            ),
-          ),
-        ],
+        ),
       ),
     ),
   );

@@ -14,6 +14,7 @@ import '../automation_visual_theme.dart';
 import '../skill_dev_section.dart';
 import '../widgets/c14_debug_benchmark_section.dart';
 import '../widgets/engine_status_card.dart';
+import 'text_keyword_lab_screen.dart';
 
 /// Pantalla DEV / Diagnóstico de la automatización.
 ///
@@ -38,6 +39,14 @@ class AutomationDevScreen extends ConsumerWidget {
 class _AutomationDevBody extends StatelessWidget {
   const _AutomationDevBody();
 
+  /// Abre el diagnóstico compartido en compilaciones de desarrollo.
+  void _openTextKeywordLab(BuildContext context) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const TextKeywordLabScreen()),
+    );
+  }
+
+  /// Mantiene las herramientas de diagnóstico dentro de la pantalla Dev.
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
@@ -91,6 +100,10 @@ class _AutomationDevBody extends StatelessWidget {
                       const SizedBox(height: NanoSpacing.xl),
                       const SkillDevSection(),
                       if (kDebugMode) ...[
+                        TextButton(
+                          onPressed: () => _openTextKeywordLab(context),
+                          child: const Text('Escritura verificada'),
+                        ),
                         const SizedBox(height: NanoSpacing.xl),
                         const C14DebugBenchmarkSection(),
                       ],

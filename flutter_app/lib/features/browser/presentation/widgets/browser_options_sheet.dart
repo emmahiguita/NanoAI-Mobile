@@ -1,10 +1,13 @@
+// QUÉ: Contenedor popover de cristal anclado para opciones del navegador Nano.
+// CÓMO: Emplea NanoAnchoredPopover con estética Liquid Glass para anclar el menú al botón web.
+// POR QUÉ: Evita saltos visuales o cierres abruptos manteniendo el contexto de la pestaña (< 85 líneas).
+
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/widgets/nano_anchored_popover.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_options_content.dart';
 import 'browser_floating_panel.dart';
 
-/// Presenta las opciones dentro del cristal anclado a la barra web.
 class BrowserOptionsSheet extends StatelessWidget {
   const BrowserOptionsSheet({
     super.key,

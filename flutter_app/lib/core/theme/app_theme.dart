@@ -4,6 +4,7 @@ import 'nano_transitions.dart';
 part 'app_theme_typography.part.dart';
 part 'app_theme_controls.part.dart';
 part 'app_theme_surfaces.part.dart';
+part 'app_theme_ios_transitions.part.dart';
 
 /// Tema global: la paleta define el brillo, el texto y los controles.
 class AppTheme {
@@ -104,7 +105,7 @@ class AppTheme {
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
           TargetPlatform.android: NanoPredictiveBackPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: _NanoIosPageTransitionsBuilder(),
         },
       ),
       extensions: [

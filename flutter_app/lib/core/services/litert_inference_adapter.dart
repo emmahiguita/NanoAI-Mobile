@@ -79,12 +79,29 @@ final class LiteRtInferenceAdapter implements GenerativeInferencePort {
       {'modelPath': modelPath, 'backend': backend},
     );
     if (response?['success'] != true) return false;
-    // Conserva el alias solicitado, pero readiness compara la identidad real de JNI.
     _requestedPath = modelPath;
     _path = response?['modelPath'] as String?;
     _backend = response?['backend'] as String?;
     return _path != null && _backend != null;
   }
+
+  Future<Map<String, dynamic>?> getHardwareProfile() async =>
+      await _channel.invokeMapMethod<String, dynamic>('getHardwareProfile');
+
+  Future<Map<String, dynamic>?> getTelemetrySummary() async =>
+      await _channel.invokeMapMethod<String, dynamic>('getTelemetrySummary');
+
+  Future<List<Map<dynamic, dynamic>>?> getTelemetryEvents({int limit = 50}) async =>
+      await _channel.invokeListMethod<Map<dynamic, dynamic>>(
+        'getTelemetryEvents',
+        {'limit': limit},
+      );
+
+  Future<bool> clearTelemetry() async =>
+      await _channel.invokeMethod<bool>('clearTelemetry') ?? false;
+
+  Future<bool> enableTelemetry({bool enabled = true}) async =>
+      await _channel.invokeMethod<bool>('enableTelemetry', {'enabled': enabled}) ?? false;
 
   // La cancelación llega a Conversation.cancelProcess(), no solo al receptor visual.
   Future<bool> cancel(String id) async =>

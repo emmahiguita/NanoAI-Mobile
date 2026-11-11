@@ -22,9 +22,7 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
         ref.read(chatProvider.notifier).send(prompt);
       });
     };
-    // Habilitar inmersión total sticky: oculta la barra de estado (wifi, hora,
-    // batería) para aprovechar al 100% la pantalla sin barras del sistema.
-    _applyImmersiveMode();
+    _applyAndroidImmersiveMode();
     // Cargar settings persistidos (tema, password VNC, límites del motor)
     // ANTES del primer frame. Sin esto, un arranque en frío ignora el
     // password VNC guardado y el visor/launcher arrancan Xvnc sin auth.
@@ -32,7 +30,7 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // No usa Ref ni inicia servicios de una pantalla ya desmontada.
       if (!mounted) return;
-      _applyImmersiveMode();
+      _applyAndroidImmersiveMode();
       unawaited(BootOrchestrator().run());
       // Pide los permisos runtime que falten (micrófono, medios y, en Android
       // 13+, POST_NOTIFICATIONS) tras el primer frame. Solo muestra diálogos de
@@ -55,14 +53,19 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _applyImmersiveMode();
+      _applyAndroidImmersiveMode();
       // Recupera mensajes durables al volver a la app sin esperar el ticker de 20 s.
       ref.read(notificationEventRouterProvider).drainPendingEvents();
     }
   }
 
-  void _applyImmersiveMode() {
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  /// Conserva el modo inmersivo de Android y los controles de sistema de iOS.
+  void _applyAndroidImmersiveMode() {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      );
+    }
   }
 
   /// Aplica la paleta global y conserva las preferencias de cristal.
@@ -110,12 +113,7 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
       darkTheme: darkTheme,
       // TEMA REACTIVO: Sincronizado reactivamente con las preferencias del usuario (Claro / Oscuro / Sistema).
       themeMode: ref.watch(themeModeProvider),
-      themeAnimationDuration:
-          WidgetsBinding
-              .instance
-              .platformDispatcher
-              .accessibilityFeatures
-              .disableAnimations
+      themeAnimationDuration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : NanoMotionDurations.standard,
       themeAnimationCurve: NanoMotionCurves.standardDecel,
@@ -124,22 +122,31 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
         // Las vistas flotantes están fuera del Navigator: necesitan su Overlay.
         // wrap actualiza el hijo y libera la entrada al desmontar; initialEntries
         // solo se lee al crear el estado y dejaba contenido obsoleto al reconstruir.
-        return Material(
+        final content = Material(
           type: MaterialType.transparency,
           child: Overlay.wrap(
             child: NanoExternalSurface(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  NanoDrawerContentInset(
-                    child: child ?? const SizedBox.shrink(),
-                  ),
-                  const BrowserPipOverlay(),
-                  const NanoUniversalDrawerOverlay(),
-                ],
+              child: NanoDrawerContentInset(
+                floatingLayer: const BrowserPipOverlay(),
+                navigationLayer: (layout, drawerVisible, hasInlineHeader) =>
+                    NanoUniversalDrawerOverlay(
+                      layout: layout,
+                      drawerVisible: drawerVisible,
+                      hasInlineHeader: hasInlineHeader,
+                    ),
+                child: child ?? const SizedBox.shrink(),
               ),
             ),
           ),
+        );
+        if (defaultTargetPlatform != TargetPlatform.iOS) return content;
+        final scheme = Theme.of(context).colorScheme;
+        // Protege el contraste de la barra de estado en pantallas sin AppBar.
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: scheme.brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          child: ColoredBox(color: scheme.surface, child: content),
         );
       },
     );

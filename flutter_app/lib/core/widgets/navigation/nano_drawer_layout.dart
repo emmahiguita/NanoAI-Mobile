@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
+import '../../theme/nano_breakpoint.dart';
 
 /// Comparte las medidas entre la cabecera, el panel lateral (izquierdo o derecho)
 /// y el espacio de la página. Garantiza una única superficie de alto completo
@@ -9,10 +10,10 @@ class NanoDrawerLayout {
     required Size viewport,
     required MediaQueryData media,
     this.onRight = false,
-  }) : buttonTop = media.padding.top + gap,
+  }) : buttonTop = media.padding.top + _headerGap(viewport, media),
        headerHeight = math.min(
          viewport.height,
-         media.padding.top + buttonSize + gap * 2,
+         media.padding.top + buttonSize + _headerGap(viewport, media) * 2,
        ),
        buttonLeft = media.padding.left + indicatorInset,
        buttonRight = media.padding.right + indicatorInset,
@@ -48,6 +49,12 @@ class NanoDrawerLayout {
   final double panelWidth, panelHeight;
   final double _availableContentHeight;
   final bool pushesPage;
+
+  /// Compacta el margen, manteniendo el área táctil y la reserva sincronizadas.
+  static double _headerGap(Size viewport, MediaQueryData media) =>
+      NanoBreakpoints.isShort(viewport.height - media.viewInsets.bottom)
+      ? gap / 2
+      : gap;
 
   /// Posición horizontal izquierda del panel según el lado activo.
   double get panelLeft =>

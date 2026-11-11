@@ -2,11 +2,13 @@ part of 'terminal_core.dart';
 
 /// Componente keyboard: mantiene las operaciones existentes y el dueño de sesión.
 mixin _TerminalKeyboard on _TerminalStateBase {
-  /// Handler global de teclado (HardwareKeyboard).  En modo PTY interactivo cada keydown se convierte a bytes y se envía al terminal (vim/htop/python necesitan teclas individuales, no líneas con Enter). Fuera de PTY conserva Ctrl+L/C de la shell integrada.
+  /// Handler global de teclado (HardwareKeyboard). En modo PTY interactivo cada
+  /// keydown se convierte a bytes y se envía al terminal (vim/htop/agy necesitan
+  /// teclas individuales y secuencias Shift+flecha). Fuera de PTY conserva Ctrl+L/C.
   @override
   bool _onKey(KeyEvent e) {
     // Ninguna tecla de otra pantalla o pestaña se envía a este PTY.
-    if (!_alive || !mounted || !widget.visible || !_fn.hasFocus) {
+    if (!_alive || !mounted || !_ptyVisible || !_fn.hasFocus) {
       _ctrl = false;
       return false;
     }
@@ -23,11 +25,18 @@ mixin _TerminalKeyboard on _TerminalStateBase {
       _ctrl = true;
       return false;
     }
+    final isShift = HardwareKeyboard.instance.isShiftPressed;
+    final isArrow =
+        e.logicalKey == LogicalKeyboardKey.arrowUp ||
+        e.logicalKey == LogicalKeyboardKey.arrowDown ||
+        e.logicalKey == LogicalKeyboardKey.arrowLeft ||
+        e.logicalKey == LogicalKeyboardKey.arrowRight;
     // El editor conserva caracteres, mayúsculas y composición IME. El modo directo
-    // queda disponible para programas interactivos con teclado físico.
+    // o Shift+flecha se envían directo al PTY para programas TUI interactivos.
     if (_ptyActive &&
         !widget.directInput &&
         !_ctrl &&
+        !(isShift && isArrow) &&
         !HardwareKeyboard.instance.isAltPressed) {
       return false;
     }
@@ -35,11 +44,6 @@ mixin _TerminalKeyboard on _TerminalStateBase {
       if (_ctrl) {
         if (e.logicalKey == LogicalKeyboardKey.keyC) {
           _ctrl = false;
-          // TER-11 v2: signal(2)=kill(-pid) NO mata en este device — sticky
-          // Ctrl + "c" dejó el sleep 60 vivo (verificado por ps). Seccomp
-          // ColorOS filtra kill desde la app (precedente shmget→SIGSYS).
-          // El byte 0x03 por ISIG del kernel SÍ genera SIGINT al foreground
-          // (probado: tecla Ctrl+C mató el sleep 30). Unificado al camino byte.
           _pty!.writeBytes([0x03]);
           return true;
         }
@@ -74,6 +78,7 @@ mixin _TerminalKeyboard on _TerminalStateBase {
         final bytes = const KeyboardMapper().keyToPtyBytes(
           e.logicalKey,
           ctrl: _ctrl,
+          shift: isShift,
         );
         if (bytes != null && bytes.length == 1 && bytes[0] >= 0x20) {
           _pty!.writeBytes([0x1b, bytes[0]]);
@@ -83,6 +88,7 @@ mixin _TerminalKeyboard on _TerminalStateBase {
       final bytes = const KeyboardMapper().keyToPtyBytes(
         e.logicalKey,
         ctrl: _ctrl,
+        shift: isShift,
       );
       if (bytes != null) _pty!.writeBytes(bytes);
       return bytes != null;

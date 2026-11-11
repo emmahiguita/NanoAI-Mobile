@@ -2,6 +2,40 @@ part of 'voice_runtime.dart';
 
 /// Síntesis y espera separadas del propietario de sesión; conserva su API.
 extension _VoiceSessionSpeech on VoiceSessionManager {
+  /// Espera el evento real en Android y conserva compatibilidad con otros motores.
+  Future<bool> _speakToCompletion(
+    String text,
+    int revision, {
+    required bool onlineVoice,
+  }) async {
+    if (_disposed || text.trim().isEmpty) return false;
+    _followUpTimer?.cancel();
+    _set(VoiceSessionState.speaking);
+    try {
+      final synthesis = _synthesis;
+      final bool spoken;
+      if (synthesis is CompletedSpeechSynthesisBackend) {
+        spoken = await (synthesis as CompletedSpeechSynthesisBackend)
+            .speakAndWait(text, onlineVoice: onlineVoice)
+            .timeout(
+              const Duration(seconds: 90),
+              onTimeout: () async {
+                if (revision == _revision) await _synthesis.stop();
+                return false;
+              },
+            );
+      } else {
+        spoken =
+            await synthesis.speak(text) &&
+            revision == _revision &&
+            await _waitForSpeechEnd(isCancelled: () => revision != _revision);
+      }
+      return spoken && !_disposed && revision == _revision;
+    } finally {
+      if (!_disposed && revision == _revision) _set(VoiceSessionState.idle);
+    }
+  }
+
   /// Publica respuesta/temporizador solo si su operación sigue vigente.
   Future<void> _respondOwned(String text, int revision) async {
     if (_disposed || text.trim().isEmpty) return;
@@ -37,17 +71,17 @@ extension _VoiceSessionSpeech on VoiceSessionManager {
   }
 
   /// Espera fin de audio con plazo y cancelación explícita, sin nueva escucha.
-  Future<void> _waitForSpeechEnd({
+  Future<bool> _waitForSpeechEnd({
     Duration timeout = const Duration(seconds: 30),
     bool Function()? isCancelled,
   }) async {
     final deadline = DateTime.now().add(timeout);
     var silentSamples = 0;
     while (silentSamples < 2) {
-      if (_disposed || (isCancelled?.call() ?? false)) return;
+      if (_disposed || (isCancelled?.call() ?? false)) return false;
       if (DateTime.now().isAfter(deadline)) {
         await _synthesis.stop();
-        return;
+        return false;
       }
       if (await _synthesis.isSpeaking()) {
         silentSamples = 0;
@@ -56,6 +90,7 @@ extension _VoiceSessionSpeech on VoiceSessionManager {
       }
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
+    return !_disposed && !(isCancelled?.call() ?? false);
   }
 
   /// Devuelve el siguiente turno al mismo dueño y descarta resultados sustituidos.
@@ -64,6 +99,11 @@ extension _VoiceSessionSpeech on VoiceSessionManager {
     Object? owner,
   }) async {
     if (_disposed || text.trim().isEmpty) return null;
+    if (_synthesis is CompletedSpeechSynthesisBackend) {
+      if (!await speakToCompletion(text, owner: owner)) return null;
+      if (_disposed || (owner != null && !isOwnedBy(owner))) return null;
+      return pushToTalk(owner: owner);
+    }
     await respond(text, owner: owner);
     if (_disposed ||
         (owner != null && !isOwnedBy(owner)) ||
@@ -75,12 +115,13 @@ extension _VoiceSessionSpeech on VoiceSessionManager {
     // el TTS y se aborta el turno — fail honesto, sin espera infinita.
     // Comparte la espera con waitForSpeechEnd (DRY): la única diferencia es
     // la cancelación cuando la sesión deja de esperar follow-up.
-    await waitForSpeechEnd(
+    final finished = await waitForSpeechEnd(
       isCancelled: () =>
           (owner != null && !isOwnedBy(owner)) ||
           _state != VoiceSessionState.waitingFollowUp,
     );
-    if (_disposed ||
+    if (!finished ||
+        _disposed ||
         (owner != null && !isOwnedBy(owner)) ||
         _state != VoiceSessionState.waitingFollowUp) {
       return null;

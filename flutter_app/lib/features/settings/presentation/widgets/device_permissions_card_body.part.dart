@@ -1,18 +1,14 @@
 part of 'device_permissions_section.dart';
 
-/// Cuerpo visual de la tarjeta de permisos del dispositivo con filas separadas y altura uniforme.
-///
-/// 1. Qué hace: Renderiza el encabezado con contador de permisos activos, la lista vertical
-///    de permisos con separadores y el botón de acción global.
-/// 2. Para qué sirve: Separa la vista declarativa de la lógica de ciclo de vida Android (SRP).
-/// 3. Cómo funciona: Recorre [labels] generando filas de al menos 44 px de alto con chips de
-///    estado ("Activo" / "Pendiente") y divisores sutiles.
-/// 4. Entradas y salidas: Recibe [colors], [labels], [status], [busy], [message] y callbacks
-///    [onOpenSingle] y [onGrantAll].
-/// 5. Dependencias: [AutomationSectionLabel], [AutomationSurfaceCard] y tokens [NanoColors].
-/// 6. Estado modificado: Inmutable; delega eventos táctiles al estado padre.
-/// 7. Errores controlados: Deshabilita interacciones mientras [busy] es `true`.
-/// 8. Responsabilidad arquitectónica: Subcomponente de presentación de `DevicePermissionsSection`.
+/// Etiquetas de los permisos que iOS expone mediante sus APIs públicas.
+const _iosDevicePermissionLabels = <String, (String, IconData)>{
+  'microphone': ('Micrófono para dictado', Icons.mic_rounded),
+  'speech': ('Reconocimiento de voz', Icons.record_voice_over_rounded),
+  'camera': ('Cámara', Icons.photo_camera_rounded),
+  'photos': ('Fototeca', Icons.perm_media_rounded),
+};
+
+/// Presenta permisos con filas táctiles de al menos 44 puntos y bloquea las acciones durante una solicitud.
 class _DevicePermissionsCardBody extends StatelessWidget {
   final NanoColors colors;
   final Map<String, (String, IconData)> labels;

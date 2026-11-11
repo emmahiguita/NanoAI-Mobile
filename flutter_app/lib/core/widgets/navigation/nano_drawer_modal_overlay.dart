@@ -130,8 +130,7 @@ class _NanoDrawerModalOverlayState extends State<NanoDrawerModalOverlay>
                     onOpenMcp: () =>
                         AppRouter.router.push('/automation/skills-mcp'),
                     onOpenAiWeb: null,
-                    onOpenDesktop: () =>
-                        AppRouter.router.push('/desktop'),
+                    onOpenDesktop: () {},
                     onOpenDatabase: () =>
                         AppRouter.router.push('/database'),
                     onOpenAccount: () =>

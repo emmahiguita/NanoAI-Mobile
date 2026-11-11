@@ -1,14 +1,17 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/core/providers/app_providers.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
+import 'package:nanoai/core/theme/nano_breakpoint.dart';
 import 'package:nanoai/core/widgets/navigation/nano_glyph.dart';
+import 'package:nanoai/core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import '../widgets/account_settings_card.dart';
 import '../widgets/automation_runtime_settings_section.dart';
 import '../widgets/automation_tools_settings_section.dart';
 import '../widgets/ai_engine_settings_card.dart';
 import '../widgets/appearance_settings_card.dart';
-import '../widgets/desktop_vnc_settings_card.dart';
 import '../widgets/device_permissions_section.dart';
 import '../widgets/floating_assistant_section.dart';
 import '../widgets/glass_settings_card.dart';
@@ -25,7 +28,12 @@ class SettingsScreen extends ConsumerWidget {
     final state = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final colors = NanoThemeExtension.of(context).colors;
-    final bottomSafeClearance = MediaQuery.paddingOf(context).bottom + 16;
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final bottomSafeClearance = math.max(
+      isLandscape ? kNanoBarScrollReserveLandscape : kNanoBarScrollReserve,
+      MediaQuery.paddingOf(context).bottom + 20.0,
+    );
 
     return Material(
       type: MaterialType.transparency,
@@ -41,7 +49,9 @@ class SettingsScreen extends ConsumerWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-              final twoColumns = constraints.maxWidth >= 720 * scale;
+              final twoColumns =
+                  constraints.maxWidth >= NanoBreakpoints.compactMax * scale;
+              final compact = NanoBreakpoints.isShort(constraints.maxHeight);
 
               // Grupos por finalidad; el orden va de lo visual a lo técnico.
               final col1 = [
@@ -93,9 +103,9 @@ class SettingsScreen extends ConsumerWidget {
                 SettingsGroup(
                   key: PageStorageKey('settings-system'),
                   label: 'Sistema y permisos',
-                  description: 'Accesos del dispositivo y escritorio remoto',
+                  description: 'Accesos y permisos del dispositivo',
                   icon: NanoGlyphType.security,
-                  cards: [DevicePermissionsSection(), DesktopVncSettingsCard()],
+                  cards: [DevicePermissionsSection()],
                 ),
               ];
 
@@ -105,7 +115,12 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(14, 10, 14, bottomSafeClearance),
+                padding: EdgeInsets.fromLTRB(
+                  14,
+                  compact ? 4 : 10,
+                  14,
+                  bottomSafeClearance,
+                ),
                 children: [
                   SettingsHeaderSection(colors: colors),
                   const SizedBox(height: 12),

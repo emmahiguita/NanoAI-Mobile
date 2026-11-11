@@ -61,13 +61,6 @@ class AutomationToolsGroupedCard extends StatelessWidget {
       ),
       buildDivider(),
       AutomationRowItem(
-        icon: CupertinoIcons.square_on_square,
-        title: 'Sesiones IA',
-        subtitle: 'Servicios en ventanas flotantes',
-        onTap: onAiWebTap,
-      ),
-      buildDivider(),
-      AutomationRowItem(
         icon: CupertinoIcons.chat_bubble_2,
         title: 'Chat IA',
         subtitle: 'Conversaciones con modelos y agentes',

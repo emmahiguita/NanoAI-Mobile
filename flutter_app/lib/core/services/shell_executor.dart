@@ -7,6 +7,7 @@ import 'nano_runtime_api.dart';
 import 'rootfs_manager.dart';
 import 'nanoshell_ffi.dart';
 import 'rootfs_env.dart';
+import 'worker_task_waiter.dart';
 import '../../features/terminal/terminal_types.dart';
 import '../../features/terminal/i_bin_executor.dart';
 import '../utils/security_utils.dart';
@@ -531,49 +532,11 @@ class ShellExecutor implements IBinExecutor {
       );
       if (taskId == null) return null;
       final base = _baseDir ?? _fallbackBaseDir;
-      final outF = File('$base/worker_out_$taskId');
-      final errF = File('$base/worker_err_$taskId');
-      final rcF = File('$base/worker_rc_$taskId');
-      final deadline = DateTime.now().add(timeout);
-      while (DateTime.now().isBefore(deadline)) {
-        if (rcF.existsSync()) break;
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-      }
-      if (!rcF.existsSync()) {
-        // En timeout, matar específicamente este subproceso huérfano
-        // mediante workerKillTask (ownership por tarea) sin tumbar el worker
-        // ni afectar a otras tareas concurrentes.
-        final killed = await NanoRuntimeApi.instance.workerKillTask(taskId);
-        try {
-          if (outF.existsSync()) outF.deleteSync();
-        } catch (_) {}
-        try {
-          if (errF.existsSync()) errF.deleteSync();
-        } catch (_) {}
-        try {
-          if (rcF.existsSync()) rcF.deleteSync();
-        } catch (_) {}
-        return ShellResult(
-          stdout: '',
-          stderr: killed
-              ? 'worker timeout'
-              : 'worker timeout (cancellation unconfirmed)',
-          exitCode: -1,
-        );
-      }
-      final rc = int.tryParse(rcF.readAsStringSync().trim()) ?? -1;
-      final out = outF.existsSync() ? outF.readAsStringSync() : '';
-      final err = errF.existsSync() ? errF.readAsStringSync() : '';
-      try {
-        outF.deleteSync();
-      } catch (_) {}
-      try {
-        errF.deleteSync();
-      } catch (_) {}
-      try {
-        rcF.deleteSync();
-      } catch (_) {}
-      return ShellResult(stdout: out, stderr: err, exitCode: rc);
+      return WorkerTaskWaiter.waitAndCollect(
+        baseDir: base,
+        taskId: taskId,
+        timeout: timeout,
+      );
     } catch (_) {
       return null; // worker no disponible
     }
@@ -703,52 +666,12 @@ class ShellExecutor implements IBinExecutor {
         ldPreload: ldPreload,
       );
       if (taskId == null) return null;
-      // Esperar a que el worker escriba los archivos de resultado.
       final base = _baseDir ?? _fallbackBaseDir;
-      final outF = File('$base/worker_out_$taskId');
-      final errF = File('$base/worker_err_$taskId');
-      final rcF = File('$base/worker_rc_$taskId');
-      final deadline = DateTime.now().add(timeout);
-      while (DateTime.now().isBefore(deadline)) {
-        if (rcF.existsSync()) break;
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-      }
-      if (!rcF.existsSync()) {
-        // En timeout, matar específicamente este subproceso huérfano
-        // mediante workerKillTask (ownership por tarea) sin tumbar el worker
-        // ni afectar a otras tareas concurrentes.
-        final killed = await NanoRuntimeApi.instance.workerKillTask(taskId);
-        try {
-          if (outF.existsSync()) outF.deleteSync();
-        } catch (_) {}
-        try {
-          if (errF.existsSync()) errF.deleteSync();
-        } catch (_) {}
-        try {
-          if (rcF.existsSync()) rcF.deleteSync();
-        } catch (_) {}
-        return ShellResult(
-          stdout: '',
-          stderr: killed
-              ? 'worker timeout'
-              : 'worker timeout (cancellation unconfirmed)',
-          exitCode: -1,
-        );
-      }
-      final rc = int.tryParse(rcF.readAsStringSync().trim()) ?? -1;
-      final out = outF.existsSync() ? outF.readAsStringSync() : '';
-      final err = errF.existsSync() ? errF.readAsStringSync() : '';
-      // Limpiar archivos temporales.
-      try {
-        outF.deleteSync();
-      } catch (_) {}
-      try {
-        errF.deleteSync();
-      } catch (_) {}
-      try {
-        rcF.deleteSync();
-      } catch (_) {}
-      return ShellResult(stdout: out, stderr: err, exitCode: rc);
+      return WorkerTaskWaiter.waitAndCollect(
+        baseDir: base,
+        taskId: taskId,
+        timeout: timeout,
+      );
     } catch (e) {
       return null; // worker no disponible → usar in-process
     }

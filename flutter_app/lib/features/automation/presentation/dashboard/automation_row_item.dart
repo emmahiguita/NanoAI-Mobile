@@ -53,6 +53,10 @@ class _AutomationRowItemState extends State<AutomationRowItem> {
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
     final dark = visual.isDark;
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final verticalPadding = isLandscape ? 4.5 : 7.0;
+    final minHeight = isLandscape ? 44.0 : 52.0;
 
     return AnimatedScale(
       scale: _pressed ? 0.985 : 1.0,
@@ -70,11 +74,11 @@ class _AutomationRowItemState extends State<AutomationRowItem> {
           onHighlightChanged: _handleHighlightChanged,
           borderRadius: BorderRadius.circular(12),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
+            constraints: BoxConstraints(minHeight: minHeight),
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: widget.horizontalPadding,
-                vertical: 7,
+                vertical: verticalPadding,
               ),
               child: Row(
                 children: [

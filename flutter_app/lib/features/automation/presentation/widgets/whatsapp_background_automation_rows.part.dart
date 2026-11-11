@@ -1,11 +1,8 @@
 part of 'whatsapp_integration_cards.dart';
 
 /// QUÉ HACE: Construye las filas de estado factual de automatización en segundo
-/// plano, incluyendo ahora el estado del permiso `POST_NOTIFICATIONS` (avisos propios).
-/// CÓMO FUNCIONA: Consulta `postNotificationsGranted` devuelto por
-/// `AutomationBackgroundChannelHandler` y permite abrir los ajustes del sistema.
-/// POR QUÉ: Hace visible en Android 13+ si el usuario bloqueó las notificaciones
-/// propias de Nano (avisos de reglas, borradores y confirmaciones).
+/// plano, reconociendo tanto modelos locales (`.litertlm`/`.gguf`/`.mnn`) como
+/// motores externos activos (`Antigravity CLI agy`, `API Cloud` y `Servidor PC`).
 Widget _buildBackgroundAutomationSettings({
   required BuildContext context,
   required WidgetRef ref,
@@ -21,6 +18,7 @@ Widget _buildBackgroundAutomationSettings({
 }) {
   final settings = ref.watch(settingsProvider);
   final engine = ref.watch(runtimeEngineProvider);
+  final remoteCfg = ref.watch(remoteInferenceConfigProvider);
 
   final enabled = status['backgroundEnabled'] == true;
   final alwaysShowInPanel = status['alwaysShowInPanel'] != false;
@@ -29,33 +27,41 @@ Widget _buildBackgroundAutomationSettings({
   final batteryIgnored = status['batteryIgnored'] == true;
   final runtimeRunning = status['runtimeRunning'] == true;
   final pending = (status['pendingCount'] as num?)?.toInt() ?? 0;
-  final selectedModelPath = switch (settings.automationModelMode) {
-    AutomationModelMode.sameAsChat => settings.chatModelPath,
-    AutomationModelMode.specificModel => settings.automationModelPath,
-    AutomationModelMode.deterministicOnly => '',
-  };
-  final selectedModelName = switch (settings.automationModelMode) {
-    AutomationModelMode.sameAsChat =>
-      settings.chatModelId.isNotEmpty
-          ? settings.chatModelId
-          : (selectedModelPath.isNotEmpty
-                ? selectedModelPath.split(Platform.pathSeparator).last
-                : ''),
-    AutomationModelMode.specificModel =>
-      settings.automationModelId.isNotEmpty
-          ? settings.automationModelId
-          : (selectedModelPath.isNotEmpty
-                ? selectedModelPath.split(Platform.pathSeparator).last
-                : ''),
-    AutomationModelMode.deterministicOnly => 'Determinista (0 LLM)',
-  };
-  final modelSelected =
-      selectedModelPath.trim().isNotEmpty &&
-      File(selectedModelPath).existsSync();
-  final runtimeReady =
-      engine.phase == EnginePhase.ready &&
-      modelSelected &&
-      engine.modelPath == selectedModelPath;
+
+  final isRemoteActive = remoteCfg.isRemote &&
+      settings.automationModelMode != AutomationModelMode.deterministicOnly;
+
+  final selectedModelPath = isRemoteActive
+      ? remoteCfg.virtualModelPath
+      : switch (settings.automationModelMode) {
+          AutomationModelMode.sameAsChat => settings.chatModelPath,
+          AutomationModelMode.specificModel => settings.automationModelPath,
+          AutomationModelMode.deterministicOnly => '',
+        };
+  final selectedModelName = isRemoteActive
+      ? remoteCfg.targetLabel
+      : switch (settings.automationModelMode) {
+          AutomationModelMode.sameAsChat =>
+            settings.chatModelId.isNotEmpty
+                ? settings.chatModelId
+                : (selectedModelPath.isNotEmpty
+                      ? selectedModelPath.split(Platform.pathSeparator).last
+                      : ''),
+          AutomationModelMode.specificModel =>
+            settings.automationModelId.isNotEmpty
+                ? settings.automationModelId
+                : (selectedModelPath.isNotEmpty
+                      ? selectedModelPath.split(Platform.pathSeparator).last
+                      : ''),
+          AutomationModelMode.deterministicOnly => 'Determinista (0 LLM)',
+        };
+  final modelSelected = isRemoteActive ||
+      (selectedModelPath.trim().isNotEmpty &&
+          File(selectedModelPath).existsSync());
+  final runtimeReady = isRemoteActive ||
+      (engine.phase == EnginePhase.ready &&
+          modelSelected &&
+          engine.modelPath == selectedModelPath);
   final backgroundReady =
       enabled && listenerGranted && batteryIgnored && postNotificationsGranted;
 
@@ -65,26 +71,28 @@ Widget _buildBackgroundAutomationSettings({
         icon: modelSelected
             ? Icons.check_circle_outline_rounded
             : Icons.error_outline_rounded,
-        title: '1. Modelo para responder',
+        title: '1. Motor / Modelo para responder',
         subtitle: modelSelected
-            ? '$selectedModelName · Accesible para UI y segundo plano'
+            ? '$selectedModelName · Activo para UI y segundo plano (toca para cambiar Local/API)'
             : settings.automationModelMode ==
                   AutomationModelMode.deterministicOnly
-            ? 'Modo determinista: no puede redactar respuestas nuevas'
-            : 'Falta elegir un modelo GGUF instalado (toca para elegir)',
-        trailing: ValueBadge(label: modelSelected ? 'LISTO' : 'FALTA'),
+            ? 'Modo determinista (IA apagada): toca para activar Local o API'
+            : 'Toca para elegir Modelo Local, Antigravity CLI (agy) o API Cloud',
+        trailing: ValueBadge(label: modelSelected ? 'LISTO' : 'ELEGIR'),
         onTap: () =>
             AutomationSettingsPickers.pickAutomationModelMode(context, ref),
         showChevron: true,
       ),
       SettingsRow(
         icon: runtimeReady ? Icons.memory_rounded : Icons.memory_outlined,
-        title: '2. Motor local',
-        subtitle: runtimeReady
-            ? 'Modelo cargado y health check correcto'
+        title: '2. Estado del motor',
+        subtitle: isRemoteActive
+            ? '${remoteCfg.targetLabel} conectado y listo (0 MB RAM local)'
+            : runtimeReady
+            ? 'Modelo local cargado y health check correcto'
             : modelSelected
-            ? 'Aún no está cargado; se inicia al redactar'
-            : 'Requiere un modelo válido antes de arrancar',
+            ? 'En reposo; se inicia automáticamente al redactar'
+            : 'Selecciona un modelo local o activa API / Antigravity CLI',
         trailing: ValueBadge(
           label: runtimeReady
               ? 'LISTO'
@@ -178,9 +186,10 @@ Widget _buildBackgroundAutomationSettings({
         icon: Icons.inbox_outlined,
         title: runtimeRunning ? 'Procesando ahora' : 'En reposo',
         subtitle: pending == 0
-            ? 'Sin mensajes pendientes'
-            : 'Mensajes en cola: $pending',
-        trailing: ValueBadge(label: '$pending'),
+            ? 'Sin mensajes en cola'
+            : '$pending mensaje(s) en cola',
+        trailing: ValueBadge(label: runtimeRunning ? 'ACTIVO' : 'IDLE'),
+        onTap: onRefresh,
         showChevron: false,
       ),
     ],

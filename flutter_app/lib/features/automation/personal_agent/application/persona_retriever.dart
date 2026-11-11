@@ -93,16 +93,25 @@ final class PersonaRetriever {
       return const [];
     }
 
-    final effectiveScopes =
-        candidateScopes ?? [scopeKey, roleKey, 'owner', 'global'];
+    final effectiveScopes = {
+      ...(candidateScopes ?? [scopeKey, roleKey, 'owner', 'global']),
+    }.where((scope) => scope.trim().isNotEmpty).toList();
+    if (effectiveScopes.isEmpty) return const [];
     final primaryScope = effectiveScopes.first;
+    final authorizedScopes = effectiveScopes.toSet();
 
-    final indexed = await _repository.searchExamples(
+    final searchRole = authorizedScopes.contains(roleKey)
+        ? roleKey
+        : primaryScope;
+    final results = await _repository.searchExamples(
       context,
       limit: 40,
       scopeKey: primaryScope,
-      roleKey: roleKey,
+      roleKey: searchRole,
     );
+    final indexed = results
+        .where((e) => authorizedScopes.contains(e.personaKey))
+        .toList();
 
     final normalizedContext = normalizePersonalLearningText(context);
     final terms = PersonaRetrieverScorer.meaningfulTerms(normalizedContext);
@@ -119,7 +128,7 @@ final class PersonaRetriever {
     final needsVariantFallback =
         terms.length <= 8 && (indexed.isEmpty || indexedBest < 0.70);
     final stored = needsVariantFallback
-        ? await _repository.listExamples(limit: 200)
+        ? await _repository.listScopedVariants(authorizedScopes)
         : const <PersonaExample>[];
 
     final byId = <int, PersonaExample>{
@@ -147,9 +156,7 @@ final class PersonaRetriever {
     final eligible = candidates.where((e) {
       if (!e.enabled) return false;
       if (!e.ownerVerified && !e.isTemplate) return false;
-      if (!effectiveScopes.contains(e.personaKey) &&
-          e.personaKey != 'owner' &&
-          e.personaKey != 'global') {
+      if (!authorizedScopes.contains(e.personaKey)) {
         return false;
       }
       if (e.isPaired && (scoresById[e.id] ?? 0.0) < minPairedRelevance) {

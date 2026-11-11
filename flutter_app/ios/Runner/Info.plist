@@ -53,6 +53,8 @@
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>NanoAI requiere acceso al micrófono para comandos de voz y transcripción.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>NanoAI usa Face ID para confirmar tu identidad al acceder a funciones protegidas.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>NanoAI requiere reconocimiento de voz para interactuar con el asistente Búho.</string>
 	<key>NSCameraUsageDescription</key>
@@ -61,5 +63,7 @@
 	<string>NanoAI requiere acceso a la fototeca para análisis de imágenes e inferencia de visión.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>NanoAI utiliza la ubicación para reportar el clima local en tus consultas.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>NanoAI se conecta al servidor de inferencia que configures en tu red local.</string>
 </dict>
 </plist>

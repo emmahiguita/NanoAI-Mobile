@@ -47,6 +47,10 @@ class _AutomationAgentListRowState extends State<AutomationAgentListRow> {
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final verticalPadding = isLandscape ? 4.5 : 7.0;
+    final minHeight = isLandscape ? 46.0 : 54.0;
 
     return AnimatedScale(
       scale: _pressed ? 0.985 : 1.0,
@@ -64,9 +68,12 @@ class _AutomationAgentListRowState extends State<AutomationAgentListRow> {
           onHighlightChanged: _handleHighlightChanged,
           borderRadius: BorderRadius.circular(12),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 54),
+            constraints: BoxConstraints(minHeight: minHeight),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+              padding: EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: verticalPadding,
+              ),
               child: Row(
                 children: [
                   widget.avatar,

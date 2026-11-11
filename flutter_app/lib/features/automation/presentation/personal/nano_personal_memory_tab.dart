@@ -14,6 +14,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import '../../personal_agent/application/persona_repository.dart';
 import '../../personal_agent/domain/personal_memory.dart';
 import '../automation_visual_theme.dart';

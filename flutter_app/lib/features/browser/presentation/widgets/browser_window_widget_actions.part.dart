@@ -90,19 +90,12 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
     if (focus) _setMode(BrowserDisplayMode.focused);
   }
 
+  /// Pide una vista previa del contenido activo antes de cambiar de pestaña o modo.
   void _snapActive() {
     final curId = ref.read(browserTabProvider).activeTabId;
-    final ctrl = ref.read(browserWebViewRegistryProvider).controllerFor(curId);
-    ctrl?.takeScreenshot(
-      screenshotConfiguration: ScreenshotConfiguration(
-        compressFormat: CompressFormat.JPEG,
-        quality: 70,
-      ),
-    ).then((shot) {
-      if (shot != null) {
-        ref.read(browserWebViewRegistryProvider).saveScreenshot(curId, shot);
-      }
-    }).catchError((_) {});
+    final registry = ref.read(browserWebViewRegistryProvider);
+    final ctrl = registry.controllerFor(curId);
+    if (ctrl != null) registry.captureThumbnail(curId, ctrl);
   }
 
   void _toggleMinimize(String id) => _mutate(() {

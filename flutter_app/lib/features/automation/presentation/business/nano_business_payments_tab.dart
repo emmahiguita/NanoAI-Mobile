@@ -15,6 +15,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import '../../engine/business/business_facts_providers.dart';
 import '../automation_visual_theme.dart';
 import '../widgets/dialogs/payment_methods_dialog.dart';
@@ -30,9 +32,11 @@ class NanoBusinessPaymentsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final visual = AutomationVisual.of(context);
     final facts = ref.watch(businessFactsNotifierProvider);
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, isLandscape ? kNanoBarScrollReserveLandscape : kNanoBarScrollReserve),
       children: [
         Container(
           padding: const EdgeInsets.all(12),

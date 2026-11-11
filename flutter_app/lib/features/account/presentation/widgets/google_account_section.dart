@@ -1,13 +1,17 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import '../../application/account_providers.dart';
+import '../../infrastructure/google_drive_backup_service.dart';
+import '../../infrastructure/google_email_backup_service.dart';
 import '../google_account_provider.dart';
 import 'google_sign_in_sheet.dart';
 import 'nano_account_section.dart';
 import 'nano_account_tile.dart';
 
 /// Usa la identidad real de la sesión y la sesión de Google detectada en el navegador.
-/// Si ya existe sesión activa en el navegador, la sincroniza sin pedir acceso de nuevo.
+/// Permite gestionar accesos, respaldos en Google Drive y despacho a correo.
 class GoogleAccountSection extends ConsumerStatefulWidget {
   const GoogleAccountSection({super.key});
 
@@ -19,7 +23,6 @@ class GoogleAccountSection extends ConsumerStatefulWidget {
 class _GoogleAccountSectionState extends ConsumerState<GoogleAccountSection> {
   bool _busy = false;
 
-  /// Detecta primero la sesión de Google del navegador; solo abre el selector al cambiar de cuenta.
   Future<void> _choose() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -49,12 +52,61 @@ class _GoogleAccountSectionState extends ConsumerState<GoogleAccountSection> {
     }
   }
 
-  /// Separa acceso de permisos: la autenticación no promete sincronización cloud.
+  Future<void> _backupToDrive() async {
+    setState(() => _busy = true);
+    try {
+      final driveService = GoogleDriveBackupService();
+      final result = await driveService.backupChatHistory();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result != null
+                ? 'Copia guardada exitosamente en Google Drive.'
+                : 'No se pudo completar el respaldo en Drive.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _sendEmailBackup(String email) async {
+    setState(() => _busy = true);
+    try {
+      final emailService = GoogleEmailBackupService();
+      final dir = await getApplicationDocumentsDirectory();
+      final chatFile = File('${dir.path}/chat_history.json');
+      final result = await emailService.sendBackup(
+        targetEmail: email,
+        subject:
+            'Copia de seguridad Nano AI (${DateTime.now().toString().split('.').first})',
+        messageBody:
+            'Adjunto encontrarás la copia de seguridad de tu historial de Nano AI.',
+        attachmentFile: await chatFile.exists() ? chatFile : null,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result
+                ? 'Respaldo despachado a $email.'
+                : 'No se pudo despachar el respaldo.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final identity = ref.watch(googleAccountProvider);
     final google = identity.isConnected;
     final scheme = Theme.of(context).colorScheme;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -67,8 +119,8 @@ class _GoogleAccountSectionState extends ConsumerState<GoogleAccountSection> {
                   : Icons.account_circle_outlined,
               title: google
                   ? (identity.displayName.trim().isEmpty
-                        ? 'Cuenta de Google'
-                        : identity.displayName)
+                      ? 'Cuenta de Google'
+                      : identity.displayName)
                   : 'Usar Google para acceder',
               subtitle: google
                   ? identity.email
@@ -87,24 +139,44 @@ class _GoogleAccountSectionState extends ConsumerState<GoogleAccountSection> {
               : const Icon(Icons.account_circle_outlined),
           label: Text(
             _busy
-                ? 'Abriendo Google...'
+                ? 'Procesando...'
                 : google
-                ? 'Elegir cuenta de Google'
-                : 'Continuar con Google',
+                    ? 'Elegir otra cuenta de Google'
+                    : 'Continuar con Google',
           ),
           style: FilledButton.styleFrom(
             minimumSize: const Size(48, 48),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           ),
         ),
+        if (google) ...[
+          const SizedBox(height: 16),
+          NanoAccountSection(
+            title: 'Sincronización y servicios',
+            children: [
+              NanoAccountTile(
+                icon: Icons.cloud_upload_outlined,
+                title: 'Respaldo en Google Drive',
+                subtitle: 'Guardar copia de seguridad en la nube',
+                onTap: _busy ? null : _backupToDrive,
+              ),
+              NanoAccountTile(
+                icon: Icons.mark_email_read_outlined,
+                title: 'Enviar copia a mi correo',
+                subtitle: identity.email,
+                onTap: _busy ? null : () => _sendEmailBackup(identity.email),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
         Text(
-          'Este acceso confirma tu identidad. Drive, Gmail y Sheets '
-          'requieren permisos separados; no se sincronizan desde esta pantalla.',
+          'Tu cuenta de Google conecta la identidad, el navegador integrado, '
+          'Google Sheets y el respaldo en la nube con privacidad en tu dispositivo.',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
-            height: 1.45,
-          ),
+                color: scheme.onSurfaceVariant,
+                height: 1.45,
+              ),
         ),
       ],
     );

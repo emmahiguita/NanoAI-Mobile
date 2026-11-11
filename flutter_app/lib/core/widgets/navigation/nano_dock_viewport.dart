@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../nano_viewport_column.dart';
+
 /// Separa el área desplazable del teclado y, cuando corresponde, del dock.
 class NanoDockViewport extends StatelessWidget {
   const NanoDockViewport({
@@ -47,26 +49,7 @@ class NanoDockViewport extends StatelessWidget {
     );
     return Padding(
       padding: EdgeInsets.only(bottom: fullBleed ? 0 : keyboardInset),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: content),
-            if (integratedDock != null)
-              // Con poca altura el compositor puede desplazarse sin cubrir la lista.
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: constraints.maxHeight * .75,
-                ),
-                child: SingleChildScrollView(
-                  primary: false,
-                  reverse: true,
-                  child: integratedDock,
-                ),
-              ),
-          ],
-        ),
-      ),
+      child: NanoViewportColumn(body: content, footer: integratedDock),
     );
   }
 }

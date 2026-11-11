@@ -2,6 +2,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'browser_adblock_catalog.dart';
 import 'browser_adblock_network_interceptor.dart';
 import 'browser_adblock_scripts.dart';
+import 'browser_webkit_filter_rules.dart';
 
 /// Motor de reglas de privacidad, bloqueo de anuncios/rastreadores y protección
 /// anti-fingerprinting para Nano Browser (inspirado en Brave Shields / EasyList).
@@ -16,6 +17,7 @@ import 'browser_adblock_scripts.dart';
 abstract final class BrowserPrivacyShieldRules {
   static const String shieldScriptGroup = 'nano_privacy_shield';
   static const String youtubeSkipperScriptGroup = 'nano_yt_ad_skipper';
+
   /// Nombre de grupo del interceptor de red de anuncios (inyectado antes del skipper).
   static const String networkInterceptorScriptGroup = 'nano_ad_net_interceptor';
 
@@ -46,11 +48,17 @@ abstract final class BrowserPrivacyShieldRules {
   }
 
   /// Verifica si el host de la página actual está en la lista de excepciones del usuario.
-  static bool isSiteAllowlisted(String? pageHost, Set<String> allowlistedHosts) {
+  static bool isSiteAllowlisted(
+    String? pageHost,
+    Set<String> allowlistedHosts,
+  ) {
     if (pageHost == null || pageHost.isEmpty || allowlistedHosts.isEmpty) {
       return false;
     }
-    final clean = pageHost.trim().toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
+    final clean = pageHost.trim().toLowerCase().replaceFirst(
+      RegExp(r'^www\.'),
+      '',
+    );
     return allowlistedHosts.contains(clean);
   }
 
@@ -88,7 +96,13 @@ abstract final class BrowserPrivacyShieldRules {
   }
 
   /// Construye la lista nativa de `ContentBlocker` para `InAppWebViewSettings`.
-  static final List<ContentBlocker> nativeContentBlockers = _buildBlockers();
+  static final List<ContentBlocker> _fallbackBlockers = _buildBlockers();
+
+  /// WebKit recibe la traducción Brave completa, con sus excepciones ordenadas.
+  static List<ContentBlocker> get nativeContentBlockers =>
+      BrowserWebkitFilterRules.current.isEmpty
+      ? _fallbackBlockers
+      : BrowserWebkitFilterRules.current;
 
   /// Arma la lista de reglas de bloqueo (rutas de anuncios de YouTube + dominios).
   /// En Android el plugin evalúa cada regla con `Matcher.matches()` en

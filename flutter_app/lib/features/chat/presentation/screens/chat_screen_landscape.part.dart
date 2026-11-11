@@ -1,60 +1,64 @@
 part of 'chat_screen.dart';
 
-// QUÉ HACE:
-// Adapta la interfaz de chat al modo horizontal (Landscape) en dispositivos móviles y tabletas.
-//
-// CÓMO FUNCIONA:
-// - Calcula un ancho ergonómico centralizado (contentWidth) según la resolución disponible.
-// - Distribuye el padding lateral para que los mensajes no se estiren de extremo a extremo de forma ilegible.
-// - Invoca `_buildComposerBar(compact: true)` con menor altura y controles optimizados para pantallas apaisadas.
-// - Maneja el scroll elástico con `BouncingScrollPhysics` y burbujas interactivas con acciones rápidas (`suggestions`).
-//
-// POR QUÉ:
-// Asegura una experiencia visual y táctil profesional de primer nivel en horizontal (< 150 líneas),
-// cumpliendo los principios de diseño Material 3 Expressive para móviles.
-extension _ChatScreenLandscape on _ChatScreenState {
-  /// QUÉ HACE: Renderiza la disposición en columna adaptada para pantallas apaisadas.
-  /// CÓMO FUNCIONA: Limita el ancho de la lista de mensajes y centra la barra de redacción compacta.
-  /// POR QUÉ: Mantiene la legibilidad del texto en líneas de 60-80 caracteres y previene desbordamientos.
-  Widget _buildLandscapeChat(
+/// Comparte historial y escritura entre la presentación normal y la compacta.
+extension _ChatScreenViewport on _ChatScreenState {
+  /// Usa el alto que deja la cabecera y el dock, incluidos los cambios por IME.
+  Widget _buildChatViewport(
     ChatState state,
     ChatNotifier notifier,
-    MediaQueryData mediaQuery,
+    NanoColors colors,
+    ApiProviderConnection? cloud,
   ) {
-    final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
-    final screenWidth = mediaQuery.size.width;
-    final targetWidth = screenWidth >= 900
-        ? screenWidth * 0.65
-        : screenWidth * 0.85;
-    final contentWidth = targetWidth.clamp(360.0, 840.0).toDouble();
-    final availableSide = (screenWidth - contentWidth) / 2;
-    final sidePadding = availableSide > 12.0 ? availableSide : 12.0;
-
-    return Column(
-      children: [
-        Expanded(
-          child: _messageList(
-            state,
-            notifier,
-            topPadding: 8.0,
-            bottomPadding: 8.0,
-            emptyBottomPadding: 16.0,
-            sidePadding: sidePadding,
-          ),
-        ),
-        Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: contentWidth),
-            child: _buildComposerBar(
-              context,
-              state,
-              notifier,
-              colors,
-              compact: true,
+    return SafeArea(
+      top: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = NanoBreakpoints.isShort(constraints.maxHeight);
+          final width = constraints.maxWidth;
+          final maxWidth = width <= NanoBreakpoints.compactMax ? width : 880.0;
+          final horizontalPadding = width < 400
+              ? 6.0
+              : (compact ? 8.0 : 10.0);
+          return NanoViewportColumn(
+            header: cloud != null
+                ? ChatApiConnectionBadge(connection: cloud)
+                : compact
+                ? null
+                : NanoActiveModelGlassCard(
+                    modelName: state.activeModel,
+                    isOnline: state.engineOnline,
+                    isGenerating: state.generating,
+                    tps: state.messages.lastOrNull?.tps,
+                    onTap: () => context.go('/models'),
+                  ),
+            body: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: _messageList(
+                  state,
+                  notifier,
+                  bottomPadding: 8,
+                  emptyBottomPadding: 16,
+                  sidePadding: horizontalPadding,
+                  cloud: cloud,
+                ),
+              ),
             ),
-          ),
-        ),
-      ],
+            footer: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: _buildComposerBar(
+                  context,
+                  state,
+                  notifier,
+                  colors,
+                  compact: compact,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -67,6 +71,7 @@ extension _ChatScreenLandscape on _ChatScreenState {
     required double bottomPadding,
     required double emptyBottomPadding,
     required double sidePadding,
+    ApiProviderConnection? cloud,
     double topPadding = 8,
   }) {
     if (state.messages.isEmpty) {
@@ -75,6 +80,7 @@ extension _ChatScreenLandscape on _ChatScreenState {
         child: EmptyChat(
           engineOnline: state.engineOnline,
           hasModel: state.activeModelPath != null,
+          cloudProvider: cloud?.config.provider.label,
           onSuggestion: (text) {
             notifier.send(text);
           },
@@ -97,7 +103,7 @@ extension _ChatScreenLandscape on _ChatScreenState {
         if (index == state.messages.length) {
           return StreamingBubble(
             text: state.streamingText,
-            model: state.activeModel,
+            model: cloud?.config.model ?? state.activeModel,
           );
         }
 

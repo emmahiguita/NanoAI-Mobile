@@ -18,6 +18,7 @@ class DeviceNotification {
   final bool canReply;
   final bool ongoing;
   final bool isGroup;
+  final bool isSelf;
   final String sender;
   final String senderKey;
   final String conversationTitle;
@@ -49,6 +50,7 @@ class DeviceNotification {
     required this.canReply,
     required this.ongoing,
     this.isGroup = false,
+    this.isSelf = false,
     this.sender = '',
     this.senderKey = '',
     this.conversationTitle = '',
@@ -84,6 +86,7 @@ class DeviceNotification {
       canReply: map['canReply'] as bool? ?? false,
       ongoing: map['ongoing'] as bool? ?? false,
       isGroup: map['isGroup'] as bool? ?? false,
+      isSelf: map['isSelf'] == true,
       sender: map['sender'] as String? ?? '',
       senderKey: map['senderKey'] as String? ?? '',
       conversationTitle: map['conversationTitle'] as String? ?? '',
@@ -134,6 +137,7 @@ class DeviceNotification {
     locusId: locusId,
     accountHint: accountHint,
     isGroup: isGroup,
+    isSelf: isSelf,
     isSummary: isSummary,
     isTruncated: isTruncated,
     postTime: postedAt.millisecondsSinceEpoch,

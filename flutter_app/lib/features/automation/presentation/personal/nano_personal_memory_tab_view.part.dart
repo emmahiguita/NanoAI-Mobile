@@ -8,7 +8,14 @@ extension _NanoPersonalMemoryTabView on _NanoPersonalMemoryTabState {
     final visual = AutomationVisual.of(context);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        MediaQuery.orientationOf(context) == Orientation.landscape
+            ? kNanoBarScrollReserveLandscape
+            : kNanoBarScrollReserve,
+      ),
       children: [
         if (_writing) const LinearProgressIndicator(),
         if (_error != null)
@@ -37,15 +44,18 @@ extension _NanoPersonalMemoryTabView on _NanoPersonalMemoryTabState {
           ),
         ),
         const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: _writing ? null : () => _addOrEditMemory(),
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('Agregar nuevo dato sobre mí'),
-          style: FilledButton.styleFrom(
-            backgroundColor: visual.accent,
-            foregroundColor: Colors.black,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(
+            onPressed: _writing ? null : () => _addOrEditMemory(),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Agregar nuevo dato sobre mí'),
+            style: FilledButton.styleFrom(
+              backgroundColor: visual.accent,
+              foregroundColor: Colors.black,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
         ),

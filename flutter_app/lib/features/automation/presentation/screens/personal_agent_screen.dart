@@ -45,11 +45,11 @@ class PersonalAgentScreen extends StatelessWidget {
               return ListView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(
+                padding: EdgeInsets.fromLTRB(
                   12,
                   8,
                   12,
-                  kNanoBarScrollReserve,
+                  isLandscape ? kNanoBarScrollReserveLandscape : kNanoBarScrollReserve,
                 ),
                 children: [
                   Center(

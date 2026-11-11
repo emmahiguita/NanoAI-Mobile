@@ -20,18 +20,23 @@ internal final class NanoNotificationsHandler: NanoChannelHandler {
     channel = nil
   }
 
+  /// Separa los permisos de notificaciones propias del acceso entre aplicaciones.
   private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
-    case "getStatus", "isServiceEnabled":
-      // El sandbox de Apple prohíbe interceptar notificaciones de otras apps
+    case "status", "getStatus":
       result([
+        "connected": false,
+        "accessGranted": false,
         "enabled": false,
         "platform": "ios",
         "thirdPartyNotificationAccess": false,
         "reason": "iOS sandbox blocks cross-app notification listeners."
       ])
 
-    case "requestAccess":
+    case "isServiceEnabled", "requestAccess":
+      result(false)
+
+    case "requestLocalAuthorization":
       UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
         DispatchQueue.main.async { result(granted) }
       }

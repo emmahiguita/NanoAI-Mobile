@@ -19,10 +19,15 @@ Future<Map<String, dynamic>> _requestMetaGateway(
     throw const FormatException('La conexión guardada no es HTTPS válida.');
   }
   final uri = base.replace(path: '${base.path}$path', queryParameters: query);
+  final encodedBody = body != null ? jsonEncode(body) : null;
+  final String? idempotencyKey = (method == 'POST' && encodedBody != null)
+      ? sha256.convert(utf8.encode('${api.lineId}:$path:$encodedBody')).toString()
+      : null;
   final headers = {
     'X-Nano-API-Key': credential.key,
     'Accept': 'application/json',
     if (api.lineId != 'default') 'X-Nano-Line-ID': api.lineId,
+    if (idempotencyKey != null) 'X-Idempotency-Key': idempotencyKey,
   };
   if (api._disposed) throw StateError('Conexión de Nano cerrada.');
   final abort = Completer<void>();
@@ -40,7 +45,7 @@ Future<Map<String, dynamic>> _requestMetaGateway(
           ..headers.addAll(headers);
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode(body);
+      request.body = encodedBody!;
     }
     final streamed = await api._client
         .send(request)

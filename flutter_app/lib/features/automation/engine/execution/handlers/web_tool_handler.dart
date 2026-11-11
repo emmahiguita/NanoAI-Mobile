@@ -2,9 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:nanoai/features/account/data/google_account_repository.dart';
+import 'package:nanoai/features/browser/domain/browser_privacy_shield_rules.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_security_firewall.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../../core/router/app_router.dart';
 import '../../../../../core/services/nano_runtime_api.dart';
 import '../../browser/web_content_formatter.dart';
 import '../../browser/web_knowledge_service.dart';
@@ -45,23 +46,12 @@ class WebToolHandler {
       return '[openUrl:blocked] La URL fue bloqueada por el firewall de seguridad de Nano (SSRF/Red privada/Loopback/Puerto interno no permitido).';
     }
 
-    if (inApp && _onOpenInBrowser != null) {
-      _onOpenInBrowser(clean);
-      return 'Abriendo $clean en una pestaña del navegador integrado de Nano...';
-    }
-
-    try {
-      if (inApp) {
-        final launched = await launchUrl(
-          uri,
-          mode: LaunchMode.inAppBrowserView,
-        );
-        if (launched) {
-          return 'Abriendo $clean en el navegador integrado de Nano...';
-        }
-      }
-    } catch (_) {
-      // Fallback a runtime nativo
+    if (inApp) {
+      _onOpenInBrowser?.call(clean);
+      try {
+        AppRouter.router.push('/browser?url=${Uri.encodeComponent(clean)}');
+        return 'Abriendo $clean en el navegador integrado de Nano...';
+      } catch (_) {}
     }
 
     final ok = await _runtime.openUrl(clean, packageName: packageName);
@@ -137,11 +127,15 @@ class WebToolHandler {
         (!query.startsWith('http://') && !query.startsWith('https://'))
         ? 'https://$query'
         : query;
-    final uri = Uri.tryParse(fullUrl);
+    final parsedUri = Uri.tryParse(fullUrl);
+    final uri = parsedUri == null ? null : BrowserPrivacyShieldRules.stripTrackingParameters(parsedUri);
     if (uri == null || !uri.hasScheme || !uri.hasAuthority) {
       return '[web:error] URL inválida: "$query".';
     }
 
+    if (!BrowserSecurityFirewall.isAllowedUrl(uri.toString())) {
+      return '[web:blocked] La URL fue bloqueada por el firewall de seguridad de Nano.';
+    }
     HttpClient? client;
     try {
       client = HttpClient();

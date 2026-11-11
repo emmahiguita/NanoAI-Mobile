@@ -141,28 +141,6 @@ extension ChatNotifierActions on ChatNotifier {
     ),
   );
 
-  Future<void> speakLastResponse() async {
-    if (_lastAiMessage()?.text case final text? when text.isNotEmpty) {
-      await _voiceCoordinator.speakText(text);
-    }
-  }
-
-  ChatMessage? _lastAiMessage() {
-    for (final message in state.messages.reversed) {
-      if (message.sender == MessageSender.ai) return message;
-    }
-    return null;
-  }
-
-  Future<bool> startVoiceConversation() =>
-      _voiceCoordinator.startVoiceConversation(
-        onTranscriptReady: send,
-        getLastAiText: () => _lastAiMessage()?.text,
-        isMounted: () => mounted,
-      );
-
-  void stopVoiceConversation() => _voiceCoordinator.stopVoiceConversation();
-
   Future<void> stop() async {
     await _sendUseCase.streamSession.stop(engine: _engine);
     state = state.copyWith(generating: false, streamingText: '');

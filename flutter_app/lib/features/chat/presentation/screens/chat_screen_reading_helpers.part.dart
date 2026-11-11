@@ -93,27 +93,28 @@ TextStyle _readingBodyStyle(NanoColors colors, {required bool isUser}) {
   );
 }
 
-/// Cuerpo AI en modo lectura: parsea pensamiento + markdown amplio.
+/// Cuerpo AI en modo lectura: parsea pensamiento + markdown amplio adaptativo.
 Widget _buildReadingAiBody(BuildContext context, String text) {
   final parsed = parseThought(text);
   final thought = parsed.thought;
   final response = parsed.response;
+  final styleSheet = _buildReadingMarkdownStyleSheet(context);
   return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (thought != null && thought.trim().isNotEmpty)
         ModelReasoningBlock(thought: thought),
       if (response.trim().isNotEmpty)
-        MarkdownBody(
+        AdaptiveMarkdownRenderer(
           data: response,
           selectable: true,
-          styleSheet: _buildReadingMarkdownStyleSheet(context),
+          styleSheet: styleSheet,
         )
       else if (thought == null || response.isEmpty)
-        MarkdownBody(
+        AdaptiveMarkdownRenderer(
           data: text.isEmpty ? '...' : text,
           selectable: true,
-          styleSheet: _buildReadingMarkdownStyleSheet(context),
+          styleSheet: styleSheet,
         ),
     ],
   );

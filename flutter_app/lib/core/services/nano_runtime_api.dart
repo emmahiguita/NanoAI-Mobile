@@ -141,10 +141,14 @@ class NanoRuntimeApi {
 
   // ── rootfs ──
 
-  /// Ruta base `files/nano/` del sandbox. Null si el canal no responde.
+  /// Ruta base del sandbox (`files/nano/` en Android o Application Support en iOS).
   Future<String?> getFilesDir() async {
     try {
-      return await _exec.invokeMethod<String>('getFilesDir');
+      final path = await _exec.invokeMethod<String>('getFilesDir');
+      if (path != null && path.isNotEmpty) return path;
+    } catch (_) {}
+    try {
+      return await _runtime.invokeMethod<String>('getFilesDir');
     } catch (e) {
       debugPrint('[runtime] getFilesDir error: $e');
       return null;
@@ -906,7 +910,7 @@ class NanoRuntimeApi {
       });
       // Diagnóstico de conversación continua: saber si el reconocedor entregó
       // texto, entregó vacío o nunca resolvió (timeout del caller).
-      debugPrint('[runtime] startVoiceRecognition ok: "${text ?? ''}"');
+      debugPrint('[runtime] startVoiceRecognition: texto=${text?.isNotEmpty == true}');
       return text;
     } on PlatformException catch (e) {
       // A16: sin RECORD_AUDIO concedido, el nativo reporta mic_permission_denied.
@@ -944,6 +948,32 @@ class NanoRuntimeApi {
     } catch (e) {
       debugPrint('[runtime] speak error: $e');
       return false;
+    }
+  }
+
+  /// Espera la confirmación nativa del último bloque de audio de esta lectura.
+  Future<bool> speakAndWait(String text, {bool onlineVoice = false}) async {
+    try {
+      return await _speech.invokeMethod<bool>('speakAndWait', {
+            'text': text,
+            'onlineVoice': onlineVoice,
+          }) ==
+          true;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// Detiene solo el TTS y deja la captura de otro flujo a su propietario.
+  Future<void> stopVoicePlayback() async {
+    try {
+      await _speech.invokeMethod<void>('stopSpeaking');
+    } on PlatformException {
+      debugPrint('[runtime] No se pudo detener la lectura.');
+    } on MissingPluginException {
+      debugPrint('[runtime] Canal de lectura no disponible.');
     }
   }
 

@@ -1,7 +1,7 @@
-﻿// nano_m3_drawer_tools_section.dart â€” SecciÃ³n de herramientas del Drawer estilo iOS.
-// QUÃ‰ HACE: Agrupa los accesos a Chat, Navegador, WhatsApp, MCP y Escritorio.
-// CÃ“MO FUNCIONA: Despliega Inset Grouped card limpia con NanoIosDrawerTile.
-// POR QUÃ‰: DiseÃ±o minimalista estilo iOS sin textos largos innecesarios (< 110 lÃ­neas).
+// nano_m3_drawer_tools_section.dart — Sección de herramientas del Drawer estilo iOS.
+// QUÉ HACE: Agrupa los accesos a Chat, Navegador, WhatsApp y MCP.
+// CÓMO FUNCIONA: Despliega Inset Grouped card limpia con NanoIosDrawerTile.
+// POR QUÉ: Diseño minimalista estilo iOS sin textos largos innecesarios (< 70 líneas).
 library;
 
 import 'package:flutter/cupertino.dart';
@@ -15,14 +15,14 @@ class NanoM3DrawerToolsSection extends StatelessWidget {
     required this.onOpenBrowser,
     required this.onOpenWhatsApp,
     required this.onOpenMcp,
-    required this.onOpenDesktop,
+    this.onOpenDesktop,
   });
 
   final VoidCallback onOpenChat;
   final VoidCallback onOpenBrowser;
   final VoidCallback onOpenWhatsApp;
   final VoidCallback onOpenMcp;
-  final VoidCallback onOpenDesktop;
+  final VoidCallback? onOpenDesktop;
 
   @override
   Widget build(BuildContext context) {
@@ -54,15 +54,8 @@ class NanoM3DrawerToolsSection extends StatelessWidget {
           icon: CupertinoIcons.link,
           iconColor: const Color(0xFF5856D6),
           title: 'Skills MCP',
-          showDivider: true,
-          onTap: onOpenMcp,
-        ),
-        NanoIosDrawerTile(
-          icon: CupertinoIcons.device_laptop,
-          iconColor: const Color(0xFF1D4ED8),
-          title: 'Escritorio Linux (VNC)',
           showDivider: false,
-          onTap: onOpenDesktop,
+          onTap: onOpenMcp,
         ),
       ],
     );

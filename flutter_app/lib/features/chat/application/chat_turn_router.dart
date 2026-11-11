@@ -19,6 +19,7 @@ import 'package:nanoai/features/automation/engine/universal/universal_instructio
 import 'package:nanoai/features/automation/engine/universal/universal_instruction_parser.dart';
 
 import '../../browser_ai/application/browser_ai_gateway.dart';
+import 'chat_commercial_fast_path.dart';
 import 'chat_control_intent.dart';
 import 'chat_messaging_turn_router.dart';
 import 'chat_turn_pipeline_executor.dart';
@@ -63,6 +64,10 @@ class ChatTurnRouter {
     // 1.1 Datos locales: solo responde cuando una operación SQLite real coincide.
     final dataCommand = await const DataChatCommandRouter().tryRoute(text);
     if (dataCommand != null) return dataCommand;
+
+    // 1.2 Fast Path Comercial: resuelve catálogo, precios, stock, horarios y políticas sin invocar LLM
+    final commercialRes = await const ChatCommercialFastPath().tryRoute(text);
+    if (commercialRes != null) return commercialRes;
 
     const chatMemory = ChatMemoryTools();
     if (chatMemory.isMemoryCommand(text)) {

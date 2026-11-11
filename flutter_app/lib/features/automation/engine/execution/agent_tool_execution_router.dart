@@ -1,6 +1,6 @@
 part of 'agent_tool_dispatcher.dart';
 
-/// [AgentToolExecutionRouter] — Despacho y ejecución de llamadas de herramientas (< 200 líneas).
+/// [AgentToolExecutionRouter] — Despacho y ejecución de llamadas de herramientas (< 199 líneas).
 extension AgentToolExecutionRouter on AgentToolDispatcher {
   /// Propaga el token propietario hasta mensajería; cerrar la UI no basta
   /// para cancelar un intento de envío ya preparado por el mismo run.
@@ -56,14 +56,14 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
         return _uiHandler.doLongPress(call);
       case 'open_system':
         return _uiHandler.openSystem(call);
-      case 'open_url':
+      case 'open_url' || 'browser.open' || 'browser.navigate':
         final urlArg = (call.textArg ?? call.selectorArg ?? '').trim();
         if (urlArg.isEmpty) return '[tool] open_url requiere <url>.';
         return _webHandler.openUrl(
           urlArg,
           packageName: (call.args?['packageName'] as String?)?.trim(),
         );
-      case 'fetch_web' || 'web_fetch' || 'http_get':
+      case 'fetch_web' || 'web_fetch' || 'http_get' || 'browser.extract' || 'browser.read_page':
         final urlArg =
             (call.textArg ??
                     call.selectorArg ??
@@ -72,7 +72,7 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
                 .trim();
         if (urlArg.isEmpty) return '[tool] fetch_web requiere <url>.';
         return _webHandler.fetchWeb(urlArg);
-      case 'search_knowledge' || 'search_web':
+      case 'search_knowledge' || 'search_web' || 'browser.search':
         final q =
             (call.textArg ??
                     call.selectorArg ??
@@ -83,6 +83,14 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
           return '[tool] search_knowledge requiere "query" o texto.';
         }
         return _webHandler.searchKnowledge(q);
+      case 'browser.inspect_dom' || 'inspect_dom' || 'dom':
+        return _browserDomHandler.inspectDom();
+      case 'browser.fill_form' || 'fill_form':
+        return _browserDomHandler.fillForm(call);
+      case 'browser.click' || 'browser_click':
+        return _browserDomHandler.clickElement(call);
+      case 'browser.download':
+        return _browserDomHandler.downloadUrl(call);
       case 'browser_ai_query' || 'reverse_agent_query':
         final provider =
             (call.args?['provider'] as String?)?.trim() ?? 'gemini';
@@ -150,9 +158,16 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
       case 'linux.list' ||
           'linux.readFile' ||
           'linux.readfile' ||
+          'linux.file.read' ||
           'linux.writeFile' ||
           'linux.writefile' ||
-          'linux.run':
+          'linux.file.write' ||
+          'linux.run' ||
+          'linux.exec' ||
+          'linux.script.run' ||
+          'linux.agy' ||
+          'agy' ||
+          'agy.run':
         return _linuxHandler.executeLinuxTool(call, registry);
       case 'mcp.read' ||
           'mcp.device' ||

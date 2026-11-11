@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "replace_unicode",
+  "packages": ["dev.nanoai.mobile", "dev.nanoai.mobile.validation"],
+  "field": "nano_qa_text",
+  "reset": "nano_qa_reset",
+  "initialText": "Texto anterior",
+  "text": "José 🧪",
+  "timeoutMs": 2500
+}

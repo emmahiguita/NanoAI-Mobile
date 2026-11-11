@@ -111,17 +111,6 @@ extension _MobileLinuxDistributionOptions on _MobileLinuxScreenState {
                   ),
                   const SizedBox(height: 10),
                   _OptionTile(
-                    icon: Icons.desktop_windows_rounded,
-                    title: 'Abrir Desktop (VNC)',
-                    subtitle: 'Conectar a entorno gráfico XFCE / escritorio',
-                    accentColor: colors.accentSky,
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      context.push('/desktop');
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  _OptionTile(
                     icon: Icons.settings_applications_rounded,
                     title: 'Info del sistema',
                     subtitle: 'Ver arquitectura, versión y metadatos del OS',

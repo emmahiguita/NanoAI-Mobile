@@ -17,7 +17,6 @@ class _AnsiTerminalViewState extends State<AnsiTerminalView>
     super.initState();
     _sc = ScrollController();
     WidgetsBinding.instance.addObserver(this);
-    // Cuando el buffer cambia (feed), si estábamos en el fondo, seguirlo.
     _term.addListener(_onBufferChange);
   }
 
@@ -25,9 +24,6 @@ class _AnsiTerminalViewState extends State<AnsiTerminalView>
   void didUpdateWidget(covariant AnsiTerminalView oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncBlink();
-    // TER-31: el PTY puede reemplazarse in-place (`pty python` sobre bash
-    // activo) sin que este State se desmonte — el listener quedaba en el
-    // terminal viejo (dispuesto) y el auto-scroll moría para la sesión nueva.
     if (!identical(oldWidget.terminal, widget.terminal)) {
       oldWidget.terminal.removeListener(_onBufferChange);
       _term.addListener(_onBufferChange);
@@ -92,7 +88,6 @@ class _AnsiTerminalViewState extends State<AnsiTerminalView>
     return AnimatedBuilder(
       animation: _term,
       builder: (_, __) {
-        // Auto-scroll al fondo tras un feed (si el usuario no subió).
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!_pendingScroll) return;
           _pendingScroll = false;
@@ -106,7 +101,7 @@ class _AnsiTerminalViewState extends State<AnsiTerminalView>
         final totalRows = hist + _term.rows;
         return ListView.builder(
           controller: _sc,
-          padding: const EdgeInsets.all(6),
+          padding: const EdgeInsets.all(4),
           itemCount: totalRows,
           itemExtent: metrics.cellH,
           itemBuilder: (context, i) {

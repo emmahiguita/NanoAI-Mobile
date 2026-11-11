@@ -15,9 +15,13 @@ library;
 import '../../../../core/services/nano_runtime_api.dart';
 import '../perception/actionability_engine.dart';
 import 'agent_result.dart';
+import 'event_driven_waiter.dart';
 import '../perception/nano_selector.dart';
 import '../perception/nano_snapshot.dart';
 import '../perception/selector_engine.dart';
+
+part 'agent_executor_tap.part.dart';
+part 'agent_executor_text.part.dart';
 
 /// Contrato mínimo del ejecutor (DIP): lo que [AgentLoop] necesita.
 /// [NanoAgentExecutor] lo implementa; los tests usan fakes.
@@ -32,9 +36,18 @@ abstract interface class AgentExecutor {
   Future<AgentExecutionResult> setText(NanoSelector selector, String text);
 }
 
+/// Usa una observación del mismo paso. La escritura nativa vuelve a validar el editor.
+abstract interface class SnapshotTextExecutor implements AgentExecutor {
+  Future<AgentExecutionResult> setTextFromSnapshot(
+    NanoSelector selector,
+    String text,
+    NanoSnapshot? snapshot,
+  );
+}
+
 /// Ejecutor de alto nivel. Puro en su lógica (motores inyectables) — el único
 /// punto de contacto con el canal es [NanoRuntimeApi].
-class NanoAgentExecutor implements AgentExecutor {
+class NanoAgentExecutor implements SnapshotTextExecutor {
   NanoAgentExecutor({
     NanoRuntimeApi? api,
     NanoSelectorEngine? engine,
@@ -99,211 +112,25 @@ class NanoAgentExecutor implements AgentExecutor {
     return _engine.resolve(selector, snap);
   }
 
-  // ── Acciones ──────────────────────────────────────────────────────────────
-
-  /// Tap seguro sobre [selector]: snapshot → resolve → contenedor clicable →
-  /// actionability → estabilidad → tapAt(centro del bounds).
+  /// Obtiene una lectura fresca para un toque solicitado directamente.
   @override
-  Future<AgentExecutionResult> tap(NanoSelector selector) async {
-    final snap = await snapshot();
-    if (snap == null) {
-      return const AgentExecutionResult.failure(
-        errorCode: AgentErrorCode.serviceOff,
-        reason: 'Accesibilidad apagada o canal sin respuesta.',
-      );
-    }
-    if (snap.isEmpty) {
-      return const AgentExecutionResult.failure(
-        errorCode: AgentErrorCode.snapshotEmpty,
-        reason: 'Snapshot vacío: sin ventana activa (rebind en curso).',
-      );
-    }
+  Future<AgentExecutionResult> tap(NanoSelector selector) async =>
+      _tapWithSnapshot(selector, await snapshot());
 
-    final resolve = _engine.resolve(selector, snap);
-    if (!resolve.isResolved) return _statusFailure(resolve);
-
-    final best = resolve.best!;
-    final target = snap.tapTargetFor(best.node);
-    final actionability = ActionabilityState.check(
-      kind: ActionKind.tap,
-      node: target,
-      unique: true,
-      snapshotPackage: snap.package,
-      expectedPackage: selector.packageName,
-    );
-    if (!actionability.actionable) {
-      return AgentExecutionResult.failure(
-        errorCode: AgentErrorCode.notActionable,
-        reason: actionability.failureReason!,
-        resolve: resolve,
-        actionability: actionability,
-      );
-    }
-
-    // Settle + re-resolución: el mismo contenedor debe seguir donde estaba.
-    final stableNode = await _waitStableTapTarget(selector, target);
-    if (stableNode == null) {
-      return AgentExecutionResult.failure(
-        errorCode: AgentErrorCode.unstableTarget,
-        reason:
-            'Objetivo inestable: se movió durante la espera de settle '
-            '(${_stability.maxCenterDeltaPx}px / '
-            '${_stability.maxSizeChangeRatio * 100}%).',
-        resolve: resolve,
-        actionability: actionability,
-      );
-    }
-
-    final native = await _api.agentClickTarget(
-      packageName: stableNode.packageName.isNotEmpty
-          ? stableNode.packageName
-          : snap.package,
-      resourceId: stableNode.id,
-      className: stableNode.type,
-      text: stableNode.text,
-      description: stableNode.description,
-      bounds: [
-        stableNode.bounds.left,
-        stableNode.bounds.top,
-        stableNode.bounds.right,
-        stableNode.bounds.bottom,
-      ],
-    );
-    if (native == null || native['ok'] != true) {
-      return AgentExecutionResult.failure(
-        errorCode: AgentErrorCode.gestureFailed,
-        reason:
-            'clickTarget rechazado: ${native?['code'] ?? 'CHANNEL_UNAVAILABLE'}.',
-        resolve: resolve,
-        actionability: actionability,
-      );
-    }
-    return AgentExecutionResult.ok(
-      resolve: resolve,
-      actionability: actionability,
-      targetNode: stableNode,
-    );
-  }
-
-  /// Escribe [text] en el campo de [selector]. Si el campo no tiene foco,
-  /// primero hace [tap] (foco verificado contra re-snapshot — si sigue sin
-  /// foco, aborta con notActionable).
+  /// Escribe una vez tras observar y resolver el editor.
   @override
   Future<AgentExecutionResult> setText(
     NanoSelector selector,
     String text,
-  ) async {
-    final snap = await snapshot();
-    if (snap == null) {
-      return const AgentExecutionResult.failure(
-        errorCode: AgentErrorCode.serviceOff,
-        reason: 'Accesibilidad apagada o canal sin respuesta.',
-      );
-    }
-    if (snap.isEmpty) {
-      return const AgentExecutionResult.failure(
-        errorCode: AgentErrorCode.snapshotEmpty,
-        reason: 'Snapshot vacío: sin ventana activa (rebind en curso).',
-      );
-    }
+  ) async => setTextFromSnapshot(selector, text, await snapshot());
 
-    var resolveSnapshot = snap;
-    var resolve = _engine.resolve(selector, resolveSnapshot);
-    if (!resolve.isResolved) return _statusFailure(resolve);
-
-    var node = resolve.best!.node;
-    if (!node.focused) {
-      // Enfocar con tap seguro (misma garantía que tap()).
-      final focusTap = await tap(selector);
-      if (!focusTap.ok) return focusTap;
-      final snap2 = await snapshot();
-      if (snap2 == null) {
-        return AgentExecutionResult.failure(
-          errorCode: AgentErrorCode.serviceOff,
-          reason: 'Canal murió tras el tap de foco.',
-          resolve: resolve,
-        );
-      }
-      final re = _engine.resolve(selector, snap2);
-      if (!re.isResolved) return _statusFailure(re);
-      node = re.best!.node;
-      if (!node.focused) {
-        return AgentExecutionResult.failure(
-          errorCode: AgentErrorCode.notActionable,
-          reason: 'Campo no enfocable: tras tap de foco sigue sin foco.',
-          resolve: re,
-        );
-      }
-      resolve = re;
-      resolveSnapshot = snap2;
-    }
-
-    final actionability = ActionabilityState.check(
-      kind: ActionKind.input,
-      node: node,
-      unique: true,
-      snapshotPackage: resolveSnapshot.package,
-      expectedPackage: selector.packageName,
-    );
-    if (!actionability.actionable) {
-      return AgentExecutionResult.failure(
-        errorCode: AgentErrorCode.notActionable,
-        reason: actionability.failureReason!,
-        resolve: resolve,
-        actionability: actionability,
-      );
-    }
-
-    final ok = await _api.agentInputTextAtTarget(
-      text,
-      targetResourceId: node.id,
-      targetBounds: [
-        node.bounds.left,
-        node.bounds.top,
-        node.bounds.right,
-        node.bounds.bottom,
-      ],
-    );
-    if (!ok) {
-      return AgentExecutionResult.failure(
-        errorCode: AgentErrorCode.inputFailed,
-        reason: 'El canal rechazó inputText("$text").',
-        resolve: resolve,
-        actionability: actionability,
-      );
-    }
-    return AgentExecutionResult.ok(
-      resolve: resolve,
-      actionability: actionability,
-      targetNode: node,
-    );
-  }
-
-  // ── Internos ──────────────────────────────────────────────────────────────
-
-  /// Re-resuelve [selector] tras [_stability.wait] y devuelve su contenedor
-  /// clicable solo si permanece estable (1 reintento extra).
-  Future<NanoNode?> _waitStableTapTarget(
+  /// Reutiliza la lectura del paso y mantiene la comprobación nativa del destino.
+  @override
+  Future<AgentExecutionResult> setTextFromSnapshot(
     NanoSelector selector,
-    NanoNode originalTarget,
-  ) async {
-    for (var attempt = 1; attempt <= 2; attempt++) {
-      await Future<void>.delayed(_stability.wait);
-      final snap2 = await snapshot();
-      if (snap2 == null || snap2.isEmpty) return null;
-      final re = _engine.resolve(selector, snap2);
-      final reResolved = re.isResolved
-          ? snap2.tapTargetFor(re.best!.node)
-          : null;
-      if (_stability.isStable(
-        original: originalTarget,
-        reResolved: reResolved,
-      )) {
-        return reResolved;
-      }
-    }
-    return null;
-  }
+    String text,
+    NanoSnapshot? snapshot,
+  ) => _writeWithSnapshot(selector, text, snapshot);
 
   /// Mapea un resolve no-ok a su [AgentExecutionResult.failure].
   AgentExecutionResult _statusFailure(ResolveOutcome resolve) {

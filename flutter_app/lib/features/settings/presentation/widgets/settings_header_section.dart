@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nanoai/core/widgets/navigation/nano_drawer_drop_button.dart';
+import 'package:nanoai/core/widgets/navigation/nano_drawer_header.dart';
 import 'package:nanoai/core/widgets/navigation/nano_glyph.dart';
-import 'package:nanoai/core/widgets/navigation/nano_nav_mode_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
 
 /// Integra el acceso del Drawer en la cabecera de Ajustes.
-class SettingsHeaderSection extends ConsumerWidget {
+class SettingsHeaderSection extends StatelessWidget {
   final NanoColors colors;
 
   const SettingsHeaderSection({super.key, required this.colors});
@@ -23,21 +21,11 @@ class SettingsHeaderSection extends ConsumerWidget {
 
   /// Construye la cabecera semántica con botón de retorno accesible.
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final navigation = ref.watch(nanoNavModeProvider);
-    final notifier = ref.read(nanoNavModeProvider.notifier);
-    final drawer = navigation.isDrawerMode && !navigation.isDrawerOpen
-        ? NanoDrawerDropButton(
-            onOpen: notifier.openDrawer,
-            onRestoreBar: notifier.convertToBottomBar,
-            onSideChange: (right) => notifier.setDrawerSide(onRight: right),
-          )
-        : null;
-    return Semantics(
+  Widget build(BuildContext context) => NanoDrawerHeader(
+    child: Semantics(
       header: true,
       child: Row(
         children: [
-          if (drawer != null && !navigation.drawerOnRight) drawer,
           IconButton(
             tooltip: 'Volver',
             icon: NanoGlyph(type: NanoGlyphType.back, color: colors.onSurface),
@@ -51,9 +39,8 @@ class SettingsHeaderSection extends ConsumerWidget {
               ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
-          if (drawer != null && navigation.drawerOnRight) drawer,
         ],
       ),
-    );
-  }
+    ),
+  );
 }

@@ -128,7 +128,10 @@ class _ConversationPdfPreviewState extends State<_ConversationPdfPreview> {
                                 transformationController: _transformController,
                                 minScale: 0.5,
                                 maxScale: 8.0,
-                                boundaryMargin: const EdgeInsets.all(250),
+                                // Permite reducción real también en horizontal.
+                                boundaryMargin: EdgeInsets.all(
+                                  MediaQuery.sizeOf(context).longestSide / 2,
+                                ),
                                 child: PdfPreview(
                                   build: (_) async => bytes,
                                   pdfFileName:

@@ -71,11 +71,11 @@ class NanoMediaHtmlExtractor {
 
     // 4. Etiquetas <video src="..."> y <source src="..."> de HTML5
     final videoSrcs = RegExp(
-      r'<video[^>]+src=["\x27]([^"\x27]+)["\x27]|<source[^>]+src=["\x27]([^"\x27]+\.(?:mp4|webm))["\x27]',
+      r'<(?:video|source)\b[^>]*\ssrc\s*=\s*["\x27]([^"\x27]+)["\x27]',
       caseSensitive: false,
     ).allMatches(html);
     for (final m in videoSrcs) {
-      final src = m.group(1) ?? m.group(2);
+      final src = m.group(1);
       if (src != null) {
         final full = resolveUrl(src, baseUri);
         if (resources.every((r) => r.url != full)) {
@@ -96,10 +96,8 @@ class NanoMediaHtmlExtractor {
 
   /// QUÉ HACE: Convierte una ruta relativa en una URL HTTP absoluta basada en el dominio de origen.
   String resolveUrl(String relative, Uri baseUri) {
-    if (relative.startsWith('http://') || relative.startsWith('https://')) {
-      return relative;
-    }
-    return baseUri.resolve(relative).toString();
+    final target = Uri.tryParse(relative.replaceAll('&amp;', '&').trim());
+    return target == null ? '' : baseUri.resolveUri(target).toString();
   }
 
   /// QUÉ HACE: Extrae el nombre del archivo final de la URI de forma segura.

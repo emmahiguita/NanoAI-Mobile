@@ -392,11 +392,11 @@ class _WhatsAppOnboardingScreenState
                           );
 
                     return SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(
+                      padding: EdgeInsets.fromLTRB(
                         NanoSpacing.md,
                         NanoSpacing.md,
                         NanoSpacing.md,
-                        kNanoBarScrollReserve,
+                        isLandscape ? kNanoBarScrollReserveLandscape : kNanoBarScrollReserve,
                       ),
                       child: Center(
                         child: ConstrainedBox(

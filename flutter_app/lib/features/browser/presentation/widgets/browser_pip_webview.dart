@@ -1,7 +1,15 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../application/browser_adblock_provider.dart';
+import '../../application/browser_privacy_shield_notifier.dart';
+import '../../domain/browser_shield_user_scripts.dart';
+import '../../infrastructure/browser_request_blocker.dart';
+import '../../infrastructure/browser_webkit_bridge.dart';
+import 'browser_adblock_status_view.dart';
 import 'package:nanoai/features/browser/application/browser_pip_notifier.dart';
 import 'package:nanoai/features/browser/domain/browser_pip_model.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_scripts.dart';
@@ -15,7 +23,8 @@ import 'package:nanoai/features/browser/infrastructure/browser_security_firewall
 ///   viewport móvil y la sincronización de medios en onLoadStop.
 /// - ¿Por qué?: Aplica SRP aislando el motor de renderizado web de la interfaz y
 ///   gestos de arrastre del overlay flotante.
-class BrowserPipWebView extends StatelessWidget {
+class BrowserPipWebView extends ConsumerWidget {
+  static final _pages = Expando<String>();
   final BrowserPipState pip;
   final BrowserPipNotifier notifier;
 
@@ -25,8 +34,24 @@ class BrowserPipWebView extends StatelessWidget {
     required this.notifier,
   });
 
+  /// Comparte el motor con las pestañas y espera protección nativa antes del vídeo.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final filters = ref.watch(browserAdblockProvider);
+    if (!filters.ready) {
+      return BrowserAdblockStatusView(
+        error: filters.initializationError,
+        onRetry: () => unawaited(filters.initialize()),
+      );
+    }
+    final shield = ref.watch(
+      browserPrivacyShieldProvider.select(
+        (s) => (
+          fingerprint: s.antiFingerprintingEnabled,
+          dataSaver: s.dataSaverEnabled,
+        ),
+      ),
+    );
     final url = pip.url;
     if (url == null || url.isEmpty) {
       return const ColoredBox(
@@ -42,15 +67,58 @@ class BrowserPipWebView extends StatelessWidget {
 
     return InAppWebView(
       key: const ValueKey('pip_webview_'),
-      initialUrlRequest: URLRequest(url: WebUri(url)),
-      initialSettings: BrowserSecurityFirewall.defaultWebViewSettings,
+      initialUrlRequest: BrowserWebkitBridge.required
+          ? null
+          : URLRequest(url: WebUri(url)),
+      initialSettings: BrowserSecurityFirewall.defaultWebViewSettings
+        ..useShouldInterceptRequest = true
+        ..contentBlockers = BrowserWebkitBridge.required
+            ? []
+            : BrowserSecurityFirewall.defaultWebViewSettings.contentBlockers,
       initialUserScripts: UnmodifiableListView([
+        ...BrowserShieldUserScripts.build(
+          antiFingerprinting: shield.fingerprint,
+          dataSaver: shield.dataSaver,
+        ),
         UserScript(
           source: BrowserScripts.audioServiceSyncScript,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
         ),
       ]),
-      onWebViewCreated: notifier.attachPipController,
+      onWebViewCreated: (controller) async {
+        if (!BrowserWebkitBridge.required) {
+          notifier.attachPipController(controller);
+        }
+        if (BrowserWebkitBridge.required) {
+          try {
+            await WidgetsBinding.instance.endOfFrame;
+            if (!context.mounted) return;
+            await BrowserWebkitBridge.bind(controller);
+            if (!context.mounted) return;
+            notifier.attachPipController(controller);
+            await controller.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+          } catch (_) {
+            await controller.stopLoading();
+          }
+        }
+      },
+      onLoadStart: (controller, target) {
+        _pages[controller] = target?.toString() ?? url;
+        unawaited(filters.refresh());
+      },
+      shouldInterceptRequest: (controller, request) async {
+        if (!context.mounted) return null;
+        return BrowserRequestBlocker.intercept(
+          request,
+          pageUrl: _pages[controller] ?? url,
+          enabled: true,
+          onBlocked: () => unawaited(
+            ref
+                .read(browserPrivacyShieldProvider.notifier)
+                .recordBlocked(pip.activeTabId ?? 'pip'),
+          ),
+        );
+      },
       onLoadStop: (controller, _) async {
         try {
           await controller.evaluateJavascript(

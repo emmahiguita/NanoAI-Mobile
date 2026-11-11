@@ -1,6 +1,6 @@
 // QUÉ: Pastilla de pestaña individual estilo iOS Safari y Chrome Desktop para Nano Browser.
 // CÓMO: Favicon, título recortado, indicador de sonido activo estilo laptop y cierre táctil.
-// POR QUÉ: Permite identificar de inmediato qué pestaña reproduce música y cambiar sin lag (< 135 líneas).
+// POR QUÉ: Mantiene la cápsula compacta con acciones táctiles separadas.
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +14,7 @@ class BrowserWindowTabPill extends StatelessWidget {
   final bool isSelected;
   final bool isDark;
   final bool isLandscape;
+  final double visualHeight, touchSize;
   final bool canClose;
   final ValueChanged<String> onSelectTab;
   final ValueChanged<String> onCloseTab;
@@ -24,108 +25,141 @@ class BrowserWindowTabPill extends StatelessWidget {
     required this.isSelected,
     required this.isDark,
     required this.isLandscape,
+    required this.visualHeight,
+    required this.touchSize,
     required this.canClose,
     required this.onSelectTab,
     required this.onCloseTab,
   });
 
+  /// Conserva el contorno visible y separa las acciones de seleccionar y cerrar.
   @override
   Widget build(BuildContext context) {
     final title = tab.title.trim().isEmpty ? 'Nueva pestaña' : tab.title.trim();
+    final radius = BorderRadius.circular(isLandscape ? 8 : 12);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      constraints: BoxConstraints(
-        minWidth: isLandscape ? 90 : 110,
-        maxWidth: isLandscape ? 140 : 170,
-      ),
+    final capsule = AnimatedContainer(
+      duration: duration,
+      height: visualHeight,
+      width: double.infinity,
       decoration: BoxDecoration(
         color: isSelected
             ? (isDark ? Colors.white.withValues(alpha: 0.14) : Colors.white)
             : (isDark
-                ? Colors.white.withValues(alpha: 0.04)
-                : Colors.black.withValues(alpha: 0.03)),
-        borderRadius: BorderRadius.circular(isLandscape ? 8 : 12),
+                  ? Colors.white.withValues(alpha: 0.04)
+                  : Colors.black.withValues(alpha: 0.03)),
+        borderRadius: radius,
         border: Border.all(
           color: isSelected
               ? (isDark
-                  ? Colors.white.withValues(alpha: 0.18)
-                  : Colors.black.withValues(alpha: 0.14))
+                    ? Colors.white.withValues(alpha: 0.18)
+                    : Colors.black.withValues(alpha: 0.14))
               : (isDark
-                  ? Colors.white.withValues(alpha: 0.06)
-                  : Colors.black.withValues(alpha: 0.04)),
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : Colors.black.withValues(alpha: 0.04)),
           width: isSelected ? 1.0 : 0.6,
         ),
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(isLandscape ? 8 : 12),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onSelectTab(tab.id);
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Row(
-              children: [
-                BrowserSiteTheme.buildFavicon(
-                  tab.url,
-                  size: isLandscape ? 12 : 15,
-                ),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: isLandscape ? 11 : 12.5,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                      color: isSelected
-                          ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                          : (isDark ? Colors.white70 : const Color(0xFF475569)),
-                    ),
-                  ),
-                ),
-                // Indicador de audio activo (estilo laptop Chrome/Safari):
-                ValueListenableBuilder<String?>(
-                  valueListenable: audioHandler.playingTabIdNotifier,
-                  builder: (context, playingId, _) {
-                    if (playingId != tab.id) return const SizedBox.shrink();
-                    return Padding(
-                      padding: const EdgeInsets.only(left: 3, right: 2),
-                      child: Icon(
-                        Icons.volume_up_rounded,
-                        size: isLandscape ? 12 : 14,
-                        color: const Color(0xFF34D399),
-                      ),
-                    );
-                  },
-                ),
-                if (canClose) ...[
-                  const SizedBox(width: 3),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Center(child: capsule),
+        Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: isSelected,
+                  label: title,
+                  child: InkWell(
+                    borderRadius: radius,
                     onTap: () {
-                      HapticFeedback.lightImpact();
-                      onCloseTab(tab.id);
+                      HapticFeedback.selectionClick();
+                      onSelectTab(tab.id);
                     },
-                    child: Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: Icon(
-                        CupertinoIcons.xmark,
-                        size: isLandscape ? 10 : 12,
-                        color: isDark ? Colors.white54 : Colors.black45,
-                      ),
-                    ),
+                    child: ExcludeSemantics(child: _label(title)),
                   ),
-                ],
-              ],
+                ),
+              ),
+              if (canClose) _closeButton(title, radius),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Conserva favicon, título y estado de audio dentro del área de selección.
+  Widget _label(String title) => Padding(
+    padding: const EdgeInsetsDirectional.only(start: 6, end: 3),
+    child: Row(
+      children: [
+        BrowserSiteTheme.buildFavicon(tab.url, size: isLandscape ? 12 : 15),
+        const SizedBox(width: 5),
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: isLandscape ? 11 : 12.5,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+              color: isSelected
+                  ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                  : (isDark ? Colors.white70 : const Color(0xFF475569)),
+            ),
+          ),
+        ),
+        // Indicador de audio activo (estilo laptop Chrome/Safari):
+        ValueListenableBuilder<String?>(
+          valueListenable: audioHandler.playingTabIdNotifier,
+          builder: (context, playingId, _) {
+            if (playingId != tab.id) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(left: 3, right: 2),
+              child: Icon(
+                Icons.volume_up_rounded,
+                size: isLandscape ? 12 : 14,
+                color: const Color(0xFF34D399),
+              ),
+            );
+          },
+        ),
+      ],
+    ),
+  );
+
+  /// Da al cierre su propia área táctil y un nombre para el lector de pantalla.
+  Widget _closeButton(String title, BorderRadius radius) => Tooltip(
+    message: 'Cerrar pestaña: $title',
+    child: SizedBox.square(
+      dimension: touchSize,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onCloseTab(tab.id);
+        },
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Icon(
+              CupertinoIcons.xmark,
+              size: isLandscape ? 10 : 12,
+              color: isDark ? Colors.white54 : Colors.black45,
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

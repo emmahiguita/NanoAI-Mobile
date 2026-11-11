@@ -4,6 +4,7 @@ import '../../router/app_router.dart';
 import '../nano_glass_window_tracker.dart';
 import 'nano_nav_mode_provider.dart';
 import 'nano_drawer_layout.dart';
+import 'nano_drawer_header_scope.dart';
 
 /// Lee la coincidencia superior, incluso cuando la ruta se abrió con push.
 String nanoDrawerActivePath() {
@@ -22,19 +23,44 @@ bool isNanoDrawerAuthRoute(String path) => const [
   '/verify-email',
 ].any(path.startsWith);
 
-/// Inicio integra el acceso al menú al lado de Nano AI sin barra superior adicional.
-bool isNanoDrawerInlineRoute(String path) =>
-    path == '/dashboard' || path == '/automation' || path == '/settings';
-
 /// Reserva universal para el control del drawer sin superponerlo a las cabeceras.
-class NanoDrawerContentInset extends ConsumerWidget {
-  const NanoDrawerContentInset({super.key, required this.child});
+class NanoDrawerContentInset extends ConsumerStatefulWidget {
+  const NanoDrawerContentInset({
+    super.key,
+    required this.child,
+    required this.floatingLayer,
+    required this.navigationLayer,
+  });
+
   final Widget child;
+  final Widget floatingLayer;
+  final Widget Function(
+    NanoDrawerLayout layout,
+    bool drawerVisible,
+    bool hasInlineHeader,
+  )
+  navigationLayer;
+
+  @override
+  ConsumerState<NanoDrawerContentInset> createState() =>
+      _NanoDrawerContentInsetState();
+}
+
+class _NanoDrawerContentInsetState
+    extends ConsumerState<NanoDrawerContentInset> {
+  final _headers = NanoDrawerHeaderRegistry();
+
+  /// Libera la señal que comparten el viewport y sus cabeceras.
+  @override
+  void dispose() {
+    _headers.dispose();
+    super.dispose();
+  }
 
   /// Reserva el lado izquierdo o derecho con una única superficie continua. En móvil
   /// desplaza la página con su ancho habitual. El menú FAB no afecta esta reserva.
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final (drawerMode, drawerOpen, onRight) = ref.watch(
       nanoNavModeProvider.select(
         (state) =>
@@ -45,10 +71,12 @@ class NanoDrawerContentInset extends ConsumerWidget {
       listenable: Listenable.merge([
         AppRouter.router.routerDelegate,
         NanoGlassWindowTracker.activeModalsCount,
+        _headers,
       ]),
-      child: child,
+      child: widget.child,
       builder: (context, content) {
         final path = nanoDrawerActivePath();
+        final hasInlineHeader = _headers.hasVisibleHeader;
         final hasRail =
             drawerMode &&
             !isNanoDrawerAuthRoute(path) &&
@@ -65,7 +93,7 @@ class NanoDrawerContentInset extends ConsumerWidget {
             );
             final showMenu = menuOpen && layout.canShowMenu;
             // La cabecera solo ocupa espacio mientras el acceso superior está visible.
-            final top = hasRail && !showMenu && !isNanoDrawerInlineRoute(path)
+            final top = hasRail && !showMenu && !hasInlineHeader
                 ? layout.headerHeight
                 : 0.0;
             final side = showMenu ? layout.pageInset : 0.0;
@@ -74,7 +102,7 @@ class NanoDrawerContentInset extends ConsumerWidget {
             final push = showMenu && layout.pushesPage;
             final pageWidth = push ? viewport.width : viewport.width - side;
             final scheme = Theme.of(context).colorScheme;
-            return ColoredBox(
+            final page = ColoredBox(
               color: showMenu
                   ? scheme.surfaceContainerLow
                   : (hasRail ? scheme.surface : Colors.transparent),
@@ -105,17 +133,42 @@ class NanoDrawerContentInset extends ConsumerWidget {
                           : Alignment.topLeft,
                       minWidth: pageWidth,
                       maxWidth: pageWidth,
-                      child: ExcludeFocus(
-                        excluding: push,
-                        child: ExcludeSemantics(
+                      child: IgnorePointer(
+                        ignoring: push,
+                        child: ExcludeFocus(
                           excluding: push,
-                          child: content!,
+                          child: ExcludeSemantics(
+                            excluding: push,
+                            child: NanoDrawerHeaderScope(
+                              registry: _headers,
+                              inlineEnabled: hasInlineHeader,
+                              child: content!,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
+            );
+            // La pagina y el panel consumen la misma medida en el mismo frame.
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                page,
+                Offstage(
+                  offstage: showMenu,
+                  child: ExcludeFocus(
+                    excluding: showMenu,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [widget.floatingLayer],
+                    ),
+                  ),
+                ),
+                widget.navigationLayer(layout, showMenu, hasInlineHeader),
+              ],
             );
           },
         );

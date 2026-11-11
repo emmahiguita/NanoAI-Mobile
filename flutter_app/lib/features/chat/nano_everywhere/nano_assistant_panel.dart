@@ -23,6 +23,8 @@ import 'nano_assistant_tools.dart';
 import 'nano_assistant_tool_selector.dart';
 import '../../automation/presentation/widgets/whatsapp_automation_menu.dart';
 import '../../automation/presentation/multimedia_composer/whatsapp_message_composer.dart';
+import 'nano_assistant_voice.dart';
+import 'nano_assistant_conversation_controls.dart';
 part 'nano_assistant_workspace_menu.dart';
 part 'nano_assistant_panel_actions.dart';
 part 'nano_assistant_attachments.dart';
@@ -35,6 +37,7 @@ class NanoAssistantPanel extends StatefulWidget {
     required this.input,
     required this.audioLevel,
     this.onVoice,
+    this.voice,
     this.onSpeak,
     required this.onCollapse,
     required this.onDismiss,
@@ -48,6 +51,7 @@ class NanoAssistantPanel extends StatefulWidget {
   final TextEditingController input;
   final ValueListenable<double> audioLevel;
   final VoidCallback? onVoice;
+  final NanoAssistantVoice? voice;
   final ValueChanged<String>? onSpeak;
   final VoidCallback onCollapse;
 
@@ -75,11 +79,17 @@ class _NanoAssistantPanelState extends State<NanoAssistantPanel> {
 
   // Cancela también la comprobación de permisos anterior al despacho.
   void _cancelAction() {
+    final conversation = widget.voice?.conversation;
+    if (conversation?.isActive == true) {
+      unawaited(conversation!.stop());
+      return;
+    }
     _preparationCancelled = true;
     widget.controller.cancel();
   }
 
   bool get _busy =>
+      widget.voice?.conversation.isActive == true ||
       _preparing ||
       _pickingAttachment ||
       widget.controller.isBusy &&
@@ -115,5 +125,12 @@ class _NanoAssistantPanelState extends State<NanoAssistantPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => _buildPanel(context);
+  Widget build(BuildContext context) {
+    final voice = widget.voice;
+    if (voice == null) return _buildPanel(context);
+    return ListenableBuilder(
+      listenable: voice.conversation,
+      builder: (context, _) => _buildPanel(context),
+    );
+  }
 }

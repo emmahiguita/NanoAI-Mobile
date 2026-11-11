@@ -44,9 +44,9 @@ class _MoreSheetContent extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.05),
+              color: colors.borderSecondaryColor.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+              border: Border.all(color: colors.borderSecondaryColor.withValues(alpha: 0.35)),
             ),
             child: Row(
               children: [
@@ -54,7 +54,7 @@ class _MoreSheetContent extends StatelessWidget {
                   width: 10,
                   height: 10,
                   decoration: BoxDecoration(
-                    color: connected ? colors.chromeActive : Colors.orange,
+                    color: connected ? colors.chromeActive : colors.warning,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -65,8 +65,8 @@ class _MoreSheetContent extends StatelessWidget {
                     children: [
                       Text(
                         connected ? 'Escritorio Conectado' : status,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: colors.textPrimary,
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
                         ),
@@ -74,8 +74,8 @@ class _MoreSheetContent extends StatelessWidget {
                       Text(
                         'Resolución RFB: ${fbWidth}x$fbHeight',
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.6),
-                          fontSize: 11,
+                          color: colors.textSecondary,
+                          fontSize: 11.5,
                         ),
                       ),
                     ],
@@ -118,18 +118,9 @@ class _MoreSheetContent extends StatelessWidget {
             },
           ),
           _actionTile(
-            icon: Icons.help_outline_rounded,
-            title: 'Guía de Gestos',
-            onTap: () {
-              Navigator.of(context).pop();
-              onOpenHelp();
-            },
-          ),
-          Divider(color: Colors.white.withValues(alpha: 0.12)),
-          _actionTile(
             icon: Icons.power_settings_new_rounded,
             title: 'Desconectar Sesión',
-            color: Colors.redAccent,
+            color: colors.error,
             onTap: () {
               Navigator.of(context).pop();
               onDisconnect();
@@ -144,22 +135,23 @@ class _MoreSheetContent extends StatelessWidget {
     required IconData icon,
     required String title,
     required VoidCallback onTap,
-    Color color = Colors.white,
+    Color? color,
   }) {
+    final textColor = color ?? colors.textPrimary;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-      leading: Icon(icon, color: color),
+      leading: Icon(icon, color: textColor),
       title: Text(
         title,
         style: TextStyle(
-          color: color,
+          color: textColor,
           fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
       ),
       trailing: Icon(
         Icons.chevron_right_rounded,
-        color: color.withValues(alpha: 0.5),
+        color: colors.textTertiary,
       ),
       onTap: onTap,
     );

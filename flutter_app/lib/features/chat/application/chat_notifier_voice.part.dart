@@ -1,0 +1,38 @@
+part of '../../../core/providers/chat_provider.dart';
+
+// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+
+/// Vincula la sesión de voz con las respuestas del Chat.
+extension ChatNotifierVoice on ChatNotifier {
+  Future<void> speakLastResponse() async {
+    if (_lastAiMessage()?.text case final text? when text.isNotEmpty) {
+      await _voiceCoordinator.speakText(text);
+    }
+  }
+
+  ChatMessage? _lastAiMessage() {
+    for (final message in state.messages.reversed) {
+      if (message.sender == MessageSender.ai) return message;
+    }
+    return null;
+  }
+
+  Future<bool> startVoiceConversation() =>
+      _voiceCoordinator.startVoiceConversation(
+        onTranscriptReady: (text) async {
+          if (!mounted || state.generating) return null;
+          final previous = _lastAiMessage()?.id;
+          await send(text);
+          if (!mounted || state.pendingTool != null) return null;
+          final answer = _lastAiMessage();
+          return answer != null &&
+                  answer.id != previous &&
+                  answer.status != MessageStatus.error
+              ? answer.text
+              : null;
+        },
+        isMounted: () => mounted,
+      );
+
+  void stopVoiceConversation() => _voiceCoordinator.stopVoiceConversation();
+}

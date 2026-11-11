@@ -25,9 +25,12 @@ final class BusinessStoreProductActions {
   BusinessStoreProductActions._();
 
   /// Formatea la ficha comercial con sintaxis compatible con WhatsApp y Telegram.
-  static String formatProductCaption(BusinessProduct product) {
+  static String formatProductCaption(
+    BusinessProduct product, {
+    bool includeTitle = true,
+  }) {
     final buffer = StringBuffer();
-    buffer.writeln('🛍️ *${product.name.trim()}*');
+    if (includeTitle) buffer.writeln('🛍️ *${product.name.trim()}*');
     buffer.writeln('💰 *Precio:* ${product.priceLabel}');
     if (product.category != null && product.category!.trim().isNotEmpty) {
       buffer.writeln('🏷️ *Categoría:* ${product.category!.trim()}');

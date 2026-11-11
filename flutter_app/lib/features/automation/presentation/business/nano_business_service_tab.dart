@@ -15,6 +15,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import '../../engine/business/business_facts_providers.dart';
 import '../../engine/messaging/tone_profile.dart';
 import '../../engine/messaging/tone_profile_providers.dart';
@@ -31,9 +33,11 @@ class NanoBusinessServiceTab extends ConsumerWidget {
     final tone = ref.watch(businessToneProfileNotifierProvider);
     final toneNotifier = ref.read(businessToneProfileNotifierProvider.notifier);
     final facts = ref.watch(businessFactsNotifierProvider);
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, isLandscape ? kNanoBarScrollReserveLandscape : kNanoBarScrollReserve),
       children: [
         const AutomationSectionLabel('Estrategia de Venta'),
         SettingsCard(

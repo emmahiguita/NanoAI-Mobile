@@ -62,7 +62,10 @@ class VoiceSessionManager {
 
   /// Push-to-talk: escucha UNA vez, resuelve y devuelve el turno (sin hablar).
   /// Si Nano estaba hablando, interrumpe primero (barge-in cooperativo).
-  Future<VoiceTurn?> pushToTalk({Object? owner}) async {
+  Future<VoiceTurn?> pushToTalk({
+    Object? owner,
+    bool resolveGoal = true,
+  }) async {
     if (_disposed) return null;
     _followUpTimer?.cancel();
     if (_state == VoiceSessionState.speaking) {
@@ -96,14 +99,14 @@ class VoiceSessionManager {
     sttLatencyMs = sw.elapsedMilliseconds;
     debugPrint(
       '[voice] pushToTalk: ${sw.elapsedMilliseconds}ms, '
-      'transcript="${transcript ?? ''}"',
+      'recognized=${transcript?.trim().isNotEmpty == true}',
     );
     if (transcript == null || transcript.trim().isEmpty) {
       _set(VoiceSessionState.idle);
       return null;
     }
     _set(VoiceSessionState.processing);
-    final goal = await _resolveGoal(transcript);
+    final goal = resolveGoal ? await _resolveGoal(transcript) : null;
     if (_disposed || revision != _revision) return null;
     context.lastUtterance = transcript;
     context.activeGoal = goal;
@@ -116,6 +119,13 @@ class VoiceSessionManager {
   Future<void> respond(String text, {Object? owner}) =>
       _respondOwned(text, _claim(owner));
 
+  /// Mantiene el turno en voz hasta que el motor confirme el último bloque.
+  Future<bool> speakToCompletion(
+    String text, {
+    Object? owner,
+    bool onlineVoice = false,
+  }) => _speakToCompletion(text, _claim(owner), onlineVoice: onlineVoice);
+
   /// Espera hasta que el TTS termine de hablar (bounded). Los saludos de
   /// apertura usan [respond] + esta espera antes del primer [pushToTalk]:
   /// sin ella, el micrófono se abre mientras Nano aún habla (captaría su
@@ -126,7 +136,7 @@ class VoiceSessionManager {
   /// una micro-pausa; una sola muestra cortaba la espera a destiempo.
   /// [isCancelled] opcional: el llamador aborta la espera (p. ej. la sesión
   /// dejó de esperar follow-up o el usuario detuvo la conversación).
-  Future<void> waitForSpeechEnd({
+  Future<bool> waitForSpeechEnd({
     Duration timeout = const Duration(seconds: 30),
     bool Function()? isCancelled,
   }) => _waitForSpeechEnd(timeout: timeout, isCancelled: isCancelled);

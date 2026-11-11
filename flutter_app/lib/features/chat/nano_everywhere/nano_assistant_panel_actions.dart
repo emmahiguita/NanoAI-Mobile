@@ -18,7 +18,9 @@ extension _NanoAssistantPanelActions on _NanoAssistantPanelState {
     if (_activeTool == 'Pantalla') text = '@leer_pantalla';
     if (text.isEmpty) return;
     try {
-      if (_activeTool != 'Pantalla' && !NanoActionInput.isConfirm(text)) {
+      if (_activeTool != 'Pantalla' &&
+          _activeTool != 'Media' &&
+          !NanoActionInput.isConfirm(text)) {
         text = _prepareAttachment(text);
       }
     } on FormatException catch (error) {
@@ -59,7 +61,8 @@ extension _NanoAssistantPanelActions on _NanoAssistantPanelState {
                 : state['imeEnabled'] == true
                 ? 'Selecciona Nano Input desde el selector de teclados.'
                 : 'Puedes habilitar Nano Input en ajustes de teclado.';
-            final accessibility = state['accessibilityEnabled'] == true &&
+            final accessibility =
+                state['accessibilityEnabled'] == true &&
                     state['accessibilityConnected'] == false
                 ? 'Accesibilidad habilitada pero sin conexión.'
                 : state['accessibilityEnabled'] == false

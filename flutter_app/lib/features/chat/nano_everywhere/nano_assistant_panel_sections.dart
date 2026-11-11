@@ -15,12 +15,13 @@ class NanoMediaDownloadRow extends StatelessWidget {
   const NanoMediaDownloadRow({
     super.key,
     required this.resource,
-    required this.onDownload,
+    this.onDownload,
   });
 
   final NanoMediaResource resource;
-  final void Function(String url, bool audioOnly) onDownload;
+  final VoidCallback? onDownload;
 
+  /// La fila muestra el formato detectado y bloquea toques durante la descarga.
   @override
   Widget build(BuildContext context) {
     final domain = Uri.tryParse(resource.url)?.host ?? 'Multimedia';
@@ -36,7 +37,7 @@ class NanoMediaDownloadRow extends StatelessWidget {
       ),
       trailing: IconButton(
         tooltip: 'Descargar archivo original',
-        onPressed: () => onDownload(resource.url, false),
+        onPressed: onDownload,
         icon: const Icon(Icons.download_rounded),
       ),
     );

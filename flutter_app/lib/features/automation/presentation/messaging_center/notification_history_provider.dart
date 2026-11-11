@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/services/nano_runtime_api.dart';
 import '../../application/notification_history_client.dart';
@@ -22,6 +24,8 @@ final notificationHistoryEventsProvider = StreamProvider.autoDispose<int>((
 /// Convierte solo filas reales capturadas por Android; no crea chats de ejemplo.
 final notificationHistoryConversationsProvider =
     FutureProvider.autoDispose<List<ConversationSummaryItem>>((ref) async {
+      // El archivo de notificaciones Android no debe bloquear las fuentes Web de iOS.
+      if (Platform.isIOS) return const [];
       ref.watch(notificationHistoryEventsProvider);
       final rows = await ref
           .watch(notificationHistoryClientProvider)

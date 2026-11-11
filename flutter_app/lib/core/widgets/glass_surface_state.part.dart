@@ -45,8 +45,13 @@ class _GlassSurfaceState extends State<GlassSurface>
       TickerMode.of(context) &&
       _resumed;
 
+  /// Lee el tema para detener el reloj también cuando se desactiva el vidrio.
+  bool get _reflects =>
+      NanoThemeExtension.of(context).glassEnabled && widget.intensity > 0;
+
   void _syncReflection() {
-    final needed = widget.autoReflect && widget.reflectionController == null;
+    final needed =
+        _reflects && widget.autoReflect && widget.reflectionController == null;
     if (needed && _motion) {
       _ambient ??= AnimationController(
         vsync: this,
@@ -95,7 +100,7 @@ class _GlassSurfaceState extends State<GlassSurface>
   Widget build(BuildContext context) {
     final animation = widget.reflectionController ?? _ambient;
     final content = _GlassSurfaceBody(widget: widget, light: _pointer);
-    Widget surface = animation != null && _motion
+    Widget surface = animation != null && _reflects && _motion
         ? AnimatedBuilder(
             animation: animation,
             child: widget.child,

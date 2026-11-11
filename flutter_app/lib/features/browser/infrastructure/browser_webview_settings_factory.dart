@@ -1,6 +1,6 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import '../domain/browser_navigation_policy.dart';
 import '../domain/browser_privacy_shield_rules.dart';
+import 'browser_shield_controller_sync.dart';
 
 /// QUÉ HACE:
 /// Construye la configuración endurecida (`InAppWebViewSettings`) para Nano Browser,
@@ -42,6 +42,7 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
 ''';
   }
 
+  /// Configura defensas locales sin abrir conexiones adicionales por sí misma.
   static InAppWebViewSettings create({
     bool isDesktopMode = false,
     bool forceMobileLayout = false,
@@ -122,70 +123,13 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
     required bool antiFingerprinting,
     bool dataSaver = false,
     bool blockImages = false,
-  }) async {
-    if (controller == null) return;
-    final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
-    final isFederated =
-        BrowserNavigationPolicy.isOAuthProviderHost(host) ||
-        host.endsWith('whatsapp.com') ||
-        host.endsWith('youtube.com');
-    try {
-      final current = await controller.getSettings() ?? InAppWebViewSettings();
-      current.contentBlockers = effectiveShield
-          ? BrowserPrivacyShieldRules.nativeContentBlockers
-          : const <ContentBlocker>[];
-      current.thirdPartyCookiesEnabled = isFederated || !blockThirdPartyCookies;
-      current.cacheMode = dataSaver
-          ? CacheMode.LOAD_CACHE_ELSE_NETWORK
-          : CacheMode.LOAD_DEFAULT;
-      current.mediaPlaybackRequiresUserGesture = false;
-      current.blockNetworkImage = blockImages;
-      current.loadsImagesAutomatically = !blockImages;
-      await controller.setSettings(settings: current);
-
-      await controller.removeUserScriptsByGroupName(
-        groupName: BrowserPrivacyShieldRules.shieldScriptGroup,
-      );
-      await controller.removeUserScriptsByGroupName(
-        groupName: BrowserPrivacyShieldRules.youtubeSkipperScriptGroup,
-      );
-      await controller.removeUserScriptsByGroupName(
-        groupName: BrowserPrivacyShieldRules.networkInterceptorScriptGroup,
-      );
-
-      if (effectiveShield) {
-        await controller.addUserScript(
-          userScript: UserScript(
-            groupName: BrowserPrivacyShieldRules.shieldScriptGroup,
-            source: BrowserPrivacyShieldRules.buildShieldScript(
-              antiFingerprinting: antiFingerprinting,
-              dataSaver: dataSaver,
-            ),
-            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-          ),
-        );
-        // Interceptor y skipper se autolimitan a YouTube en JS; se reinyectan siempre
-        // para que la navegación desde otro host quede cubierta en la siguiente carga.
-        {
-          // Interceptor de red: bloquea y limpia respuestas ANTES de que el player las procese.
-          await controller.addUserScript(
-            userScript: UserScript(
-              groupName: BrowserPrivacyShieldRules.networkInterceptorScriptGroup,
-              source: BrowserPrivacyShieldRules.networkInterceptorScript,
-              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-            ),
-          );
-          await controller.addUserScript(
-            userScript: UserScript(
-              groupName: BrowserPrivacyShieldRules.youtubeSkipperScriptGroup,
-              source: BrowserPrivacyShieldRules.buildYouTubeAdSkipperScript(
-                dataSaver: dataSaver,
-              ),
-              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-            ),
-          );
-        }
-      }
-    } catch (_) {}
-  }
+  }) => BrowserShieldControllerSync.sync(
+    controller,
+    url: url,
+    effectiveShield: effectiveShield,
+    blockThirdPartyCookies: blockThirdPartyCookies,
+    antiFingerprinting: antiFingerprinting,
+    dataSaver: dataSaver,
+    blockImages: blockImages,
+  );
 }

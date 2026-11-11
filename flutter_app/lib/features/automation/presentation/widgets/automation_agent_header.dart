@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/widgets/navigation/nano_drawer_header.dart';
 import '../../../chat/nano_everywhere/nano_floating_wrapper.dart';
 import '../../domain/automation_policy.dart';
 import 'automation_header_action.dart';
@@ -30,7 +31,7 @@ class AgentHeaderWidget extends StatelessWidget {
       onHistoryTap;
   final bool isVoiceOutputEnabled, isConversationActive, isRunning;
 
-  /// Distribuye la identidad y los controles según el ancho real de la cabecera.
+  /// Aloja el drawer y distribuye los controles según el ancho restante.
   @override
   Widget build(BuildContext context) {
     final identity = AutomationHeaderIdentity(
@@ -87,26 +88,28 @@ class AgentHeaderWidget extends StatelessWidget {
 
     return Semantics(
       header: true,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final scale = MediaQuery.textScalerOf(context).scale(22) / 22;
-          final isNarrow = constraints.maxWidth < 560 * scale.clamp(1.0, 3.0);
-          if (isNarrow) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [identity, const SizedBox(height: 6), toolbar],
-            );
-          }
+      child: NanoDrawerHeader(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(22) / 22;
+            final isNarrow = constraints.maxWidth < 560 * scale.clamp(1.0, 3.0);
+            if (isNarrow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [identity, const SizedBox(height: 6), toolbar],
+              );
+            }
 
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(child: identity),
-              const SizedBox(width: 12),
-              Flexible(child: toolbar),
-            ],
-          );
-        },
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: identity),
+                const SizedBox(width: 12),
+                Flexible(child: toolbar),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

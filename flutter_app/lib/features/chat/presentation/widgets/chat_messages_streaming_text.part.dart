@@ -2,18 +2,10 @@ part of 'chat_messages.dart';
 
 /// Componente visual de texto en streaming con estela cromática activa (Color Trail).
 ///
-/// **QUÉ HACE:**
 /// Renderiza el texto en generación aplicando un degradado dinámico en los últimos
-/// caracteres emitidos (estela cromática de `accent` / `primary` a `onSurface`).
-///
-/// **CÓMO FUNCIONA:**
-/// Divide el texto entre el cuerpo asentado y la cola activa (~28 caracteres). La cola
-/// interpola progresivamente color y resplandor hacia la vanguardia, rematando con el cursor.
-/// Si detecta bloques de código complejos (```), conmuta a [MarkdownBody] para no romper la sintaxis.
-///
-/// **POR QUÉ:**
-/// Traslada el patrón visual de `expo-animated-streaming-text` con rendimiento óptimo
-/// en Flutter (60/120fps en Skia/Impeller) y respeto estricto a accesibilidad.
+/// caracteres emitidos. Si detecta bloques de código (` ``` `) o tablas Markdown (`|`),
+/// conmuta automáticamente a [AdaptiveMarkdownRenderer] para que las tablas se
+/// presenten responsivas desde el primer instante sin romper la sintaxis.
 class NanoAnimatedStreamingText extends StatelessWidget {
   const NanoAnimatedStreamingText({
     super.key,
@@ -29,18 +21,22 @@ class NanoAnimatedStreamingText extends StatelessWidget {
     final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    // Conmuta a Markdown completo si hay bloques de código o sintaxis compleja
-    if (text.contains('```')) {
+    // Conmuta a AdaptiveMarkdownRenderer si hay bloques de código o tablas GFM
+    if (text.contains('```') || MarkdownBlockParser.containsTable(text)) {
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          MarkdownBody(
+          AdaptiveMarkdownRenderer(
             data: text,
+            selectable: false,
             styleSheet: _buildChatMarkdownStyleSheet(context, isUser: false),
           ),
           const SizedBox(height: 6),
-          const StreamingCursor(),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: StreamingCursor(),
+          ),
         ],
       );
     }
@@ -75,7 +71,6 @@ class NanoAnimatedStreamingText extends StatelessWidget {
       ];
     }
 
-    // Modo accesible o sin animación: texto plano sin degradados ni sobrecarga
     if (reduceMotion || text.length <= 2) {
       return [
         TextSpan(text: text),
@@ -96,18 +91,15 @@ class NanoAnimatedStreamingText extends StatelessWidget {
 
     final List<InlineSpan> result = [];
 
-    // Texto asentado: parseo ligero de negritas inline (**texto**)
     if (settledPart.isNotEmpty) {
       result.addAll(_parseSettledSpans(settledPart, colors.onSurface));
     }
 
-    // Estela cromática dinámica sobre los caracteres en generación activa
     final trailLen = trailPart.length;
     for (int i = 0; i < trailLen; i++) {
       final char = trailPart[i];
-      final t = (i + 1) / trailLen; // Progresión 0.0 -> 1.0 hacia el cursor
+      final t = (i + 1) / trailLen;
 
-      // Interpolación: onSurface (asentado) -> primary -> accent (vanguardia)
       final Color charColor;
       if (t < 0.45) {
         charColor = Color.lerp(colors.onSurface, colors.primary, t / 0.45)!;
@@ -119,7 +111,6 @@ class NanoAnimatedStreamingText extends StatelessWidget {
         )!;
       }
 
-      // Halo óptico sutil en los últimos caracteres generados
       final List<Shadow> shadows;
       if (t > 0.65) {
         final glowFactor = (t - 0.65) / 0.35;
@@ -145,7 +136,6 @@ class NanoAnimatedStreamingText extends StatelessWidget {
       );
     }
 
-    // Cursor fluido colocado exactamente al final del último caracter generado
     result.add(
       const WidgetSpan(
         alignment: PlaceholderAlignment.middle,
@@ -167,23 +157,29 @@ class NanoAnimatedStreamingText extends StatelessWidget {
 
     for (final match in regex.allMatches(text)) {
       if (match.start > lastIndex) {
-        spans.add(TextSpan(
-          text: text.substring(lastIndex, match.start),
-          style: TextStyle(color: baseColor),
-        ));
+        spans.add(
+          TextSpan(
+            text: text.substring(lastIndex, match.start),
+            style: TextStyle(color: baseColor),
+          ),
+        );
       }
-      spans.add(TextSpan(
-        text: match.group(1),
-        style: TextStyle(color: baseColor, fontWeight: FontWeight.w700),
-      ));
+      spans.add(
+        TextSpan(
+          text: match.group(1),
+          style: TextStyle(color: baseColor, fontWeight: FontWeight.w700),
+        ),
+      );
       lastIndex = match.end;
     }
 
     if (lastIndex < text.length) {
-      spans.add(TextSpan(
-        text: text.substring(lastIndex),
-        style: TextStyle(color: baseColor),
-      ));
+      spans.add(
+        TextSpan(
+          text: text.substring(lastIndex),
+          style: TextStyle(color: baseColor),
+        ),
+      );
     }
     return spans;
   }

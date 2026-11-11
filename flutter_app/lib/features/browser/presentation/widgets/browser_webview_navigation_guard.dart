@@ -161,22 +161,30 @@ class BrowserWebViewNavigationGuard {
   }
 
   Future<void> onDownloadStartRequest(
-    InAppWebViewController controller,
-    DownloadStartRequest request,
+    InAppWebViewController controller, DownloadStartRequest request,
   ) => _handleDownloadStart(controller, request);
 
   Future<ServerTrustAuthResponse?> requestServerTrust(
-    InAppWebViewController controller,
-    URLAuthenticationChallenge challenge,
+    InAppWebViewController controller, URLAuthenticationChallenge challenge,
   ) => _dialogs.requestServerTrust(challenge);
 
   Future<HttpAuthResponse?> requestHttpAuth(
-    InAppWebViewController controller,
-    URLAuthenticationChallenge challenge,
+    InAppWebViewController controller, URLAuthenticationChallenge challenge,
   ) => _dialogs.requestHttpAuth(challenge);
 
   Future<PermissionResponse> requestPermission(
-    InAppWebViewController controller,
-    PermissionRequest request,
+    InAppWebViewController controller, PermissionRequest request,
   ) => _dialogs.requestPermission(request);
+
+  Future<JsAlertResponse?> requestJsAlert(
+    InAppWebViewController controller, JsAlertRequest request,
+  ) => _dialogs.requestJsAlert(request);
+
+  Future<JsConfirmResponse?> requestJsConfirm(
+    InAppWebViewController controller, JsConfirmRequest request,
+  ) => _dialogs.requestJsConfirm(request);
+
+  Future<JsPromptResponse?> requestJsPrompt(
+    InAppWebViewController controller, JsPromptRequest request,
+  ) => _dialogs.requestJsPrompt(request);
 }

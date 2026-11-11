@@ -1,26 +1,25 @@
-// Dueño único de los motores locales: GGUF por supervisor/HTTP y LiteRT por JNI.
-// Serializa cambios, comparte el cliente con chat/Personal y evita dos modelos activos.
-// Separa cada ciclo de vida para conservar recuperación GGUF sin sondear HTTP en LiteRT.
+// Dueño único de los motores de inferencia: GGUF (supervisor/HTTP), LiteRT (JNI),
+// MNN (JNI), Antigravity CLI (agy) y API Cloud / Servidor PC (< 199 líneas).
 library;
 
 import 'dart:async';
-import 'execution_budget.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'engine_status.dart';
 import '../models/catalog_models.dart';
+import 'engine_status.dart';
 import 'engine_watchdog_coordinator.dart';
-import 'llm_engine_client.dart';
-import 'nano_runtime_api.dart';
+import 'execution_budget.dart';
+import 'external_api_inference_adapter.dart';
 import 'litert_inference_adapter.dart';
+import 'llm_engine_client.dart';
 import 'mnn_inference_adapter.dart';
+import 'nano_runtime_api.dart';
 import 'remote_inference_config.dart';
 import 'routed_llm_engine_client.dart';
 export 'engine_status.dart';
 part 'runtime_gguf_lifecycle.dart';
 part 'runtime_local_lifecycle.dart';
 
-/// Selecciona el transporte real por formato y conserva permisos/prompts de los consumidores.
 class RuntimeEngineNotifier extends StateNotifier<EngineStatus>
     with WidgetsBindingObserver, _RuntimeGgufLifecycle, _RuntimeLocalLifecycle {
   @override
@@ -31,6 +30,7 @@ class RuntimeEngineNotifier extends StateNotifier<EngineStatus>
   final LiteRtInferenceAdapter liteRt = LiteRtInferenceAdapter();
   @override
   final MnnInferenceAdapter mnn = MnnInferenceAdapter();
+  final ExternalApiInferenceAdapter externalApi = ExternalApiInferenceAdapter();
   late final RoutedLlmEngineClient _routedClient;
   @override
   String? _selectedPath;
@@ -50,109 +50,124 @@ class RuntimeEngineNotifier extends StateNotifier<EngineStatus>
     : _client = LLMEngineClient(baseUrl: 'http://127.0.0.1:$port'),
       super(EngineStatus(port: port)) {
     _routedClient = RoutedLlmEngineClient(
-      llama: _client,
-      liteRt: liteRt,
-      mnn: mnn,
-      useLiteRt: () => _usesLiteRt,
-      useMnn: () => _usesMnn,
+      llama: _client, liteRt: liteRt, mnn: mnn, externalApi: externalApi,
+      useLiteRt: () => !externalApi.isEnabled && _usesLiteRt,
+      useMnn: () => !externalApi.isEnabled && _usesMnn,
+      useExternalApi: () => externalApi.isEnabled,
     );
     _watchdog = EngineWatchdogCoordinator(
-      api: _api,
-      client: _client,
-      getStatus: () => state,
-      // Una recuperación GGUF ya iniciada no puede reactivar ni detener el LiteRT elegido después.
-      onStart: ({modelPath}) =>
-          _usesLocalRuntime ? Future.value(state) : start(modelPath: modelPath),
-      onStop: () => _usesLocalRuntime ? Future.value(false) : stop(),
+      api: _api, client: _client, getStatus: () => state,
+      onStart: ({modelPath}) => (_usesLocalRuntime || externalApi.isEnabled)
+          ? Future.value(state)
+          : start(modelPath: modelPath),
+      onStop: () => (_usesLocalRuntime || externalApi.isEnabled)
+          ? Future.value(false)
+          : stop(),
       onStatusUpdate: (s) {
-        if (!_usesLocalRuntime) state = s;
+        if (!_usesLocalRuntime && !externalApi.isEnabled) state = s;
       },
     );
     _api.setEngineStateListener(_onEngineStateEvent);
     WidgetsBinding.instance.addObserver(this);
     _watchdog.pause();
     if (ref != null) {
-      ref.listen<RemoteInferenceConfig>(remoteInferenceConfigProvider, (_, next) {
-        applyRemoteConfig(next);
-      });
+      ref.listen<RemoteInferenceConfig>(
+        remoteInferenceConfigProvider, (_, next) => applyRemoteConfig(next),
+      );
       applyRemoteConfig(ref.read(remoteInferenceConfigProvider));
     }
   }
 
   void applyRemoteConfig(RemoteInferenceConfig config) {
     _isRemoteInference = config.isRemote;
+    externalApi.updateConfig(config);
     _client.updateEndpoint(
-      baseUrl: config.isRemote && config.serverUrl.isNotEmpty
+      baseUrl: config.usesRemotePc && config.serverUrl.isNotEmpty
           ? config.serverUrl
           : 'http://127.0.0.1:${state.port}',
-      apiKey: config.isRemote && config.apiKey.isNotEmpty ? config.apiKey : null,
+      apiKey: config.usesRemotePc && config.apiKey.isNotEmpty ? config.apiKey : null,
     );
+    if (config.usesExternalAdapter) {
+      _watchdog.pause();
+      state = state.copyWith(
+        phase: EnginePhase.ready, modelPath: config.virtualModelPath, clearReason: true,
+      );
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !_usesLocalRuntime) {
-      debugPrint('[engine] lifecycle resumed → health check inmediato');
+    if (state == AppLifecycleState.resumed && !_usesLocalRuntime && !externalApi.isEnabled) {
       unawaited(_watchdog.healthTick());
     }
   }
 
   LLMEngineClient get client => _routedClient;
-  String? get currentModelPath => _selectedPath ?? state.modelPath;
+  String? get currentModelPath => externalApi.isEnabled
+      ? externalApi.config.virtualModelPath
+      : (_selectedPath ?? state.modelPath);
   ModelBackendType get currentBackendType => _selectedBackend;
   EnginePhase get phase => state.phase;
-  bool get isLive => state.isLive;
+  bool get isLive => externalApi.isEnabled || state.isLive;
   String? get reason => state.reason;
 
-  /// Re-verifica el estado real: snapshot del canal + probe HTTP.
   @override
   Future<EngineStatus> refresh() async {
+    if (externalApi.isEnabled) {
+      final ready = await externalApi.isReady();
+      return state = ready
+          ? state.copyWith(
+              phase: EnginePhase.ready,
+              modelPath: externalApi.config.virtualModelPath,
+              clearReason: true,
+            )
+          : state.copyWith(
+              phase: EnginePhase.degraded,
+              reason: 'Verifica credenciales de ${externalApi.config.targetLabel}',
+            );
+    }
     if (_usesLocalRuntime) return state;
     if (isRemoteInference) {
       final s = state;
-      final online = await _client.isOnline(attempts: 1, requestTimeout: const Duration(seconds: 3));
+      final online = await _client.isOnline(
+        attempts: 1, requestTimeout: const Duration(seconds: 3),
+      );
       if (state != s) return state;
       if (!online) {
-        return state = s.copyWith(phase: EnginePhase.idle, reason: 'Servidor PC no responde (${_client.baseUrl})');
+        return state = s.copyWith(
+          phase: EnginePhase.idle, reason: 'Servidor PC no responde (${_client.baseUrl})',
+        );
       }
       final hasModel = await _client.hasModel();
       if (state != s) return state;
       return state = hasModel
           ? s.copyWith(phase: EnginePhase.ready, clearReason: true)
-          : s.copyWith(phase: EnginePhase.degraded, reason: 'Servidor PC online, sin modelo cargado');
+          : s.copyWith(phase: EnginePhase.degraded, reason: 'Servidor PC sin modelo cargado');
     }
     final snapshot = await _api.engineGetState();
     if (snapshot != null) _applyStateMap(snapshot, scheduleRefresh: false);
     final s = state;
     if (!s.isLive) return s;
-
     final online = await _isOnlineWithNativeFallback();
     if (state != s) return state;
-    if (!online) {
-      return state = s.copyWith(phase: EnginePhase.idle, reason: '/health no responde');
-    }
+    if (!online) return state = s.copyWith(phase: EnginePhase.idle, reason: '/health no responde');
     final hasModel = await _client.hasModel();
     if (state != s) return state;
     return state = hasModel
         ? s.copyWith(phase: EnginePhase.ready, clearReason: true)
-        : s.copyWith(phase: EnginePhase.degraded, reason: 'servidor vivo, pero el modelo no está cargado');
+        : s.copyWith(phase: EnginePhase.degraded, reason: 'servidor vivo, sin modelo cargado');
   }
 
-  /// Espera a que el motor esté listo para inferir. Si está idle arranca.
-  Future<bool> ensureReady({
-    String? modelPath,
-    ModelBackendType? backendType,
-  }) async {
+  Future<bool> ensureReady({String? modelPath, ModelBackendType? backendType}) async {
+    if (externalApi.isEnabled) return (await refresh()).phase == EnginePhase.ready;
     final target = backendType ??
         (modelPath == null ? _selectedBackend : NeuralCatalog.backendForPath(modelPath));
     if (target != ModelBackendType.gguf) {
       return (await start(modelPath: modelPath, backendType: target)).phase == EnginePhase.ready;
     }
     var s = state;
-    debugPrint('[engine] ensureReady fase=${s.phase.name} model=$modelPath');
     if ((s.isLive && modelPath != null && s.modelPath != modelPath) ||
-        s.phase == EnginePhase.idle ||
-        s.phase == EnginePhase.failed) {
+        s.phase == EnginePhase.idle || s.phase == EnginePhase.failed) {
       s = await start(modelPath: modelPath);
     } else if (s.phase == EnginePhase.starting) {
       await start(modelPath: modelPath);
@@ -163,7 +178,7 @@ class RuntimeEngineNotifier extends StateNotifier<EngineStatus>
   }
 
   void _onEngineStateEvent(Map<dynamic, dynamic> map) {
-    if (!mounted || _usesLocalRuntime) return;
+    if (!mounted || _usesLocalRuntime || externalApi.isEnabled) return;
     _applyStateMap(map, scheduleRefresh: false);
   }
 
@@ -179,7 +194,6 @@ class RuntimeEngineNotifier extends StateNotifier<EngineStatus>
   }
 }
 
-final runtimeEngineProvider =
-    StateNotifierProvider<RuntimeEngineNotifier, EngineStatus>(
-      (ref) => RuntimeEngineNotifier(NanoRuntimeApi.instance, ref: ref),
-    );
+final runtimeEngineProvider = StateNotifierProvider<RuntimeEngineNotifier, EngineStatus>(
+  (ref) => RuntimeEngineNotifier(NanoRuntimeApi.instance, ref: ref),
+);

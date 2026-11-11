@@ -422,6 +422,14 @@ class CommandExecutor {
       return;
     }
 
+    // ── Direct Agent Tool Command (@tool <args>) ──
+    if (name.startsWith('@') && x.cmds.containsKey('nano')) {
+      final toolName = name.substring(1);
+      final toolArgs = [toolName, ...args];
+      x.cmds['nano']!(toolArgs, x.ctx, x.out, x.after);
+      return;
+    }
+
     // ── Registry dispatch (plugins + inline commands) ──
     final handler = x.cmds[name];
     if (handler != null) {

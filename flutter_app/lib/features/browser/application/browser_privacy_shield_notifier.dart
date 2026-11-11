@@ -31,19 +31,19 @@ class BrowserPrivacyShieldNotifier
     _load();
   }
 
+  /// Restaura preferencias opcionales; el bloqueo integrado permanece activo
+  /// incluso si una versión anterior había guardado una pausa o una excepción.
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    final allowlist =
-        prefs.getStringList(_kAllowlist)?.toSet() ?? const <String>{};
     state = state.copyWith(
-      shieldEnabled: prefs.getBool(_kShield) ?? true,
+      shieldEnabled: true,
       httpsUpgradeEnabled: prefs.getBool(_kHttps) ?? true,
       blockThirdPartyCookies: prefs.getBool(_kCookies) ?? true,
       antiFingerprintingEnabled: prefs.getBool(_kFingerprint) ?? true,
       dataSaverEnabled: prefs.getBool(_kDataSaver) ?? false,
       blockImagesOnCellular: prefs.getBool(_kBlockImages) ?? false,
-      allowlistedHosts: allowlist,
+      allowlistedHosts: const {},
       totalBlocked: prefs.getInt(_kTotalBlocked) ?? 0,
     );
   }
@@ -54,10 +54,10 @@ class BrowserPrivacyShieldNotifier
   Future<void> _saveBool(String key, bool val) async =>
       (await SharedPreferences.getInstance()).setBool(key, val);
 
-  /// Activa o pausa globalmente el motor de escudos de Nano Browser.
+  /// Conserva el contrato anterior sin permitir pausar el bloqueo permanente.
   Future<void> setShieldEnabled(bool enabled) async {
-    state = state.copyWith(shieldEnabled: enabled);
-    await _saveBool(_kShield, enabled);
+    state = state.copyWith(shieldEnabled: true);
+    await _saveBool(_kShield, true);
   }
 
   /// Activa o desactiva el modo de Ahorro Extremo de Datos.
@@ -72,16 +72,12 @@ class BrowserPrivacyShieldNotifier
     await _saveBool(_kBlockImages, enabled);
   }
 
-  /// Alterna la excepción del escudo específicamente para el dominio actual.
+  /// Migra excepciones heredadas a la política de bloqueo siempre activo.
   Future<bool> toggleSiteShield(String rawHost) async {
-    final host = normalizeHost(rawHost);
-    if (host.isEmpty) return state.shieldEnabled;
-    final updated = Set<String>.from(state.allowlistedHosts);
-    if (!updated.remove(host)) updated.add(host);
-    state = state.copyWith(allowlistedHosts: updated);
+    state = state.copyWith(allowlistedHosts: const {});
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_kAllowlist, updated.toList(growable: false));
-    return !updated.contains(host);
+    await prefs.remove(_kAllowlist);
+    return true;
   }
 
   Future<void> setHttpsUpgrade(bool enabled) async {
@@ -129,18 +125,16 @@ class BrowserPrivacyShieldNotifier
   }
 
   /// Sincroniza en caliente `ContentBlocker`, cookies y script en una WebView viva.
-  Future<void> syncController(
-    InAppWebViewController? controller,
-    String url,
-  ) => BrowserWebViewSettingsFactory.syncShieldOnController(
-    controller,
-    url: url,
-    effectiveShield: state.isEffectiveForUrl(url),
-    blockThirdPartyCookies: state.blockThirdPartyCookies,
-    antiFingerprinting: state.antiFingerprintingEnabled,
-    dataSaver: state.dataSaverEnabled,
-    blockImages: state.blockImagesOnCellular,
-  );
+  Future<void> syncController(InAppWebViewController? controller, String url) =>
+      BrowserWebViewSettingsFactory.syncShieldOnController(
+        controller,
+        url: url,
+        effectiveShield: state.isEffectiveForUrl(url),
+        blockThirdPartyCookies: state.blockThirdPartyCookies,
+        antiFingerprinting: state.antiFingerprintingEnabled,
+        dataSaver: state.dataSaverEnabled,
+        blockImages: state.blockImagesOnCellular,
+      );
 }
 
 final browserPrivacyShieldProvider =

@@ -5,7 +5,7 @@
 //
 // CÓMO FUNCIONA:
 // - Usa el Overlay del Navigator raíz, evitando entradas que conserven estado antiguo.
-// - Utiliza `OrientationBuilder` para alternar entre vista vertical y horizontal.
+// - Mide el ancho útil para decidir si caben dos paneles.
 // - Provee acciones en la AppBar para conectar hojas Shell, exportar datos y generar informes PDF.
 //
 // POR QUÉ:
@@ -16,6 +16,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
+import 'package:nanoai/core/theme/nano_breakpoint.dart';
 import '../../application/database_studio_controller.dart';
 import '../widgets/database_studio_actions.dart';
 import 'database_studio_landscape_view.dart';
@@ -122,9 +123,10 @@ class _DatabaseStudioScreenState extends ConsumerState<DatabaseStudioScreen> {
           DatabaseStudioActions(controller: controller, colors: colors),
         ],
       ),
-      body: OrientationBuilder(
-        builder: (context, orientation) {
-          if (orientation == Orientation.landscape) {
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+          if (constraints.maxWidth >= NanoBreakpoints.compactMax * scale) {
             return DatabaseStudioLandscapeView(
               state: state,
               controller: controller,

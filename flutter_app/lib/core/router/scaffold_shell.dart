@@ -104,8 +104,10 @@ class ScaffoldShell extends ConsumerWidget {
               },
               child: NanoFloatingWrapper(
                 enabled: !isBrowser,
-                // El drawer abierto ya presenta su propio control de navegación.
+                // En modo drawer el botón del búho reside exclusivamente en la cabecera (NanoDrawerHeader).
+                // Tampoco mostramos el orbe flotante en la pantalla principal (tab 0) ni con drawer abierto.
                 showCollapsedOrb:
+                    !navState.isDrawerMode &&
                     !navState.isDrawerOpen &&
                     (currentIndex != 0 || branchCanPop),
                 webProviders: webProviders,

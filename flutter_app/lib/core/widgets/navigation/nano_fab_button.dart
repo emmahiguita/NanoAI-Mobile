@@ -26,10 +26,7 @@ class _NanoFabButtonState extends ConsumerState<NanoFabButton>
   static const double _triggerUpDy = -44.0;
   static const double _triggerSideDx = 48.0;
 
-  late final AnimationController _flight = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 220),
-  )..addListener(() => _flightEntry?.markNeedsBuild());
+  AnimationController? _flight;
 
   OverlayEntry? _flightEntry;
   Offset _originCenter = Offset.zero;
@@ -41,10 +38,14 @@ class _NanoFabButtonState extends ConsumerState<NanoFabButton>
   bool _flying = false;
   bool _thresholdReached = false;
 
+  /// Libera la animación si hubo vuelo. Un toque simple no crea un ticker
+  /// cuando Flutter ya está desmontando el botón y su suscripción.
   @override
   void dispose() {
     _removeFlightOverlay();
-    _flight.dispose();
+    final flight = _flight;
+    _flight = null;
+    flight?.dispose();
     super.dispose();
   }
 

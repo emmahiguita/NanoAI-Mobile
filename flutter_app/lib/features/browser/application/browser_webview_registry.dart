@@ -24,6 +24,7 @@ class BrowserWebViewRegistry {
   final Map<String, InAppWebViewKeepAlive> _keepAlives = {};
   final Map<String, InAppWebViewController> _controllers = {};
   final Map<String, Uint8List> _tabScreenshots = {};
+  final Set<String> _capturingThumbnails = {};
   final Set<String> _initializedTabs = {};
   final Map<String, Object> _pauseRequests = {};
   final List<String> _lruOrder = [];
@@ -45,8 +46,35 @@ class BrowserWebViewRegistry {
 
   Uint8List? screenshotFor(String tabId) => _tabScreenshots[tabId];
 
-  void saveScreenshot(String tabId, Uint8List bytes) {
-    _tabScreenshots[tabId] = bytes;
+  /// Comparte la captura entre navegación y carrusel, con una sola por pestaña.
+  /// Descarta resultados de documentos invalidados o controladores retirados.
+  Future<void> captureThumbnail(
+    String tabId,
+    InAppWebViewController controller, {
+    bool Function()? isCurrent,
+  }) async {
+    if (!identical(_controllers[tabId], controller) ||
+        !_capturingThumbnails.add(tabId)) {
+      return;
+    }
+    try {
+      final bytes = await controller.takeScreenshot(
+        screenshotConfiguration: ScreenshotConfiguration(
+          compressFormat: CompressFormat.JPEG,
+          quality: 70,
+          snapshotWidth: 320,
+        ),
+      );
+      if (bytes != null &&
+          identical(_controllers[tabId], controller) &&
+          (isCurrent?.call() ?? true)) {
+        _tabScreenshots[tabId] = bytes;
+      }
+    } catch (_) {
+      // La vista puede cerrarse antes de que Android termine la captura.
+    } finally {
+      _capturingThumbnails.remove(tabId);
+    }
   }
 
   /// Registra el controlador nativo al ser creado el WebView y aplica poda LRU.
@@ -86,21 +114,19 @@ class BrowserWebViewRegistry {
     }
     final ctrl = _controllers[tabId];
     if (ctrl == null) return;
+    final request = Object();
+    _pauseRequests[tabId] = request;
     try {
       final url = (await ctrl.getUrl())?.toString().toLowerCase() ?? '';
-      if (url.contains('youtube.com') ||
+      if (_pauseRequests[tabId] != request ||
+          !identical(_controllers[tabId], ctrl) ||
+          url.contains('youtube.com') ||
           url.contains('youtu.be') ||
           url.contains('music.youtube') ||
           url.contains('spotify.com') ||
           url.contains('soundcloud.com')) {
         return;
       }
-    } catch (_) {
-      return;
-    }
-    final request = Object();
-    _pauseRequests[tabId] = request;
-    try {
       final isPlaying = await ctrl.evaluateJavascript(
         source: '''(function(){
           var media = Array.from(document.querySelectorAll('video,audio'));
@@ -109,6 +135,7 @@ class BrowserWebViewRegistry {
       );
       if (isPlaying == true ||
           isPlaying == null ||
+          isTabMediaActive?.call(tabId) == true ||
           _pauseRequests[tabId] != request ||
           !identical(_controllers[tabId], ctrl)) {
         return;
@@ -116,6 +143,8 @@ class BrowserWebViewRegistry {
       await ctrl.pause();
     } catch (_) {
       return;
+    } finally {
+      if (_pauseRequests[tabId] == request) _pauseRequests.remove(tabId);
     }
   }
 

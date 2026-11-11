@@ -1,4 +1,4 @@
-// models_catalog_header.dart — Encabezado editorial del catálogo de modelos.
+// models_catalog_header.dart — Encabezado editorial del catálogo de modelos con selector Local / API / CLI.
 library;
 
 import 'package:flutter/material.dart';
@@ -7,9 +7,9 @@ import '../../../../core/services/remote_inference_config.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/widgets/feather_core_icon.dart';
 import '../../application/models_provider.dart';
+import 'hugging_face_model_import_dialog.dart';
 import 'model_catalog_surface.dart';
 import 'remote_inference_dialog.dart';
-import 'hugging_face_model_import_dialog.dart';
 
 class ModelsCatalogHeader extends ConsumerWidget {
   const ModelsCatalogHeader({super.key});
@@ -24,21 +24,24 @@ class ModelsCatalogHeader extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: modelCatalogSurface(context),
-              borderRadius: BorderRadius.circular(NanoRadius.medium),
-              border: Border.all(color: colors.outlineVariant, width: 0.8),
-            ),
-            child: FeatherCoreIcon(
-              type: remoteConfig.isRemote
-                  ? FeatherCoreType.network
-                  : FeatherCoreType.models,
-              framed: false,
-              accentColor: colors.onSurfaceVariant,
-              size: 24,
+          GestureDetector(
+            onTap: () => showRemoteInferenceSheet(context),
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: modelCatalogSurface(context),
+                borderRadius: BorderRadius.circular(NanoRadius.medium),
+                border: Border.all(color: colors.outlineVariant, width: 0.8),
+              ),
+              child: FeatherCoreIcon(
+                type: remoteConfig.isRemote
+                    ? FeatherCoreType.network
+                    : FeatherCoreType.models,
+                framed: false,
+                accentColor: colors.onSurfaceVariant,
+                size: 24,
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -49,6 +52,7 @@ class ModelsCatalogHeader extends ConsumerWidget {
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       'Elige según tu tarea',
@@ -60,54 +64,50 @@ class ModelsCatalogHeader extends ConsumerWidget {
                         color: colors.onSurface,
                       ),
                     ),
-                    if (remoteConfig.isRemote) ...[
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: () => showRemoteInferenceSheet(context),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.accent.withAlpha(30),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: colors.accent.withAlpha(90),
-                              width: 0.8,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: colors.onSurfaceVariant,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Destino PC',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.accent,
-                                ),
-                              ),
-                            ],
+                    GestureDetector(
+                      onTap: () => showRemoteInferenceSheet(context),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.accent.withAlpha(30),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: colors.accent.withAlpha(90),
+                            width: 0.8,
                           ),
                         ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              remoteConfig.isRemote
+                                  ? Icons.cloud_done_rounded
+                                  : Icons.phone_android_rounded,
+                              size: 12,
+                              color: colors.accent,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Motor: ${remoteConfig.targetLabel}',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: colors.accent,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
+                    ),
                   ],
                 ),
                 Text(
                   remoteConfig.isRemote
-                      ? 'Inferencia delegada a PC: ${remoteConfig.serverUrl}'
-                      : 'Compara funciones y disponibilidad antes de descargar.',
+                      ? 'Activo: ${remoteConfig.targetLabel} (toca el chip para cambiar a Local o API)'
+                      : 'Modo Local activo · Toca el chip para activar API Cloud o Antigravity CLI',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -119,6 +119,11 @@ class ModelsCatalogHeader extends ConsumerWidget {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Cambiar Motor (Local / API Cloud / Antigravity CLI)',
+            onPressed: () => showRemoteInferenceSheet(context),
+            icon: const Icon(Icons.hub_rounded),
           ),
           IconButton(
             tooltip: 'Importar GGUF desde Hugging Face',

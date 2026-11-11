@@ -5,6 +5,7 @@ import 'package:nanoai/features/automation/domain/automation_goal.dart';
 import 'package:nanoai/features/automation/engine/execution/agent_tool_dispatcher.dart';
 
 import '../../../core/models/chat_models.dart';
+import '../../../core/services/conversational/conversational_intent_matcher.dart';
 import '../../../core/services/personal_language_policy.dart';
 import '../../automation/engine/language/runtime_personal_live_context.dart';
 import '../../automation/personal_agent/domain/personal_live_context.dart';
@@ -63,34 +64,19 @@ class ChatInferenceCoordinator {
     required void Function(ChatMessage message) onToolTraceAppended,
     required void Function(String? tool, String? description) onToolPaused,
     required void Function(String text) onStreamingText,
-    required void Function({
-      required ChatMessage aiMessage,
-      required double? liveTps,
-      required TurnMetrics? turnMetrics,
-    })
-    onSuccess,
-    required void Function({
-      required String errorText,
-      required bool degraded,
-      required bool engineOnline,
-    })
-    onEngineError,
+    required void Function({required ChatMessage aiMessage, required double? liveTps, required TurnMetrics? turnMetrics}) onSuccess,
+    required void Function({required String errorText, required bool degraded, required bool engineOnline}) onEngineError,
     required void Function(String errorText) onError,
   }) async {
     final messages = getMessages();
     final history = contextBuilder.historyBeforeCurrentUser(messages, text);
-    final prompt = contextBuilder.buildPrompt(
-      text: text,
-      attachments: attachments,
-      isFirstRound: toolTrace.isEmpty,
-    );
     final memoryContext = const ChatMemoryIndex().contextFor(history, text);
     // El envío validó evidencia textual. Los motores integrados en esta ruta
     // no reciben binarios: una foto aporta únicamente sus etiquetas de ML Kit.
 
     try {
       if (!streamSession.isGenerationCurrent(generationId, isMounted())) return;
-      final system = await _buildTurnSystem(
+      final turnData = await _buildTurnSystemAndContext(
         text: text,
         history: history,
         activeModel: activeModel,
@@ -98,6 +84,14 @@ class ChatInferenceCoordinator {
         memoryContext: memoryContext,
       );
       if (!streamSession.isGenerationCurrent(generationId, isMounted())) return;
+
+      final prompt = contextBuilder.buildPrompt(
+        text: text,
+        attachments: attachments,
+        isFirstRound: toolTrace.isEmpty,
+        turnContext: turnData.turnContext,
+      );
+
       final res = await streamSession.executeStream(
         engine: engine,
         prompt: prompt,
@@ -105,7 +99,7 @@ class ChatInferenceCoordinator {
         topP: topP,
         maxTokens: maxTokens,
         sessionId: sessionId,
-        systemPrompt: system,
+        systemPrompt: turnData.systemPrompt,
         history: contextBuilder.buildHistory(history, toolTrace),
         generationId: generationId,
         isMounted: isMounted,

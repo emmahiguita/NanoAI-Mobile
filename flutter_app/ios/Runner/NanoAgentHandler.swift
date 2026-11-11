@@ -1,4 +1,5 @@
 import Flutter
+import ImageIO
 import UIKit
 import Vision
 
@@ -6,6 +7,7 @@ import Vision
 /// Implementa OCR local mediante Apple Vision y garantiza respuestas de tipo seguro.
 internal final class NanoAgentHandler: NanoChannelHandler {
   private var channel: FlutterMethodChannel?
+  private let visionQueue = DispatchQueue(label: "dev.nanoai.vision", qos: .userInitiated)
 
   func register(with messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: "com.nanoai/agent", binaryMessenger: messenger)
@@ -41,8 +43,40 @@ internal final class NanoAgentHandler: NanoChannelHandler {
     case "ocrRegion":
       handleOcr(call: call, result: result)
 
+    case "visionLabel":
+      labelImage(call: call, result: result)
+
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+
+  /// Analiza los bytes elegidos por el usuario sin decodificar la foto completa en la UI.
+  private func labelImage(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard let bytes = (call.arguments as? [String: Any])?["png"] as? FlutterStandardTypedData,
+          !bytes.data.isEmpty, bytes.data.count <= 24 * 1024 * 1024 else {
+      result([])
+      return
+    }
+    visionQueue.async {
+      let labels: [[String: Any]] = autoreleasepool {
+        guard let source = CGImageSourceCreateWithData(bytes.data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 1024
+              ] as CFDictionary) else { return [] }
+        let request = VNClassifyImageRequest()
+        do {
+          try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+          return (request.results ?? []).filter { $0.confidence >= 0.15 }.prefix(10).map {
+            ["label": $0.identifier, "confidence": $0.confidence]
+          }
+        } catch {
+          return []
+        }
+      }
+      DispatchQueue.main.async { result(labels) }
     }
   }
 
@@ -87,7 +121,9 @@ internal final class NanoAgentHandler: NanoChannelHandler {
           "bounds": [x, y, x + w, y + h]
         ]
       }
-      result(detected)
+      DispatchQueue.main.async {
+        result(detected)
+      }
     }
 
     request.recognitionLevel = .accurate

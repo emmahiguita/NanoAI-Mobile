@@ -8,14 +8,17 @@ class EmptyChat extends ConsumerWidget {
     required this.onSuggestion,
     required this.onRetry,
     required this.onGoModels,
+    this.cloudProvider,
   });
 
   final bool engineOnline;
   final bool hasModel;
+  final String? cloudProvider;
   final void Function(String) onSuggestion;
   final VoidCallback onRetry;
   final VoidCallback onGoModels;
 
+  /// Mantiene el diagnóstico de motor local solo cuando el chat usa ese motor.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
@@ -89,7 +92,9 @@ class EmptyChat extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Inteligencia On-Device Soberana · Privada · Conectada al Hardware',
+                  cloudProvider == null
+                      ? 'Inteligencia On-Device Soberana · Privada · Conectada al Hardware'
+                      : 'Proveedor de API seleccionado · $cloudProvider',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'Inter',
@@ -100,13 +105,16 @@ class EmptyChat extends ConsumerWidget {
                 ),
                 const SizedBox(height: 18),
 
-                _EmptyChatEngineStatus(
-                  engineOnline: engineOnline,
-                  hasModel: hasModel,
-                  onRetry: onRetry,
-                  onGoModels: onGoModels,
-                  onSuggestion: onSuggestion,
-                ),
+                if (cloudProvider == null)
+                  _EmptyChatEngineStatus(
+                    engineOnline: engineOnline,
+                    hasModel: hasModel,
+                    onRetry: onRetry,
+                    onGoModels: onGoModels,
+                    onSuggestion: onSuggestion,
+                  )
+                else
+                  _EmptyChatQuickActionGrid(onSuggestion: onSuggestion),
               ],
             ),
           ),

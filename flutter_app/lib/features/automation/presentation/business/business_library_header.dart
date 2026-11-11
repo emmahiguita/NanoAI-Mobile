@@ -7,6 +7,7 @@ class BusinessLibraryHeader extends StatelessWidget {
   final bool isDark;
   final bool isChatPicker;
   final bool isStore;
+  final bool isPage;
   final VoidCallback onCreateFolder;
   final VoidCallback onImport;
   final VoidCallback? onAddProduct;
@@ -17,6 +18,7 @@ class BusinessLibraryHeader extends StatelessWidget {
     required this.isDark,
     required this.isChatPicker,
     this.isStore = false,
+    this.isPage = false,
     required this.onCreateFolder,
     required this.onImport,
     this.onAddProduct,
@@ -42,11 +44,14 @@ class BusinessLibraryHeader extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                isStore ? CupertinoIcons.bag : CupertinoIcons.book,
-                size: 24,
-                color: colors.primary,
-              ),
+              if (isPage)
+                BackButton(onPressed: onClose)
+              else
+                Icon(
+                  isStore ? CupertinoIcons.bag : CupertinoIcons.book,
+                  size: 24,
+                  color: colors.primary,
+                ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -73,7 +78,7 @@ class BusinessLibraryHeader extends StatelessWidget {
                   onPressed: () => WhatsAppMediaLibrary.show(context),
                   icon: const Icon(Icons.perm_media_outlined),
                 ),
-              CloseButton(onPressed: onClose),
+              if (!isPage) CloseButton(onPressed: onClose),
             ],
           ),
           if (!isStore || onAddProduct != null) ...[

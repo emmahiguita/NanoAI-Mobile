@@ -40,6 +40,25 @@ class SessionGateScreen extends ConsumerWidget {
 
     final authState = ref.watch(sessionGateProvider);
 
+    // QUÉ: redirige si el estado de autenticación ya fue resuelto antes del primer build.
+    // CÓMO: postFrameCallback comprueba el estado actual sin depender únicamente de ref.listen.
+    // POR QUÉ: ref.listen solo reacciona a transiciones subsiguientes; si el estado ya
+    // está resuelto al montar la pantalla, evita quedar suspendido indefinidamente en el gate.
+    if (authState.status == AuthStatus.authenticated ||
+        authState.status == AuthStatus.offlineAuthenticated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) context.go('/dashboard');
+      });
+    } else if (authState.status == AuthStatus.unauthenticated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) context.go('/auth/login');
+      });
+    } else if (authState.status == AuthStatus.emailVerificationRequired) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) context.go('/auth/verify-email');
+      });
+    }
+
     if (authState.status == AuthStatus.accountDisabled) {
       return Scaffold(
         backgroundColor: Colors.transparent,

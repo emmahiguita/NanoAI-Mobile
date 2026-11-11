@@ -1,7 +1,7 @@
 // messaging_channel_sheet.dart
-// QUÉ HACE: Ventana flotante estilo iOS Glassed para la gestión de canales y permisos nativos.
-// CÓMO FUNCIONA: Despliega showNanoGlassWindow con canales reales (WA, Business, Telegram, IG) y acceso a notificaciones.
-// POR QUÉ: Elimina opciones de tema fuera de Ajustes y botones redundantes, manteniendo SRP (< 110 líneas).
+// QUÉ HACE: Ventana flotante Liquid Glass para la gestión limpia de canales de mensajería y permisos.
+// CÓMO FUNCIONA: Despliega showNanoGlassWindow con canales activos en estilo monocromático y estado de permisos.
+// POR QUÉ: Diseño depurado, profesional, sin colores estridentes ni iconos saturados (< 100 líneas).
 library;
 
 import 'dart:io';
@@ -14,10 +14,10 @@ import '../../application/automation_coordinator_provider.dart'
     show ruleRegistryProvider;
 import '../../engine/messaging/messaging_package.dart';
 import '../../executors/notification_executor_provider.dart';
-import '../widgets/nano_metallic_button.dart';
 import 'messaging_center_providers.dart';
 
 part 'messaging_channel_sheet_tile.part.dart';
+part 'messaging_channel_permission_bar.part.dart';
 
 Future<void> showMessagingChannelSheet(BuildContext context, WidgetRef ref) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -44,10 +44,10 @@ Future<void> showMessagingChannelSheet(BuildContext context, WidgetRef ref) {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Canales y permisos',
+                'Canales de mensajería',
                 style: TextStyle(
                   color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  fontSize: 17,
+                  fontSize: 16.5,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.3,
                 ),
@@ -55,54 +55,34 @@ Future<void> showMessagingChannelSheet(BuildContext context, WidgetRef ref) {
               const SizedBox(height: 3),
               Text(
                 Platform.isAndroid
-                    ? 'Controla qué aplicaciones utiliza Nano para procesar mensajes.'
-                    : 'iOS no permite leer mensajes de otras apps mediante notificaciones.',
+                    ? 'Selecciona las aplicaciones que Nano gestionará automáticamente.'
+                    : 'iOS no permite leer notificaciones de mensajería de otras apps.',
                 style: TextStyle(
-                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                  fontSize: 12,
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.50)
+                      : const Color(0xFF64748B),
+                  fontSize: 11.5,
+                  height: 1.3,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               if (Platform.isAndroid) ...[
                 _MessagingChannelsCard(
                   registry: registry,
                   setChannel: setChannel,
                   isDark: isDark,
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  'Permisos del sistema',
-                  style: TextStyle(
-                    color: isDark ? Colors.white70 : const Color(0xFF475569),
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                NanoMetallicButton(
-                  isExpanded: true,
-                  label: hasAccess
-                      ? 'Verificar acceso a notificaciones'
-                      : 'Conceder acceso a notificaciones',
-                  icon: hasAccess
-                      ? Icons.verified_user_rounded
-                      : Icons.security_rounded,
-                  style: NanoMetallicButtonStyle.primary,
-                  onPressed: () async {
+                const SizedBox(height: 12),
+                _PermissionStatusBar(
+                  hasAccess: hasAccess,
+                  isDark: isDark,
+                  onOpenSettings: () async {
                     Navigator.pop(sheetContext);
                     await ref
                         .read(notificationExecutorProvider)
                         .requestAccess();
                     ref.invalidate(notificationAccessProvider);
                   },
-                ),
-              ] else ...[
-                const SizedBox(height: 8),
-                NanoMetallicButton(
-                  isExpanded: true,
-                  label: 'Cerrar',
-                  style: NanoMetallicButtonStyle.subtle,
-                  onPressed: () => Navigator.pop(sheetContext),
                 ),
               ],
             ],

@@ -69,17 +69,6 @@ extension _ChatScreenMenu on _ChatScreenState {
                       _startNewConversation(notifier);
                     },
             ),
-            _divider(colors),
-            _buildCleanOptionTile(
-              icon: CupertinoIcons.sparkles,
-              label: 'Sesiones de IA Web',
-              subtitle: 'ChatGPT, DeepSeek, Claude, Gemini',
-              colors: colors,
-              onTap: () {
-                Navigator.pop(ctx);
-                AiWebSessionsSheet.show(context);
-              },
-            ),
 
             if (state.messages.isNotEmpty) ...[
               _menuSectionHeader('HERRAMIENTAS Y EXPORTACIÓN', colors),

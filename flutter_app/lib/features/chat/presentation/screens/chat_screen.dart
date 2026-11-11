@@ -8,16 +8,23 @@ import 'package:flutter/material.dart';
 import 'package:nanoai/core/widgets/glass_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:nanoai/core/widgets/markdown/adaptive_markdown_renderer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:nanoai/core/models/chat_models.dart';
 import 'package:nanoai/core/providers/chat_provider.dart';
+import 'package:nanoai/core/providers/api_provider_service_provider.dart';
+import 'package:nanoai/core/services/api_credential_selection.dart';
+import 'package:nanoai/core/services/api_provider_service.dart';
 import 'package:nanoai/core/widgets/navigation/nano_attach_sheet.dart';
 import 'package:nanoai/core/widgets/navigation/nano_navigation_panel.dart';
 import '../widgets/chat_messages.dart';
+import '../widgets/chat_api_connection_badge.dart';
 import '../widgets/nano_active_model_glass_card.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
+import 'package:nanoai/core/theme/nano_breakpoint.dart';
+import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import 'package:nanoai/core/widgets/live_animations.dart';
 import 'package:nanoai/core/widgets/nano_components.dart';
 import 'package:nanoai/core/widgets/nano_screen_shell.dart';
@@ -25,7 +32,7 @@ import 'package:nanoai/core/services/nano_runtime_api.dart';
 import 'package:nanoai/core/services/pdf_report_service.dart';
 import '../../nano_everywhere/nano_floating_wrapper.dart';
 import '../../nano_everywhere/nano_ai_models.dart';
-import 'package:nanoai/features/browser_ai/presentation/sheets/ai_web_sessions_sheet.dart';
+// Removed unused ai_web_sessions_sheet
 import 'package:nanoai/core/services/chat_history_store.dart';
 import 'package:nanoai/features/automation/engine/business/proposals/pdf_text_extraction_service.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
@@ -66,6 +73,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _textController = TextEditingController();
   final _focusNode = FocusNode();
 
+  int _dictationEpoch = 0;
   String _dictatedText = '';
 
   // Voz usa SpeechRecognizer/TTS de Android. Cámara delega en la app del
@@ -97,7 +105,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   void dispose() {
+    ++_dictationEpoch;
     _partialSub?.cancel();
+    if (_listening) unawaited(NanoRuntimeApi.instance.cancelVoiceRecognition());
     _textController.removeListener(_onTextChanged);
     _textController.dispose();
     _focusNode.dispose();

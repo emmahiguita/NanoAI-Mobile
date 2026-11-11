@@ -1,10 +1,7 @@
-// models_screen.dart — Catálogo neural móvil organizado por etiquetas y familias.
-// QUÉ HACE: Explora, categoriza, descarga y ejecuta modelos GGUF y modelos de voz Whisper.
-// CÓMO FUNCIONA: Controlador adaptativo que alterna vistas Vertical / Horizontal según orientación.
-// POR QUÉ: Asegura soporte dual portrait/landscape, Material Expressive 3 y código < 200 líneas.
 library;
 
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/navigation/nano_drawer_header.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../../../core/models/catalog_models.dart';
@@ -12,7 +9,7 @@ import '../../../../core/providers/chat_provider.dart';
 import '../../../../core/services/nano_inference_coordinator.dart';
 import '../../../../core/services/whisper_stt_service.dart';
 import '../../../../core/services/runtime_engine.dart';
-import '../../../../core/theme/adaptive_theme.dart';
+import '../../../../core/theme/nano_breakpoint.dart';
 import '../../domain/local_model.dart';
 import '../../application/models_provider.dart';
 import '../widgets/inference_benchmark_sheet.dart';
@@ -70,6 +67,7 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen>
     super.dispose();
   }
 
+  /// Conserva la selección al alternar entre catálogo simple y dos paneles.
   @override
   Widget build(BuildContext context) {
     _listenDownloadState();
@@ -81,7 +79,6 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen>
     final chatModel = engine.phase == EnginePhase.ready
         ? ref.watch(chatProvider).activeModel
         : '';
-    final isLandscape = AdaptiveTheme.isLandscape(context);
 
     final query = _search.text.trim().toLowerCase();
     final items = ModelFilterHelper.filter(
@@ -112,78 +109,88 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen>
       },
       child: Scaffold(
         backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: const Text(
-          'Modelos',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 16.5,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.hub_rounded, size: 21),
-            tooltip: 'Destino de inferencia (PC / Local)',
-            onPressed: () => showRemoteInferenceSheet(context),
-          ),
-          IconButton(
-            icon: const Icon(Icons.speed_rounded, size: 21),
-            tooltip: 'Benchmark LiteRT vs llama.cpp',
-            onPressed: () => _openBenchmark(state.models),
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded, size: 21),
-            tooltip: 'Actualizar catálogo y escanear',
-            onPressed: () => notifier.refreshCatalogAndStorage(),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: isLandscape
-          ? ModelsLandscapeView(
-              state: state,
-              notifier: notifier,
-              chatModel: chatModel,
-              searchController: _search,
-              activeFilter: _filter,
-              activeTab: _activeTab,
-              items: items,
-              totalInstalledGb: totalInstalledGb,
-              totalInstalledCount: totalInstalledCount,
-              favoritesCount: _favorites.length,
-              downloadsCount: downloadsCount,
-              onFilterChanged: (f) => setState(() => _filter = f),
-              onTabChanged: _onTabChanged,
-              onSearchChanged: (_) => setState(() {}),
-              onPickDownloadDir: _pickDownloadDir,
-              onShowDetails: (it) => _showDetails(context, it, items),
-              onSelectRecommendedModel: (name) =>
-                  _onSelectModelByName(items, name),
-            )
-          : ModelsPortraitView(
-              state: state,
-              notifier: notifier,
-              chatModel: chatModel,
-              searchController: _search,
-              activeFilter: _filter,
-              activeTab: _activeTab,
-              items: items,
-              totalInstalledGb: totalInstalledGb,
-              totalInstalledCount: totalInstalledCount,
-              favoritesCount: _favorites.length,
-              downloadsCount: downloadsCount,
-              onFilterChanged: (f) => setState(() => _filter = f),
-              onTabChanged: _onTabChanged,
-              onSearchChanged: (_) => setState(() {}),
-              onPickDownloadDir: _pickDownloadDir,
-              onShowDetails: (it) => _showDetails(context, it, items),
-              onSelectRecommendedModel: (name) =>
-                  _onSelectModelByName(items, name),
+        // El Drawer comparte la barra de la pantalla.
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: const NanoDrawerHeader(
+            child: Text(
+              'Modelos',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 16.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.hub_rounded, size: 21),
+              tooltip: 'Destino de inferencia (PC / Local)',
+              onPressed: () => showRemoteInferenceSheet(context),
+            ),
+            IconButton(
+              icon: const Icon(Icons.speed_rounded, size: 21),
+              tooltip: 'Benchmark LiteRT vs llama.cpp',
+              onPressed: () => _openBenchmark(state.models),
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, size: 21),
+              tooltip: 'Actualizar catálogo y escanear',
+              onPressed: () => notifier.refreshCatalogAndStorage(),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+            return constraints.maxWidth >= NanoBreakpoints.compactMax * scale
+                ? ModelsLandscapeView(
+                    state: state,
+                    notifier: notifier,
+                    chatModel: chatModel,
+                    searchController: _search,
+                    activeFilter: _filter,
+                    activeTab: _activeTab,
+                    items: items,
+                    totalInstalledGb: totalInstalledGb,
+                    totalInstalledCount: totalInstalledCount,
+                    favoritesCount: _favorites.length,
+                    downloadsCount: downloadsCount,
+                    onFilterChanged: (f) => setState(() => _filter = f),
+                    onTabChanged: _onTabChanged,
+                    onSearchChanged: (_) => setState(() {}),
+                    onPickDownloadDir: _pickDownloadDir,
+                    onShowDetails: (it) => _showDetails(context, it, items),
+                    onSelectRecommendedModel: (name) =>
+                        _onSelectModelByName(items, name),
+                  )
+                : ModelsPortraitView(
+                    state: state,
+                    notifier: notifier,
+                    chatModel: chatModel,
+                    searchController: _search,
+                    activeFilter: _filter,
+                    activeTab: _activeTab,
+                    items: items,
+                    totalInstalledGb: totalInstalledGb,
+                    totalInstalledCount: totalInstalledCount,
+                    favoritesCount: _favorites.length,
+                    downloadsCount: downloadsCount,
+                    onFilterChanged: (f) => setState(() => _filter = f),
+                    onTabChanged: _onTabChanged,
+                    onSearchChanged: (_) => setState(() {}),
+                    onPickDownloadDir: _pickDownloadDir,
+                    onShowDetails: (it) => _showDetails(context, it, items),
+                    onSelectRecommendedModel: (name) =>
+                        _onSelectModelByName(items, name),
+                  );
+          },
+        ),
       ),
     );
   }

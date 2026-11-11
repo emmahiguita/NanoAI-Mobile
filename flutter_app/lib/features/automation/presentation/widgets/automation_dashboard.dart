@@ -13,7 +13,7 @@ import '../../../../core/services/nano_runtime_api.dart';
 import '../../../../core/widgets/navigation/nano_universal_input.dart';
 import '../../../../core/widgets/navigation/nano_navigation_panel.dart'
     show NanoFloatingNavigationFrame;
-import '../../../browser_ai/presentation/sheets/ai_web_sessions_sheet.dart';
+// Removed unused ai_web_sessions_sheet
 import '../whatsapp_web/whatsapp_web_screen.dart';
 import '../../application/automation_coordinator_provider.dart'
     show ruleRegistryProvider;

@@ -1,6 +1,7 @@
 // Conserva la superficie pública previa del dispatcher.
 export 'agent_tool_protocol.dart';
 export 'handlers/browser_agent_tool_handler.dart';
+export 'handlers/browser_dom_tool_handler.dart';
 export 'handlers/alarm_tool_handler.dart';
 export 'handlers/app_inspector_tool_handler.dart';
 export 'handlers/system_diagnostics_tool_handler.dart';

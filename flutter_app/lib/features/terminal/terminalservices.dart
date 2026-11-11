@@ -1,4 +1,5 @@
 import 'i_bin_executor.dart';
+import '../automation/engine/execution/agent_tool_dispatcher.dart';
 import '../../core/services/rootfs_manager.dart';
 import '../../core/services/docker_manager.dart';
 import '../../core/services/kali_manager.dart';
@@ -45,6 +46,12 @@ class TerminalServices {
   final LinuxDistribution? _ubuntu;
 
   LinuxDistribution? get ubuntu => _getUbuntu?.call() ?? _ubuntu;
+
+  // Agent tool dispatcher (for bot and system automation)
+  final AgentToolDispatcher? Function()? _getToolDispatcher;
+  final AgentToolDispatcher? _toolDispatcher;
+  AgentToolDispatcher? get toolDispatcher =>
+      _getToolDispatcher?.call() ?? _toolDispatcher;
 
   // UI callbacks (thin: plugins shouldn't know about setState)
   final void Function() onClear;
@@ -96,6 +103,8 @@ class TerminalServices {
     KaliManager? Function()? getKali,
     ProotManager? Function()? getProot,
     LinuxDistribution? Function()? getUbuntu,
+    AgentToolDispatcher? toolDispatcher,
+    AgentToolDispatcher? Function()? getToolDispatcher,
     this.openPty,
     void Function()? onClear,
     void Function(String)? onNavigate,
@@ -113,6 +122,8 @@ class TerminalServices {
        _getKali = getKali,
        _getProot = getProot,
        _getUbuntu = getUbuntu,
+       _toolDispatcher = toolDispatcher,
+       _getToolDispatcher = getToolDispatcher,
        onClear = onClear ?? _noop,
        onNavigate = onNavigate ?? _noopStr,
        helpTexts = helpTexts ?? {};

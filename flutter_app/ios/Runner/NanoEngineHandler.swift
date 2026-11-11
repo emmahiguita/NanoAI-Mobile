@@ -2,10 +2,9 @@ import Flutter
 import UIKit
 
 /// Manejador del ciclo de vida del motor de inferencia: com.nanoai/engine.
-/// Reporta el estado operativo del motor en iOS y coordina paradas seguras.
+/// El contrato del supervisor de procesos permanece disponible para diagnosticar iOS.
 internal final class NanoEngineHandler: NanoChannelHandler {
   private var channel: FlutterMethodChannel?
-  private var isRunning = false
 
   func register(with messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: "com.nanoai/engine", binaryMessenger: messenger)
@@ -19,33 +18,31 @@ internal final class NanoEngineHandler: NanoChannelHandler {
     channel = nil
   }
 
+  /// El supervisor de binarios de Android no controla inferencia local en iOS.
   private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let reason = "El supervisor de procesos Android no está disponible en iOS."
     switch call.method {
     case "state":
-      // Coincide con NanoRuntimeApi.engineState()
       result([
-        "status": isRunning ? "running" : "ready",
-        "backend": "web-cloud",
-        "platform": "ios"
+        "state": "idle",
+        "platform": "ios",
+        "reason": reason
       ])
 
     case "health":
       result([
-        "healthy": true,
-        "platform": "ios",
-        "memoryPressure": ProcessInfo.processInfo.thermalState == .critical
+        "status": "unsupported",
+        "reason": reason
       ])
 
     case "start":
-      isRunning = true
       result([
-        "ok": true,
-        "status": "running"
+        "accepted": false,
+        "reason": reason
       ])
 
     case "stop":
-      isRunning = false
-      result(true)
+      result(false)
 
     default:
       result(FlutterMethodNotImplemented)

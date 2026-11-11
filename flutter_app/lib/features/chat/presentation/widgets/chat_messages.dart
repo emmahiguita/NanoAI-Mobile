@@ -12,6 +12,7 @@ import 'package:nanoai/core/theme/design_tokens.dart';
 import 'package:nanoai/core/theme/nano_status_badge.dart';
 import 'package:nanoai/core/widgets/live_animations.dart';
 import 'package:nanoai/core/widgets/feather_core_icon.dart';
+import 'package:nanoai/core/widgets/markdown/adaptive_markdown_renderer.dart';
 import 'package:share_plus/share_plus.dart';
 import 'nano_3d_crystal_icon.dart';
 import 'nano_rich_weather_card.dart';
@@ -32,132 +33,39 @@ part 'chat_messages_streaming_text.part.dart';
 part 'chat_messages_quick_card.part.dart';
 part 'chat_messages_reasoning.part.dart';
 
+/// Construye la hoja de estilo Markdown del chat delegando en el sistema adaptativo compartido.
 MarkdownStyleSheet _buildChatMarkdownStyleSheet(
   BuildContext context, {
   required bool isUser,
-}) {
-  final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
-  final isDark = Theme.of(context).brightness == Brightness.dark;
+}) => buildAdaptiveMarkdownStyleSheet(context, isUser: isUser);
 
-  return MarkdownStyleSheet(
-    p: TextStyle(
-      color: isUser ? Colors.white : colors.onSurface,
-      fontSize: 15,
-      height: 1.45,
-      letterSpacing: -0.1,
-      fontFamily: 'Inter',
-      fontWeight: FontWeight.w400,
-    ),
-    h1: TextStyle(
-      color: colors.primary,
-      fontSize: 19,
-      fontWeight: FontWeight.w700,
-      height: 1.35,
-      letterSpacing: -0.3,
-      fontFamily: 'Inter',
-    ),
-    h2: TextStyle(
-      color: colors.primary,
-      fontSize: 17,
-      fontWeight: FontWeight.w700,
-      height: 1.35,
-      letterSpacing: -0.2,
-      fontFamily: 'Inter',
-    ),
-    h3: TextStyle(
-      color: colors.onSurface,
-      fontSize: 15,
-      fontWeight: FontWeight.w600,
-      height: 1.35,
-      fontFamily: 'Inter',
-    ),
-    strong: TextStyle(
-      color: isUser ? Colors.white : colors.onSurface,
-      fontWeight: FontWeight.w700,
-      fontFamily: 'Inter',
-    ),
-    em: TextStyle(
-      color: isUser
-          ? Colors.white.withValues(alpha: 0.9)
-          : colors.onSurface.withValues(alpha: 0.9),
-      fontStyle: FontStyle.italic,
-      fontFamily: 'Inter',
-    ),
-    listBullet: TextStyle(
-      color: colors.primary,
-      fontSize: 14,
-      fontFamily: 'Inter',
-    ),
-    code: TextStyle(
-      backgroundColor: colors.primary.withValues(alpha: isDark ? 0.16 : 0.10),
-      color: isDark ? colors.primary : colors.primary,
-      fontFamily: 'JetBrainsMono',
-      fontSize: 13,
-      fontWeight: FontWeight.w600,
-    ),
-    codeblockPadding: const EdgeInsets.all(12),
-    codeblockDecoration: BoxDecoration(
-      color: isDark
-          ? colors.surface.withValues(alpha: 0.8)
-          : colors.codeBlockBg,
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(
-        color: colors.outlineVariant.withValues(alpha: 0.35),
-        width: 0.8,
-      ),
-    ),
-    blockquote: TextStyle(
-      color: colors.onSurfaceVariant,
-      fontSize: 13.5,
-      fontStyle: FontStyle.italic,
-      fontFamily: 'Inter',
-    ),
-    blockquoteDecoration: BoxDecoration(
-      color: colors.primary.withValues(alpha: 0.06),
-      borderRadius: BorderRadius.circular(6),
-      border: Border(left: BorderSide(color: colors.primary, width: 3)),
-    ),
-    tableBorder: TableBorder.all(
-      color: colors.outlineVariant.withValues(alpha: 0.35),
-      borderRadius: BorderRadius.circular(6),
-    ),
-    tableHead: TextStyle(
-      color: colors.primary,
-      fontWeight: FontWeight.w700,
-      fontSize: 13,
-      fontFamily: 'Inter',
-    ),
-    tableBody: TextStyle(
-      color: colors.onSurface,
-      fontSize: 12.5,
-      fontFamily: 'Inter',
-    ),
-    tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-  );
-}
-
+/// Compone el cuerpo de respuesta de IA separando bloque de razonamiento (`<thought>`)
+/// y contenido Markdown adaptativo (con soporte Table-to-Stack en móviles).
 Widget _buildAiBody(BuildContext context, String text) {
   final parsed = parseThought(text);
   final thought = parsed.thought;
   final response = parsed.response;
+  final styleSheet = _buildChatMarkdownStyleSheet(context, isUser: false);
+
   return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
     children: [
       if (thought != null && thought.trim().isNotEmpty)
         ModelReasoningBlock(thought: thought),
       if (response.trim().isNotEmpty)
-        MarkdownBody(
+        AdaptiveMarkdownRenderer(
           data: response,
           selectable: true,
-          styleSheet: _buildChatMarkdownStyleSheet(context, isUser: false),
+          styleSheet: styleSheet,
         )
       else if (thought != null && response.isEmpty)
         const SizedBox.shrink()
       else
-        MarkdownBody(
+        AdaptiveMarkdownRenderer(
           data: text.isEmpty ? '...' : text,
           selectable: true,
-          styleSheet: _buildChatMarkdownStyleSheet(context, isUser: false),
+          styleSheet: styleSheet,
         ),
     ],
   );

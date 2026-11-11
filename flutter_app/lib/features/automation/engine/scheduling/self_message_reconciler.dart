@@ -130,6 +130,7 @@ class SelfMessageReconciler {
     final learningAllowed = isHumanManualOutbound &&
         (_allowsStyleLearning?.call(event.sender, convId) ?? false);
 
+    // La respuesta observada enseña estilo únicamente en su propia conversación.
     if (learningAllowed &&
         lastInbound != null &&
         lastInbound.text.trim().isNotEmpty) {
@@ -139,6 +140,7 @@ class SelfMessageReconciler {
               incomingText: lastInbound.text.trim(),
               replyText: messageText.trim(),
               source: 'whatsapp_manual_learned',
+              conversationId: convId,
             );
         debugPrint('[learning] owner outbound: ${learned.name}');
       } catch (e, stackTrace) {

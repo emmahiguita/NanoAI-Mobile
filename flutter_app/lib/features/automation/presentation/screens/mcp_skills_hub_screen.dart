@@ -1,6 +1,10 @@
 import 'package:nanoai/core/widgets/glass_surface.dart';
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/widgets/navigation/nano_drawer_header.dart';
+import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import '../../../../core/widgets/navigation/nano_shell_bar_scope.dart';
+import '../../../../core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import '../widgets/mcp/mcp_tools_browser.dart';
 import '../widgets/mcp/mcp_hub_search_field.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +14,7 @@ import '../../engine/agent_dependencies.dart';
 import '../../engine/mcp/mcp_store_catalog.dart';
 import '../../engine/orchestration/execution_journal.dart';
 import '../automation_visual_theme.dart';
-import '../widgets/mcp/api_provider_settings_card.dart';
+import '../widgets/mcp/mcp_api_connections_section.dart';
 import '../widgets/mcp/mcp_graph_components.dart';
 import '../widgets/mcp/mcp_graph_viewport.dart';
 import '../widgets/mcp/mcp_store_components.dart';
@@ -108,6 +112,7 @@ class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
         builder: (context) {
           final visual = AutomationVisual.of(context);
           return Scaffold(
+            resizeToAvoidBottomInset: false,
             backgroundColor: Colors.transparent,
             body: Stack(
               fit: StackFit.expand,
@@ -116,12 +121,21 @@ class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
                 NanoShellBarScope(
                   slotId: 'mcp_hub',
                   child: SafeArea(
-                    child: Column(
-                      children: [
-                        _buildHeader(context, visual),
-                        _buildTabBar(visual),
-                        Expanded(
-                          child: TabBarView(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final textScale =
+                            MediaQuery.textScalerOf(context).scale(16) / 16;
+                        final inlineTabs =
+                            constraints.maxWidth >= 600 * textScale;
+                        return NanoViewportColumn(
+                          header: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildHeader(context, visual, inlineTabs),
+                              if (!inlineTabs) _buildTabBar(visual),
+                            ],
+                          ),
+                          body: TabBarView(
                             controller: _tabController,
                             physics: const NeverScrollableScrollPhysics(),
                             children: [
@@ -130,8 +144,8 @@ class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
                               _buildStoreTab(visual),
                             ],
                           ),
-                        ),
-                      ],
+                        );
+                      },
                     ),
                   ),
                 ),

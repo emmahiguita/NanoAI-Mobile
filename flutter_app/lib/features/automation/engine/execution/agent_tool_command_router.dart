@@ -1,21 +1,6 @@
 part of 'agent_tool_dispatcher.dart';
 
-/// [AgentToolCommandRouter]
-///
-/// QUÉ HACE:
-/// Despacha y procesa los comandos directos del usuario iniciados con el prefijo `@`
-/// (por ejemplo: `@pantalla`, `@tap`, `@escribir`, `@whatsapp`, `@bateria`, `@mcp`, etc.).
-///
-/// CÓMO FUNCIONA:
-/// Analiza el verbo principal del comando y sus argumentos, delegando de forma determinista
-/// a los handlers especializados correspondientes (UI, Dispositivo, WhatsApp, Linux, Web, MCP).
-/// Si el verbo genera una acción que requiere interacción con el sistema, crea el [ToolCall]
-/// respectivo con confirmación humana implícita.
-///
-/// POR QUÉ:
-/// Desacopla el enrutamiento de comandos escritos por humanos del núcleo de [AgentToolDispatcher],
-/// garantizando que los archivos permanezcan modulares (< 200 líneas) y respetando el principio
-/// de responsabilidad única (Single Responsibility Principle).
+/// [AgentToolCommandRouter] — Despacho de comandos directos con prefijo `@` (< 199 líneas).
 extension AgentToolCommandRouter on AgentToolDispatcher {
   Future<String> _dispatchCommandVerb(
     String verb,
@@ -47,18 +32,9 @@ extension AgentToolCommandRouter on AgentToolDispatcher {
         call = const ToolCall(tool: 'back');
       case 'notificaciones' || 'notifications':
         call = const ToolCall(tool: 'notifications');
-      case 'bateria' ||
-          'battery' ||
-          'dispositivo' ||
-          'device_state' ||
-          'wifi' ||
-          'red':
+      case 'bateria' || 'battery' || 'dispositivo' || 'device_state' || 'wifi' || 'red':
         return _deviceHandler.deviceState();
-      case 'diagnostico' ||
-          'diagnóstico' ||
-          'diagnostics' ||
-          'device.diagnostics' ||
-          'device_diagnostics':
+      case 'diagnostico' || 'diagnóstico' || 'diagnostics' || 'device.diagnostics' || 'device_diagnostics':
         return _diagnosticsHandler.handleCommand(rest);
       case 'git':
         return (await runToolGuarded(
@@ -70,6 +46,28 @@ extension AgentToolCommandRouter on AgentToolDispatcher {
           executionId: executionId,
           cancellation: cancellation,
         )).feedback;
+      case 'agy' || 'antigravity':
+        if (rest.trim().isEmpty) {
+          return 'Sintaxis: @agy <instrucción>. Ejecuta Antigravity CLI en modo headless sobre NanoShell.';
+        }
+        call = ToolCall(tool: 'linux.agy', text: rest.trim());
+      case 'dom' || 'inspect_dom':
+        call = const ToolCall(tool: 'browser.inspect_dom');
+      case 'fill' || 'fill_form':
+        final sep = rest.indexOf(' | ');
+        if (sep < 0) {
+          return 'Sintaxis: @fill <selector> | <valor>. Ej: @fill input[name="q"] | Nano AI';
+        }
+        call = ToolCall(
+          tool: 'browser.fill_form',
+          selector: rest.substring(0, sep).trim(),
+          text: rest.substring(sep + 3).trim(),
+        );
+      case 'click' || 'browser_click':
+        if (rest.trim().isEmpty) {
+          return 'Sintaxis: @click <selector_o_texto>. Ej: @click Buscar';
+        }
+        call = ToolCall(tool: 'browser.click', selector: rest.trim());
       case 'home' || 'inicio':
         call = const ToolCall(tool: 'home');
       case 'recents' || 'recientes':
@@ -176,7 +174,7 @@ extension AgentToolCommandRouter on AgentToolDispatcher {
       case 'benchmark' || 'run_benchmark':
         return _benchmarkHandler.runBenchmark();
       default:
-        return 'Comando desconocido "@$verb". Disponibles: @benchmark, @diagnostico, @inspeccionar <app>, @adb [subcomando], @alarma <hora> [días] [msg], @whatsapp <contacto> [msg], @contactos [filtro], @ip, @gemini <prompt>, @gpt <prompt>, @deepseek <prompt>, @claude <prompt>, @browser_ai, @web <url>, @url <enlace>, @buscar <consulta>, @abrir <app>, @mcp <list|call>, @pantalla, @leer_pantalla, @resolver <selector>, @tap <selector>, @escribir <texto> | <selector>, @notificaciones, @responder [indice] <texto>, @back, @home, @recents, @sombra, @quick_settings, @capacidades, @conceder <permiso|shizuku>.';
+        return 'Comando desconocido "@$verb". Disponibles: @agy <prompt>, @dom, @fill <selector> | <valor>, @click <selector>, @benchmark, @diagnostico, @inspeccionar <app>, @adb, @alarma, @whatsapp, @contactos, @ip, @gemini, @gpt, @deepseek, @claude, @web <url>, @url <enlace>, @buscar <consulta>, @abrir <app>, @mcp, @pantalla, @leer_pantalla, @resolver, @tap, @escribir.';
     }
     return (await runToolGuarded(
       call,

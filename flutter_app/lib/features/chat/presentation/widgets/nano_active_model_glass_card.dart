@@ -63,8 +63,10 @@ class NanoActiveModelGlassCard extends StatelessWidget {
                 },
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: colors.surface.withValues(alpha: dark ? 0.72 : 0.88),
                     borderRadius: BorderRadius.circular(20),
@@ -82,8 +84,12 @@ class NanoActiveModelGlassCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  // Con letra grande, el estado y las métricas pasan a otra línea.
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
                       Container(
                         width: 7,
@@ -101,7 +107,6 @@ class NanoActiveModelGlassCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 160),
                         child: Text(
@@ -117,7 +122,6 @@ class NanoActiveModelGlassCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 6),
                       Text(
                         '• $statusText',
                         style: TextStyle(
@@ -128,13 +132,14 @@ class NanoActiveModelGlassCard extends StatelessWidget {
                         ),
                       ),
                       if (measured) ...[
-                        const SizedBox(width: 4),
                         Text(
                           '(${tps!.toStringAsFixed(1)} t/s)',
                           style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 10.5,
-                            color: colors.onSurfaceVariant.withValues(alpha: 0.75),
+                            color: colors.onSurfaceVariant.withValues(
+                              alpha: 0.75,
+                            ),
                           ),
                         ),
                       ],

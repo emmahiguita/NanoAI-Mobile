@@ -109,7 +109,7 @@ class NanoBottomDock extends ConsumerWidget {
     );
     final hasTool = inputConfig.toolControls != null;
     final desired = (searchExpanded || hasTool)
-        ? (landscape ? 700.0 : 440.0)
+        ? (landscape ? 520.0 : 440.0)
         : nanoNavigationWidth(context);
     final width = desired.clamp(0.0, available).toDouble();
     return Listener(

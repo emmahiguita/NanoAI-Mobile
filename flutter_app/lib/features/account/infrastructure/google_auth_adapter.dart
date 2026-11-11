@@ -1,4 +1,5 @@
 import '../../browser/infrastructure/browser_google_web_session.dart';
+import '../../browser/infrastructure/google_session_cookie_bridge.dart';
 import '../data/google_account_repository.dart';
 import '../domain/account_exceptions.dart';
 import '../domain/auth_user.dart';
@@ -87,16 +88,16 @@ class GoogleAuthAdapter {
       photoUrl: identity.photoUrl,
       isEmailVerified: true,
     );
-    await _accountRepository.saveAuthenticatedProfile(
-      GoogleAccountProfile(
-        email: identity.email,
-        displayName: identity.displayName,
-        avatarUrl: identity.photoUrl,
-        isConnected: true,
-        identityVerified: true,
-        syncStatus: 'Sesión activa de Google en Nano',
-      ),
+    final profile = GoogleAccountProfile(
+      email: identity.email,
+      displayName: identity.displayName,
+      avatarUrl: identity.photoUrl,
+      isConnected: true,
+      identityVerified: true,
+      syncStatus: 'Sesión activa de Google en Nano',
     );
+    await _accountRepository.saveAuthenticatedProfile(profile);
+    await GoogleSessionCookieBridge.syncProfileToWebViewCookies(profile);
     return user;
   }
 }

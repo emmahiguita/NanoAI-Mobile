@@ -5,6 +5,7 @@ import '../../../core/models/model_path_support.dart';
 import '../../../core/linux/linux_distribution_registry.dart';
 import '../../../core/services/nano_runtime_api.dart';
 import '../../../core/services/runtime_engine.dart';
+import '../../../core/services/remote_inference_config.dart';
 import '../../../core/services/rootfs_manager.dart';
 import '../../../core/services/shell_executor.dart';
 import '../../../core/services/shell_executor_linux_backend.dart';
@@ -37,6 +38,7 @@ import 'execution/agent_tool_dispatcher.dart';
 import 'execution/capability_router_provider.dart';
 import '../../browser_ai/application/browser_ai_gateway.dart';
 import '../../browser/application/browser_tab_notifier.dart';
+import '../../browser/application/browser_webview_registry.dart';
 import 'memory/experience_cache.dart';
 import 'memory/object_memory.dart';
 import 'memory/verified_transition_memory.dart';
@@ -121,6 +123,8 @@ import 'mcp/mcp_server_restorer.dart';
 import 'mcp/mcp_tool_adapter.dart';
 import 'mcp/mcp_tool_projection.dart';
 import 'mcp/mcp_tool_registry.dart';
+
+part 'agent_dispatcher_provider.part.dart';
 
 /// Composition root del agente (DIP/SRP): TODAS las dependencias del agente
 /// se construyen UNA vez aquí con sus implementaciones reales y se inyectan a
@@ -326,76 +330,6 @@ final surfaceAutoHealerProvider = Provider<SurfaceAutoHealer>((ref) {
   return globalSurfaceAutoHealer;
 });
 
-/// Dispatcher con TODAS sus dependencias inyectadas (sin defaults internos
-/// en producción). El chat lo recibe vía `chatProvider`.
-final agentDispatcherProvider = Provider<AgentToolDispatcher>((ref) {
-  // Asegurar registro activo del auto-reparador de pantallas al inicializar
-  ref.watch(surfaceAutoHealerProvider);
-  final api = NanoRuntimeApi.instance;
-  final executor = ref.watch(agentExecutorProvider);
-  final gateway = ref.watch(browserAiGatewayProvider);
-  return AgentToolDispatcher(
-    executor: executor,
-    registry: ToolRegistry.builtin,
-    policy: ref.watch(policyEngineProvider),
-    verifier: ref.watch(agentVerifierProvider),
-    linuxAdapter: ref.watch(linuxToolAdapterProvider),
-    semanticLinuxHandler: ref.watch(semanticLinuxToolHandlerProvider),
-    router: ref.watch(actionPathRouterProvider),
-    launchPackage: api.agentLaunchPackage,
-    globalAction: api.agentGlobalAction,
-    swipe: api.agentSwipe,
-    longPress: api.agentLongPressAt,
-    executionJournal: ref.watch(executionJournalProvider),
-    currentSituationSource: ref.watch(currentSituationSourceProvider),
-    voiceOutputEnabled: () => ref.read(settingsProvider).voiceEnabled,
-    systemIntentLauncher: ref.watch(systemIntentLauncherProvider),
-    mcpConnectionRegistry: ref.watch(mcpConnectionRegistryProvider),
-    installedAppCatalog: ref.watch(installedAppCatalogProvider),
-    dynamicRegistry: ref.watch(dynamicToolRegistryProvider),
-    alarmHandler: ref.watch(alarmToolHandlerProvider),
-    appInspectorHandler: ref.watch(appInspectorToolHandlerProvider),
-    diagnosticsHandler: ref.watch(systemDiagnosticsToolHandlerProvider),
-    adbHandler: ref.watch(adbToolHandlerProvider),
-    benchmarkHandler: ref.watch(benchmarkToolHandlerProvider),
-    browserAgentHandler: BrowserAgentToolHandler(gateway: gateway),
-    browserAiAdapter: BrowserAiToolAdapter(gateway),
-    webHandler: WebToolHandler(
-      onOpenInBrowser: (url) {
-        ref.read(browserTabProvider.notifier).addTab(initialUrl: url);
-      },
-    ),
-    // A14.5: lector de estado de plataforma para verificar postcondiciones
-    // no-UI (archivo Linux, app fuera de foco) tras ejecutar.
-    platformStateReader: PlatformVerificationRouter(
-      snapshotFn: ref.watch(agentExecutorProvider).snapshot,
-      linuxAdapter: ref.watch(linuxToolAdapterProvider),
-      systemStateSource: () => NanoRuntimeApi.instance.systemState(),
-    ),
-    // A14.5: fuentes REALES del informe ejecutivo (@capacidades) y apertura de
-    // pantallas de permiso (@conceder_<x>). Lee el SystemGraph y el estado de
-    // permisos/Shizuku del dispositivo — nada simulado.
-    systemGraphSource: () => ref.read(systemGraphProvider.future),
-    devicePermissionsSource: () =>
-        NanoRuntimeApi.instance.devicePermissionStatus(),
-    shizukuStatusSource: () => NanoRuntimeApi.instance.queryShizukuStatus(),
-    openPermissionSource: (kind) {
-      switch (kind) {
-        case 'accessibility':
-          return NanoRuntimeApi.instance.openAccessibilitySettings();
-        case 'notificaciones':
-          return NanoRuntimeApi.instance.openNotificationAccessSettings();
-        case 'archivos':
-          return NanoRuntimeApi.instance.openAllFilesAccessSettings();
-        case 'runtime':
-          return NanoRuntimeApi.instance.requestRuntimePermissions();
-        default:
-          return Future.value(false);
-      }
-    },
-  );
-});
-
 /// Estabilidad del árbol semántico (C4): espera asentamiento bounded.
 final stabilityGateProvider = Provider<StabilityGate>((ref) {
   return StabilityGate(snapshotFn: ref.watch(agentExecutorProvider).snapshot);
@@ -586,51 +520,6 @@ final perceptionMuxProvider = Provider<PerceptionMux>((ref) {
 /// governance (availability factual).
 final systemGraphProvider = FutureProvider<SystemGraph>((ref) {
   return ref.watch(systemGraphBuilderProvider).build();
-});
-
-/// Resolución Modelo ↔ Automation (T4.2): un solo runtime, modo + modelo actual.
-/// El modo `deterministicOnly` o un modelo ausente → llmAllowed=false.
-final automationModelResolverProvider = Provider<AutomationModelResolver>((
-  ref,
-) {
-  return AutomationModelResolver(
-    mode: () => ref.read(settingsProvider).automationModelMode,
-    chatModelPath: () {
-      final livePath = ref.read(chatProvider).activeModelPath;
-      if (livePath != null &&
-          livePath.trim().isNotEmpty &&
-          isRunnableModelPath(livePath)) {
-        return livePath;
-      }
-      final settingsPath = ref.read(settingsProvider).chatModelPath;
-      if (isRunnableModelPath(settingsPath)) {
-        return settingsPath;
-      }
-      // Fallback a modelo detectado/instalado físicamente en disco si existe
-      try {
-        final modelsState = ref.read(modelsProvider);
-        for (final d in modelsState.detected) {
-          final p = d.path;
-          if (isRunnableModelPath(p)) {
-            return p;
-          }
-        }
-        for (final m in modelsState.models) {
-          final p = m.localPath;
-          if (isRunnableModelPath(p)) {
-            return p;
-          }
-        }
-      } catch (_) {}
-      return settingsPath;
-    },
-    automationModelPath: () {
-      final p = ref.read(settingsProvider).automationModelPath;
-      if (isRunnableModelPath(p)) return p;
-      return null;
-    },
-    modelPathExists: isRunnableModelPath,
-  );
 });
 
 /// Koog selector (A15.8): resuelve ambigüedad Candidate-First con candidateId

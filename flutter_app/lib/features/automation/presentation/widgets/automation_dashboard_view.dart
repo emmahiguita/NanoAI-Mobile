@@ -77,7 +77,6 @@ extension _DashboardView on _AutomationDashboardState {
         onSettingsTap: widget.onSettingsTap,
         onMcpTap: () => context.push('/automation/skills-mcp'),
         onModelsTap: () => context.go('/models'),
-        onAiWebTap: () => AiWebSessionsSheet.show(context),
         onBrowserTap: () => context.push('/browser'),
         onChatTap: () => context.push('/chat'),
         onTerminalTap: () => context.go('/terminal'),

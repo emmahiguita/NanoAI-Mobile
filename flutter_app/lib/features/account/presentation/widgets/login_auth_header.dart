@@ -1,77 +1,60 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/design_tokens.dart';
+import 'frost_login_surface.dart';
+import 'frost_owl_artwork.dart';
 
-/// Cabecera de autenticación estilo iOS: sobria, con jerarquía tipográfica limpia,
-/// icono institucional en squircle y sin componentes gráficos innecesarios que resten seriedad.
+/// Cabecera institucional de autenticación protagonizada por Nano Owl.
+///
+/// Qué hace: Presenta a Nano Owl con su halo azul cósmico y plumas laterales
+/// mediante `FrostOwlArtwork`, seguido del título `Nano AI` y subtítulo breve.
+/// Cómo se conecta: Se integra en la zona superior de `LoginPageLayout`.
+/// Por qué toma estas decisiones: Ajusta dinámicamente el tamaño de Nano Owl
+/// según la altura útil y el estado del teclado para que nunca invada los
+/// campos del formulario ni provoque desbordamientos con texto ampliado.
 class LoginAuthHeader extends StatelessWidget {
   const LoginAuthHeader({super.key, required this.isLandscape});
+
   final bool isLandscape;
 
   @override
   Widget build(BuildContext context) {
-    final themeExt = NanoThemeExtension.maybeOf(context);
-    final colors = themeExt?.colors ?? const NanoDarkColors();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final media = MediaQuery.of(context);
+    final keyboardOpen = media.viewInsets.bottom > 40;
+    final compactHeight = media.size.height < 640 || keyboardOpen;
+    final owlSize = compactHeight
+        ? 104.0
+        : (isLandscape ? 132.0 : 152.0);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Icono de identidad sobrio en squircle estilo Apple
-        Container(
-          width: 58,
-          height: 58,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: isDark
-                ? colors.surfaceVariant.withValues(alpha: 0.65)
-                : colors.surface.withValues(alpha: 0.90),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: colors.outlineVariant.withValues(alpha: isDark ? 0.40 : 0.60),
-              width: 1.0,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: colors.onSurface.withValues(alpha: 0.04),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Icon(
-            Icons.auto_awesome_rounded,
-            size: 28,
-            color: colors.primary,
-          ),
-        ),
-        const SizedBox(height: 18),
-        Text(
+        FrostOwlArtwork(size: owlSize),
+        SizedBox(height: compactHeight ? 6 : 10),
+        const Text(
           'Nano AI',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.6,
-            color: colors.onSurface,
+            fontSize: 27,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.7,
+            color: FrostLoginSurface.deepNavy,
             decoration: TextDecoration.none,
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
+        const SizedBox(height: 4),
+        const Text(
           'Entorno soberano de inteligencia artificial local',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 13.5,
+            fontSize: 13.0,
             fontWeight: FontWeight.w500,
-            color: colors.onSurfaceVariant,
-            height: 1.35,
+            color: FrostLoginSurface.slateBlueGrey,
+            height: 1.3,
             decoration: TextDecoration.none,
           ),
         ),
-        const SizedBox(height: 6),
       ],
     );
   }

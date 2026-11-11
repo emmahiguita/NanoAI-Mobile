@@ -14,6 +14,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
+import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import '../../application/database_studio_controller.dart';
 import '../widgets/database_workspace_tabs.dart';
 import '../widgets/database_sql_console.dart';
@@ -34,48 +35,47 @@ class DatabaseStudioPortraitView extends StatelessWidget {
     required this.colors,
   });
 
+  /// Deja desplazar los controles SQL si la ventana pierde alto por el teclado.
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        // 1. Selector de Tablas y Fuentes Activas
-        DatabaseTableSelector(
-          state: state,
-          controller: controller,
-          colors: colors,
-        ),
-
-        // 2. Editor de Consultas SQL y Snippets
-        DatabaseSqlConsole(
-          queryController: queryController,
-          state: state,
-          controller: controller,
-          colors: colors,
-        ),
-
-        // 3. Barra de Estado o Errores
-        DatabaseStatusBanner(
-          errorMessage: state.errorMessage,
-          statusMessage: state.statusMessage,
-          latencyMs: state.queryResult?.executionTimeMs,
-          isLiveSyncActive: state.isLiveSyncActive,
-          onSyncNow: controller.syncGoogleSheetsNow,
-          colors: colors,
-        ),
-
-        // 4. Cuadrícula de Datos
-        Expanded(
-          child: DatabaseWorkspaceTabs(
-            table: state.activeDisplayTable,
+    return NanoViewportColumn(
+      header: Column(
+        children: [
+          // 1. Selector de Tablas y Fuentes Activas
+          DatabaseTableSelector(
+            state: state,
+            controller: controller,
             colors: colors,
-            onCellEdit: (row, col, val) => controller.updateTableCell(
-              rowIndex: row,
-              columnIndex: col,
-              value: val,
-            ),
           ),
+
+          // 2. Editor de Consultas SQL y Snippets
+          DatabaseSqlConsole(
+            queryController: queryController,
+            state: state,
+            controller: controller,
+            colors: colors,
+          ),
+
+          // 3. Barra de Estado o Errores
+          DatabaseStatusBanner(
+            errorMessage: state.errorMessage,
+            statusMessage: state.statusMessage,
+            latencyMs: state.queryResult?.executionTimeMs,
+            isLiveSyncActive: state.isLiveSyncActive,
+            onSyncNow: controller.syncGoogleSheetsNow,
+            colors: colors,
+          ),
+        ],
+      ),
+      body: DatabaseWorkspaceTabs(
+        table: state.activeDisplayTable,
+        colors: colors,
+        onCellEdit: (row, col, val) => controller.updateTableCell(
+          rowIndex: row,
+          columnIndex: col,
+          value: val,
         ),
-      ],
+      ),
     );
   }
 }

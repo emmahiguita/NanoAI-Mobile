@@ -16,6 +16,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import '../../../../core/widgets/feather_core_icon.dart';
 import '../../application/automation_coordinator_provider.dart'
     show ruleRegistryProvider;
@@ -36,8 +38,10 @@ class NanoBusinessChannelsTab extends ConsumerWidget {
     final isW4bActive = ruleRegistry.isWhatsAppRuleActive(
       MessagingPackage.whatsappBusiness,
     );
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, isLandscape ? kNanoBarScrollReserveLandscape : kNanoBarScrollReserve),
       children: [
         Container(
           padding: const EdgeInsets.all(12),

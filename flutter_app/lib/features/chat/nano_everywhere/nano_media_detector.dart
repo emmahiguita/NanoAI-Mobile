@@ -1,253 +1,195 @@
-// nano_media_detector.dart — Analizador de recursos multimedia por URL y página.
-// QUÉ: Inspecciona URLs para resolver si son recursos directos o páginas con contenido multimedia.
-// CÓMO: Emplea peticiones HEAD/GET ligeras con streaming, parsea cabeceras Content-Type
-//       y etiquetas OpenGraph / HTML5 (video, audio, img) sin cargar bibliotecas pesadas de Python.
-// POR QUÉ: Extrae recursos de forma nativa en Android sin sobrecargar el hardware ni la memoria RAM.
+// nano_media_detector.dart — Detecta recursos descargables desde texto o URL.
+// QUÉ: Extrae recursos verificados por HTTP o por el motor nativo de 3 niveles
+//      (yt-dlp/gallery-dl en rootfs, APIs sociales directas y WebView Sniffer).
+// CÓMO: Sonda acotada con validación SSRF y soporte multiformato (Video, MP3, Foto).
+// POR QUÉ: Evita ofrecer páginas HTML como si fueran videos y soporta X, TikTok,
+//          Instagram, Facebook, YouTube, Reddit, Pinterest y Vimeo sin API de pago.
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'nano_ai_models.dart';
+import 'nano_media_format.dart';
 import 'nano_media_html_extractor.dart';
 
+class _ProbedResource {
+  const _ProbedResource(this.resource, this.html);
+  final NanoMediaResource? resource;
+  final String? html;
+}
+
 class NanoMediaDetector {
-  const NanoMediaDetector({http.Client? client, MethodChannel? channel})
-    : _client = client,
-      _channel = channel;
-  final http.Client? _client;
-  final MethodChannel? _channel;
-  final NanoMediaHtmlExtractor _htmlExtractor = const NanoMediaHtmlExtractor();
+  const NanoMediaDetector({http.Client Function()? clientFactory, MethodChannel? channel})
+    : _clientFactory = clientFactory,
+      _channel = channel ?? const MethodChannel('dev.nanoai/floating');
 
-  static const MethodChannel _defaultChannel = MethodChannel(
-    'dev.nanoai/floating',
-  );
-
-  static const List<String> _socialDomains = [
-    'youtube.com',
-    'youtu.be',
-    'twitter.com',
-    'x.com',
-    'instagram.com',
-    'tiktok.com',
-    'facebook.com',
-    'fb.watch',
-    'reddit.com',
+  final http.Client Function()? _clientFactory;
+  final MethodChannel _channel;
+  static const _extractor = NanoMediaHtmlExtractor();
+  static final _urlRegex = RegExp(r'https?://[^\s<>")]+', caseSensitive: false);
+  static const _timeout = Duration(seconds: 6);
+  static const _maxRedirects = 5;
+  static const _maxHtmlBytes = 256 * 1024;
+  static const _socialDomains = [
+    'youtube.com', 'youtu.be', 'twitter.com', 'x.com', 't.co',
+    'instagram.com', 'instagr.am', 'tiktok.com', 'vm.tiktok.com',
+    'facebook.com', 'fb.watch', 'fb.com', 'reddit.com', 'redd.it',
+    'v.redd.it', 'pinterest.com', 'pin.it', 'vimeo.com',
+    'dailymotion.com', 'threads.net', 'bsky.app', 'soundcloud.com',
   ];
 
-  /// Extrae el primer enlace http/https presente en cualquier texto o prompt.
-  static String? extractFirstUrl(String text) {
-    final match = RegExp(
-      r'https?://[^\s<>"]+',
-      caseSensitive: false,
-    ).firstMatch(text);
-    return match?.group(0);
-  }
+  Future<List<NanoMediaResource>> detect(String input) async {
+    final rawUrl = _urlRegex.firstMatch(input)?.group(0);
+    final source = rawUrl == null ? null : Uri.tryParse(rawUrl);
+    if (source == null || !NanoMediaFormat.isWebUri(source)) return const [];
 
-  /// Indica si la URL pertenece a YouTube, Facebook, X/Twitter, Instagram, TikTok o Reddit.
-  static bool isSocialMediaUrl(String url) {
-    final lower = url.toLowerCase();
-    return _socialDomains.any(lower.contains);
-  }
-
-  /// Detecta si un prompt de usuario solicita descargar o contiene un enlace de redes sociales/multimedia.
-  static bool shouldAutoDetectMedia(String prompt) {
-    final url = extractFirstUrl(prompt);
-    if (url == null) return false;
-    if (isSocialMediaUrl(url)) return true;
-    final lower = prompt.toLowerCase();
-    return lower.contains('descarga') ||
-        lower.contains('download') ||
-        lower.contains('bajar') ||
-        lower.contains('guardar video') ||
-        lower.contains('mp4') ||
-        lower.contains('mp3');
-  }
-
-  http.Client get _httpClient => _client ?? http.Client();
-  MethodChannel get _floatingChannel => _channel ?? _defaultChannel;
-
-  /// Analiza [inputUrl] (o un texto con URL) y descubre los recursos multimedia asociados.
-  Future<List<NanoMediaResource>> detect(String inputUrl) async {
-    final extracted = extractFirstUrl(inputUrl) ?? inputUrl.trim();
-    final uri = Uri.tryParse(extracted);
-    if (uri == null || !uri.hasScheme || !uri.scheme.startsWith('http')) {
-      return const [];
-    }
-
-    // 0. Si es una red social soportada (YouTube, FB, X, Instagram, TikTok, Reddit),
-    //    usar el puente nativo NanoMediaResolver / NanoSnaptubeSniffer.
-    if (isSocialMediaUrl(uri.toString())) {
-      final socialItems = await _resolveSocialMediaNatively(uri);
-      if (socialItems.isNotEmpty) {
-        return socialItems;
-      }
-    }
-
-    final client = _httpClient;
+    final client = _clientFactory != null ? _clientFactory() : http.Client();
     try {
-      // 1. Verificación rápida de cabecera HTTP HEAD para enlaces directos
-      final headReq = http.Request('HEAD', uri)..followRedirects = true;
-      final headRes = await client
-          .send(headReq)
-          .timeout(const Duration(seconds: 4));
-      final contentType = headRes.headers['content-type']?.toLowerCase() ?? '';
-      final contentLength = int.tryParse(
-        headRes.headers['content-length'] ?? '',
-      );
+      final initial = await _probe(client, source);
+      if (initial?.resource != null) return [initial!.resource!];
 
-      if (_isDirectMedia(contentType)) {
-        return [
-          NanoMediaResource(
-            url: uri.toString(),
-            type: _classifyMime(contentType),
-            title: _htmlExtractor.extractFilename(uri),
-            estimatedBytes: contentLength,
-            sourceUrl: uri.toString(),
-          ),
-        ];
+      final found = <NanoMediaResource>[];
+      final seen = <String>{};
+      final html = initial?.html;
+      if (html != null && html.isNotEmpty) {
+        for (final candidate in _extractor.extract(html, source)) {
+          final uri = Uri.tryParse(candidate.url);
+          if (uri == null || !seen.add(uri.toString())) continue;
+          final probed = await _probe(client, uri, template: candidate);
+          if (probed?.resource != null) {
+            found.add(probed!.resource!);
+            if (found.length >= 6) break;
+          }
+        }
       }
-
-      // 2. Si es una página web (HTML), hacer GET con timeout
-      final getReq = http.Request('GET', uri)..followRedirects = true;
-      final getRes = await client
-          .send(getReq)
-          .timeout(const Duration(seconds: 6));
-      final resp = await http.Response.fromStream(getRes);
-      final html = resp.body;
-
-      final htmlItems = _htmlExtractor.extract(html, uri);
-      if (htmlItems.isNotEmpty) return htmlItems;
-
-      // Fallback para redes sociales cuando el entorno no tiene canal nativo (ej. tests)
-      if (isSocialMediaUrl(uri.toString())) {
-        return _buildFallbackSocialResources(uri);
+      if (_isSocialHost(source.host)) {
+        final resolvedList = await _resolveSocialMedia(client, source);
+        for (final item in resolvedList.reversed) {
+          if (seen.add('${item.type.name}:${item.url}')) found.insert(0, item);
+        }
       }
-      return const [];
+      return found;
     } catch (_) {
-      // Fallback: si falla por timeout o error de red, clasificar por extensión o red social
-      final extType = _classifyExtension(uri.path);
-      if (extType != null) {
-        return [
-          NanoMediaResource(
-            url: uri.toString(),
-            type: extType,
-            title: _htmlExtractor.extractFilename(uri),
-            sourceUrl: uri.toString(),
-          ),
-        ];
-      }
-      if (isSocialMediaUrl(uri.toString())) {
-        return _buildFallbackSocialResources(uri);
-      }
       return const [];
     } finally {
-      if (_client == null) client.close();
+      client.close();
     }
   }
 
-  Future<List<NanoMediaResource>> _resolveSocialMediaNatively(Uri uri) async {
-    try {
-      final raw = await _floatingChannel
-          .invokeMethod<Map<Object?, Object?>>('resolveMedia', {
-            'url': uri.toString(),
-            'audioOnly': false,
-          })
-          .timeout(const Duration(seconds: 14));
-      if (raw != null && raw['ok'] == true) {
-        final streamUrl = (raw['downloadUrl'] as String?) ?? uri.toString();
-        final service =
-            (raw['sourceService'] as String?) ?? _serviceLabel(uri.host);
-        return [
-          NanoMediaResource(
-            url: streamUrl,
-            type: NanoMediaType.video,
-            title: 'Video MP4 ($service)',
-            quality: 'MP4 · Stream directo',
-            sourceUrl: uri.toString(),
-          ),
-          NanoMediaResource(
-            url: streamUrl,
-            type: NanoMediaType.audio,
-            title: 'Audio MP3 ($service)',
-            quality: 'MP3 · Solo audio',
-            sourceUrl: uri.toString(),
-          ),
-        ];
+  Future<_ProbedResource?> _probe(http.Client client, Uri start, {NanoMediaResource? template}) async {
+    var current = start;
+    for (var redirects = 0; redirects <= _maxRedirects; redirects++) {
+      if (!NanoMediaFormat.isWebUri(current)) return null;
+      final response = await _get(client, current);
+      if (response == null) return null;
+      if (response.isRedirect || const {301, 302, 303, 307, 308}.contains(response.statusCode)) {
+        final location = response.headers['location'];
+        await response.stream.drain<void>();
+        if (location == null) return null;
+        current = current.resolve(location);
+        continue;
       }
-    } catch (_) {
-      // En tests o si el canal nativo falla, ofrecer las opciones de descarga directa/nativa
-    }
-    return _buildFallbackSocialResources(uri);
-  }
-
-  List<NanoMediaResource> _buildFallbackSocialResources(Uri uri) {
-    final service = _serviceLabel(uri.host);
-    final u = uri.toString();
-    return [
-      NanoMediaResource(
-        url: u,
-        type: NanoMediaType.video,
-        title: 'Video MP4 ($service)',
-        quality: 'MP4 · Extractor NanoSnaptube',
-        sourceUrl: u,
-      ),
-      NanoMediaResource(
-        url: u,
-        type: NanoMediaType.audio,
-        title: 'Audio MP3 ($service)',
-        quality: 'MP3 · Solo audio',
-        sourceUrl: u,
-      ),
-    ];
-  }
-
-  String _serviceLabel(String host) {
-    final h = host.toLowerCase();
-    if (h.contains('youtu')) return 'YouTube';
-    if (h.contains('facebook') || h.contains('fb.watch')) return 'Facebook';
-    if (h.contains('twitter') || h.contains('x.com')) return 'X / Twitter';
-    if (h.contains('instagram')) return 'Instagram';
-    if (h.contains('tiktok')) return 'TikTok';
-    if (h.contains('reddit')) return 'Reddit';
-    return host;
-  }
-
-  bool _isDirectMedia(String mime) =>
-      mime.startsWith('video/') ||
-      mime.startsWith('image/') ||
-      mime.startsWith('audio/') ||
-      mime.contains('pdf');
-
-  NanoMediaType _classifyMime(String mime) {
-    if (mime.startsWith('video/')) return NanoMediaType.video;
-    if (mime.startsWith('image/')) return NanoMediaType.image;
-    if (mime.startsWith('audio/')) return NanoMediaType.audio;
-    return NanoMediaType.document;
-  }
-
-  NanoMediaType? _classifyExtension(String path) {
-    final lower = path.toLowerCase();
-    if (lower.endsWith('.mp4') ||
-        lower.endsWith('.webm') ||
-        lower.endsWith('.mkv')) {
-      return NanoMediaType.video;
-    }
-    if (lower.endsWith('.jpg') ||
-        lower.endsWith('.jpeg') ||
-        lower.endsWith('.png') ||
-        lower.endsWith('.webp')) {
-      return NanoMediaType.image;
-    }
-    if (lower.endsWith('.mp3') ||
-        lower.endsWith('.m4a') ||
-        lower.endsWith('.wav') ||
-        lower.endsWith('.ogg')) {
-      return NanoMediaType.audio;
-    }
-    if (lower.endsWith('.pdf') ||
-        lower.endsWith('.doc') ||
-        lower.endsWith('.docx')) {
-      return NanoMediaType.document;
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        await response.stream.drain<void>();
+        return null;
+      }
+      final mime = NanoMediaFormat.mime(response.headers['content-type']);
+      if (mime.contains('text/html')) return _ProbedResource(null, await _readHtml(response));
+      await response.stream.drain<void>();
+      final type = NanoMediaFormat.detect(current, mime);
+      if (type == null) return null;
+      return _ProbedResource(
+        NanoMediaResource(
+          url: current.toString(),
+          type: type,
+          title: template?.title ?? _extractor.extractFilename(current),
+          estimatedBytes: _parseSize(response.headers),
+          quality: template?.quality,
+          mimeType: mime.isEmpty ? null : mime,
+          sourceUrl: template?.sourceUrl ?? start.toString(),
+        ),
+        null,
+      );
     }
     return null;
+  }
+
+  int? _parseSize(Map<String, String> headers) {
+    final range = headers['content-range'];
+    if (range != null && range.contains('/')) {
+      final total = int.tryParse(range.split('/').last.trim());
+      if (total != null && total > 0) return total;
+    }
+    final len = int.tryParse(headers['content-length'] ?? '');
+    return (len != null && len > 1) ? len : null;
+  }
+
+  Future<http.StreamedResponse?> _get(http.Client client, Uri uri) async {
+    try {
+      final request = http.Request('GET', uri)
+        ..followRedirects = false
+        ..headers['User-Agent'] = 'Mozilla/5.0 (Android; NanoAI)'
+        ..headers['Range'] = 'bytes=0-0';
+      return await client.send(request).timeout(_timeout);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String> _readHtml(http.StreamedResponse response) async {
+    final bytes = <int>[];
+    await for (final chunk in response.stream.timeout(_timeout)) {
+      final remaining = _maxHtmlBytes - bytes.length;
+      if (remaining <= 0) break;
+      bytes.addAll(chunk.length > remaining ? chunk.take(remaining) : chunk);
+    }
+    return utf8.decode(bytes, allowMalformed: true);
+  }
+
+  bool _isSocialHost(String host) {
+    final clean = host.toLowerCase();
+    return _socialDomains.any((d) => clean == d || clean.endsWith('.$d'));
+  }
+
+  Future<List<NanoMediaResource>> _resolveSocialMedia(http.Client client, Uri source) async {
+    try {
+      final raw = await _channel
+          .invokeMapMethod<String, dynamic>('resolveMedia', {'url': source.toString(), 'audioOnly': false})
+          .timeout(const Duration(seconds: 15));
+      if (raw?['ok'] != true) return const [];
+      final service = raw?['sourceService']?.toString() ?? 'Social';
+      final rawFormats = raw?['formats'];
+      if (rawFormats is List && rawFormats.isNotEmpty) {
+        final items = <NanoMediaResource>[];
+        for (final entry in rawFormats.whereType<Map>()) {
+          final u = Uri.tryParse(entry['url']?.toString() ?? '');
+          if (u == null || !NanoMediaFormat.isWebUri(u)) continue;
+          final type = switch (entry['kind']?.toString()) {
+            'audio' => NanoMediaType.audio,
+            'image' => NanoMediaType.image,
+            _ => NanoMediaType.video,
+          };
+          final name = entry['filename']?.toString() ?? 'nano_${type.name}.mp4';
+          items.add(NanoMediaResource(
+            url: u.toString(),
+            type: type,
+            title: '[$service] $name',
+            quality: entry['quality']?.toString() ?? type.name.toUpperCase(),
+            mimeType: entry['mimeType']?.toString(),
+            estimatedBytes: (entry['sizeBytes'] as num?)?.toInt(),
+            sourceUrl: source.toString(),
+          ));
+        }
+        if (items.isNotEmpty) return items;
+      }
+      final uri = Uri.tryParse(raw?['downloadUrl']?.toString() ?? '');
+      if (uri == null || !NanoMediaFormat.isWebUri(uri)) return const [];
+      final verified = (await _probe(client, uri))?.resource;
+      if (verified == null) return const [];
+      final name = raw?['filename']?.toString() ?? verified.title;
+      return [NanoMediaResource(url: verified.url, type: verified.type, title: '[$service] $name', quality: 'Directo', mimeType: verified.mimeType, estimatedBytes: verified.estimatedBytes, sourceUrl: source.toString())];
+    } catch (_) {
+      return const [];
+    }
   }
 }

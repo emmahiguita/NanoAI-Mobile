@@ -2,16 +2,17 @@ part of 'terminal_core.dart';
 
 /// Componente lifecycle: mantiene las operaciones existentes y el dueño de sesión.
 mixin _TerminalLifecycle on _TerminalStateBase {
+  /// Añade salida solo durante la vida de la sesión y agrupa el desplazamiento.
   @override
   void _out(String t, Ln ty) {
     if (t.isEmpty && ty == Ln.stdout) return;
-    if (!mounted) return;
+    if (!_alive || !mounted) return;
     _controller.out(t, ty);
     if (!_scrollPending) {
       _scrollPending = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _scrollPending = false;
-        if (_sc.hasClients) _sc.jumpTo(_sc.position.maxScrollExtent);
+        if (_alive && _sc.hasClients) _sc.jumpTo(_sc.position.maxScrollExtent);
       });
     }
   }
@@ -26,9 +27,12 @@ mixin _TerminalLifecycle on _TerminalStateBase {
     _timers.add(t);
   }
 
+  /// Inicializa recursos por pestaña cuando la consola se monta por primera vez.
   @override
   void initState() {
     super.initState();
+    final state = WidgetsBinding.instance.lifecycleState;
+    _lifecycleAllowsPty = state == null || state == AppLifecycleState.resumed;
     _engine = widget.engine ?? LLMEngineClient();
     _ctx.cwd = widget.initialCwd;
     _realFs = RealFsShell(
@@ -47,50 +51,60 @@ mixin _TerminalLifecycle on _TerminalStateBase {
     HardwareKeyboard.instance.addHandler(_onKey);
   }
 
+  /// La ruta y el primer plano son condiciones acumulativas para leer el PTY.
   @override
   void handleLifecycleState(AppLifecycleState state) {
-    _ptyManager?.handleLifecycleState(state);
+    _lifecycleAllowsPty = state == AppLifecycleState.resumed;
+    if (state == AppLifecycleState.detached) {
+      _ptyManager?.dispose();
+      return;
+    }
+    _syncPtyVisibility();
   }
 
+  /// Seleccionar una pestaña vuelve a evaluar su visibilidad efectiva.
   @override
   void didUpdateWidget(covariant NanoTerminal oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.visible != oldWidget.visible) {
-      final pm = _ptyManager;
-      if (pm != null) {
-        if (widget.visible) {
-          pm.resumePolling();
-        } else {
-          pm.pausePolling();
-        }
-      }
-      // TER-27: lazy open — el tab nace oculto en el IndexedStack y
-      // visible NUNCA cambia desde false, así que el auto-open del init
-      // gateado por visible deja el PTY sin abrir para siempre. Abrirlo
-      // aquí, en la transición false→true, una sola vez.
-      if (widget.visible &&
-          !_autoPtyDone &&
-          widget.initialCommand == null &&
-          _shell?.initialized == true) {
-        _autoOpenBash();
-      }
+    if (widget.visible != oldWidget.visible) _syncPtyVisibility();
+  }
+
+  /// Pausa lecturas sin cerrar el proceso interactivo de la pestaña.
+  void _syncPtyVisibility() {
+    if (_ptyVisible) {
+      _ptyManager?.resumePolling();
+      _autoOpenBash();
+    } else {
+      _ptyManager?.pausePolling();
     }
   }
 
-  /// TER-21/TER-27: auto bash PTY con PROMPT_COMMAND OSC 7 (cwd real).
-  /// Un solo punto de apertura — init (si visible) y transición a visible.
+  /// Abre bash una vez. El retraso no puede iniciar un proceso si durante
+  /// la espera se ocultó la consola. Podrá intentarlo al volver.
   @override
   void _autoOpenBash() {
+    if (!_ptyVisible ||
+        _ptyManager == null ||
+        _autoPtyDone ||
+        _ptyActive ||
+        widget.initialCommand != null) {
+      return;
+    }
     _autoPtyDone = true;
-    _after(
-      const Duration(milliseconds: 500),
-      () => _ptyOpen(
+    _after(const Duration(milliseconds: 500), () {
+      if (!_ptyVisible) {
+        _autoPtyDone = false;
+        return;
+      }
+      if (_ptyActive) return;
+      _ptyOpen(
         ['bash'],
         env: {'PROMPT_COMMAND': r'printf "\033]7;file://%s\033\\" "$PWD"'},
-      ),
-    );
+      );
+    });
   }
 
+  /// Libera recursos propios al cerrar la pestaña. El entorno Linux es compartido.
   @override
   void dispose() {
     _saveHistory();
@@ -114,9 +128,11 @@ mixin _TerminalLifecycle on _TerminalStateBase {
     // (singleton compartido entre pestañas). Cerrar UNA pestaña no debe
     // matar los workers FFI ni el runtime de las demás sesiones: el dueño
     // único los libera en TerminalDependencies.dispose() (vida de la app).
-    _localIn.dispose();
+    if (widget.engine == null) _engine?.dispose();
+    _controller.dispose();
+    _localIn?.dispose();
     _sc.dispose();
-    _localFn.dispose();
+    _localFn?.dispose();
     HardwareKeyboard.instance.removeHandler(_onKey);
     super.dispose();
   }

@@ -6,12 +6,12 @@ part of 'chat_screen.dart';
 // POR QUÉ: Depura iconos flotantes y sustituye botones genéricos por iconografía profesional iOS (< 160 líneas).
 
 extension _ChatScreenActions on _ChatScreenState {
+  /// Presenta las mismas acciones en los dos sentidos de la pantalla.
   Widget _chatActions(
     ChatState state,
     ChatNotifier notifier,
-    NanoColors colors, {
-    required bool landscape,
-  }) {
+    NanoColors colors,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final loading = state.connection == ModelConnectionState.loadingModel;
     final isOnline = state.engineOnline;
@@ -41,7 +41,7 @@ extension _ChatScreenActions on _ChatScreenState {
                 },
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
-                  height: 30,
+                  constraints: const BoxConstraints(minHeight: 30),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 3,
@@ -168,11 +168,7 @@ extension _ChatScreenActions on _ChatScreenState {
                   ),
                 ),
                 child: Center(
-                  child: Icon(
-                    icon,
-                    size: 16,
-                    color: colors.onSurface,
-                  ),
+                  child: Icon(icon, size: 16, color: colors.onSurface),
                 ),
               ),
             ),

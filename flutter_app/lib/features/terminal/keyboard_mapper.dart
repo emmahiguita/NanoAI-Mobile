@@ -11,9 +11,13 @@ class KeyboardMapper {
   const KeyboardMapper();
 
   /// Traduce un KeyDownEvent a la secuencia de bytes de terminal (modo PTY).
-  /// [ctrl] indica si la tecla Control está presionada al momento del evento.
-  /// Devuelve null si la tecla no debe enviarse (modificadores sueltos, etc.).
-  List<int>? keyToPtyBytes(LogicalKeyboardKey k, {bool ctrl = false}) {
+  /// [ctrl] y [shift] indican si Control o Shift están presionados al momento
+  /// del evento (necesario para navegar paneles TUI con Shift+↑/↓ como en agy).
+  List<int>? keyToPtyBytes(
+    LogicalKeyboardKey k, {
+    bool ctrl = false,
+    bool shift = false,
+  }) {
     // Fila de función F1-F12
     if (k.keyId >= LogicalKeyboardKey.f1.keyId &&
         k.keyId <= LogicalKeyboardKey.f12.keyId) {
@@ -28,11 +32,19 @@ class KeyboardMapper {
       return [0x1b, 0x5b, ...digits, 0x7e];
     }
 
-    // Flechas
-    if (k == LogicalKeyboardKey.arrowUp) return [0x1b, 0x5b, 0x41];
-    if (k == LogicalKeyboardKey.arrowDown) return [0x1b, 0x5b, 0x42];
-    if (k == LogicalKeyboardKey.arrowRight) return [0x1b, 0x5b, 0x43];
-    if (k == LogicalKeyboardKey.arrowLeft) return [0x1b, 0x5b, 0x44];
+    // Flechas (con soporte Shift+flecha → CSI 1;2 A..D para scroll TUI)
+    if (k == LogicalKeyboardKey.arrowUp) {
+      return shift ? [0x1b, 0x5b, 0x31, 0x3b, 0x32, 0x41] : [0x1b, 0x5b, 0x41];
+    }
+    if (k == LogicalKeyboardKey.arrowDown) {
+      return shift ? [0x1b, 0x5b, 0x31, 0x3b, 0x32, 0x42] : [0x1b, 0x5b, 0x42];
+    }
+    if (k == LogicalKeyboardKey.arrowRight) {
+      return shift ? [0x1b, 0x5b, 0x31, 0x3b, 0x32, 0x43] : [0x1b, 0x5b, 0x43];
+    }
+    if (k == LogicalKeyboardKey.arrowLeft) {
+      return shift ? [0x1b, 0x5b, 0x31, 0x3b, 0x32, 0x44] : [0x1b, 0x5b, 0x44];
+    }
 
     // Home/End/PageUp/PageDown
     if (k == LogicalKeyboardKey.home) return [0x1b, 0x5b, 0x48];
@@ -72,8 +84,6 @@ class KeyboardMapper {
     }
 
     // Carácter imprimible (incluye mayúsculas con Shift).
-    // P2: el codeUnit crudo >0x7F (teclado con símbolos locales) enviaba
-    // un byte suelto inválido al PTY; hay que codificar UTF-8.
     final ch = logicalToChar(k);
     if (ch != null && ch >= 0x20) {
       if (ch <= 0x7F) return [ch];
@@ -87,7 +97,6 @@ class KeyboardMapper {
     final kid = k.keyId;
     final chr = kid >= 0x20 && kid <= 0x7e ? kid : null;
     if (chr != null) return chr;
-    // keyLabel como fallback (teclas con mayúsculas/símbolos locales)
     final label = k.keyLabel;
     if (label.isNotEmpty && label.length == 1) {
       final c = label.codeUnitAt(0);

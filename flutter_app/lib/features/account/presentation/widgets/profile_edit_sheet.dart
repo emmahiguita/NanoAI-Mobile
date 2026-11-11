@@ -75,10 +75,12 @@ class _ProfileEditSheetState extends ConsumerState<ProfileEditSheet> {
       setState(() => _saving = false);
       Navigator.of(context).pop(true);
     } catch (_) {
-      if (mounted) setState(() {
-        _saving = false;
-        _error = 'No se guardaron los cambios. Revisa la conexión e inténtalo de nuevo.';
-      });
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'No se guardaron los cambios. Revisa la conexión e inténtalo de nuevo.';
+        });
+      }
     }
   }
 

@@ -1,43 +1,63 @@
 part of 'chat_inference_coordinator.dart';
 
 /// QUÉ: prepara evidencia y crea el mensaje final sin duplicar la ejecución de tools.
-/// CÓMO: reutiliza el mismo proveedor de reloj/clima que Nano Personal.
-/// POR QUÉ: una charla no consulta IP ni descarga catálogos innecesarios.
+/// CÓMO: desacopla el System Prompt inmutable del contexto efímero del turno.
+/// POR QUÉ: evita que LiteRT-LM destruya la sesión en GPU por cambios de hora/batería.
 extension _ChatInferenceContext on ChatInferenceCoordinator {
-  Future<String> _buildTurnSystem({
+  Future<({String systemPrompt, String turnContext})> _buildTurnSystemAndContext({
     required String text,
     required List<ChatMessage> history,
     required String activeModel,
     required String sessionId,
     required String memoryContext,
   }) async {
-    final needsTools = ChatContextBuilder.requiresToolCatalog(text);
-    final contexts = await Future.wait<Object>([
-      needsTools
-          ? mcpContextFor?.call(text) ?? Future.value('')
-          : Future.value(''),
-      skillContextFor?.call(text) ?? Future.value(''),
-      RuntimePersonalLiveContext().resolve(
-        text,
-        history
-            .where((message) => message.sender == MessageSender.user)
-            .map((message) => message.text)
-            .toList(),
-        scopeId: 'internal|$sessionId',
-      ),
-    ]);
-    final liveEvidence = contexts[2] as PersonalLiveEvidence;
-    return ChatSystemPrompt.build(
+    final lower = text.toLowerCase().trim();
+    // 1. FAST PATH: Saludos, agradecimientos o confirmaciones cotidianas.
+    // Responde instantáneamente sin llamadas a LiveContext, MCP ni catálogo de herramientas.
+    final isFast = ConversationalIntentMatcher.isGreetingOnly(lower) ||
+        ConversationalIntentMatcher.isThanks(lower) ||
+        ConversationalIntentMatcher.isFarewell(lower);
+
+    // 2. DEEP PATH: Requiere herramientas MCP / Linux / automatización explícita.
+    final needsTools = !isFast && ChatContextBuilder.requiresToolCatalog(text);
+
+    // 3. CONTEXT PATH: Consulta conversacional normal con resolución de evidencia viva si aplica.
+    final contexts = isFast
+        ? const ['', '', null]
+        : await Future.wait<Object?>([
+            needsTools ? mcpContextFor?.call(text) ?? Future.value('') : Future.value(''),
+            skillContextFor?.call(text) ?? Future.value(''),
+            RuntimePersonalLiveContext().resolve(
+              text,
+              history
+                  .where((message) => message.sender == MessageSender.user)
+                  .map((message) => message.text)
+                  .toList(),
+              scopeId: 'internal|$sessionId',
+            ),
+          ]);
+    final liveEvidence = contexts[2] as PersonalLiveEvidence?;
+
+    // System Prompt canónico y estable: no incluye hora, batería, memoria ni tools dinámicas
+    // que invaliden la sesión de GPU o el KV-cache entre turnos de la misma conversación.
+    final systemPrompt = ChatSystemPrompt.build(
       registry: tools.registry,
       modelName: activeModel,
+      includeTools: true,
+    );
+
+    // Contexto del turno efímero: viaja dentro de <CONTEXTO DEL TURNO> para que
+    // el modelo conozca reloj, batería, memoria viva y skills, pero LiteRT-LM lo purgue del historial.
+    final turnContext = ChatSystemPrompt.buildTurnContext(
       now: DateTime.now(),
       device: DeviceInfo.read(),
+      ambientContext: liveEvidence?.block ?? '',
       memoryContext: memoryContext,
-      includeTools: needsTools,
-      mcpContext: contexts[0] as String,
-      skillContext: contexts[1] as String,
-      ambientContext: liveEvidence.block,
+      mcpContext: (contexts[0] as String?) ?? '',
+      skillContext: (contexts[1] as String?) ?? '',
     );
+
+    return (systemPrompt: systemPrompt, turnContext: turnContext);
   }
 
   // Solo convierte salida real; no fabrica mensajes ni corrige slang con plantillas.

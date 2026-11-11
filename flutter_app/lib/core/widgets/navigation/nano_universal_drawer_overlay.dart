@@ -36,7 +36,16 @@ part 'nano_drawer_motion.part.dart';
 /// 7. Errores controlados: Captura excepciones al leer `currentConfiguration` devolviendo `/dashboard`.
 /// 8. Responsabilidad arquitectónica: Capa Core/Presentation (orquestador global de navegación).
 class NanoUniversalDrawerOverlay extends ConsumerStatefulWidget {
-  const NanoUniversalDrawerOverlay({super.key});
+  const NanoUniversalDrawerOverlay({
+    super.key,
+    required this.layout,
+    required this.drawerVisible,
+    required this.hasInlineHeader,
+  });
+
+  final NanoDrawerLayout layout;
+  final bool drawerVisible;
+  final bool hasInlineHeader;
   @override
   ConsumerState<NanoUniversalDrawerOverlay> createState() =>
       _NanoUniversalDrawerOverlayState();
@@ -75,7 +84,7 @@ class _NanoUniversalDrawerOverlayState
       NanoDestination.automation,
     final loc when loc.startsWith('/models') => NanoDestination.models,
     final loc when loc.startsWith('/terminal') => NanoDestination.terminal,
-    final loc when loc.startsWith('/linux') || loc.startsWith('/database') =>
+    final loc when loc.startsWith('/database') =>
       NanoDestination.terminal,
     final loc when loc.startsWith('/settings') => NanoDestination.settings,
     _ => null,
@@ -91,7 +100,6 @@ class _NanoUniversalDrawerOverlayState
     return const [
       '/models',
       '/terminal',
-      '/linux',
       '/database',
       '/settings',
     ].any(loc.startsWith);
@@ -113,7 +121,9 @@ class _NanoUniversalDrawerOverlayState
     if (_isAuthScreen(loc)) return const SizedBox.shrink();
 
     final navState = ref.watch(nanoNavModeProvider);
-    if (navState.isDrawerMode) return _buildDrawerSurface(navState);
+    if (navState.isDrawerMode) {
+      return _buildDrawerSurface(navState, widget.layout, widget.drawerVisible);
+    }
 
     if (!_isStandaloneScreen()) return const SizedBox.shrink();
 

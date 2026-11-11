@@ -13,6 +13,7 @@ import '../../engine/business/fact_selector.dart'
     show normalizeText, tokenizeText;
 import '../../engine/messaging/conversation_memory.dart';
 import '../../engine/messaging/social_context_retriever.dart';
+import '../domain/owner_live_fact_guard.dart';
 import '../domain/personal_memory.dart';
 import 'persona_repository.dart';
 
@@ -20,6 +21,7 @@ typedef PersonalMemorySource =
     Future<List<PersonalMemory>> Function({String? scopeKey, int limit});
 
 abstract final class PersonalMemoryFactHelpers {
+  /// Recupera hechos vigentes del chat y del dueño para el camino de respuesta directa.
   static Future<List<PersonalMemory>> findMatchingMemories({
     PersonalMemorySource? memorySource,
     required String conversationId,
@@ -38,10 +40,16 @@ abstract final class PersonalMemoryFactHelpers {
       if (raw.isEmpty) return const [];
 
       final now = DateTime.now().millisecondsSinceEpoch;
-      final active = PersonalMemory.resolveSupersession(raw).where(
-        (m) =>
-            m.enabled && m.lifecycleAt(now) != MemoryLifecycleState.superseded,
-      );
+      final active = PersonalMemory.resolveSupersession(raw).where((m) {
+        if (!m.enabled || (m.scopeKey != scope && m.scopeKey != 'owner')) {
+          return false;
+        }
+        if (m.kind == 'stylePreference' ||
+            m.lifecycleAt(now) != MemoryLifecycleState.current) {
+          return false;
+        }
+        return FactualEvidenceLevel.fromMemoryKind(m.kind).canAssertStableFact;
+      });
 
       final scored = <(PersonalMemory, double)>[];
       for (final m in active) {
@@ -50,10 +58,13 @@ abstract final class PersonalMemoryFactHelpers {
           query,
           combined,
         );
-        final normCombined = normalizeText(combined);
-        for (final t in topics) {
-          if (normCombined.contains(t)) score += 0.35;
+        final normalized =
+            ' ${tokenizeText(normalizeText(combined)).join(' ')} ';
+        for (final topic in topics) {
+          final key = tokenizeText(normalizeText(topic)).join(' ');
+          if (key.isNotEmpty && normalized.contains(' $key ')) score += 0.35;
         }
+        if (score <= 0) continue;
         if (m.scopeKey == scope && scope != 'owner') score += 0.15;
         if (score >= minScore) scored.add((m, score));
       }
@@ -67,9 +78,7 @@ abstract final class PersonalMemoryFactHelpers {
   // QUÉ HACE: Extrae hasta 3 palabras-clave temáticas de los últimos turnos de conversación.
   // CÓMO FUNCIONA: Itera la memoria en reverso, omite entradas muy cortas o iguales al texto actual,
   //   extrae la primera palabra significativa (≤25 chars) de cada entrada como keyword.
-  // POR QUÉ: La versión anterior devolvía oraciones completas (50-100 chars c/u); su join
-  //   producía un $focus de 300+ chars → buildDynamicOptions generaba replies >2000 chars
-  //   → 'reply_notification excede 2000 caracteres' → fallo sistemático en "Calma mi amor".
+  // POR QUÉ: Limita el texto visible en las preguntas de aclaración.
   static List<String> extractConversationTopics(
     ConversationMemory? memory, {
     required String currentText,
@@ -124,101 +133,6 @@ abstract final class PersonalMemoryFactHelpers {
     'cada',
   };
 
-  static String? findEvidenceInConversation(
-    ConversationMemory? memory,
-    List<String> topics,
-  ) {
-    if (memory == null || memory.entries.isEmpty || topics.isEmpty) return null;
-    for (final entry in memory.entries.reversed) {
-      final norm = normalizeText(entry.text);
-      if (topics.any(norm.contains) && tokenizeText(norm).length >= 4) {
-        return shortenTopic(entry.text.trim());
-      }
-    }
-    return null;
-  }
-
   static String shortenTopic(String raw) =>
       raw.length <= 70 ? raw : '${raw.substring(0, 67)}...';
-
-  /// Construye opciones naturales no robóticas para saludos cortos ("Hola") o párrafos extensos.
-  /// QUÉ HACE: Genera 3 alternativas de respuesta adaptadas al contenido del mensaje.
-  /// CÓMO FUNCIONA: Si detecta tópicos en un párrafo largo, los referencia; si es saludo corto,
-  ///   ofrece respuestas cálidas y variadas sin plantillas estáticas.
-  /// POR QUÉ: Garantiza opciones para responder desde un "Hola" hasta párrafos grandes.
-  static List<String> buildDynamicOptions({
-    required String userText,
-    required List<String> topics,
-    String? memorySummary,
-    List<String> topicFollowups = const [],
-  }) {
-    if (topicFollowups.isNotEmpty) {
-      return topicFollowups.take(3).toList();
-    }
-    if (memorySummary != null && memorySummary.isNotEmpty) {
-      return [
-        'Sí parce, confirmado: $memorySummary.',
-        'Claro, sobre eso tengo presente que $memorySummary. ¿Cómo lo cuadramos?',
-        'Dale, revisemos lo de $memorySummary apenas tengas un espacio.',
-      ];
-    }
-    if (topics.length >= 2) {
-      final focus = topics.take(3).join(', ');
-      return [
-        'Entendido parce, te leí todo sobre $focus. Dame un momento y revisamos cada punto.',
-        'Claro que sí, muy buen resumen sobre $focus. ¿Por cuál punto empezamos primero?',
-        'Ya vi lo que me comentas de $focus; déjame verificar los detalles y te confirmo.',
-      ];
-    }
-    final normUser = normalizeText(userText);
-    if (normUser.contains('haces') ||
-        normUser.contains('haciendo') ||
-        normUser.contains('hacer')) {
-      return const [
-        'Por acá relajado, ¿y vos qué tal todo?',
-        'Acá trabajando un rato en el cel, ¿y tú qué haces?',
-        'En las mismas parce, descansando un rato. ¿Qué me cuentas?',
-      ];
-    }
-    if (normUser.contains('alegra') ||
-        normUser.contains('que bueno') ||
-        normUser.contains('genial')) {
-      return const [
-        'Total parce, me alegra mucho también.',
-        'De una, un abrazo. Todo marchando bien por acá.',
-        'Sisas, gracias a Dios todo en orden. ¿Y tú cómo vas?',
-      ];
-    }
-    if (normUser.contains('gracias') || normUser.contains('agradezco')) {
-      return const [
-        'Con todo gusto parce, para lo que necesites.',
-        'De una, con mucho gusto. Me avisas cualquier cosa.',
-        'Un placer hermano, todo bien por acá.',
-      ];
-    }
-    if (normUser.contains('bien') ||
-        normUser.contains('bueno') ||
-        normUser.contains('listo') ||
-        normUser.contains('dale')) {
-      return const [
-        'Listo pues parce, todo claro por acá.',
-        'De una, un abrazo. Cualquier cosa me avisás.',
-        'Dale hermano, hablamos más tarde.',
-      ];
-    }
-    if (normUser.contains('no pregunte') ||
-        normUser.contains('no lo pregunte') ||
-        normUser.contains('equivocaste')) {
-      return const [
-        'Qué pena, me enredé ahí. Cuéntame, ¿qué era lo que me decías?',
-        'Qué pena contigo parce, me crucé de tema. Dime qué necesitas y lo miramos.',
-        'Ah, disculpa. Me confundí de mensaje. Decime qué era lo que necesitabas.',
-      ];
-    }
-    return const [
-      'Hola, todo bien por acá. ¿Qué tal tu día?',
-      'Hola parce, por acá todo tranquilo. ¿Cómo estás?',
-      'Qué más, todo bien por este lado. ¿Qué cuentas?',
-    ];
-  }
 }

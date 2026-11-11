@@ -5,7 +5,7 @@
 /// catálogo de productos/servicios, medios de pago, logística/atención y canales.
 ///
 /// CÓMO FUNCIONA:
-/// - Detecta automáticamente la orientación del dispositivo (vertical vs horizontal).
+/// - Mide el ancho disponible y adapta la cabecera al contenido.
 /// - En modo vertical (portrait), despliega un encabezado completo con badges y pestañas amplias.
 /// - En modo horizontal (landscape), activa [NanoBusinessLandscapeBar], compactando la cabecera
 ///   a 50px para maximizar el área de trabajo y eliminar cuellos de botella y desbordamientos.
@@ -16,6 +16,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/theme/nano_breakpoint.dart';
+import 'package:nanoai/core/widgets/nano_viewport_column.dart';
+import '../../../../core/widgets/navigation/nano_drawer_header.dart';
 import '../widgets/nano_agent_tabs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/navigation/nano_navigation_panel.dart';
@@ -43,8 +46,6 @@ class NanoBusinessScreen extends ConsumerWidget {
     final visual = AutomationVisual.of(context);
     final ruleRegistry = ref.watch(ruleRegistryProvider);
     final facts = ref.watch(businessFactsNotifierProvider);
-    final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
 
     final isW4bActive = ruleRegistry.isWhatsAppRuleActive(
       MessagingPackage.whatsappBusiness,
@@ -81,7 +82,6 @@ class NanoBusinessScreen extends ConsumerWidget {
         length: 5,
         initialIndex: initialTabIndex.clamp(0, 4),
         child: Scaffold(
-          resizeToAvoidBottomInset: false,
           backgroundColor: visual.canvas,
           body: Stack(
             children: [
@@ -91,38 +91,48 @@ class NanoBusinessScreen extends ConsumerWidget {
                 child: SafeArea(
                   top: true,
                   bottom: false,
-                  child: Column(
-                    children: [
-                      if (isLandscape) ...[
-                        // 1. Barra ultra-compacta para modo horizontal: navegación, estado y pestañas integradas
-                        NanoBusinessLandscapeBar(
-                          businessName: businessName,
-                          isActive: isW4bActive,
-                          onToggleActive: toggleBusinessActive,
-                        ),
-                      ] else ...[
-                        // 2. Modo vertical estándar: encabezado espacioso y estético Material Expressive
-                        const AutomationBackHeader(),
-                        NanoBusinessHeader(
-                          businessName: businessName,
-                          isActive: isW4bActive,
-                          activeChannels: activeChannels,
-                          onToggleActive: toggleBusinessActive,
-                        ),
-                        const NanoAgentTabs(
-                          labels: [
-                            'Negocio',
-                            'Productos',
-                            'Pagos',
-                            'Atención',
-                            'Canales',
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final scale =
+                          MediaQuery.textScalerOf(context).scale(16) / 16;
+                      final inline =
+                          constraints.maxWidth >=
+                          NanoBreakpoints.compactMax * scale;
+                      return NanoViewportColumn(
+                        header: Column(
+                          children: [
+                            if (inline)
+                              NanoDrawerHeader(
+                                child: NanoBusinessLandscapeBar(
+                                  businessName: businessName,
+                                  isActive: isW4bActive,
+                                  onToggleActive: toggleBusinessActive,
+                                ),
+                              )
+                            else ...[
+                              const NanoDrawerHeader(
+                                child: AutomationBackHeader(),
+                              ),
+                              NanoBusinessHeader(
+                                businessName: businessName,
+                                isActive: isW4bActive,
+                                activeChannels: activeChannels,
+                                onToggleActive: toggleBusinessActive,
+                              ),
+                              const NanoAgentTabs(
+                                labels: [
+                                  'Negocio',
+                                  'Productos',
+                                  'Pagos',
+                                  'Atención',
+                                  'Canales',
+                                ],
+                              ),
+                            ],
+                            const SizedBox(height: 6),
                           ],
                         ),
-                      ],
-                      const SizedBox(height: 6),
-                      // Contenido de las pestañas
-                      const Expanded(
-                        child: TabBarView(
+                        body: const TabBarView(
                           children: [
                             NanoBusinessInfoTab(),
                             NanoBusinessCatalogTab(),
@@ -131,8 +141,8 @@ class NanoBusinessScreen extends ConsumerWidget {
                             NanoBusinessChannelsTab(),
                           ],
                         ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
               ),

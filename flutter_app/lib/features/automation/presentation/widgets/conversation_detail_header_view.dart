@@ -8,17 +8,7 @@ extension ConversationDetailHeaderView on _ConversationDetailSheetState {
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
 
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        isLandscape ? 6 : 10,
-        14,
-        isLandscape ? 6 : 11,
-      ),
-      decoration: BoxDecoration(
-        color: visual.surface.withValues(alpha: visual.isDark ? 0.35 : 0.60),
-        border: Border(bottom: BorderSide(color: visual.line, width: 0.7)),
-      ),
+    return MessagingChatHeaderSurface(
       child: Row(
         children: [
           BackButton(color: visual.textMuted),
@@ -130,21 +120,41 @@ extension ConversationDetailHeaderView on _ConversationDetailSheetState {
                   ],
                 ),
                 const SizedBox(height: 1.5),
-                Text(
-                  '${_hasWebSource ? (_preferWebHistory ? "WhatsApp Web" : "WhatsApp") : widget.item.appLabel} · ${_agentId.displayName}',
-                  style: TextStyle(
-                    color: visual.textMuted,
-                    fontFamily: 'Inter',
-                    fontFamilyFallback: ConversationDetailSheet._sfFallback,
-                    fontSize: isLandscape ? 11 : 12,
-                    letterSpacing: -0.15,
+                GestureDetector(
+                  onTap: _busy
+                      ? null
+                      : () => _showTransferAgentPicker(context, visual),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${_hasWebSource ? (_preferWebHistory ? "WhatsApp Web" : "WhatsApp") : widget.item.appLabel} · ${_agentId.displayName}',
+                          style: TextStyle(
+                            color: visual.textMuted,
+                            fontFamily: 'Inter',
+                            fontFamilyFallback:
+                                ConversationDetailSheet._sfFallback,
+                            fontSize: isLandscape ? 11 : 12,
+                            letterSpacing: -0.15,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      Icon(
+                        Icons.swap_horiz_rounded,
+                        size: 13,
+                        color: visual.textMuted,
+                      ),
+                    ],
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
+          const MessagingChatZoomButton(),
         ],
       ),
     );

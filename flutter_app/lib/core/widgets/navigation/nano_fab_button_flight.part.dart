@@ -17,8 +17,12 @@ extension _NanoFabButtonFlight on _NanoFabButtonState {
     _flightEnd = end;
     _dragging = false;
     _flying = true;
-    _flight.forward(from: 0.0).whenCompleteOrCancel(() {
-      if (!mounted) return;
+    final flight = _flight ??= (AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..addListener(() => _flightEntry?.markNeedsBuild()));
+    flight.forward(from: 0.0).whenCompleteOrCancel(() {
+      if (!mounted || !identical(_flight, flight)) return;
       _resetDragState();
       onDone?.call();
     });
@@ -32,7 +36,7 @@ extension _NanoFabButtonFlight on _NanoFabButtonState {
     final owlSize = widget.size;
     _flightEntry = OverlayEntry(
       builder: (_) {
-        final t = Curves.easeOutCubic.transform(_flight.value);
+        final t = Curves.easeOutCubic.transform(_flight?.value ?? 0);
         final center = _flying
             ? Offset.lerp(_flightStart, _flightEnd, t)!
             : (_originCenter + _dragDelta);
@@ -55,10 +59,12 @@ extension _NanoFabButtonFlight on _NanoFabButtonState {
     overlay.insert(_flightEntry!);
   }
 
-  /// Elimina el búho flotante del Overlay raíz.
+  /// Retira y libera la entrada al terminar o desmontar el dueño del vuelo.
   void _removeFlightOverlay() {
-    _flightEntry?.remove();
+    final entry = _flightEntry;
     _flightEntry = null;
+    entry?.remove();
+    entry?.dispose();
   }
 
   /// Calcula la coordenada superior izquierda o derecha hacia donde aterriza el búho.

@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../automation/engine/agent_dependencies.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:nanoai/core/services/llm_engine_client.dart';
+import 'package:nanoai/core/services/runtime_engine.dart';
 import '../widgets/terminal_command_bar.dart';
 import '../widgets/terminal_package_dialog.dart';
 import 'package:nanoai/features/terminal/terminal_core.dart';
@@ -13,24 +15,25 @@ part 'terminal_screen_sessions.dart';
 part 'terminal_screen_layout.dart';
 
 /// Terminal con sesiones PTY preservadas y un editor propio para la pestaña activa.
-/// El padre conserva controladores y foco; el motor conserva ejecución e historial.
-class TerminalTabScreen extends StatefulWidget {
+/// Conecta directamente al cliente enrutado (`RoutedLlmEngineClient`) de `runtimeEngineProvider`
+/// para que los comandos `ai` e `infer` funcionen con LiteRT-LM, GGUF, MNN y PC/LAN (AUD-P0-02).
+class TerminalTabScreen extends ConsumerStatefulWidget {
   final String? initialCommand;
   const TerminalTabScreen({super.key, this.initialCommand});
 
   @override
-  State<TerminalTabScreen> createState() => _TerminalTabScreenState();
+  ConsumerState<TerminalTabScreen> createState() => _TerminalTabScreenState();
 }
 
-class _TerminalTabScreenState extends State<TerminalTabScreen>
+class _TerminalTabScreenState extends ConsumerState<TerminalTabScreen>
     with WidgetsBindingObserver {
   int _active = 0;
   bool _routeVisible = true;
   bool _foreground = true;
   bool _visibilityPending = false;
   final _sessions = <TerminalSessionItem>[];
+  int? _initialSessionId;
   int _nextId = 0;
-  late final LLMEngineClient _engine;
 
   final _commandController = TextEditingController();
   final _commandFocusNode = FocusNode();
@@ -41,15 +44,13 @@ class _TerminalTabScreenState extends State<TerminalTabScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _engine = LLMEngineClient();
     _restoreSessions();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _saveSessions();
-    _engine.dispose();
+    if (_sessions.isNotEmpty) _saveSessions();
     _commandController.dispose();
     _commandFocusNode.dispose();
     super.dispose();

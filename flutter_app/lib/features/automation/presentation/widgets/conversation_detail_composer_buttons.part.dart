@@ -32,9 +32,7 @@ extension ConversationDetailComposerButtons on _ConversationDetailSheetState {
             ),
             boxShadow: [
               BoxShadow(
-                color: visual.accent.withValues(
-                  alpha: isDark ? 0.28 : 0.16,
-                ),
+                color: visual.accent.withValues(alpha: isDark ? 0.28 : 0.16),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -89,8 +87,8 @@ extension ConversationDetailComposerButtons on _ConversationDetailSheetState {
             color: isRec
                 ? const Color(0xFFEF4444)
                 : (visual.isDark
-                    ? colors.surfaceVariant.withValues(alpha: 0.60)
-                    : colors.surface.withValues(alpha: 0.90)),
+                      ? colors.surfaceVariant.withValues(alpha: 0.60)
+                      : colors.surface.withValues(alpha: 0.90)),
             border: Border.all(
               color: isRec
                   ? Colors.white.withValues(alpha: 0.80)
@@ -147,55 +145,13 @@ extension ConversationDetailComposerButtons on _ConversationDetailSheetState {
     );
   }
 
-  Widget _buildIosSendButton(AutomationVisualPalette visual) {
-    final colors = visual.resolvedColors;
-    return Semantics(
-      key: const ValueKey('send_active'),
-      label: 'Enviar',
-      button: true,
-      child: GestureDetector(
-        onTap: _busy
-            ? null
-            : () {
-                HapticFeedback.lightImpact();
-                _sendReply();
-              },
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [visual.accent, colors.primary],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: visual.accent.withValues(alpha: 0.35),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Center(
-            child: _busy
-                ? SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: visual.onAccent,
-                    ),
-                  )
-                : Icon(
-                    CupertinoIcons.arrow_up,
-                    size: 19,
-                    color: visual.onAccent,
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
+  /// Envía la respuesta con la acción compartida del chat.
+  Widget _buildIosSendButton() => MessagingChatSendButton(
+    key: const ValueKey('send_active'),
+    busy: _busy,
+    onSend: () {
+      HapticFeedback.lightImpact();
+      _sendReply();
+    },
+  );
 }

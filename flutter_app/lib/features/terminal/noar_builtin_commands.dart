@@ -1,158 +1,195 @@
-/// Comandos precargados de la Noar Library.
+/// noar_builtin_commands.dart — Biblioteca canónica de comandos para Noar Panel.
 ///
-/// REGLA DE REALIDAD (TER-10): cada comando aquí existe y ejecuta en el
-/// bash real del rootfs. Verificados contra files/nano/usr/bin del device
-/// (636 binarios, run-as dev.nanoai.mobile). Sin prefijos "!" (sintaxis del
-/// dispatcher Dart, no de bash), sin builtins Dart (status/ai/infer/kali/
-/// docker/bootstrap viven en el dispatcher, no en el bash), sin binarios
-/// ausentes (pip, nmap, torch no están en el rootfs — honestidad).
+/// QUÉ HACE:
+/// Define el catálogo curado de comandos útiles, seguros y verificados disponibles
+/// en Nano Mobile (incluyendo Antigravity CLI `agy`, bots y binarios del rootfs).
 ///
-/// Los pipes/redirecciones son válidos: el bash real los maneja nativo.
+/// CÓMO FUNCIONA:
+/// Provee una lista inmutable de mapas con comando, descripción pedagógica,
+/// etiqueta de categorización y parámetros para autocompletado y ejecución rápida.
+///
+/// POR QUÉ:
+/// Ofrece al usuario una guía visual rápida e interactiva para operar la terminal
+/// sin tener que memorizar sintaxis compleja ni rutas del sistema Linux/Nano.
+library;
+
 const List<Map<String, dynamic>> noarBuiltinCommands = [
-  // ── FS ──
+  // ── Antigravity CLI (agy) ──
   {
-    'cmd': 'ls -la ~',
-    'desc': 'Listar el home real del rootfs (archivos reales en disco).',
-    'tag': 'fs',
+    'cmd': 'agy',
+    'desc': 'Iniciar la interfaz interactiva TUI de Antigravity CLI en la consola.',
+    'tag': 'bot',
   },
   {
-    'cmd': 'cat ~/.bashrc',
-    'desc': 'Ver la configuración real del shell bash del rootfs.',
-    'tag': 'fs',
+    'cmd': 'agy -p "Hola, resume el estado de este entorno"',
+    'desc': 'Ejecutar un prompt directo no interactivo con Antigravity CLI.',
+    'tag': 'bot',
   },
   {
-    'cmd': 'du -sh /usr',
-    'desc': 'Tamaño real del rootfs Termux en disco.',
-    'tag': 'fs',
+    'cmd': 'agy models',
+    'desc': 'Listar los modelos de IA disponibles en Antigravity CLI.',
+    'tag': 'bot',
   },
   {
-    'cmd': 'find /usr -name "*.so" | head -10',
-    'desc': 'Buscar librerías .so en el rootfs.',
-    'tag': 'fs',
-  },
-  {
-    'cmd': 'file /usr/bin/bash',
-    'desc': 'Tipo del binario bash real (ELF arm64, estático/dinámico).',
-    'tag': 'fs',
+    'cmd': 'agy mcp list',
+    'desc': 'Consultar los servidores MCP configurados en Antigravity CLI.',
+    'tag': 'bot',
   },
 
-  // ── Shell ──
+  // ── Bots & Agentes ──
   {
-    'cmd': 'ls /usr/bin | wc -l',
-    'desc': 'Contar los binarios reales instalados en el rootfs.',
-    'tag': 'shell',
+    'cmd': 'bot list',
+    'desc': 'Listar todos los bots y asistentes configurados con sus canales y estado.',
+    'tag': 'bot',
   },
   {
-    'cmd': 'which python3',
-    'desc': 'Ruta real del intérprete python3 en el rootfs.',
-    'tag': 'shell',
+    'cmd': 'bot run bot_personal_default "Hola, ¿cuál es tu objetivo?"',
+    'desc': 'Ejecutar una orden agéntica sobre el asistente personal con memoria y tono.',
+    'tag': 'bot',
   },
   {
-    'cmd': 'echo \$PATH',
-    'desc': 'Ver el PATH que usa el bash real.',
-    'tag': 'shell',
-  },
-  {'cmd': 'date', 'desc': 'Fecha y hora del sistema.', 'tag': 'shell'},
-  {'cmd': 'clear', 'desc': 'Limpiar la pantalla del terminal.', 'tag': 'shell'},
-
-  // ── Pkgs (apt real del rootfs, requiere WiFi) ──
-  {
-    'cmd': 'apt update',
-    'desc': 'Actualizar el índice de paquetes del rootfs. Requiere WiFi.',
-    'tag': 'pkgs',
+    'cmd': 'bot info bot_personal_default',
+    'desc': 'Ver permisos de seguridad (Linux, UI, Web), rol y habilidades del bot.',
+    'tag': 'bot',
   },
   {
-    'cmd': 'apt list --installed | head -20',
-    'desc': 'Ver los primeros paquetes instalados en el rootfs.',
-    'tag': 'pkgs',
-  },
-  {
-    'cmd': 'apt install <paquete>',
-    'desc': 'Instalar un paquete real en el rootfs (ej.: apt install python).',
-    'tag': 'pkgs',
-  },
-  {
-    'cmd': 'dpkg -l | head -20',
-    'desc': 'Listar paquetes dpkg instalados.',
-    'tag': 'pkgs',
+    'cmd': 'tool list',
+    'desc': 'Consultar el catálogo canónico de herramientas Nano y niveles de riesgo.',
+    'tag': 'bot',
   },
 
-  // ── Monitor ──
+  // ── Diagnóstico & Monitoreo ──
   {
-    'cmd': 'ps aux',
-    'desc': 'Listar todos los procesos del sistema.',
+    'cmd': 'stat',
+    'desc': 'Diagnóstico completo de CPU, GPU, memoria y procesos del runtime Nano.',
+    'tag': 'monitor',
+  },
+  {
+    'cmd': 'battery',
+    'desc': 'Estado de batería en tiempo real: nivel, temperatura y salud térmica.',
+    'tag': 'monitor',
+  },
+  {
+    'cmd': 'wifi',
+    'desc': 'Información de red inalámbrica: SSID conectado, señal RSSI e IP local.',
     'tag': 'monitor',
   },
   {
     'cmd': 'free',
-    'desc': 'Mostrar memoria RAM disponible (datos reales de /proc/meminfo).',
+    'desc': 'Memoria RAM disponible, en uso y buffers (datos reales de /proc/meminfo).',
     'tag': 'monitor',
   },
   {
     'cmd': 'df -h',
-    'desc': 'Mostrar espacio en disco de todos los filesystems.',
+    'desc': 'Espacio libre y ocupado en todas las particiones del sistema de archivos.',
     'tag': 'monitor',
   },
   {
     'cmd': 'top',
-    'desc': 'Procesos en tiempo real (interactivo; salir con q).',
-    'tag': 'monitor',
-  },
-  {
-    'cmd': 'htop',
-    'desc': 'Monitor interactivo con colores (salir con F10).',
+    'desc': 'Monitor de procesos en tiempo real con consumo de CPU (presiona "q" para salir).',
     'tag': 'monitor',
   },
   {
     'cmd': 'uname -a',
-    'desc': 'Info del kernel Android y arquitectura (aarch64).',
+    'desc': 'Versión del kernel Android y arquitectura del procesador (aarch64).',
     'tag': 'monitor',
   },
 
-  // ── Remote (binarios reales del rootfs) ──
+  // ── Red & Servidores ──
   {
-    'cmd': 'curl -L https://example.com',
-    'desc': 'Descargar contenido web (curl real del rootfs).',
+    'cmd': 'sshd status',
+    'desc': 'Verificar si el servidor SSH local en puerto 8022 está activo.',
     'tag': 'remote',
   },
   {
-    'cmd': 'wget https://example.com',
-    'desc': 'Descargar contenido web (wget real del rootfs).',
+    'cmd': 'sshd',
+    'desc': 'Iniciar servidor SSH local seguro con autenticación de claves en puerto 8022.',
     'tag': 'remote',
   },
   {
-    'cmd': 'git clone https://github.com/user/repo',
-    'desc': 'Clonar repositorio (git real del rootfs).',
+    'cmd': 'share 8080',
+    'desc': 'Servir el directorio actual por HTTP en segundo plano en el puerto 8080.',
     'tag': 'remote',
   },
   {
-    'cmd': 'termux-info',
-    'desc': 'Información del entorno Termux del rootfs.',
+    'cmd': 'share stop',
+    'desc': 'Detener el servidor HTTP local en segundo plano.',
+    'tag': 'remote',
+  },
+  {
+    'cmd': 'curl -I https://google.com',
+    'desc': 'Probar conectividad de red inspeccionando encabezados HTTP sin descargar cuerpo.',
+    'tag': 'remote',
+  },
+  {
+    'cmd': 'git clone <url_del_repositorio>',
+    'desc': 'Clonar un proyecto Git en el almacenamiento interno de Nano.',
     'tag': 'remote',
   },
 
-  // ── IA local (python3 real) ──
+  // ── Paquetes & Linux ──
   {
-    'cmd': 'python3 -c "print(\'hola desde python real\')"',
-    'desc': 'Verificar el intérprete python3 real del rootfs.',
-    'tag': 'ai',
+    'cmd': 'apt update',
+    'desc': 'Actualizar lista de paquetes disponibles del rootfs Termux (requiere WiFi).',
+    'tag': 'pkgs',
   },
   {
-    'cmd': 'python3 -m http.server 8080',
-    'desc':
-        'Servir el directorio actual por HTTP (python real; Ctrl+C para salir).',
-    'tag': 'ai',
+    'cmd': 'apt list --installed | head -20',
+    'desc': 'Ver los primeros 20 paquetes de software instalados en el entorno.',
+    'tag': 'pkgs',
+  },
+  {
+    'cmd': 'apt install python',
+    'desc': 'Instalar el intérprete Python 3 completo en el rootfs del dispositivo.',
+    'tag': 'pkgs',
+  },
+  {
+    'cmd': 'apt install git',
+    'desc': 'Instalar herramienta de control de versiones Git en el entorno Linux.',
+    'tag': 'pkgs',
   },
 
-  // ── General ──
+  // ── Archivos & Sistema ──
+  {
+    'cmd': 'ls -la ~',
+    'desc': 'Listar archivos y carpetas del home con permisos detallados y elementos ocultos.',
+    'tag': 'fs',
+  },
+  {
+    'cmd': 'cat ~/.bashrc',
+    'desc': 'Ver la configuración de variables de entorno y alias del shell.',
+    'tag': 'fs',
+  },
+  {
+    'cmd': 'du -sh ~',
+    'desc': 'Calcular el tamaño total en disco que ocupa el directorio de usuario.',
+    'tag': 'fs',
+  },
+  {
+    'cmd': 'find ~ -maxdepth 2 -type f | head -15',
+    'desc': 'Buscar los primeros 15 archivos en los directorios del usuario.',
+    'tag': 'fs',
+  },
+
+  // ── Shell & Scripts ──
+  {
+    'cmd': 'python3 -c "print(\'Nano Python OK\')"',
+    'desc': 'Comprobar ejecución del intérprete Python en el dispositivo.',
+    'tag': 'shell',
+  },
   {
     'cmd': 'nano ~/nota.txt',
-    'desc': 'Abrir el editor real nano en el home (Ctrl+X para salir).',
-    'tag': 'general',
+    'desc': 'Editor interactivo de terminal (Ctrl+O para guardar, Ctrl+X para salir).',
+    'tag': 'shell',
   },
   {
-    'cmd': 'tar -czf ~/backup.tar.gz /usr/share',
-    'desc': 'Crear backup comprimido real del rootfs.',
-    'tag': 'general',
+    'cmd': 'date',
+    'desc': 'Mostrar fecha, hora y zona horaria actual del sistema.',
+    'tag': 'shell',
+  },
+  {
+    'cmd': 'clear',
+    'desc': 'Limpiar la pantalla de la terminal PTY activa.',
+    'tag': 'shell',
   },
 ];

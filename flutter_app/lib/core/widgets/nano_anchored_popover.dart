@@ -4,12 +4,15 @@ import 'glass_surface.dart';
 
 /// Una ruta y una superficie de cristal junto al botón. Cerrar fuera o con
 /// Atrás devuelve null; el menú no inicia tareas ni crea relojes de reposo.
-/// [maxWidth] permite compactar un menú sin estrechar las demás ventanas.
+/// Los límites y el borde se ajustan por menú. [preferBelow] sirve a barras superiores.
 Future<T?> showNanoAnchoredPopover<T>({
   required BuildContext anchorContext,
   required WidgetBuilder builder,
   required String label,
   double maxWidth = 320,
+  double maxHeight = 420,
+  double borderWidth = 1.2,
+  bool preferBelow = false,
 }) {
   final navigator = Navigator.of(anchorContext, rootNavigator: true);
   final themes = InheritedTheme.capture(
@@ -55,6 +58,8 @@ Future<T?> showNanoAnchoredPopover<T>({
               viewport.viewInsets.bottom,
               Directionality.of(context),
               maxWidth,
+              maxHeight,
+              preferBelow,
             ),
             child: ScaleTransition(
               alignment: Alignment.bottomLeft,
@@ -77,6 +82,7 @@ Future<T?> showNanoAnchoredPopover<T>({
                     interactive: false,
                     radius: 24,
                     blur: 16,
+                    borderWidth: borderWidth,
                     padding: const EdgeInsets.all(8),
                     child: AnimatedSize(
                       duration: reduced
@@ -108,12 +114,15 @@ class _PopoverPlacement extends SingleChildLayoutDelegate {
     this.keyboard,
     this.direction,
     this.maxWidth,
+    this.maxHeight,
+    this.preferBelow,
   );
   final Rect anchor;
   final EdgeInsets padding;
   final double keyboard;
   final TextDirection direction;
-  final double maxWidth;
+  final double maxWidth, maxHeight;
+  final bool preferBelow;
   Rect _available(Size size) => Rect.fromLTRB(
     padding.left + 8,
     padding.top + 8,
@@ -123,18 +132,27 @@ class _PopoverPlacement extends SingleChildLayoutDelegate {
       size.height - math.max(padding.bottom, keyboard) - 8,
     ),
   );
+
+  /// Si hay sitio junto al botón, limita el scroll a ese lado del área segura.
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final room = _available(constraints.biggest);
     // Cada menú limita su ancho sin imponerlo a los demás paneles compartidos.
     final width = math.min(maxWidth, room.width);
+    final adjacentHeight = math
+        .max(anchor.top - room.top - 8, room.bottom - anchor.bottom - 8)
+        .clamp(0.0, room.height);
     return BoxConstraints(
       minWidth: math.min(260, width),
       maxWidth: width,
-      maxHeight: math.min(420, room.height),
+      maxHeight: math.min(
+        maxHeight,
+        preferBelow && adjacentHeight > 0 ? adjacentHeight : room.height,
+      ),
     );
   }
 
+  /// Alinea el panel al botón y corrige el borde si falta espacio lateral.
   @override
   Offset getPositionForChild(Size size, Size childSize) {
     final room = _available(size);
@@ -143,9 +161,12 @@ class _PopoverPlacement extends SingleChildLayoutDelegate {
         : anchor.left;
     final above = anchor.top - childSize.height - 8;
     final below = anchor.bottom + 8;
-    final preferredY = above >= room.top
+    final fitsBelow = below + childSize.height <= room.bottom;
+    final preferredY = preferBelow && fitsBelow
+        ? below
+        : above >= room.top
         ? above
-        : below + childSize.height <= room.bottom
+        : fitsBelow
         ? below
         : above;
     return Offset(
@@ -166,5 +187,7 @@ class _PopoverPlacement extends SingleChildLayoutDelegate {
       padding != old.padding ||
       keyboard != old.keyboard ||
       direction != old.direction ||
-      maxWidth != old.maxWidth;
+      maxWidth != old.maxWidth ||
+      maxHeight != old.maxHeight ||
+      preferBelow != old.preferBelow;
 }

@@ -1,14 +1,14 @@
+// QUÉ: Presenta diálogos nativos y respuestas seguras para eventos web.
+// CÓMO: Despacha alertas, confirmaciones, prompts, SSL, HTTP auth y permisos multimedia.
+// POR QUÉ: Evita bloqueos en el hilo JavaScript y fallos por overlays desmontados (< 180 líneas).
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nanoai/features/browser/application/browser_credential_notifier.dart';
 import 'package:nanoai/core/platform/browser_web_compatibility_bridge.dart';
-import 'package:nanoai/features/browser/presentation/widgets/browser_dialog_helper.dart';
+import '../../application/browser_credential_notifier.dart';
+import 'browser_dialog_helper.dart';
 
-/// Presenta diálogos nativos solo mientras la vista del navegador existe.
-///
-/// Separa UI de seguridad del ciclo de vida del WebView. Así un callback tardío
-/// devuelve una respuesta segura sin intentar usar un Overlay ya destruido.
 class BrowserWebViewDialogGuard {
   BrowserWebViewDialogGuard({
     required this.context,
@@ -63,13 +63,11 @@ class BrowserWebViewDialogGuard {
     if (response.action == HttpAuthResponseAction.PROCEED &&
         response.username.isNotEmpty &&
         response.password.isNotEmpty) {
-      await ref
-          .read(browserCredentialProvider.notifier)
-          .saveCredential(
-            domain: host,
-            username: response.username,
-            password: response.password,
-          );
+      await ref.read(browserCredentialProvider.notifier).saveCredential(
+        domain: host,
+        username: response.username,
+        password: response.password,
+      );
     }
     return response;
   }
@@ -97,6 +95,68 @@ class BrowserWebViewDialogGuard {
             action: PermissionResponseAction.GRANT,
           )
         : _deny(request);
+  }
+
+  Future<JsAlertResponse> requestJsAlert(JsAlertRequest req) async {
+    if (!isAlive()) return JsAlertResponse(handledByClient: true, action: JsAlertResponseAction.CONFIRM);
+    await showDialog<void>(
+      context: context(),
+      builder: (d) => AlertDialog(
+        title: Text(req.url?.host.isNotEmpty == true ? req.url!.host : 'Aviso web'),
+        content: Text(req.message ?? ''),
+        actions: [
+          FilledButton(onPressed: () => Navigator.of(d).pop(), child: const Text('Aceptar')),
+        ],
+      ),
+    );
+    return JsAlertResponse(handledByClient: true, action: JsAlertResponseAction.CONFIRM);
+  }
+
+  Future<JsConfirmResponse> requestJsConfirm(JsConfirmRequest req) async {
+    if (!isAlive()) return JsConfirmResponse(handledByClient: true, action: JsConfirmResponseAction.CANCEL);
+    final ok = await showDialog<bool>(
+      context: context(),
+      builder: (d) => AlertDialog(
+        title: Text(req.url?.host.isNotEmpty == true ? req.url!.host : 'Confirmación'),
+        content: Text(req.message ?? ''),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Aceptar')),
+        ],
+      ),
+    );
+    return JsConfirmResponse(
+      handledByClient: true,
+      action: ok == true ? JsConfirmResponseAction.CONFIRM : JsConfirmResponseAction.CANCEL,
+    );
+  }
+
+  Future<JsPromptResponse> requestJsPrompt(JsPromptRequest req) async {
+    if (!isAlive()) return JsPromptResponse(handledByClient: true, action: JsPromptResponseAction.CANCEL);
+    final ctrl = TextEditingController(text: req.defaultValue ?? '');
+    final val = await showDialog<String>(
+      context: context(),
+      builder: (d) => AlertDialog(
+        title: Text(req.url?.host.isNotEmpty == true ? req.url!.host : 'Petición'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (req.message?.isNotEmpty == true) Text(req.message!),
+            const SizedBox(height: 8),
+            TextField(controller: ctrl, autofocus: true),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(d).pop(null), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.of(d).pop(ctrl.text), child: const Text('Aceptar')),
+        ],
+      ),
+    );
+    return JsPromptResponse(
+      handledByClient: true,
+      value: val,
+      action: val != null ? JsPromptResponseAction.CONFIRM : JsPromptResponseAction.CANCEL,
+    );
   }
 
   ServerTrustAuthResponse _cancelServerTrust() =>

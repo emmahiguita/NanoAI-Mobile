@@ -119,12 +119,6 @@ class _NanoNavDrawerContentState extends ConsumerState<NanoNavDrawerContent> {
         _isOn('/browser'),
       ),
       (
-        'Escritorio Linux',
-        CupertinoIcons.device_laptop,
-        () => _pushRoute('/desktop'),
-        _isOn('/desktop'),
-      ),
-      (
         'Configuración',
         CupertinoIcons.gear,
         () => widget.onDestinationSelected(NanoDestination.settings),

@@ -1,6 +1,9 @@
 part of 'ansi_terminal.dart';
 
 /// Componente ANSI: conserva el protocolo y separa su representación.
+/// Fuerza [TextScaler.noScaling] para garantizar que el ancho real de cada
+/// celda coincida exactamente con [AnsiMetrics.measure] en cualquier escala
+/// de fuente del sistema Android, evitando recortes horizontales y verticales.
 class _TermLine extends StatelessWidget {
   final List<TermCell> cells;
   final TextStyle baseStyle;
@@ -30,7 +33,6 @@ class _TermLine extends StatelessWidget {
         end++;
       }
 
-      // El cursor corta el run en su columna (block cursor).
       if (cursorCol != null && cursorCol! >= start && cursorCol! < end) {
         _pushSpan(spans, cells, start, cursorCol!, baseStyle, defFg);
         _pushCursor(spans, cells[cursorCol!], baseStyle, defFg);
@@ -47,6 +49,7 @@ class _TermLine extends StatelessWidget {
       child: Text.rich(
         TextSpan(children: spans),
         style: baseStyle,
+        textScaler: TextScaler.noScaling,
         maxLines: 1,
         overflow: TextOverflow.clip,
       ),
@@ -107,7 +110,6 @@ class _TermLine extends StatelessWidget {
     out.add(TextSpan(text: run.toString(), style: style));
   }
 
-  /// Block cursor: celda invertida (fondo = fg del terminal, texto oscuro).
   void _pushCursor(
     List<InlineSpan> out,
     TermCell cell,

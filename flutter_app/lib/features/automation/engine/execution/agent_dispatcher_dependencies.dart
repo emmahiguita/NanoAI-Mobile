@@ -20,6 +20,7 @@ export 'action_verifier.dart';
 export 'agent_executor.dart';
 export 'agent_loop.dart';
 export 'handlers/browser_agent_tool_handler.dart';
+export 'handlers/browser_dom_tool_handler.dart';
 export 'handlers/alarm_tool_handler.dart';
 export 'handlers/app_inspector_tool_handler.dart';
 export 'handlers/system_diagnostics_tool_handler.dart';

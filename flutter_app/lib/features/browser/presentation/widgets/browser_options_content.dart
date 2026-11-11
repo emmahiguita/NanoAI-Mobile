@@ -1,10 +1,13 @@
+// QUÉ: Contenido interactivo del menú desplegable de opciones del navegador Nano.
+// CÓMO: Agrupa identidad de cuenta, interruptores rápidos (modo oscuro, escritorio, ahorro) y catálogo.
+// POR QUÉ: Desacopla la vista de opciones del contenedor popover garantizando fluidez (< 170 líneas).
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_account_identity.dart';
 import 'browser_options_items.dart';
 
-/// Agrupa la cuenta, los accesos rápidos y las opciones reales de la pestaña.
 class BrowserOptionsContent extends StatelessWidget {
   const BrowserOptionsContent({
     super.key,

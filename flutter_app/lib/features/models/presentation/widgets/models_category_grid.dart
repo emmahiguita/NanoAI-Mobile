@@ -56,7 +56,7 @@ class ModelsCategoryGrid extends StatelessWidget {
                 crossAxisCount: columns,
                 crossAxisSpacing: 8,
                 mainAxisSpacing: 8,
-                mainAxisExtent: 140 + (textScale - 1).clamp(0, 3) * 76,
+                mainAxisExtent: 156 + (textScale - 1).clamp(0, 3) * 80,
               ),
               itemBuilder: (context, index) {
                 final key = categories[index].$1;

@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/design_tokens.dart';
+import 'frost_login_surface.dart';
 
-/// Bloque de accesos secundarios para inicio de sesión con Google o modo local.
+/// Bloque de accesos alternativos para inicio de sesión con Google o modo local.
 ///
-/// 1. Qué hace: Renderiza el separador «o continúa con» y los botones alternativos.
-/// 2. Para qué sirve: Desacopla las opciones de federación y acceso offline de [LoginAccessForm].
-/// 3. Cómo funciona: Presenta botones con bordes sutiles Liquid Glass y altura táctil accesible de 50px.
-/// 4. Entradas y salidas: Recibe [busy], [onGoogle] y [onLocal].
-/// 5. Dependencias: [NanoThemeExtension], [NanoColors].
-/// 6. Estado modificado: Ninguno (StatelessWidget puro).
-/// 7. Errores controlados: Deshabilita pulsaciones cuando `busy` es verdadero.
-/// 8. Responsabilidad arquitectónica: Capa Presentation/Account (accesos federados y locales).
+/// Qué hace: Renderiza el separador «o continúa con» y los botones `Continuar con Google`
+/// y `Continuar en este dispositivo`.
+/// Cómo se conecta: Se integra al final de `LoginAccessForm` recibiendo `busy`,
+/// `onGoogle` y `onLocal`.
+/// Por qué toma estas decisiones: Usa superficies translúcidas blanco hielo con
+/// bordes finos azulados (`#C6D9F7`) y texto en azul marino profundo (`#091B4A`).
 class LoginSocialActions extends StatelessWidget {
   final bool busy;
   final VoidCallback onGoogle;
@@ -25,57 +23,46 @@ class LoginSocialActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final themeExt = NanoThemeExtension.maybeOf(context);
-    final colors = themeExt?.colors ?? const NanoDarkColors();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const borderColor = Color(0xFFC6D9F7);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        const Row(
           children: [
             Expanded(
-              child: Divider(
-                color: colors.outlineVariant.withValues(alpha: isDark ? 0.30 : 0.40),
-                height: 1,
-              ),
+              child: Divider(color: Color(0xFFCEDDF5), height: 1),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              padding: EdgeInsets.symmetric(horizontal: 12),
               child: Text(
                 'o continúa con',
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
-                  color: colors.onSurfaceVariant,
+                  color: FrostLoginSurface.slateBlueGrey,
                   decoration: TextDecoration.none,
                 ),
               ),
             ),
             Expanded(
-              child: Divider(
-                color: colors.outlineVariant.withValues(alpha: isDark ? 0.30 : 0.40),
-                height: 1,
-              ),
+              child: Divider(color: Color(0xFFCEDDF5), height: 1),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         SizedBox(
-          height: 50,
+          height: 48,
           child: OutlinedButton(
             style: OutlinedButton.styleFrom(
-              backgroundColor: isDark
-                  ? colors.surfaceVariant.withValues(alpha: 0.30)
-                  : colors.surface.withValues(alpha: 0.80),
-              foregroundColor: colors.onSurface,
-              side: BorderSide(
-                color: colors.outlineVariant.withValues(alpha: isDark ? 0.35 : 0.50),
-                width: 0.9,
+              backgroundColor: Colors.white.withValues(alpha: 0.85),
+              foregroundColor: FrostLoginSurface.deepNavy,
+              side: const BorderSide(color: borderColor, width: 1.0),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15),
               ),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               padding: const EdgeInsets.symmetric(horizontal: 16),
             ),
             onPressed: busy ? null : onGoogle,
@@ -87,32 +74,32 @@ class LoginSocialActions extends StatelessWidget {
                   height: 22,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: colors.surface,
+                    color: FrostLoginSurface.iceWhite,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: colors.outlineVariant.withValues(alpha: 0.4),
-                      width: 0.6,
-                    ),
+                    border: Border.all(color: borderColor, width: 0.8),
                   ),
-                  child: Text(
+                  child: const Text(
                     'G',
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontWeight: FontWeight.w800,
                       fontSize: 13,
-                      color: colors.primary,
+                      color: FrostLoginSurface.nanoBlue,
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  'Continuar con Google',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                    color: colors.onSurface,
-                    decoration: TextDecoration.none,
+                const Flexible(
+                  child: Text(
+                    'Continuar con Google',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      color: FrostLoginSurface.deepNavy,
+                      decoration: TextDecoration.none,
+                    ),
                   ),
                 ),
               ],
@@ -121,31 +108,31 @@ class LoginSocialActions extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         SizedBox(
-          height: 50,
+          height: 48,
           child: OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              backgroundColor: Colors.transparent,
-              foregroundColor: colors.onSurfaceVariant,
-              side: BorderSide(
-                color: colors.outlineVariant.withValues(alpha: isDark ? 0.25 : 0.40),
-                width: 0.8,
+              backgroundColor: FrostLoginSurface.silverBlue.withValues(alpha: 0.45),
+              foregroundColor: FrostLoginSurface.deepNavy,
+              side: const BorderSide(color: borderColor, width: 0.9),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15),
               ),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
             ),
             onPressed: busy ? null : onLocal,
-            icon: Icon(
+            icon: const Icon(
               Icons.phonelink_lock_rounded,
               size: 18,
-              color: colors.onSurfaceVariant,
+              color: FrostLoginSurface.nanoBlue,
             ),
-            label: Text(
+            label: const Text(
               'Continuar en este dispositivo',
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
                 fontSize: 13.5,
-                color: colors.onSurfaceVariant,
+                color: FrostLoginSurface.deepNavy,
                 decoration: TextDecoration.none,
               ),
             ),

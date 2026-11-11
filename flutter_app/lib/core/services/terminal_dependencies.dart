@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'shell_executor.dart'; // concrete impl for factory
+import 'shell_executor.dart';
 import 'rootfs_manager.dart';
 import 'proot_manager.dart';
 import 'kali_manager.dart';
@@ -11,30 +11,9 @@ import '../linux/distributions/ubuntu_distribution.dart';
 import 'package:flutter/foundation.dart';
 import '../../features/terminal/i_bin_executor.dart';
 
-typedef ShellFactory = IBinExecutor Function(RootfsManager rootfs);
-typedef ProotFactory = ProotManager Function(IBinExecutor shell);
-typedef KaliFactory =
-    KaliManager Function({
-      required ProotManager proot,
-      required IBinExecutor shell,
-    });
-typedef DockerFactory =
-    DockerManager Function({
-      required ProotManager proot,
-      required IBinExecutor shell,
-    });
-typedef UbuntuFactory =
-    UbuntuDistribution Function({
-      required ProotManager proot,
-      required IBinExecutor shell,
-    });
+part 'terminal_dependency_factories.dart';
 
-/// Dependency container for terminal services.
-/// Ensures ordered initialization (rootfs ? shell ? proot ? kali ? docker)
-/// and prevents NPE by making each step null-safe.
-///
-/// Shared across all tabs via static instance; per-tab PTY sessions are
-/// managed separately by PtyManager.
+/// Comparte el entorno Linux entre pestañas. Cada PtyManager es dueño de su PTY.
 class TerminalDependencies {
   static final TerminalDependencies instance = TerminalDependencies();
 
@@ -62,9 +41,7 @@ class TerminalDependencies {
        _dockerFactory = dockerFactory ?? _defaultDockerFactory,
        _ubuntuFactory = ubuntuFactory ?? _defaultUbuntuFactory;
 
-  /// Solo para tests: inyecta servicios NULOS para ejercitar la terminal en
-  /// modo offline honesto (comandos dart:io reales + errores sin simulación).
-  /// No toca el singleton de producción ni dispara descargas del rootfs.
+  /// Permite inyectar un entorno aislado del singleton de producción.
   @visibleForTesting
   TerminalDependencies.forTest()
     : _rootfs = null,
@@ -90,23 +67,6 @@ class TerminalDependencies {
   final KaliFactory _kaliFactory;
   final DockerFactory _dockerFactory;
   final UbuntuFactory _ubuntuFactory;
-
-  static IBinExecutor _defaultShellFactory(RootfsManager rootfs) =>
-      ShellExecutor(rootfs: rootfs);
-  static ProotManager _defaultProotFactory(IBinExecutor shell) =>
-      ProotManager(shell);
-  static KaliManager _defaultKaliFactory({
-    required ProotManager proot,
-    required IBinExecutor shell,
-  }) => KaliManager(proot: proot, shell: shell);
-  static DockerManager _defaultDockerFactory({
-    required ProotManager proot,
-    required IBinExecutor shell,
-  }) => DockerManager(proot: proot, shell: shell);
-  static UbuntuDistribution _defaultUbuntuFactory({
-    required ProotManager proot,
-    required IBinExecutor shell,
-  }) => UbuntuDistribution(ubuntuManager: UbuntuManager(proot: proot, shell: shell));
 
   RootfsManager? get rootfs => _rootfs;
   IBinExecutor? get shell => _shell;
@@ -160,38 +120,36 @@ class TerminalDependencies {
 
   Completer<void>? _initCompleter;
 
-  /// Full initialization (all services). Call once at app start.
-  /// Deduplicates concurrent callers so only one init sequence executes.
-  Future<void> initAll({void Function(String msg)? onProgress}) async {
-    if (_initCompleter != null) {
-      return _initCompleter!.future;
-    }
-    final completer = Completer<void>();
-    _initCompleter = completer;
+  /// Las pestañas esperan el mismo inicio. Un fallo se entrega una sola vez
+  /// por consumidor y permite reintentar al abrir otra sesión.
+  Future<void> initAll({void Function(String msg)? onProgress}) {
+    if (_initCompleter case final existing?) return existing.future;
+    final completer = _initCompleter = Completer<void>();
+    completer.complete(_initialize(onProgress));
+    return completer.future;
+  }
+
+  /// Inicia primero los servicios que necesitan los entornos opcionales.
+  Future<void> _initialize(void Function(String msg)? onProgress) async {
     try {
-      onProgress?.call('rootfs...');
-      await initRootfs();
-      onProgress?.call('shell...');
-      await initShell();
-      onProgress?.call('proot...');
-      await initProot();
-      onProgress?.call('kali...');
-      await initKali();
-      onProgress?.call('docker...');
-      await initDocker();
-      onProgress?.call('ubuntu...');
-      await initUbuntu();
-      completer.complete();
-    } catch (e, st) {
-      completer.completeError(e, st);
+      for (final (name, init) in [
+        ('rootfs', initRootfs),
+        ('shell', initShell),
+        ('proot', initProot),
+        ('kali', initKali),
+        ('docker', initDocker),
+        ('ubuntu', initUbuntu),
+      ]) {
+        onProgress?.call('$name...');
+        await init();
+      }
+    } catch (_) {
       _initCompleter = null;
       rethrow;
     }
   }
 
-  /// Entorno canónico del rootfs — delega en [RootfsEnv] (fuente única).
-  /// Todas las rutas de ejecución (pkg, apt, PTY, ash, Docker) lo consumen.
-  /// [extra] pisa variables previas; [ldPreload] activa redirección de rutas.
+  /// Delega el entorno compartido a [RootfsEnv] para PTY, paquetes y Docker.
   Map<String, String> rootfsEnv({
     String? ldPreload,
     Map<String, String>? extra,
@@ -204,7 +162,6 @@ class TerminalDependencies {
       base: base,
       ldPreload: ldPreload,
       extra: extra,
-      // PID real del proceso Dart (antes hardcodeado a '0' aquí).
       appPid: pid,
     );
   }

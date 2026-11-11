@@ -88,6 +88,13 @@ class _SingleBrowserInstanceWidgetState
 
   _PendingPopup? _pendingPopup;
 
+  /// Cancela la miniatura pendiente antes de desmontar la vista Flutter.
+  @override
+  void dispose() {
+    _handler.cancelThumbnail();
+    super.dispose();
+  }
+
   /// Compone la vista nativa y sus capas sin duplicar lógica del controlador.
   @override
   Widget build(BuildContext context) {

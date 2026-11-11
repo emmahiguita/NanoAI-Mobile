@@ -45,8 +45,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
       await repository.renameDevice(uid: uid, deviceId: device.deviceId, newName: name);
       if (mounted) await ref.read(deviceControllerProvider.notifier).loadDevices();
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo guardar el nombre del dispositivo.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo guardar el nombre del dispositivo.')),
+        );
+      }
     } finally {
       controller.dispose();
       if (mounted) setState(() => _editing = false);

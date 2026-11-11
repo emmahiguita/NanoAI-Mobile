@@ -1,16 +1,14 @@
 part of 'nano_multimedia_contact_picker_sheet.dart';
 
-/// Lista deslizable con rebote iOS de contactos de WhatsApp para [RecipientPickerSheet].
-///
 /// QUÉ HACE:
-/// - Muestra los estados de carga, error, vacío y lista de contactos filtrados.
-/// - Conecta cada elemento con [_RecipientPickerTile] para selección interactiva.
+/// Lista deslizable de contactos de WhatsApp para [RecipientPickerSheet].
 ///
-/// CÓMO SE CONECTA:
-/// - Incrustado en el cuerpo flexible de [RecipientPickerSheet].
+/// CÓMO FUNCIONA:
+/// - Muestra estados: permiso desactivado, carga, vacío y lista filtrada.
+/// - Permite solicitar permiso READ_CONTACTS o elegir un contacto vía ACTION_PICK.
 ///
 /// POR QUÉ:
-/// - Separa la renderización de la lista de contactos del contenedor principal (< 115 líneas).
+/// - Garantiza que el usuario pueda autorizar el acceso o elegir contactos (< 150 líneas).
 class _RecipientPickerList extends StatelessWidget {
   const _RecipientPickerList({
     required this.contactsAsync,
@@ -19,6 +17,9 @@ class _RecipientPickerList extends StatelessWidget {
     required this.onToggleContact,
     required this.accentColor,
     required this.isDark,
+    required this.hasPermission,
+    required this.onRequestPermission,
+    required this.onPickSingleContact,
   });
 
   final AsyncValue<List<WhatsAppContact>> contactsAsync;
@@ -27,9 +28,74 @@ class _RecipientPickerList extends StatelessWidget {
   final ValueChanged<String> onToggleContact;
   final Color accentColor;
   final bool isDark;
+  final bool hasPermission;
+  final VoidCallback onRequestPermission;
+  final VoidCallback onPickSingleContact;
 
   @override
   Widget build(BuildContext context) {
+    if (!hasPermission) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                CupertinoIcons.person_crop_circle_badge_exclam,
+                size: 36,
+                color: accentColor,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Permiso de agenda desactivado',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : Colors.black87,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Activa el permiso para buscar contactos o selecciona uno puntual.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: isDark ? Colors.white54 : Colors.black54,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  OutlinedButton(
+                    onPressed: onPickSingleContact,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      minimumSize: const Size(0, 32),
+                    ),
+                    child: const Text('Elegir uno', style: TextStyle(fontSize: 11)),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: onRequestPermission,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: accentColor,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      minimumSize: const Size(0, 32),
+                    ),
+                    child: const Text('Permitir', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return contactsAsync.when(
       loading: () => const Center(
         child: Padding(
@@ -53,22 +119,32 @@ class _RecipientPickerList extends StatelessWidget {
         if (filteredContacts.isEmpty) {
           return Center(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     CupertinoIcons.search,
-                    size: 36,
+                    size: 32,
                     color: isDark ? Colors.white30 : Colors.black26,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Text(
-                    'No se encontraron contactos de WhatsApp.',
+                    'No se encontraron contactos.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 12.5,
                       color: isDark ? Colors.white60 : Colors.black54,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: onPickSingleContact,
+                    icon: const Icon(CupertinoIcons.person_badge_plus, size: 14),
+                    label: const Text('Elegir de agenda', style: TextStyle(fontSize: 11)),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      minimumSize: const Size(0, 30),
                     ),
                   ),
                 ],

@@ -8,7 +8,14 @@ import '../widgets/frost_login_surface.dart';
 import '../widgets/login_access_form.dart';
 import '../widgets/login_page_layout.dart';
 
-/// Coordina acceso y navegación; redirige automáticamente si se detecta sesión activa de Google.
+/// Pantalla principal de inicio de sesión de Nano AI.
+///
+/// Qué hace: Coordina el estado del formulario, la autenticación con credenciales,
+/// Google y modo autónomo local, y redirige a `/dashboard` al autenticar.
+/// Cómo se conecta: Consume `authControllerProvider` y `sessionGateProvider` y
+/// delega la interfaz a `FrostLoginSurface`, `LoginPageLayout` y `LoginAccessForm`.
+/// Por qué toma estas decisiones: Mantiene intacta la lógica de sesión real mientras
+/// presenta la identidad visual Liquid Glass con Nano Owl y pie `Dev emm Ai`.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
   @override
@@ -20,6 +27,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _email = TextEditingController(), _password = TextEditingController();
   String? _errorMessage;
   bool _isLoading = false;
+
   @override
   void dispose() {
     _email.dispose();
@@ -111,37 +119,53 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 onForgot: () => context.push('/auth/forgot-password'),
               ),
             ),
-            footer: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    '¿No tienes cuenta? ',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13.5,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      decoration: TextDecoration.none,
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: _isLoading
-                        ? null
-                        : () => context.push('/auth/register'),
-                    child: Text(
-                      'Crear cuenta',
+            footer: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
+                  children: [
+                    const Text(
+                      '¿No tienes cuenta?',
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).colorScheme.primary,
+                        color: FrostLoginSurface.slateBlueGrey,
                         decoration: TextDecoration.none,
                       ),
                     ),
+                    GestureDetector(
+                      onTap: _isLoading
+                          ? null
+                          : () => context.push('/auth/register'),
+                      child: const Text(
+                        'Crear cuenta',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: FrostLoginSurface.nanoBlue,
+                          decoration: TextDecoration.none,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Dev emm Ai',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 11.0,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6,
+                    color: FrostLoginSurface.slateBlueGrey.withValues(alpha: 0.65),
+                    decoration: TextDecoration.none,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

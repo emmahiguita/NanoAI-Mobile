@@ -16,7 +16,7 @@ const String kNanoDisplayName = 'Nano AI';
 const double kNanoBarScrollReserve = 142.0;
 
 /// Reserva de espacio inferior en el scroll para dispositivos en orientación horizontal (Landscape).
-const double kNanoBarScrollReserveLandscape = 112.0;
+const double kNanoBarScrollReserveLandscape = 144.0;
 
 /// Separación base inferior en modo vertical.
 const double kNanoDockGapPortrait = 12.0;

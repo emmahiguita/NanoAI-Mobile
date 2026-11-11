@@ -70,6 +70,13 @@ class BrowserOptionsCatalog {
         'open_youtube',
         subtitle: 'Acceso con Google y reproducción en la app oficial',
       ),
+    if (!_isYouTube(tab))
+      const BrowserOptionItemDef(
+        CupertinoIcons.doc_text,
+        'Vista de lectura',
+        'reader_mode',
+        subtitle: 'Lectura limpia sin publicidad ni distracciones',
+      ),
     BrowserOptionItemDef(
       CupertinoIcons.textformat_size,
       'Tamaño de texto y zoom',

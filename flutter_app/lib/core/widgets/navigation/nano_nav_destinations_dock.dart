@@ -20,6 +20,8 @@ import 'nano_nav_destination_item.dart';
 /// 7. Errores controlados: Respeta `MediaQuery.disableAnimationsOf` en el cambio de pestaña.
 /// 8. Responsabilidad arquitectónica: Capa Core/Presentation (distribución interna del dock).
 class NanoNavDestinationsDock extends StatelessWidget {
+  static const double rowHeight = 52;
+
   const NanoNavDestinationsDock({
     super.key,
     this.selected,
@@ -45,7 +47,7 @@ class NanoNavDestinationsDock extends StatelessWidget {
         : scheme.primary.withValues(alpha: 0.13);
 
     return SizedBox(
-      height: 52.0,
+      height: rowHeight,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [

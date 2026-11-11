@@ -32,10 +32,31 @@ internal final class NanoRuntimeHandler: NanoChannelHandler {
         "device-metrics",
         "device-permissions",
         "apple-vision-ocr",
+        "apple-vision-labels",
         "speech-recognition",
         "speech-synthesis",
         "local-sqlite-store",
-        "whatsapp-url-scheme"
+        "whatsapp-url-scheme",
+        "sandbox-files"
+      ])
+
+    case "getFilesDir":
+      // Entrega una ruta solo si existe el directorio privado real.
+      do {
+        let files = try FileManager.default.url(
+          for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+        )
+        result(files.path)
+      } catch {
+        result(FlutterError(code: "files_unavailable", message: "Almacenamiento local no disponible.", details: nil))
+      }
+
+    case "getPlatformInfo":
+      result([
+        "os": "ios",
+        "systemVersion": UIDevice.current.systemVersion,
+        "model": UIDevice.current.model,
+        "name": UIDevice.current.name
       ])
 
     default:

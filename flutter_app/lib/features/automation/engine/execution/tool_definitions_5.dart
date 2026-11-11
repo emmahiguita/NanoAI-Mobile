@@ -50,4 +50,40 @@ const _toolDefinitions5 = <ToolDefinition>[
         'Ejecutar benchmark factual de automatización, latencia, auto-reparación y consumo',
     promptSyntax: '{"tool":"dev.run_benchmark"}',
   ),
+  ToolDefinition(
+    name: 'browser.inspect_dom',
+    timeout: Duration(seconds: 15),
+    description:
+        'Inspeccionar inputs, botones y selectores visibles en el DOM activo de Nano Browser',
+    promptSyntax: '{"tool":"browser.inspect_dom"}',
+  ),
+  ToolDefinition(
+    name: 'browser.fill_form',
+    timeout: Duration(seconds: 15),
+    description:
+        'Rellenar de forma segura un campo de formulario en Nano Browser (bloquea contraseñas)',
+    promptSyntax:
+        '{"tool":"browser.fill_form","selector":"<selector_css_o_name>","text":"<valor>"}',
+  ),
+  ToolDefinition(
+    name: 'browser.click',
+    timeout: Duration(seconds: 15),
+    description:
+        'Hacer clic sobre un botón o enlace en Nano Browser (bloquea compras sin confirmación)',
+    promptSyntax: '{"tool":"browser.click","selector":"<selector_o_texto>"}',
+  ),
+  ToolDefinition(
+    name: 'browser.download',
+    timeout: Duration(seconds: 30),
+    description: 'Descargar un recurso verificado desde Nano Browser',
+    promptSyntax: '{"tool":"browser.download","text":"<url>"}',
+  ),
+  ToolDefinition(
+    name: 'linux.agy',
+    timeout: Duration(seconds: 90),
+    description:
+        'Ejecutar el agente autónomo Antigravity CLI (agy) en modo headless estructurado sobre NanoShell',
+    promptSyntax:
+        '{"tool":"linux.agy","text":"<instruccion>","args":{"model":"gemini-3.8-flash-high"}}',
+  ),
 ];

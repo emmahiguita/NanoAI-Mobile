@@ -15,6 +15,21 @@
 part of 'persona_repository.dart';
 
 extension PersonaRepositoryMemories on PersonaRepository {
+  /// Registra una señal pendiente en SQLite y devuelve el número de coincidencias.
+  Future<int> observePassiveReply(String pattern, String response) async =>
+      await PersonaRepository._channel
+          .invokeMethod<int>('personalLearningObserve', {
+            'pattern': pattern,
+            'response': response,
+          })
+          .timeout(const Duration(seconds: 10)) ??
+      0;
+
+  /// Retira la señal interna después de confirmar el ejemplo permanente.
+  Future<void> clearPassiveReply(String pattern) => PersonaRepository._channel
+      .invokeMethod<void>('personalLearningClear', {'pattern': pattern})
+      .timeout(const Duration(seconds: 10));
+
   Future<Map<String, dynamic>> importPersonalization(
     Map<String, Object?> payload,
   ) async {

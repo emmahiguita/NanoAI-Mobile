@@ -9,6 +9,7 @@ import '../../domain/browser_navigation_policy.dart';
 import '../../domain/tiktok_web_policy.dart';
 import '../../infrastructure/browser_google_web_session.dart';
 import '../../infrastructure/browser_security_firewall.dart';
+import 'browser_oauth_protected_webview.dart';
 
 class BrowserOAuthPopupLayer extends StatefulWidget {
   const BrowserOAuthPopupLayer({
@@ -86,6 +87,7 @@ class _BrowserOAuthPopupLayerState extends State<BrowserOAuthPopupLayer> {
         : NavigationActionPolicy.CANCEL;
   }
 
+  /// Conserva el flujo OAuth y delega el WebView con filtrado al motor preparado.
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -132,11 +134,9 @@ class _BrowserOAuthPopupLayerState extends State<BrowserOAuthPopupLayer> {
                     ),
                     if (_loading) const LinearProgressIndicator(minHeight: 2),
                     Expanded(
-                      child: InAppWebView(
+                      child: BrowserOAuthProtectedWebView(
                         windowId: widget.windowId,
-                        initialUrlRequest: _initialRequest,
-                        initialSettings:
-                            BrowserSecurityFirewall.createWebViewSettings(),
+                        initialRequest: _initialRequest,
                         onLoadStart: (_, __) {
                           if (!_loading && mounted) {
                             setState(() => _loading = true);
@@ -151,14 +151,14 @@ class _BrowserOAuthPopupLayerState extends State<BrowserOAuthPopupLayer> {
                             ),
                           );
                         },
-                        shouldOverrideUrlLoading: _guardNavigation,
-                        onReceivedError: (_, request, error) {
+                        onNavigate: _guardNavigation,
+                        onError: (_, request, error) {
                           debugPrint(
                             '[NanoBrowser] popup error=${error.description} '
                             'url=${request.url}',
                           );
                         },
-                        onCloseWindow: (ctrl) {
+                        onClose: (ctrl) {
                           debugPrint(
                             '[NanoBrowser] popup closed por la página.',
                           );

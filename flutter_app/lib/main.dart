@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import 'core/linux/linux_init.dart';
 import 'core/providers/app_providers.dart';
 import 'core/router/app_router.dart';
 import 'core/services/boot_orchestrator.dart';
+import 'core/services/firebase_service_initializer.dart';
 import 'core/services/nano_runtime_api.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/nano_motion.dart';
@@ -38,6 +40,7 @@ late final BrowserAudioHandler audioHandler;
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
   ErrorWidget.builder = buildNanoErrorWidget;
+  unawaited(FirebaseServiceInitializer.initialize());
 
   // WA-PROD-01: el MISMO entrypoint sirve a los dos engines. El engine
   // headless del AutomationRuntimeService no tiene Activity: en vez de

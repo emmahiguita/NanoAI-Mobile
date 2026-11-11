@@ -17,13 +17,14 @@ extension ConversationDetailBubbles on _ConversationDetailSheetState {
     return colors[sender.hashCode.abs() % colors.length];
   }
 
+  /// Presenta la evidencia del mensaje y ajusta el remitente al ancho real.
   Widget _buildChatBubble(
-    String text,
+    ConversationMemoryEntry entry,
     bool isInbound,
-    AutomationVisualPalette visual, {
-    String? sender,
-    int? timestampMs,
-  }) {
+    AutomationVisualPalette visual,
+  ) {
+    final sender = entry.sender;
+    final timestampMs = entry.atMs;
     final colors = visual.resolvedColors;
     final themeExt = NanoThemeExtension.of(context);
     final blurSigma = themeExt.glassEnabled
@@ -56,9 +57,7 @@ extension ConversationDetailBubbles on _ConversationDetailSheetState {
           boxShadow: [
             BoxShadow(
               color: isInbound
-                  ? visual.shadow.withValues(
-                      alpha: visual.isDark ? 0.20 : 0.04,
-                    )
+                  ? visual.shadow.withValues(alpha: visual.isDark ? 0.20 : 0.04)
                   : visual.accent.withValues(
                       alpha: visual.isDark ? 0.25 : 0.18,
                     ),
@@ -117,7 +116,6 @@ extension ConversationDetailBubbles on _ConversationDetailSheetState {
                 children: [
                   if (widget.item.isGroup &&
                       isInbound &&
-                      sender != null &&
                       sender.isNotEmpty &&
                       sender != widget.item.displayName) ...[
                     Row(
@@ -129,13 +127,17 @@ extension ConversationDetailBubbles on _ConversationDetailSheetState {
                           color: _getSenderColor(sender),
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          sender,
-                          style: TextStyle(
-                            color: _getSenderColor(sender),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
+                        Flexible(
+                          child: Text(
+                            sender,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: _getSenderColor(sender),
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
+                            ),
                           ),
                         ),
                       ],
@@ -143,10 +145,15 @@ extension ConversationDetailBubbles on _ConversationDetailSheetState {
                     const SizedBox(height: 3),
                   ],
                   ConversationMediaBubble(
-                    text: text,
+                    text: entry.text,
                     isInbound: isInbound,
                     visual: visual,
                     timestampMs: timestampMs,
+                    eventId: entry.eventId,
+                    attachments: entry.attachments,
+                    allowLegacyLocalPaths:
+                        entry.kind ==
+                        ConversationMemoryEntryKind.outboundDispatched,
                   ),
                   const SizedBox(height: 2),
                   MessageEventTime(

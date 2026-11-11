@@ -1,17 +1,13 @@
 part of 'automation_rules_screen.dart';
 
-/// QUÉ HACE:
-/// Tarjeta interactiva para visualizar, activar/desactivar y expandir una regla.
-///
-/// CÓMO FUNCIONA:
-/// Muestra disparador, acción, resultado de ejecución y permite desplegar el
-/// menú de detalles completos (_RuleExpandedDetails) o cambiar su estado enabled.
-///
-/// POR QUÉ:
-/// Ofrece retroalimentación visual clara e inmediata sobre qué reglas están
-/// activas, cuándo dispararon por última vez y si fueron exitosas.
+/// Tarjeta interactiva para visualizar, activar/desactivar y expandir una regla (< 199 líneas).
 class _RuleCard extends ConsumerStatefulWidget {
-  const _RuleCard({required this.rule, required this.onToggle, required this.onDelete, required this.onEdit});
+  const _RuleCard({
+    required this.rule,
+    required this.onToggle,
+    required this.onDelete,
+    required this.onEdit,
+  });
 
   final ScheduledRule rule;
   final ValueChanged<bool> onToggle;
@@ -30,7 +26,9 @@ class _RuleCard extends ConsumerStatefulWidget {
     if (trigger is TimeTrigger) {
       final hh = trigger.hour.toString().padLeft(2, '0');
       final mm = trigger.minute.toString().padLeft(2, '0');
-      return trigger.weekdays.isEmpty ? 'a las $hh:$mm' : 'a las $hh:$mm (días ${trigger.weekdays.join(",")})';
+      return trigger.weekdays.isEmpty
+          ? 'a las $hh:$mm'
+          : 'a las $hh:$mm (días ${trigger.weekdays.join(",")})';
     }
     if (trigger is ConnectivityTrigger) return 'wifi (sin soporte)';
     if (trigger is BatteryTrigger) return 'batería < ${trigger.belowPercent}%';
@@ -45,11 +43,12 @@ class _RuleCard extends ConsumerStatefulWidget {
   }
 
   static String _messageDetail(ScheduledRule rule) {
-    final names = rule.recipients.map((recipient) => recipient.name).join(', ');
+    final names = rule.recipients.map((r) => r.name).join(', ');
     return '$names · "${rule.message}"';
   }
 
-  static String _hhmm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+  static String _hhmm(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
   static String _ddmmy(DateTime t) => '${t.day}/${t.month} ${_hhmm(t)}';
 
   @override
@@ -79,18 +78,21 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
     final visual = AutomationVisual.of(context);
     final danger = NanoThemeExtension.of(context).colors.danger;
     final settings = ref.watch(settingsProvider);
+    final remoteCfg = ref.watch(remoteInferenceConfigProvider);
     final modeName = settings.automationModelMode.name;
     final modelPath = modeName == 'sameAsChat'
         ? settings.chatModelPath
-        : modeName == 'specificModel'
-        ? settings.automationModelPath
-        : '';
-    final hasValidModel = modelPath.trim().isNotEmpty && File(modelPath).existsSync();
+        : (modeName == 'specificModel' ? settings.automationModelPath : '');
+    final isRemoteReady = remoteCfg.isRemote && modeName != 'deterministicOnly';
+    final hasValidModel =
+        isRemoteReady || (modelPath.trim().isNotEmpty && File(modelPath).existsSync());
 
     final actionDetail = rule.action == RuleAction.reply && !rule.dynamicReply
         ? (rule.message.isEmpty ? 'sin texto' : '"${rule.message}"')
         : rule.dynamicReply
-        ? (hasValidModel ? 'dinámica (LLM local)' : 'dinámica (sin modelo)')
+        ? (isRemoteReady
+            ? 'dinámica (${remoteCfg.targetLabel})'
+            : (hasValidModel ? 'dinámica (LLM local)' : 'dinámica (sin modelo)'))
         : rule.action == RuleAction.sendMedia
         ? _RuleCard._mediaDetail(rule)
         : rule.action == RuleAction.sendMessage
@@ -112,8 +114,7 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 42,
-                    height: 42,
+                    width: 42, height: 42,
                     decoration: BoxDecoration(
                       color: rule.enabled ? visual.accentSoft : visual.inputFill,
                       borderRadius: BorderRadius.circular(13),
@@ -121,9 +122,9 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
                     child: Icon(
                       rule.action == RuleAction.sendMedia
                           ? Icons.attach_file_rounded
-                          : rule.action == RuleAction.sendMessage
-                          ? Icons.schedule_send_rounded
-                          : Icons.rule_rounded,
+                          : (rule.action == RuleAction.sendMessage
+                              ? Icons.schedule_send_rounded
+                              : Icons.rule_rounded),
                       color: rule.enabled ? visual.accent : visual.textMuted,
                       size: 22,
                     ),
@@ -135,8 +136,7 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
                       children: [
                         Text(
                           '${rule.action.label} · ${_RuleCard._triggerLabel(rule.trigger)}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                          maxLines: 2, overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: visual.text, fontSize: 14, fontWeight: FontWeight.w600),
                         ),
                         if (actionDetail != null) ...[
@@ -157,8 +157,7 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
                   const SizedBox(width: 4),
                   Icon(
                     _expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                    color: visual.textMuted,
-                    size: 20,
+                    color: visual.textMuted, size: 20,
                   ),
                 ],
               ),
@@ -166,13 +165,9 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
           ),
           if (_expanded)
             _RuleExpandedDetails(
-              rule: rule,
-              visual: visual,
-              outcomeLabel: outcomeLabel,
-              lastFired: rule.lastFiredAt,
-              onEdit: widget.onEdit,
-              onDelete: widget.onDelete,
-              dangerColor: danger,
+              rule: rule, visual: visual, outcomeLabel: outcomeLabel,
+              lastFired: rule.lastFiredAt, onEdit: widget.onEdit,
+              onDelete: widget.onDelete, dangerColor: danger,
             ),
         ],
       ),
@@ -191,9 +186,7 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              outcomeLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              outcomeLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: TextStyle(color: outcomeColor, fontSize: 10.5, fontWeight: FontWeight.w600),
             ),
           ),
@@ -201,8 +194,7 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
         const SizedBox(width: 6),
         Text(
           rule.lastFiredAt == null ? 'nunca disparó' : 'última ${_RuleCard._hhmm(rule.lastFiredAt!)}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(color: AutomationVisual.of(context).textMuted, fontSize: 10.5),
         ),
       ],

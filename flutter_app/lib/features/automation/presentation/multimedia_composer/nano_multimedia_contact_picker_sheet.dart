@@ -1,23 +1,9 @@
 import 'dart:math' as math;
-import 'package:nanoai/core/widgets/nano_search_field.dart';
-// nano_multimedia_contact_picker_sheet.dart
-//
-// QUÉ HACE:
-// Panel de selección de destinatarios para MenuAnchor de Material 3 con estética iOS Liquid Glass.
-//
-// CÓMO FUNCIONA:
-// - Despliega un menú flotante anclado mediante MenuAnchor al botón activador de destinatarios.
-// - Conecta allWhatsAppContactsProvider con búsqueda reactiva instantánea y selección por lote.
-// - Muestra celdas estilo menú iOS con checkmark circular interactivo sin cerrar el menú al marcar.
-//
-// POR QUÉ:
-// Sustituye la sábana inferior (showModalBottomSheet) por un menú flotante anclado según:
-// https://pub.dev/documentation/material_ui/latest/material_ui/MenuAnchor-class.html (< 170 líneas).
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nanoai/core/widgets/nano_search_field.dart';
 
 import '../../application/whatsapp_contacts_provider.dart';
 import '../../domain/whatsapp_contact.dart';
@@ -27,7 +13,16 @@ part 'nano_multimedia_contact_picker_search.part.dart';
 part 'nano_multimedia_contact_picker_list.part.dart';
 part 'nano_multimedia_contact_picker_tile.part.dart';
 
+/// QUÉ HACE:
 /// Menú flotante anclado estilo iOS con lista filtrable de destinatarios de WhatsApp.
+///
+/// CÓMO FUNCIONA:
+/// - Despliega un menú emergente vinculado al activador de destinatarios.
+/// - Conecta [allWhatsAppContactsProvider] con búsqueda instantánea y selección por lote.
+/// - Si no hay permiso READ_CONTACTS, ofrece solicitarlo o seleccionar vía ACTION_PICK.
+///
+/// POR QUÉ:
+/// - Permite seleccionar múltiples destinatarios para difusión de forma visual y accesible (< 200 líneas).
 class RecipientPickerMenu extends ConsumerStatefulWidget {
   const RecipientPickerMenu({
     super.key,
@@ -74,27 +69,17 @@ class _RecipientPickerMenuState extends ConsumerState<RecipientPickerMenu> {
 
   void _toggleContact(String name) {
     setState(() {
-      if (_selected.contains(name)) {
-        _selected.remove(name);
-      } else {
-        _selected.add(name);
-      }
+      _selected.contains(name) ? _selected.remove(name) : _selected.add(name);
     });
     widget.onToggle(name);
   }
 
   void _selectAll(List<WhatsAppContact> contacts) {
     HapticFeedback.mediumImpact();
-    final allSelected = contacts.every((c) => _selected.contains(c.name));
+    final all = contacts.every((c) => _selected.contains(c.name));
     setState(() {
-      if (allSelected) {
-        for (final c in contacts) {
-          _selected.remove(c.name);
-        }
-      } else {
-        for (final c in contacts) {
-          _selected.add(c.name);
-        }
+      for (final c in contacts) {
+        all ? _selected.remove(c.name) : _selected.add(c.name);
       }
     });
     widget.onSelectionChanged?.call(_selected.toList());
@@ -106,12 +91,29 @@ class _RecipientPickerMenuState extends ConsumerState<RecipientPickerMenu> {
     widget.onSelectionChanged?.call(const []);
   }
 
-  /// Menu compacto y desplazable, acotado por area segura y teclado.
+  Future<void> _requestContacts() async {
+    final granted = await ref
+        .read(whatsappContactsServiceProvider)
+        .requestPermission();
+    if (granted) {
+      ref.invalidate(contactsPermissionProvider);
+      ref.invalidate(allWhatsAppContactsProvider);
+    }
+  }
+
+  Future<void> _pickSingle() async {
+    final contact = await ref
+        .read(whatsappContactsServiceProvider)
+        .pickSingleContact();
+    if (contact != null) _toggleContact(contact.name);
+  }
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accentColor = Theme.of(context).colorScheme.primary;
+    final hasPerm = ref.watch(contactsPermissionProvider).value ?? false;
     final contactsAsync = ref.watch(allWhatsAppContactsProvider);
     final filtered = contactsAsync.maybeWhen(
       data: _filterContacts,
@@ -162,6 +164,9 @@ class _RecipientPickerMenuState extends ConsumerState<RecipientPickerMenu> {
               onToggleContact: _toggleContact,
               accentColor: accentColor,
               isDark: isDark,
+              hasPermission: hasPerm,
+              onRequestPermission: _requestContacts,
+              onPickSingleContact: _pickSingle,
             ),
           ),
         ],
@@ -172,7 +177,7 @@ class _RecipientPickerMenuState extends ConsumerState<RecipientPickerMenu> {
   List<WhatsAppContact> _filterContacts(List<WhatsAppContact> list) {
     final seen = <String>{};
     return list.where((c) {
-      if (!c.isWhatsAppVerified) return false;
+      if (!c.isWhatsAppVerified && c.number.isEmpty) return false;
       final key = c.number.isNotEmpty ? c.number : c.name.toLowerCase();
       if (!seen.add(key)) return false;
       if (_filter.isEmpty) return true;
@@ -182,5 +187,4 @@ class _RecipientPickerMenuState extends ConsumerState<RecipientPickerMenu> {
   }
 }
 
-/// Alias retrocompatible para integraciones previas.
 typedef RecipientPickerSheet = RecipientPickerMenu;

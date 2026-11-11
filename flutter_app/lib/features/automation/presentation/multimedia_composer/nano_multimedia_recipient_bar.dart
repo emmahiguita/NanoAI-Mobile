@@ -10,10 +10,12 @@ class NanoMultimediaRecipientBar extends StatefulWidget {
     required this.recipients,
     required this.onRecipientsChanged,
     this.compact = false,
+    this.enabled = true,
   });
   final List<String> recipients;
   final ValueChanged<List<String>> onRecipientsChanged;
   final bool compact;
+  final bool enabled;
   @override
   State<NanoMultimediaRecipientBar> createState() =>
       _NanoMultimediaRecipientBarState();
@@ -33,7 +35,7 @@ class _NanoMultimediaRecipientBarState
 
   /// El popover conserva su ruta al cambiar el teclado; una apertura tiene un propietario.
   Future<void> _openMenu(BuildContext anchorContext) async {
-    if (_open) return;
+    if (_open || !widget.enabled) return;
     HapticFeedback.selectionClick();
     setState(() => _open = true);
     var closing = false;
@@ -77,7 +79,9 @@ class _NanoMultimediaRecipientBarState
             const SizedBox(width: 4),
             Flexible(
               child: TextButton.icon(
-                onPressed: _open ? null : () => _openMenu(anchorContext),
+                onPressed: _open || !widget.enabled
+                    ? null
+                    : () => _openMenu(anchorContext),
                 icon: const Icon(Icons.people_outline_rounded, size: 18),
                 label: Text(
                   widget.recipients.isEmpty

@@ -11,6 +11,7 @@ import '../../application/browser_external_app_behavior.dart';
 import '../../application/browser_history_notifier.dart';
 import '../../application/browser_pip_notifier.dart';
 import '../../application/browser_privacy_shield_notifier.dart';
+import '../../application/browser_readability_extractor.dart';
 import '../../application/browser_tab_notifier.dart';
 import '../../domain/browser_tab_model.dart';
 import '../../infrastructure/browser_scripts.dart';
@@ -19,6 +20,7 @@ import 'browser_dialog_helper.dart';
 import 'browser_history_bookmarks_dialog.dart';
 import 'browser_owl_assistant_sheet.dart';
 import 'browser_privacy_shield_sheet.dart';
+import 'browser_reader_mode_sheet.dart';
 import 'browser_system_session_notice.dart';
 import 'browser_zoom_sheet.dart';
 
@@ -76,6 +78,8 @@ class BrowserMenuActionHandler {
       case 'new_tab':
         ref.read(browserTabProvider.notifier).addTab();
         _showFeedback('Nueva pestaña abierta');
+      case 'reader_mode':
+        await _openReaderMode();
       case 'show_zoom_sheet':
         BrowserZoomSheet.show(context: context, tab: tab, currentZoom: currentZoom, controller: controller, onZoomChanged: onZoomChanged);
       case 'toggle_desktop_mode':
@@ -113,6 +117,17 @@ class BrowserMenuActionHandler {
     }
   }
 
+  Future<void> _openReaderMode() async {
+    final ctrl = controller;
+    if (ctrl == null) return;
+    final article = await BrowserReadabilityExtractor.extractFromController(ctrl);
+    if (!context.mounted) return;
+    if (article == null || !article.hasContent) {
+      return _showFeedback('No se detectó un artículo de lectura en esta página');
+    }
+    await BrowserReaderModeSheet.show(context: context, article: article);
+  }
+
   Future<void> _toggleDataSaver() async {
     final cur = ref.read(browserPrivacyShieldProvider).dataSaverEnabled;
     final next = !cur;
@@ -136,9 +151,7 @@ class BrowserMenuActionHandler {
 
   Future<void> _sharePage() async {
     try {
-      await SharePlus.instance.share(
-        ShareParams(text: tab.url, subject: tab.title),
-      );
+      await SharePlus.instance.share(ShareParams(text: tab.url, subject: tab.title));
     } catch (_) {
       await Clipboard.setData(ClipboardData(text: tab.url));
       _showFeedback('📋 Enlace copiado al portapapeles');
@@ -159,10 +172,7 @@ class BrowserMenuActionHandler {
     final url = await controller?.getUrl();
     if (!context.mounted) return;
     final uri = url?.uriValue ?? Uri.tryParse(tab.url);
-    if (uri == null) {
-      _showFeedback('Esta página no tiene un enlace web para abrir.');
-      return;
-    }
+    if (uri == null) return _showFeedback('Esta página no tiene un enlace web para abrir.');
     await BrowserSystemSessionNotice.open(context, uri);
   }
 

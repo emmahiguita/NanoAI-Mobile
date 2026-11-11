@@ -36,7 +36,7 @@ class ChatApiTurnHandler {
   }) async {
     if (!apiSettings.hasApiKey) {
       listener.onTurnError(
-        'Agrega la clave de ${apiSettings.provider.label} en MCP & Skills > Tienda e Inyección.',
+        'Agrega la clave de ${apiSettings.provider.label} en Skills y MCP → Conexiones → Proveedor del agente.',
       );
       return;
     }
@@ -53,18 +53,23 @@ class ChatApiTurnHandler {
         .take(24)
         .toList(growable: false)
         .reversed
-        .map((message) => {
-              'role': message.sender == MessageSender.user ? 'user' : 'assistant',
-              'content': message.text,
-            })
+        .map(
+          (message) => {
+            'role': message.sender == MessageSender.user ? 'user' : 'assistant',
+            'content': message.text,
+          },
+        )
         .toList(growable: false);
 
     final settings = ref.read(settingsProvider);
-    final response = await ref.read(apiProviderChatServiceProvider).generate(
+    final response = await ref
+        .read(apiProviderChatServiceProvider)
+        .generate(
           prompt: prompt,
           history: history,
           temperature: settings.temperature,
           maxTokens: settings.maxTokens.clamp(32, 4096),
+          configOverride: apiSettings,
         );
 
     if (!streamSession.isGenerationCurrent(generationId, isMounted())) return;

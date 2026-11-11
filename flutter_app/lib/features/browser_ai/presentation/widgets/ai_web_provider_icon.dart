@@ -18,22 +18,32 @@ class AiWebProviderIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isQwenUrl(url)) return const QwenBrandIcon(size: 38);
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       width: 38,
       height: 38,
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: scheme.outlineVariant),
+        color: isDark
+            ? scheme.primary.withValues(alpha: 0.12)
+            : scheme.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark
+              ? scheme.primary.withValues(alpha: 0.22)
+              : scheme.primary.withValues(alpha: 0.16),
+          width: 0.8,
+        ),
       ),
       alignment: Alignment.center,
       child: Text(
         name.isNotEmpty ? name[0].toUpperCase() : '?',
         style: TextStyle(
-          color: scheme.onSurfaceVariant,
-          fontWeight: FontWeight.bold,
-          fontSize: 18,
+          color: scheme.primary,
+          fontWeight: FontWeight.w700,
+          fontSize: 16,
+          fontFamily: 'Inter',
         ),
       ),
     );

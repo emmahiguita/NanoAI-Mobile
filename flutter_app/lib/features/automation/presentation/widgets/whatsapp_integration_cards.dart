@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/core/providers/settings_provider.dart';
 import 'package:nanoai/core/services/nano_runtime_api.dart';
 import 'package:nanoai/core/services/runtime_engine.dart';
+import 'package:nanoai/core/services/remote_inference_config.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
 import 'package:nanoai/features/automation/application/automation_coordinator_provider.dart'
     show ruleRegistryProvider;

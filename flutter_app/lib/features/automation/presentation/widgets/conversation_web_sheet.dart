@@ -14,7 +14,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:nanoai/core/router/app_router.dart';
 
 class WebBrowserSheet extends StatefulWidget {
   final String url;
@@ -43,10 +43,8 @@ class _WebBrowserSheetState extends State<WebBrowserSheet> {
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
     final size = MediaQuery.of(context).size;
-    final validUrl =
-        widget.url.startsWith('http://') || widget.url.startsWith('https://')
-        ? widget.url
-        : 'https://${widget.url}';
+    final validUrl = widget.url.startsWith('http://') || widget.url.startsWith('https://')
+        ? widget.url : 'https://${widget.url}';
 
     return Container(
       height: isLandscape ? size.height * 0.96 : size.height * 0.85,
@@ -141,10 +139,11 @@ class _WebBrowserSheetState extends State<WebBrowserSheet> {
                       color: Colors.white70,
                       size: 18,
                     ),
-                    onPressed: () => launchUrl(
-                      Uri.parse(validUrl),
-                      mode: LaunchMode.externalApplication,
-                    ),
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      AppRouter.router.push(
+                        '/browser?url=${Uri.encodeComponent(validUrl)}');
+                    },
                   ),
                 ),
                 IconButton(

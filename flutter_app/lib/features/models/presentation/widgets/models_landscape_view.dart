@@ -76,7 +76,10 @@ class ModelsLandscapeView extends StatelessWidget {
           Expanded(
             flex: 4,
             child: ListView(
-              padding: const EdgeInsets.only(right: 6, bottom: 40),
+              padding: const EdgeInsets.only(
+                right: 6,
+                bottom: kNanoBarScrollReserveLandscape,
+              ),
               children: [
                 if (!state.allFilesGranted)
                   IosPermissionBanner(

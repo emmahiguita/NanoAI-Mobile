@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../browser/infrastructure/browser_google_web_session.dart';
+import '../../browser/infrastructure/google_session_cookie_bridge.dart';
 import '../domain/account_exceptions.dart';
 import '../domain/auth_repository.dart';
 import '../domain/auth_user.dart';
@@ -56,7 +57,7 @@ class LocalAuthAdapter implements AuthRepository {
   bool _shouldAdoptGoogleSession(AuthUser? user) =>
       user == null || user.isEmpty || user.email == 'operador@nano.local';
 
-  /// Adopta una cuenta web comprobada solo si Nano sigue en modo invitado.
+  /// Adopta una cuenta web comprobada y sincroniza la sesión en Nano.
   Future<void> _onBrowserGoogleSessionDetected(
     GoogleAccountProfile profile,
   ) async {
@@ -66,9 +67,7 @@ class LocalAuthAdapter implements AuthRepository {
       return;
     }
     await _ready;
-    if (_explicitSignOut ||
-        _browserAdoption != null ||
-        !_shouldAdoptGoogleSession(_currentUser)) {
+    if (_browserAdoption != null) {
       return;
     }
     final user = GoogleAuthAdapter.userFromProfile(profile);
@@ -78,9 +77,8 @@ class LocalAuthAdapter implements AuthRepository {
     _browserAdoption = adoption;
     try {
       final saved = await adoption;
-      if (saved &&
-          !_explicitSignOut &&
-          _shouldAdoptGoogleSession(_currentUser)) {
+      if (saved) {
+        _explicitSignOut = false;
         _currentUser = user;
         _authStateController.add(user);
       }
@@ -221,6 +219,7 @@ class LocalAuthAdapter implements AuthRepository {
     await _ready;
     _explicitSignOut = true;
     await _browserAdoption;
+    await GoogleSessionCookieBridge.clearGoogleCookies();
     await _localStorage.clearSession();
     _currentUser = null;
     _authStateController.add(null);

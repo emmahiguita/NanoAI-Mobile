@@ -19,6 +19,7 @@ class _CommandsSheetContentState extends State<_CommandsSheetContent> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = widget.colors;
     final categories = [
       'Todos',
       'Ciberseguridad',
@@ -70,12 +71,12 @@ class _CommandsSheetContentState extends State<_CommandsSheetContent> {
                         fontWeight: isSelected
                             ? FontWeight.bold
                             : FontWeight.w500,
-                        color: isSelected ? Colors.black : Colors.white70,
+                        color: isSelected ? Colors.black : colors.textPrimary,
                       ),
                     ),
                     selected: isSelected,
-                    selectedColor: const Color(0xFF0EA5E9),
-                    backgroundColor: Colors.white.withValues(alpha: 0.08),
+                    selectedColor: colors.accentSky,
+                    backgroundColor: colors.borderSecondaryColor.withValues(alpha: 0.15),
                     checkmarkColor: Colors.black,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -93,26 +94,22 @@ class _CommandsSheetContentState extends State<_CommandsSheetContent> {
           const SizedBox(height: 8),
           Expanded(
             child: filtered.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text(
                       'No se encontraron comandos con ese criterio',
-                      style: TextStyle(color: Colors.white54, fontSize: 13),
+                      style: TextStyle(color: colors.textSecondary, fontSize: 13),
                     ),
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                     itemCount: filtered.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, i) {
+                    itemBuilder: (ctx, i) {
                       final item = filtered[i];
                       return _CommandCard(
                         item: item,
-                        colors: widget.colors,
+                        colors: colors,
                         onExecute: () {
-                          HapticFeedback.mediumImpact();
                           Navigator.pop(context);
                           widget.onExecuteCommand(item.command);
                         },

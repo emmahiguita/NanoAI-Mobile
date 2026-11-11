@@ -118,15 +118,21 @@ class ChatContextBuilder {
       RegExp(r'step\[\d+\]:').hasMatch(message.text);
 
   /// Construye el texto del prompt combinando adjuntos (si aplica) y texto de usuario.
+  /// Si se proporciona [turnContext] (<CONTEXTO DEL TURNO>), se antepone para
+  /// informar el estado efímero sin romper la estabilidad del System Prompt.
   String buildPrompt({
     required String text,
     required List<ChatAttachment> attachments,
     required bool isFirstRound,
+    String turnContext = '',
   }) {
+    final contextPrefix = turnContext.trim().isNotEmpty
+        ? '${turnContext.trim()}\n'
+        : '';
     final attachmentText = isFirstRound
         ? ChatSystemPrompt.attachmentsBlock(attachments, maxAttachmentChars)
         : '';
     final clippedUser = ChatSystemPrompt.promptClip(text, maxUserChars);
-    return '$attachmentText$clippedUser';
+    return '$contextPrefix$attachmentText$clippedUser';
   }
 }

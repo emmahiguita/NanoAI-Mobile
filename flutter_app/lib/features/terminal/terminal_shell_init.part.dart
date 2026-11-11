@@ -21,11 +21,13 @@ mixin _TerminalShellInit on _TerminalStateBase {
   @override
   Future<double?> _readCpuTemp() => _hw.readCpuTemp();
 
-  /// Extrae bash y toybox de assets/bin/ al dir privado de la app y los marca ejecutables. Luego verifica/instala el rootfs Termux completo.  ¡IMPORTANTE! ShellExecutor y terminal_core comparten la MISMA instancia de RootfsManager para que el estado de instalación esté sincronizado.
+  /// Prepara el shell compartido y conecta los servicios propios de esta sesión.
+  /// La autoapertura del PTY evalúa la visibilidad antes de lanzar bash.
   @override
   Future<void> _initShell() async {
     try {
-      if (_deps.rootfs == null) {
+      // Un rootfs asignado puede seguir inicializándose en otra pestaña.
+      if (widget.deps == null || _deps.rootfs == null) {
         await _deps.initAll(
           onProgress: (msg) => _out('[init] $msg', Ln.system),
         );
@@ -107,9 +109,7 @@ mixin _TerminalShellInit on _TerminalStateBase {
       );
     }
     // Auto-apertura PTY en la sesión activa: disponible con rootfs o con shell local
-    if (widget.initialCommand == null && widget.visible) {
-      _autoOpenBash();
-    }
+    _autoOpenBash();
     if (_proot != null && _proot!.isReady) {
       _out('[proot] listo → chroot sin root disponible', Ln.system);
     } else {
