@@ -9,6 +9,8 @@ jobs:
   build-ios:
     # macOS 14 se retiró de GitHub Actions. macOS 15 ofrece el SDK iOS de Xcode 26.
     runs-on: macos-15
+    permissions:
+      contents: write
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     defaults:
@@ -52,10 +54,8 @@ jobs:
           cp -r build/ios/iphoneos/Runner.app Payload/
           zip -ry "$GITHUB_WORKSPACE/NanoAI.ipa" Payload
 
-      - name: Publicar artefacto IPA sin firma
-        uses: actions/upload-artifact@v4
-        with:
-          name: NanoAI-iOS-IPA-unsigned
-          path: NanoAI.ipa
-          if-no-files-found: error
-          retention-days: 7
+      - name: Guardar IPA en un borrador privado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create nano-ios-install-43091794791 "$GITHUB_WORKSPACE/NanoAI.ipa" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "NanoAI iOS - instalación" --notes "Compilación iOS sin firma para el iPhone de desarrollo."
