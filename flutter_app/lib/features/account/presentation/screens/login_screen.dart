@@ -97,8 +97,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen<AuthState>(sessionGateProvider, (previous, next) {
-      if (mounted && next.isAuthenticated) {
-        context.go('/dashboard');
+      // Una cuenta observada no debe cerrar un formulario abierto encima.
+      if (mounted && !_isLoading && ModalRoute.isCurrentOf(context) == true &&
+          next.isAuthenticated) {
+        context.go('/session-gate');
       }
     });
     return FrostLoginSurface(

@@ -137,6 +137,7 @@ final class WhatsAppWebHistoryReader {
         )
         .whereType<WhatsAppWebHistoryMessage>()
         .toList();
+    final partial = rows.length != rawRows.length || (data['skipped'] as num? ?? 0) > 0;
     if (rows.isNotEmpty) {
       final chat = (data['chatId'] ?? '').toString();
       if (chat.isEmpty) throw StateError('No se pudo identificar el hilo Web');
@@ -144,7 +145,8 @@ final class WhatsAppWebHistoryReader {
         throw StateError('La identidad del chat cambió');
       }
       _chat = chat;
-      final reachedStart = data['reachedStart'] == true;
+      // Un mensaje sin fecha verificable también deja la captura incompleta.
+      final reachedStart = data['reachedStart'] == true && !partial;
       final signature = sha256
           .convert(
             utf8.encode(
@@ -173,7 +175,7 @@ final class WhatsAppWebHistoryReader {
     }
     // Un adjunto no impide guardar primero los mensajes legibles.
     latestRows = List.unmodifiable(rows);
-    if (rows.length != rawRows.length || (data['skipped'] as num? ?? 0) > 0) {
+    if (partial) {
       throw StateError(
         'Hay mensajes con formato o adjuntos aún no compatibles',
       );

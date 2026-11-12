@@ -163,15 +163,16 @@ class LocalAuthAdapter implements AuthRepository {
   Future<AuthUser> reloadUser() async =>
       await getCurrentUser() ?? (throw const UserNotFoundException());
 
+  /// Persiste el cierre antes de limpiar la sesión externa de WebKit.
   @override
   Future<void> signOut() async {
     await _ready;
     _explicitSignOut = true;
     await _browserAdoption;
-    await GoogleSessionCookieBridge.clearGoogleCookies();
     await _localStorage.clearSession();
     _currentUser = null;
     _authStateController.add(null);
+    await GoogleSessionCookieBridge.clearGoogleCookies();
   }
 
   @override
