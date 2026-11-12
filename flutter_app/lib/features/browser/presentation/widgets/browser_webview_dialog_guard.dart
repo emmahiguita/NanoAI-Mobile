@@ -72,6 +72,7 @@ class BrowserWebViewDialogGuard {
     return response;
   }
 
+  /// Trata la solicitud combinada de WebKit como dos permisos del sistema.
   Future<PermissionResponse> requestPermission(
     PermissionRequest request,
   ) async {
@@ -85,9 +86,12 @@ class BrowserWebViewDialogGuard {
       return _deny(request);
     }
     final names = request.resources.map((item) => item.toValue()).toSet();
+    final combined = names.contains(
+      PermissionResourceType.CAMERA_AND_MICROPHONE.toValue(),
+    );
     final granted = await _compatibility.requestMediaPermissions(
-      camera: names.contains(PermissionResourceType.CAMERA.toValue()),
-      microphone: names.contains(PermissionResourceType.MICROPHONE.toValue()),
+      camera: combined || names.contains(PermissionResourceType.CAMERA.toValue()),
+      microphone: combined || names.contains(PermissionResourceType.MICROPHONE.toValue()),
     );
     return isAlive() && granted
         ? PermissionResponse(

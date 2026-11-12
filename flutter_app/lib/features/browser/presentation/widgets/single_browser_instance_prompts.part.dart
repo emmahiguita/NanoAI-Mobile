@@ -4,23 +4,19 @@ part of 'single_browser_instance_widget.dart';
 mixin _BrowserInstancePromptState
     on ConsumerState<SingleBrowserInstanceWidget> {
   Timer? _zoomBadgeTimer;
-  bool _showZoomBadge = false;
+  final _zoomBadge = ValueNotifier<int?>(null);
   bool _showSaveBanner = false;
-  double _currentScale = 1;
   String? _pendingDomain;
   String? _pendingUser;
   String? _pendingPass;
 
-  /// Muestra el zoom y reinicia un único temporizador de ocultación.
+  /// Actualiza el indicador por porcentaje sin reconstruir la vista nativa.
   void _triggerZoomBadge(double scale) {
-    if (!mounted) return;
+    if (!mounted || !scale.isFinite || scale <= 0) return;
     _zoomBadgeTimer?.cancel();
-    setState(() {
-      _currentScale = scale;
-      _showZoomBadge = true;
-    });
+    _zoomBadge.value = (scale * 100).round();
     _zoomBadgeTimer = Timer(const Duration(milliseconds: 1200), () {
-      if (mounted) setState(() => _showZoomBadge = false);
+      _zoomBadge.value = null;
     });
   }
 
@@ -71,10 +67,11 @@ mixin _BrowserInstancePromptState
     });
   }
 
-  /// Libera el único recurso temporal propio de los overlays.
+  /// Libera el indicador y su temporizador al cerrar la vista.
   @override
   void dispose() {
     _zoomBadgeTimer?.cancel();
+    _zoomBadge.dispose();
     super.dispose();
   }
 }

@@ -70,7 +70,7 @@ abstract final class BrowserShieldControllerSync {
   ) async {
     final current = await controller.getSettings() ?? InAppWebViewSettings();
     if (BrowserWebkitBridge.required) {
-      await BrowserWebkitBridge.bind(controller);
+      await BrowserWebkitBridge.bind(controller, enabled: options.enabled);
     } else {
       current.contentBlockers = options.enabled ? options.blockers : const [];
     }

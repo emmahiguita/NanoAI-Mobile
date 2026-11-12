@@ -61,21 +61,14 @@ mixin _BrowserInstanceLifecycle
     _lastOrientation = orientation;
   }
 
+  /// Conserva puerto, fragmento y barras del path al comparar destinos.
   static bool _areUrlsEquivalent(String? a, String? b) {
-    if (a == null || b == null) return a == b;
-    final s1 = a.trim().replaceAll(RegExp(r'/+$'), '');
-    final s2 = b.trim().replaceAll(RegExp(r'/+$'), '');
+    final s1 = a?.trim();
+    final s2 = b?.trim();
     if (s1 == s2) return true;
-    try {
-      final u1 = Uri.parse(s1);
-      final u2 = Uri.parse(s2);
-      return u1.scheme == u2.scheme &&
-          u1.host == u2.host &&
-          u1.path == u2.path &&
-          u1.query == u2.query;
-    } catch (_) {
-      return false;
-    }
+    if (s1 == null || s2 == null) return false;
+    final u1 = Uri.tryParse(s1);
+    return u1 != null && u1 == Uri.tryParse(s2);
   }
 
   /// Sincroniza cambios externos de pestaña con el WebView ya existente.

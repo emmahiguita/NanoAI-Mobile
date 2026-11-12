@@ -49,6 +49,8 @@ class BrowserPipWebView extends ConsumerWidget {
         (s) => (
           fingerprint: s.antiFingerprintingEnabled,
           dataSaver: s.dataSaverEnabled,
+          enabled:
+              !BrowserWebkitBridge.required || s.isEffectiveForUrl(pip.url),
         ),
       ),
     );
@@ -76,10 +78,11 @@ class BrowserPipWebView extends ConsumerWidget {
             ? []
             : BrowserSecurityFirewall.defaultWebViewSettings.contentBlockers,
       initialUserScripts: UnmodifiableListView([
-        ...BrowserShieldUserScripts.build(
-          antiFingerprinting: shield.fingerprint,
-          dataSaver: shield.dataSaver,
-        ),
+        if (shield.enabled)
+          ...BrowserShieldUserScripts.build(
+            antiFingerprinting: shield.fingerprint,
+            dataSaver: shield.dataSaver,
+          ),
         UserScript(
           source: BrowserScripts.audioServiceSyncScript,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
@@ -93,7 +96,12 @@ class BrowserPipWebView extends ConsumerWidget {
           try {
             await WidgetsBinding.instance.endOfFrame;
             if (!context.mounted) return;
-            await BrowserWebkitBridge.bind(controller);
+            await BrowserWebkitBridge.bind(
+              controller,
+              enabled: ref
+                  .read(browserPrivacyShieldProvider)
+                  .isEffectiveForUrl(url),
+            );
             if (!context.mounted) return;
             notifier.attachPipController(controller);
             await controller.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
@@ -131,6 +139,14 @@ class BrowserPipWebView extends ConsumerWidget {
         final target = action.request.url?.toString();
         if (target == null || !BrowserSecurityFirewall.isAllowedUrl(target)) {
           return NavigationActionPolicy.CANCEL;
+        }
+        if (BrowserWebkitBridge.required &&
+            action.isForMainFrame &&
+            context.mounted) {
+          await ref
+              .read(browserPrivacyShieldProvider.notifier)
+              .syncController(controller, target);
+          if (!context.mounted) return NavigationActionPolicy.CANCEL;
         }
         return NavigationActionPolicy.ALLOW;
       },

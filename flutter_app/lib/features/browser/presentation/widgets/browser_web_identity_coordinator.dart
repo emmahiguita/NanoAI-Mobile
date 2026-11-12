@@ -4,6 +4,8 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../domain/browser_site_profile.dart';
 import '../../infrastructure/browser_scripts.dart';
+import '../../infrastructure/browser_shield_settings_patch.dart';
+import '../../infrastructure/browser_webkit_bridge.dart';
 import 'package:nanoai/core/platform/browser_web_compatibility_bridge.dart';
 
 /// Sincroniza la identidad móvil/desktop antes de que salga la petición HTTP.
@@ -62,17 +64,28 @@ class BrowserWebIdentityCoordinator {
     }
   }
 
-  /// Intercepta solo transiciones que necesitan cambiar la identidad HTTP.
+  /// Reemite únicamente peticiones GET nuevas que necesitan cambiar identidad.
   Future<bool> intercept(
     InAppWebViewController controller,
-    URLRequest request,
+    NavigationAction action,
   ) async {
+    final request = action.request;
+    if (!action.isForMainFrame ||
+        (request.method ?? 'GET').toUpperCase() != 'GET') {
+      return false;
+    }
+    if (BrowserWebkitBridge.required &&
+        (action.navigationType == NavigationType.BACK_FORWARD ||
+            action.navigationType == NavigationType.RELOAD)) {
+      return false;
+    }
     final url = request.url?.toString();
     if (url == null) return false;
     final desktop = usesDesktop(url);
     if (desktop == _desktopApplied) return false;
     final applied = await _apply(controller, url: url, desktop: desktop);
-    if (!applied || !isAlive()) return true;
+    if (!isAlive()) return true;
+    if (!applied) return false;
     await controller.loadUrl(urlRequest: request);
     return true;
   }
@@ -100,13 +113,13 @@ class BrowserWebIdentityCoordinator {
     required bool desktop,
   }) async {
     try {
-      final nativeReady = await _bridge.setDesktopIdentity(
-        controller,
-        enabled: desktop,
-        // El flag evita el overview reducido. En TikTok también se usa para el
-        // perfil desktop adaptativo; no modifica la identidad HTTP elegida.
-        forceMobileLayout: usesDeviceWidth(url),
-      );
+      final nativeReady = BrowserWebkitBridge.required
+          ? await _applyWebKitMode(controller, desktop)
+          : await _bridge.setDesktopIdentity(
+              controller,
+              enabled: desktop,
+              forceMobileLayout: usesDeviceWidth(url),
+            );
       if (!nativeReady || !isAlive()) return false;
       await controller.removeUserScriptsByGroupName(groupName: _viewportGroup);
       if (!isAlive()) return false;
@@ -129,6 +142,22 @@ class BrowserWebIdentityCoordinator {
     } on PlatformException {
       return false;
     }
+  }
+
+  /// Cambia la identidad nativa de WebKit sin tocar sus listas de bloqueo.
+  Future<bool> _applyWebKitMode(
+    InAppWebViewController controller,
+    bool desktop,
+  ) async {
+    final settings = await controller.getSettings();
+    if (settings == null || !isAlive()) return false;
+    settings.preferredContentMode = desktop
+        ? UserPreferredContentMode.DESKTOP
+        : UserPreferredContentMode.MOBILE;
+    await controller.setSettings(
+      settings: BrowserShieldSettingsPatch(settings),
+    );
+    return true;
   }
 
   /// Ajusta el lienzo desktop a pantallas pequeñas sin tocar el CSS de WhatsApp.

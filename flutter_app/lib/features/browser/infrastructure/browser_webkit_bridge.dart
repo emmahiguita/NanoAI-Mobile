@@ -29,7 +29,10 @@ abstract final class BrowserWebkitBridge {
 
   /// Identifica la vista en un mundo JS aislado, sin exponer un puente a la página.
   /// Swift conserva una referencia débil para aplicar futuras reglas sin sondear.
-  static Future<void> bind(InAppWebViewController controller) async {
+  static Future<void> bind(
+    InAppWebViewController controller, {
+    required bool enabled,
+  }) async {
     if (!required) return;
     final id = _generation;
     if (id == null) throw StateError('Faltan reglas WebKit preparadas.');
@@ -41,7 +44,7 @@ abstract final class BrowserWebkitBridge {
       );
     }
     final ok = await _channel
-        .invokeMethod<bool>('bind', {'token': token, 'id': id})
+        .invokeMethod<bool>('bind', {'token': token, 'id': id, 'enabled': enabled})
         .timeout(const Duration(seconds: 10));
     if (ok != true) throw StateError('No se pudo proteger el WebView.');
     _bound[controller] = true;

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../../application/browser_privacy_shield_notifier.dart';
 import '../../application/browser_tab_notifier.dart';
 import '../../application/browser_webview_registry.dart';
 import '../../infrastructure/browser_webkit_bridge.dart';
@@ -21,7 +22,11 @@ abstract final class BrowserWebViewCreationHandler {
       if (BrowserWebkitBridge.required) {
         await WidgetsBinding.instance.endOfFrame;
         if (!handler.isAlive()) return;
-        await BrowserWebkitBridge.bind(controller);
+        final shield = handler.ref.read(browserPrivacyShieldProvider);
+        await BrowserWebkitBridge.bind(
+          controller,
+          enabled: shield.isEffectiveForUrl(handler.tab.url),
+        );
       }
       if (!handler.isAlive()) return;
       // Publicar antes permitiría que otros dueños navegaran durante el bind.
@@ -42,15 +47,13 @@ abstract final class BrowserWebViewCreationHandler {
       }
     } catch (_) {
       if (!handler.isAlive()) return;
-      await controller.stopLoading();
       handler.ref
           .read(browserTabProvider.notifier)
           .updateTabById(
             handler.tab.id,
             hasError: true,
             isLoading: false,
-            errorMessage:
-                'No se pudo aplicar el bloqueo de anuncios. Reabre la pestaña.',
+            errorMessage: 'No se pudo iniciar la página. Reabre la pestaña.',
           );
     }
   }

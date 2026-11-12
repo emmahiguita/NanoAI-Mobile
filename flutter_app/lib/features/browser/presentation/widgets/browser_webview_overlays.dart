@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/browser_tab_model.dart';
@@ -17,8 +16,7 @@ class BrowserWebViewOverlays extends StatelessWidget {
     required this.showSaveBanner,
     required this.pendingDomain,
     required this.pendingUser,
-    required this.showZoomBadge,
-    required this.currentScale,
+    required this.zoomBadge,
     required this.onRetry,
     required this.onNavigate,
     required this.onSaveCredential,
@@ -31,8 +29,7 @@ class BrowserWebViewOverlays extends StatelessWidget {
   final bool showSaveBanner;
   final String? pendingDomain;
   final String? pendingUser;
-  final bool showZoomBadge;
-  final double currentScale;
+  final ValueListenable<int?> zoomBadge;
   final VoidCallback onRetry;
   final ValueChanged<String>? onNavigate;
   final VoidCallback onSaveCredential;
@@ -115,10 +112,13 @@ class BrowserWebViewOverlays extends StatelessWidget {
               onDismiss: onDismissCredential,
             ),
           ),
-        BrowserZoomBadgeOverlay(
-          visible: showZoomBadge,
-          scale: currentScale,
-          accentColor: accentColor,
+        ValueListenableBuilder<int?>(
+          valueListenable: zoomBadge,
+          builder: (_, percent, _) => BrowserZoomBadgeOverlay(
+            visible: percent != null,
+            scale: (percent ?? 100) / 100,
+            accentColor: accentColor,
+          ),
         ),
       ],
     );

@@ -40,8 +40,11 @@ extension _BrowserNavigationGuardShield on BrowserWebViewNavigationGuard {
       return NavigationActionPolicy.CANCEL;
     }
 
-    // 2. En marco principal: limpieza de parámetros de rastreo y upgrade HTTP -> HTTPS
-    if (action.isForMainFrame) {
+    // Reescribir un formulario perdería su cuerpo y cambiaría la operación.
+    if (action.isForMainFrame &&
+        (action.request.method ?? 'GET').toUpperCase() == 'GET' &&
+        action.navigationType != NavigationType.BACK_FORWARD &&
+        action.navigationType != NavigationType.RELOAD) {
       var targetUri = shieldState.antiFingerprintingEnabled
           ? BrowserPrivacyShieldRules.stripTrackingParameters(uri)
           : uri;
@@ -61,7 +64,13 @@ extension _BrowserNavigationGuardShield on BrowserWebViewNavigationGuard {
       }
       if (targetUri.toString() != uri.toString()) {
         await controller.loadUrl(
-          urlRequest: URLRequest(url: WebUri(targetUri.toString())),
+          urlRequest: URLRequest(
+            url: WebUri(targetUri.toString()),
+            method: action.request.method,
+            headers: targetUri.origin == uri.origin
+                ? action.request.headers
+                : null,
+          ),
         );
         return NavigationActionPolicy.CANCEL;
       }
@@ -80,8 +89,7 @@ extension _BrowserNavigationGuardShield on BrowserWebViewNavigationGuard {
     if (!eval.isAllowed) {
       _dialogs.showBlocked(
         url: uri.toString(),
-        reason:
-            eval.reason ?? 'Descarga bloqueada por políticas de seguridad.',
+        reason: eval.reason ?? 'Descarga bloqueada por políticas de seguridad.',
       );
       return;
     }
@@ -94,6 +102,36 @@ extension _BrowserNavigationGuardShield on BrowserWebViewNavigationGuard {
       await _ref
           .read(browserPrivacyShieldProvider.notifier)
           .recordBlocked(tabId);
+      return;
+    }
+    if (BrowserWebkitBridge.required &&
+        (uri.scheme == 'https' || uri.scheme == 'http')) {
+      if (_downloadInProgress) return;
+      _downloadInProgress = true;
+      try {
+        final page = (await controller.getUrl())?.uriValue;
+        if (!isAlive()) return;
+        await BrowserDownloadPrompt.show(
+          context: _dialogs.context(),
+          request: request,
+          page: page,
+          isAlive: isAlive,
+          allows: (target) {
+            if (!isAlive() ||
+                !BrowserSecurityFirewall.evaluateUri(target).isAllowed) {
+              return false;
+            }
+            final shield = _ref.read(browserPrivacyShieldProvider);
+            return !shield.shieldEnabled ||
+                !BrowserPrivacyShieldRules.shouldBlockUrl(
+                  target,
+                  allowlistedHosts: shield.allowlistedHosts,
+                );
+          },
+        );
+      } finally {
+        _downloadInProgress = false;
+      }
       return;
     }
     onExternalPrompt?.call(uri.toString());

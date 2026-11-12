@@ -152,19 +152,28 @@ class BrowserWebViewSurface extends ConsumerWidget {
         ),
         onZoomScaleChanged: BrowserPinchZoomEngine.usesCssPinch
             ? null
-            : (_, _, scale) => onZoomChanged(scale),
+            : (controller, _, scale) {
+                if (handler.owns(controller)) onZoomChanged(scale);
+              },
         onLoadStart: (controller, url) {
           unawaited(filters.refresh());
           handler.onLoadStart(controller, url);
         },
         onLoadStop: handler.onLoadStop,
-        onProgressChanged: (_, progress) => onProgress(progress),
-        onTitleChanged: (_, title) => onTitle(title),
+        onProgressChanged: (controller, progress) {
+          if (handler.owns(controller)) onProgress(progress);
+        },
+        onTitleChanged: (controller, title) {
+          if (handler.owns(controller)) onTitle(title);
+        },
         shouldOverrideUrlLoading: handler.navigation.shouldOverrideUrlLoading,
         shouldInterceptRequest: (_, request) =>
             BrowserWebViewRequestHandler.intercept(handler, request),
         onDownloadStartRequest: handler.navigation.onDownloadStartRequest,
-        onReceivedServerTrustAuthRequest: handler.navigation.requestServerTrust,
+        // WebKit valida la cadena con el almacén de confianza del sistema.
+        onReceivedServerTrustAuthRequest: BrowserWebkitBridge.required
+            ? null
+            : handler.navigation.requestServerTrust,
         onReceivedHttpAuthRequest: handler.navigation.requestHttpAuth,
         onPermissionRequest: handler.navigation.requestPermission,
         onJsAlert: handler.navigation.requestJsAlert,
@@ -174,6 +183,7 @@ class BrowserWebViewSurface extends ConsumerWidget {
         onReceivedHttpError: handler.onReceivedHttpError,
         onUpdateVisitedHistory: handler.onUpdateVisitedHistory,
         onRenderProcessGone: handler.onRenderProcessGone,
+        onWebContentProcessDidTerminate: handler.onWebContentProcessDidTerminate,
         onCreateWindow: onCreateWindow,
         onCloseWindow: (controller) => onCloseWindow?.call(),
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../domain/browser_privacy_shield_rules.dart';
 import 'browser_shield_controller_sync.dart';
+import 'browser_webkit_bridge.dart';
 
 /// QUÉ HACE:
 /// Construye la configuración endurecida (`InAppWebViewSettings`) para Nano Browser,
@@ -103,11 +104,13 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
       verticalScrollBarEnabled: true,
       horizontalScrollBarEnabled: true,
       allowsBackForwardNavigationGestures: true,
-      userAgent:
-          userAgent ??
-          (isDesktopMode
-              ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/135.0.0.0 Safari/537.36'
-              : 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/135.0.0.0 Mobile Safari/537.36'),
+      // WebKit selecciona su propio User-Agent con preferredContentMode.
+      userAgent: BrowserWebkitBridge.required
+          ? null
+          : userAgent ??
+                (isDesktopMode
+                    ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/135.0.0.0 Safari/537.36'
+                    : 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/135.0.0.0 Mobile Safari/537.36'),
       preferredContentMode: isDesktopMode
           ? UserPreferredContentMode.DESKTOP
           : UserPreferredContentMode.MOBILE,

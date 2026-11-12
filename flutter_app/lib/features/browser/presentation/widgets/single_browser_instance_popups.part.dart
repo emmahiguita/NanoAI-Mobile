@@ -22,8 +22,12 @@ extension _BrowserInstancePopups on _SingleBrowserInstanceWidgetState {
     InAppWebViewController controller,
     CreateWindowAction action,
   ) async {
+    if (!mounted) return false;
     final uri = action.request.url?.uriValue;
     final site = Uri.tryParse(widget.tab.url);
+    final userGesture = action.hasGesture ??
+        (BrowserWebkitBridge.required &&
+            action.navigationType == NavigationType.LINK_ACTIVATED);
     if (uri != null &&
         BrowserSystemWebSession.isYouTubeSignIn(uri, source: site)) {
       if (mounted) BrowserSystemSessionNotice.offerYouTube(context, site);
@@ -31,16 +35,16 @@ extension _BrowserInstancePopups on _SingleBrowserInstanceWidgetState {
     }
     final evaluation = BrowserSecurityFirewall.evaluatePopupUri(
       uri,
-      hasUserGesture: action.hasGesture ?? false,
+      hasUserGesture: userGesture,
     );
 
     debugPrint(
       '[NanoBrowser] popup=${evaluation.isAllowed ? 'ALLOWED' : 'DENIED'} '
-      'url=${uri?.origin ?? 'null'} reason=${evaluation.reason ?? evaluation.code.code}',
+      'host=${uri?.host ?? 'null'} reason=${evaluation.reason ?? evaluation.code.code}',
     );
 
     if (!evaluation.isAllowed) {
-      if (!(action.hasGesture ?? false) || uri == null) {
+      if (!userGesture || uri == null) {
         return false;
       }
       final shield = ref.read(browserPrivacyShieldProvider);

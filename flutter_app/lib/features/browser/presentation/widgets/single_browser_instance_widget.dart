@@ -19,6 +19,7 @@ import '../../domain/browser_tab_model.dart';
 import '../../infrastructure/browser_scripts.dart';
 import '../../infrastructure/browser_security_firewall.dart';
 import '../../infrastructure/browser_system_web_session.dart';
+import '../../infrastructure/browser_webkit_bridge.dart';
 import 'browser_oauth_popup_layer.dart';
 import 'browser_site_theme.dart';
 import 'browser_system_session_notice.dart';
@@ -125,8 +126,7 @@ class _SingleBrowserInstanceWidgetState
           showSaveBanner: _showSaveBanner,
           pendingDomain: _pendingDomain,
           pendingUser: _pendingUser,
-          showZoomBadge: _showZoomBadge,
-          currentScale: _currentScale,
+          zoomBadge: _zoomBadge,
           onRetry: _retryPage,
           onNavigate: widget.onNavigate,
           onSaveCredential: _confirmSave,

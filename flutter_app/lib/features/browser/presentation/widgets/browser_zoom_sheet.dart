@@ -52,6 +52,7 @@ class BrowserZoomSheet extends StatefulWidget {
 class _BrowserZoomSheetState extends State<BrowserZoomSheet> {
   late double _zoom;
   bool _adapting = false;
+  int _zoomRevision = 0;
 
   @override
   void initState() {
@@ -62,15 +63,17 @@ class _BrowserZoomSheetState extends State<BrowserZoomSheet> {
   /// Aplica a la pestaña la escala elegida, con los límites del motor.
   void _applyZoom(double value) {
     if (!mounted) return;
+    ++_zoomRevision;
     final scale = BrowserZoomRange.normalize(value);
     setState(() => _zoom = scale);
     widget.onZoomChanged(scale);
   }
 
-  /// Comprobar mounted después del puente nativo evita setState tras cerrar el modal.
+  /// Aplica la medición solo si el usuario no eligió otro zoom mientras esperaba.
   Future<void> _adapt({bool mobile = false}) async {
     final controller = widget.controller;
     if (controller == null || _adapting) return;
+    final revision = _zoomRevision;
     setState(() => _adapting = true);
     try {
       final result = await controller.evaluateJavascript(
@@ -78,7 +81,7 @@ class _BrowserZoomSheetState extends State<BrowserZoomSheet> {
             ? BrowserScripts.mobileViewportAdapterScript
             : BrowserScripts.fitToScreenOverviewScript,
       );
-      if (!mounted) return;
+      if (!mounted || revision != _zoomRevision) return;
       if (!mobile && result is num && result.isFinite) {
         _applyZoom(result.toDouble());
       }
@@ -141,7 +144,10 @@ class _BrowserZoomSheetState extends State<BrowserZoomSheet> {
           min: BrowserZoomRange.minimum,
           max: BrowserZoomRange.maximum,
           label: '${(_zoom * 100).round()}%',
-          onChanged: (value) => setState(() => _zoom = value),
+          onChanged: (value) => setState(() {
+            ++_zoomRevision;
+            _zoom = value;
+          }),
           onChangeEnd: _applyZoom,
         ),
         IgnorePointer(

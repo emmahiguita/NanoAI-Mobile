@@ -1,8 +1,3 @@
-// QUÉ: Aplica la política de navegación, escudos de privacidad (Brave-style) y permisos de seguridad.
-// CÓMO: Evalúa URLs contra BrowserSecurityFirewall y BrowserPrivacyShieldRules, actualiza HTTP->HTTPS,
-//   limpia parámetros de rastreo, intercepta identidad y delega diálogos y apps externas.
-// POR QUÉ: Puerta única de seguridad reutilizable, robusta y con Clean Architecture (< 190 líneas).
-
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +6,9 @@ import '../../domain/browser_navigation_policy.dart';
 import '../../domain/browser_privacy_shield_rules.dart';
 import '../../domain/tiktok_web_policy.dart';
 import '../../infrastructure/browser_security_firewall.dart';
+import '../../infrastructure/browser_webkit_bridge.dart';
 import 'browser_external_app_dispatcher.dart';
+import 'browser_download_prompt.dart';
 import 'browser_web_identity_coordinator.dart';
 import 'browser_webview_dialog_guard.dart';
 
@@ -49,6 +46,7 @@ class BrowserWebViewNavigationGuard {
   final ExternalAppBehavior Function()? externalAppBehavior;
   final BrowserWebViewDialogGuard _dialogs;
   final BrowserExternalAppDispatcher _dispatcher;
+  bool _downloadInProgress = false;
 
   bool allowsLoad(InAppWebViewController controller, String url) {
     final uri = Uri.tryParse(url.trim());
@@ -96,8 +94,11 @@ class BrowserWebViewNavigationGuard {
     if (uri == null) return NavigationActionPolicy.CANCEL;
 
     final scheme = uri.scheme.toLowerCase();
-    final userGesture = action.hasGesture ?? false;
+    final userGesture = action.hasGesture ??
+        (BrowserWebkitBridge.required && action.isForMainFrame &&
+            action.navigationType == NavigationType.LINK_ACTIVATED);
     final currentWebUri = await controller.getUrl();
+    if (!isAlive()) return NavigationActionPolicy.CANCEL;
     final origin = BrowserNavigationPolicy.extractOrigin(
       currentWebUri?.uriValue,
       headers: action.request.headers,
@@ -135,7 +136,12 @@ class BrowserWebViewNavigationGuard {
             await _handleGoogleNavigation(uri, currentWebUri?.uriValue, action)) {
           return NavigationActionPolicy.CANCEL;
         }
-        if (await identity.intercept(controller, action.request)) {
+        if (BrowserWebkitBridge.required && action.isForMainFrame) {
+          await _ref.read(browserPrivacyShieldProvider.notifier)
+              .syncController(controller, uri.toString());
+          if (!isAlive()) return NavigationActionPolicy.CANCEL;
+        }
+        if (await identity.intercept(controller, action)) {
           return NavigationActionPolicy.CANCEL;
         }
         return NavigationActionPolicy.ALLOW;
