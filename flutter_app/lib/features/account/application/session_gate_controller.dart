@@ -57,6 +57,7 @@ class SessionGateNotifier extends StateNotifier<AuthState> {
       state = AuthState.unauthenticated();
       return;
     }
+    if (state.user.uid != user.uid) state = AuthState.initializing();
     final needsVerification =
         !user.isEmailVerified &&
         !user.isAnonymous &&

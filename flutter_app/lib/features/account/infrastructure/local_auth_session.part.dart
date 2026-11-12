@@ -6,6 +6,7 @@ extension _LocalAuthSession on LocalAuthAdapter {
   Future<void> _init() async {
     _currentUser = await _localStorage.getUser();
     _explicitSignOut = await _localStorage.hasExplicitSignOut();
+    if (_explicitSignOut) _currentUser = null;
     if (!_explicitSignOut && _shouldAdoptGoogleSession(_currentUser)) {
       final restored = await _googleAuth.restoreExistingSession();
       if (restored != null && !_explicitSignOut) {
