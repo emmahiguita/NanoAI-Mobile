@@ -75,24 +75,35 @@ abstract final class BrowserPrivacyShieldRules {
     return BrowserAdblockCatalog.adPathRegex.hasMatch(uri.path);
   }
 
-  /// Elimina parámetros conocidos de rastreo conservando el resto de la query intacta.
+  /// Retira rastreo sin recodificar parámetros de reproducción, firmas o fragmentos.
   static Uri stripTrackingParameters(Uri uri) {
     if (!uri.hasQuery) return uri;
-    final params = uri.queryParametersAll;
-    var modified = false;
-    final cleaned = <String, List<String>>{};
-    for (final entry in params.entries) {
-      if (trackingQueryParams.contains(entry.key.toLowerCase())) {
-        modified = true;
-      } else {
-        cleaned[entry.key] = entry.value;
-      }
-    }
-    if (!modified) return uri;
-    return uri.replace(
-      queryParameters: cleaned.isEmpty ? null : cleaned,
-      query: cleaned.isEmpty ? null : uri.query,
+    final parameters = uri.query.split('&');
+    final kept = parameters
+        .where((part) => !_isTrackingParameter(part))
+        .toList();
+    if (kept.length == parameters.length) return uri;
+    if (kept.isNotEmpty) return uri.replace(query: kept.join('&'));
+    final original = uri.toString();
+    final fragment = uri.hasFragment ? '#${uri.fragment}' : '';
+    return Uri.parse(
+      '${original.substring(0, original.indexOf('?'))}$fragment',
     );
+  }
+
+  /// Decodifica únicamente el nombre y conserva campos con codificación desconocida.
+  static bool _isTrackingParameter(String parameter) {
+    final separator = parameter.indexOf('=');
+    final name = separator < 0 ? parameter : parameter.substring(0, separator);
+    try {
+      return trackingQueryParams.contains(
+        Uri.decodeQueryComponent(name).toLowerCase(),
+      );
+    } on FormatException {
+      return false;
+    } on ArgumentError {
+      return false;
+    }
   }
 
   /// Construye la lista nativa de `ContentBlocker` para `InAppWebViewSettings`.

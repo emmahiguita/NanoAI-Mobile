@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../infrastructure/browser_system_web_session.dart';
+
 /// Centralizador de estilos, colores de marca y favicons de sitios web.
-/// 
+///
 /// - ¿Qué hace?: Provee colores de identidad e iconos/favicons de sitios web frecuentes.
 /// - ¿Cómo funciona?: Inspecciona la URL o dominio y mapea a una identidad visual coherente.
 /// - ¿Por qué?: Elimina código duplicado entre pestañas, tarjetas de ventana y carrusel 3D (DRY).
@@ -18,8 +20,10 @@ class BrowserSiteTheme {
   /// Retorna el icono de marca correspondiente al servicio web.
   static IconData getBrandIcon(String url) {
     final lower = url.toLowerCase();
+    final uri = Uri.tryParse(url);
+    if (uri != null && BrowserSystemWebSession.isYouTube(uri))
+      return Icons.play_arrow_rounded;
     if (lower.contains('google')) return Icons.search_rounded;
-    if (lower.contains('youtube')) return Icons.play_arrow_rounded;
     if (lower.contains('deepseek') || lower.contains('deeksepp')) {
       return Icons.auto_awesome_rounded;
     }
@@ -42,6 +46,29 @@ class BrowserSiteTheme {
   }) {
     final lower = url.toLowerCase();
     final effectiveColor = siteColor ?? getSiteColor(url);
+
+    final uri = Uri.tryParse(url);
+    if (uri != null && BrowserSystemWebSession.isYouTube(uri)) {
+      return SizedBox.square(
+        dimension: size,
+        child: Center(
+          child: Container(
+            width: size,
+            height: size * 0.72,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFF0033),
+              borderRadius: BorderRadius.circular(size * 0.2),
+            ),
+            child: Icon(
+              Icons.play_arrow_rounded,
+              color: Colors.white,
+              size: size * 0.64,
+            ),
+          ),
+        ),
+      );
+    }
 
     if (lower.contains('google')) {
       return Container(
@@ -105,11 +132,7 @@ class BrowserSiteTheme {
         color: effectiveColor.withValues(alpha: 0.2),
       ),
       alignment: Alignment.center,
-      child: Icon(
-        getBrandIcon(url),
-        size: size * 0.6,
-        color: effectiveColor,
-      ),
+      child: Icon(getBrandIcon(url), size: size * 0.6, color: effectiveColor),
     );
   }
 }

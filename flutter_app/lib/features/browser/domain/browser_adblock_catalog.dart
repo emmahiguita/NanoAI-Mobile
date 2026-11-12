@@ -82,7 +82,7 @@ abstract final class BrowserAdblockCatalog {
     '_hsmi',
   };
 
-  /// Selectores CSS cosméticos que suprimen cajas de anuncios, espacios vacíos y banners en YouTube.
+  /// Oculta anuncios cosméticos sin ocultar los botones para omitir el anuncio del vídeo.
   static const String cosmeticSelectors =
       'ins.adsbygoogle, [id^="google_ads_iframe_"], [id^="div-gpt-ad"], '
       '[class*="taboola-"], [class*="outbrain-"], .ad-banner, .ad-slot, '
@@ -90,10 +90,10 @@ abstract final class BrowserAdblockCatalog {
       // Selectores cosméticos para YouTube Web / Mobile
       'ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer, '
       'ytm-promoted-sparkles-web-renderer, ytm-companion-ad-renderer, '
-      '#player-ads, #masthead-ad, .ytp-ad-module, .ytp-ad-overlay-container, '
+      '#player-ads, #masthead-ad, '
       'ytd-promoted-video-renderer, ytd-compact-promoted-video-renderer, '
       'ytd-display-ad-renderer, ytm-promoted-video-renderer, '
-      'ytm-companion-slot, .ytp-ad-message-container, .ytm-ad-overlay';
+      'ytm-companion-slot, .ytp-ad-message-container';
 
   /// Expresión regular para interceptar rutas de scripts de anuncios incrustados en primer plano.
   static final RegExp adPathRegex = RegExp(

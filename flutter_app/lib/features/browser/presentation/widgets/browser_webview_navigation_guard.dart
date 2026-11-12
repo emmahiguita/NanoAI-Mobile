@@ -6,6 +6,7 @@ import '../../domain/browser_navigation_policy.dart';
 import '../../domain/browser_privacy_shield_rules.dart';
 import '../../domain/tiktok_web_policy.dart';
 import '../../infrastructure/browser_security_firewall.dart';
+import '../../infrastructure/browser_system_web_session.dart';
 import '../../infrastructure/browser_webkit_bridge.dart';
 import 'browser_external_app_dispatcher.dart';
 import 'browser_download_prompt.dart';
@@ -132,10 +133,7 @@ class BrowserWebViewNavigationGuard {
           action,
         );
         if (shield != null) return shield;
-        if (action.isForMainFrame &&
-            await _handleGoogleNavigation(uri, currentWebUri?.uriValue, action)) {
-          return NavigationActionPolicy.CANCEL;
-        }
+        if (!isAlive()) return NavigationActionPolicy.CANCEL;
         if (BrowserWebkitBridge.required && action.isForMainFrame) {
           await _ref.read(browserPrivacyShieldProvider.notifier)
               .syncController(controller, uri.toString());
@@ -160,6 +158,7 @@ class BrowserWebViewNavigationGuard {
           origin,
           targetType,
           userGesture,
+          isMainFrame: action.isForMainFrame,
         );
       case NavigationTargetType.unsupported:
         return _handleUnsupported(uri, scheme, origin, targetType, userGesture);

@@ -47,6 +47,14 @@ app.*.map.json
 # Debug artifacts (screenshots + logs)
 screen*.png
 *.png
+# Product artwork referenced by Flutter and the iOS asset catalog.
+!/assets/nano/*.png
+/assets/nano/bre_b_nu.png
+!/assets/owl/**/*.png
+!/assets/automation/*.png
+!/assets/automation/icons/*.png
+!/ios/Runner/Assets.xcassets/AppIcon.appiconset/NanoAppIcon.png
+!/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage*.png
 *_logcat*.txt
 *vnc_log*.txt
 *xvnc*.txt

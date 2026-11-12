@@ -32,7 +32,7 @@ class BrowserAdblockService extends ChangeNotifier {
   /// Inicialización compartida entre pestañas, con reintento explícito si falla.
   Future<void> initialize() => _initialization ??= _initialize();
 
-  /// Compila en un isolate, publica reglas y habilita el WebView una sola vez.
+  /// Habilita WebKit con reglas locales y conserva el arranque Brave de Android.
   Future<void> _initialize() async {
     try {
       if (!_licensesRegistered) {
@@ -46,21 +46,45 @@ class BrowserAdblockService extends ChangeNotifier {
         });
         _licensesRegistered = true;
       }
-      final snapshot = await _store.read();
-      await _compile(snapshot.rules);
+      if (BrowserWebkitBridge.required) {
+        await _publish(BrowserWebkitFilterRules.essential());
+      } else {
+        final snapshot = await _store.read();
+        await _compile(snapshot.rules);
+        _updatedAt = snapshot.updatedAt;
+      }
       await prepareNetwork();
       if (_disposed) return;
-      _updatedAt = snapshot.updatedAt;
       ready = true;
       initializationError = null;
+      if (BrowserWebkitBridge.required) {
+        _refreshing = _upgradeLocalRules();
+      }
       notifyListeners();
-      unawaited(refresh());
+      if (!BrowserWebkitBridge.required) unawaited(refresh());
     } catch (error) {
       if (_disposed) return;
       initializationError = error;
       _initialization = null;
       notifyListeners();
     }
+  }
+
+  /// Completa las reglas sin cerrar el navegador si falla la caché o WebKit.
+  Future<void> _upgradeLocalRules() async {
+    try {
+      final snapshot = await _store.read();
+      if (_disposed) return;
+      await _compile(snapshot.rules);
+      if (_disposed) return;
+      _updatedAt = snapshot.updatedAt;
+      await onRulesChanged();
+    } catch (error) {
+      debugPrint('Nano AdBlock: se mantienen los filtros esenciales ($error).');
+    } finally {
+      _refreshing = null;
+    }
+    unawaited(refresh());
   }
 
   /// Actualiza al navegar, como máximo una vez al día y sin bucles en segundo plano.
@@ -106,11 +130,20 @@ class BrowserAdblockService extends ChangeNotifier {
       '$base\n$rules',
       webkit: Platform.isIOS || Platform.isMacOS,
     );
+    await _publish(
+      BrowserWebkitBridge.required
+          ? [...BrowserWebkitFilterRules.youTubeAds(), ...converted]
+          : converted,
+    );
+  }
+
+  /// Publica después de compilar y conserva la generación previa ante errores.
+  Future<void> _publish(List<Map<String, dynamic>> rules) async {
     if (_disposed) return;
-    await BrowserWebkitBridge.prepare(converted);
+    await BrowserWebkitBridge.prepare(rules);
     if (_disposed) return;
     BrowserWebkitFilterRules.current = List.unmodifiable(
-      converted.map(BrowserWebkitFilterRule.new),
+      rules.map(BrowserWebkitFilterRule.new),
     );
   }
 

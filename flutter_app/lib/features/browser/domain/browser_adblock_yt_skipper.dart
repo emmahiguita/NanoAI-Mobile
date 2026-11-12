@@ -11,11 +11,13 @@ abstract final class BrowserAdblockYtSkipper {
   const host = location.hostname;
   if (!(host === 'youtube.com' || host.endsWith('.youtube.com') ||
         host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com'))) return;
-  if (window.__nanoYtSkipperVersion === 5) return;
+  if (window.__nanoYtSkipperVersion === 6) return;
   window.__nanoYtSkipperInstalled = true;
-  window.__nanoYtSkipperVersion = 5;
+  window.__nanoYtSkipperVersion = 6;
+  // El contenedor móvil puede preceder en el DOM al reproductor real.
   function player() {
-    return document.querySelector('#movie_player,.html5-video-player,ytm-player');
+    return document.getElementById('movie_player') ||
+      document.querySelector('.html5-video-player') || document.querySelector('ytm-player');
   }
   function expectedDuration(p) {
     try {
@@ -26,15 +28,18 @@ abstract final class BrowserAdblockYtSkipper {
         response.videoDetails.videoId === id ? expected : 0;
     } catch (_) { return 0; }
   }
-  function isAd() {
-    const p = player();
+  function isAd(p) {
     const marked = p && (p.classList.contains('ad-showing') ||
       p.classList.contains('ad-interrupting'));
     // La duración nunca desactiva el silencio: un anuncio puede durar lo mismo.
     return !!marked;
   }
+  function isAdMedia(media) {
+    const p = player();
+    return isAd(p) && p.contains(media);
+  }
   const createGuard = (${BrowserYouTubeAdAudioGuard.factory});
-  let guard = createGuard(isAd);
+  let guard = createGuard(isAdMedia);
   const seekAt = new WeakMap();
   let observer = null, timer = null, fast = null, scheduled = false, counted = false;
   let running = false, skips = 0;
@@ -63,7 +68,7 @@ abstract final class BrowserAdblockYtSkipper {
   function skip(p, v) {
     // El contenido principal nunca se adelanta por una clase publicitaria tardía.
     const expected = expectedDuration(p);
-    if (!isAd() || p !== player() || !expected || !v || !Number.isFinite(v.duration) ||
+    if (!isAd(p) || p !== player() || !expected || !v || !Number.isFinite(v.duration) ||
         v.duration <= 0 || v.ended || v.currentTime >= v.duration - 0.1 ||
         Math.abs(v.duration - expected) < 1.25) return;
     const now = performance.now();
@@ -73,17 +78,18 @@ abstract final class BrowserAdblockYtSkipper {
   }
   function run() {
     if (!running) return;
-    const ad = isAd(), p = player();
-    guard.refresh();
+    const p = player(), ad = isAd(p);
+    guard.refresh(p);
     if (ad) {
       notify();
       // Se decide el salto antes de acciones que puedan cambiar al contenido.
-      skip(p, document.querySelector('video'));
+      skip(p, p.querySelector('video.html5-main-video') || p.querySelector('video'));
       // Solo botones publicitarios comprobados, nunca el salto de introducción.
-      for (const button of document.querySelectorAll(
+      for (const button of p.querySelectorAll(
         '.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button,' +
         '.ytm-skip-ad-button,.ytp-ad-overlay-close-button')) {
-        if (button.getClientRects().length && !button.disabled) {
+        if (button.getClientRects().length && !button.disabled &&
+            button.getAttribute('aria-disabled') !== 'true') {
           try { button.click(); } catch (_) {}
         }
       }
@@ -93,7 +99,7 @@ abstract final class BrowserAdblockYtSkipper {
       counted = false;
       if (fast) { clearInterval(fast); fast = null; }
     }
-    window.__nanoYtAdState = { active: ad, skips, version: 5 };
+    window.__nanoYtAdState = { active: ad, skips, version: 6 };
     ${dataSaver ? '''
     try {
       if (p?.setPlaybackQualityRange && !p.__nanoQualitySet) {
@@ -116,7 +122,7 @@ abstract final class BrowserAdblockYtSkipper {
   }
   function start() {
     if (running) return;
-    if (!guard) guard = createGuard(isAd);
+    if (!guard) guard = createGuard(isAdMedia);
     running = true;
     observer = new MutationObserver(schedule);
     observer.observe(document.documentElement, { childList:true, subtree:true,

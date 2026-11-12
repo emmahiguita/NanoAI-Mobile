@@ -1,5 +1,7 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import 'browser_adblock_catalog.dart';
+
 /// Conserva el JSON de Brave, incluidas excepciones y propiedades de WebKit.
 /// Solo se entrega a iOS/macOS: Android evalúa las reglas con el motor Rust.
 final class BrowserWebkitFilterRule extends ContentBlocker {
@@ -22,4 +24,28 @@ final class BrowserWebkitFilterRule extends ContentBlocker {
 /// Snapshot nativo actualizado antes de notificar a las WebViews vivas.
 abstract final class BrowserWebkitFilterRules {
   static List<ContentBlocker> current = const [];
+
+  /// Abre WebKit con filtros locales mientras se compilan EasyList y EasyPrivacy.
+  static List<Map<String, dynamic>> essential() => [
+    for (final domain in BrowserAdblockCatalog.blockedDomains)
+      _block('^https?://([a-z0-9-]+\\.)*${RegExp.escape(domain)}/'),
+    ...youTubeAds(),
+  ];
+
+  /// Filtra rutas publicitarias específicas sin interceptar el CDN ni el API del vídeo.
+  static List<Map<String, dynamic>> youTubeAds() => [
+    for (final route in [
+      'api/stats/ads',
+      'pagead/',
+      'get_midroll_info',
+      'ytcs/adinteraction',
+    ])
+      _block('^https?://([a-z0-9-]+\\.)*youtube(-nocookie)?\\.com/$route'),
+  ];
+
+  /// Mantiene los filtros sencillos compatibles con el compilador de WebKit.
+  static Map<String, dynamic> _block(String pattern) => {
+    'trigger': {'url-filter': pattern},
+    'action': {'type': 'block'},
+  };
 }
