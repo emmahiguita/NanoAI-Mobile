@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
@@ -88,6 +89,9 @@ class AppRouter {
               ),
               GoRoute(
                 path: '/terminal/shell',
+                redirect: (_, _) => defaultTargetPlatform == TargetPlatform.iOS
+                    ? '/terminal'
+                    : null,
                 pageBuilder: (_, state) {
                   // Comando inyectado por la UI: /terminal/shell?cmd=kali%20shell
                   final cmd = state.uri.queryParameters['cmd'];

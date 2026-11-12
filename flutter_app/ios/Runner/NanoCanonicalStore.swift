@@ -25,8 +25,7 @@ internal final class NanoCanonicalStore {
         PRIMARY KEY (conversation_id, provider, from_ms)
       )
       """)
-  }
-
+}
   /// Sirve los mismos contratos canónicos que lee el contexto compartido.
   func handle(_ method: String, _ args: [String: Any]) throws -> Any? {
     switch method {
@@ -36,18 +35,14 @@ internal final class NanoCanonicalStore {
       let conversation = try Self.key(args["conversationId"])
       let count = Self.limit(args["limit"], max: 1000)
       return try messages("""
-        SELECT payload FROM canonical_messages WHERE conversation_id=?
+        SELECT payload FROM canonical_messages WHERE conversation_id=? AND web_account IN ('',?)
         ORDER BY occurred_at_ms DESC, event_id DESC, provider DESC LIMIT ?
-        """, [conversation, count]).reversed().map { $0 }
+        """, [conversation, Self.webAccount(for: conversation) ?? "", count]).reversed().map { $0 }
     case "conversationCoverageRecord":
       let from = Self.number(args["fromMs"])
       let to = Self.number(args["toMs"])
-      guard from > 0, to >= from else { throw NanoStoreDatabase.Failure.invalidInput }
-      try db.write("""
-        INSERT OR REPLACE INTO conversation_coverage
-          (conversation_id,provider,from_ms,to_ms,gap_before) VALUES (?,?,?,?,?)
-        """, [try Self.key(args["conversationId"]), try Self.key(args["provider"]), from, to,
-              (args["gapBefore"] as? Bool ?? true) ? 1 : 0])
+      try recordCoverage(Self.key(args["conversationId"]), Self.key(args["provider"]),
+                         from, to, (args["gapBefore"] as? Bool) ?? true)
       return true
     case "conversationCoverageList":
       let rows = try db.read("""
@@ -61,22 +56,29 @@ internal final class NanoCanonicalStore {
         return typed
       }
     case "iosWebCanonicalAppend":
-      let account = try Self.key(args["account"])
-      let alias = try Self.key(args["alias"])
+      let (alias, account) = try Self.webScope(args)
+      let chat = try Self.key(args["chat"])
       guard let rows = args["rows"] as? [[String: Any]], rows.count <= 200 else {
         throw NanoStoreDatabase.Failure.invalidInput
       }
       return try db.transaction {
+        let previous = try db.read("""
+          SELECT event_id FROM canonical_messages WHERE conversation_id=? AND web_account=?
+          AND provider='whatsapp_web' LIMIT 1
+          """, [alias, account]).first?["event_id"] as? String
+        guard previous == nil || Self.eventChat(previous) == chat else {
+          throw NanoStoreDatabase.Failure.invalidInput
+        }
         for row in rows {
-          guard row["conversationId"] as? String == alias else { throw NanoStoreDatabase.Failure.invalidInput }
+          guard row["conversationId"] as? String == alias,
+                Self.eventChat(row["providerMessageId"] as? String) == chat else {
+            throw NanoStoreDatabase.Failure.invalidInput
+          }
           _ = try upsert(row, webAccount: account)
         }
         let times = rows.map { Self.number($0["occurredAtMs"]) }
         if let from = times.min(), let to = times.max() {
-          try db.write("""
-            INSERT OR REPLACE INTO conversation_coverage
-              (conversation_id,provider,from_ms,to_ms,gap_before) VALUES (?,'whatsapp_web',?,?,?)
-            """, [alias, from, to, (args["gapBefore"] as? Bool ?? true) ? 1 : 0])
+          try recordCoverage(alias, "whatsapp_web", from, to, (args["gapBefore"] as? Bool) ?? true)
         }
         return rows.count
       }
@@ -87,38 +89,53 @@ internal final class NanoCanonicalStore {
     }
   }
 
+  /// Una observación parcial no reduce una ventana ya confirmada desde el mismo inicio.
+  private func recordCoverage(_ conversation: String, _ provider: String, _ from: Int64, _ to: Int64, _ gap: Bool) throws {
+    guard from > 0, to >= from else { throw NanoStoreDatabase.Failure.invalidInput }
+    try db.write("""
+      INSERT INTO conversation_coverage (conversation_id,provider,from_ms,to_ms,gap_before) VALUES (?,?,?,?,?)
+      ON CONFLICT(conversation_id,provider,from_ms) DO UPDATE SET
+        to_ms=MAX(to_ms,excluded.to_ms), gap_before=MIN(gap_before,excluded.gap_before)
+      """, [conversation, provider, from, to, gap ? 1 : 0])
+  }
+
   /// Conserva la identidad por fuente y el contenido capturado por una sesión Web verificada.
   private func upsert(_ row: [String: Any], webAccount: String = "") throws -> Bool {
     let conversation = try Self.key(row["conversationId"])
     let provider = try Self.key(row["provider"])
     let canonicalId = try Self.key(row["id"])
-    let providerId = row["providerMessageId"] as? String ?? ""
+    let providerId = (row["providerMessageId"] as? String) ?? ""
     let eventId = providerId.isEmpty ? canonicalId : try Self.key(providerId)
     let at = Self.number(row["occurredAtMs"])
-    let body = row["body"] as? String ?? ""
+    let body = (row["body"] as? String) ?? ""
     if !webAccount.isEmpty {
       guard provider == "whatsapp_web", at > 0,
-            providerId.hasPrefix("true_") || providerId.hasPrefix("false_") else {
+            row["direction"] as? String == (providerId.hasPrefix("true_") ? "outbound" : "inbound") else {
         throw NanoStoreDatabase.Failure.invalidInput
       }
     }
     guard body.utf16.count <= 16000 else { throw NanoStoreDatabase.Failure.invalidInput }
     let payload = try JSONSerialization.data(withJSONObject: row)
     guard payload.count <= 96_000 else { throw NanoStoreDatabase.Failure.invalidInput }
-    return try db.write("""
+    let changed = try db.write("""
       INSERT INTO canonical_messages (conversation_id,provider,event_id,occurred_at_ms,web_account,payload)
       VALUES (?,?,?,?,?,?)
       ON CONFLICT(conversation_id,provider,event_id) DO UPDATE SET
         occurred_at_ms=excluded.occurred_at_ms, web_account=excluded.web_account, payload=excluded.payload
       WHERE (canonical_messages.web_account='' OR canonical_messages.web_account=excluded.web_account)
-        AND canonical_messages.payload<>excluded.payload
-      """, [conversation, provider, eventId, at, webAccount, String(decoding: payload, as: UTF8.self)]) > 0
+        AND (canonical_messages.web_account<>excluded.web_account OR canonical_messages.payload<>excluded.payload)
+      """, [conversation, provider, eventId, at, webAccount, String(decoding: payload, as: UTF8.self)])
+    if changed == 0, !webAccount.isEmpty {
+      let owner = try db.read("SELECT web_account FROM canonical_messages WHERE conversation_id=? AND provider=? AND event_id=?",
+                              [conversation, provider, eventId]).first?["web_account"] as? String
+      guard owner == webAccount else { throw NanoStoreDatabase.Failure.invalidInput }
+    }
+    return changed > 0
   }
 
   /// El cursor usa el mismo ID efectivo que el orden SQL y la página de Flutter.
   private func webPage(_ args: [String: Any]) throws -> [String: Any] {
-    let conversation = try Self.key(args["alias"])
-    let account = try Self.key(args["account"])
+    let (conversation, account) = try Self.webScope(args)
     let count = Self.limit(args["limit"], max: 200)
     var values: [Any] = [conversation, account]
     var cursor = ""
@@ -157,6 +174,13 @@ internal final class NanoCanonicalStore {
       }
       return decoded
     }
+  }
+
+  /// Lee el JID capturado en el ID del nodo de WhatsApp Web.
+  private static func eventChat(_ event: String?) -> String? {
+    guard let parts = event?.split(separator: "_", maxSplits: 2), parts.count == 3,
+          parts[0] == "true" || parts[0] == "false" else { return nil }
+    return String(parts[1])
   }
 
   /// Limita entradas de canal y evita claves vacías o embebidas con NUL.

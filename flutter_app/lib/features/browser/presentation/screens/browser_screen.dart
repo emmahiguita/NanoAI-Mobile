@@ -5,6 +5,7 @@
 // POR QUÉ: backgroundColor transparente causaba que el navegador mostrara el dashboard debajo.
 library;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,22 +52,26 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     super.dispose();
   }
 
-  /// Retrocede en la web; al llegar al inicio vuelve al módulo Automatización.
+  /// Retrocede en la web antes de cerrar la pantalla con el back de Android.
   Future<void> _handleBack() async {
     final activeTab = ref.read(browserTabProvider).activeTab;
     final ctrl = ref
         .read(browserWebViewRegistryProvider)
         .controllerFor(activeTab.id);
     if (ctrl != null && await ctrl.canGoBack()) {
-      await ctrl.goBack();
+      if (mounted) await ctrl.goBack();
       return;
     }
-    _goToAutomation();
+    _exitBrowser();
   }
 
-  /// El botón visible y el gesto del sistema comparten un destino predecible.
-  void _goToAutomation() {
+  /// En iOS conserva la pantalla anterior si Nano abrió el navegador con push.
+  void _exitBrowser() {
     if (!mounted) return;
+    if (defaultTargetPlatform == TargetPlatform.iOS && context.canPop()) {
+      context.pop();
+      return;
+    }
     context.go('/automation');
   }
 
@@ -75,6 +80,13 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final isIos = defaultTargetPlatform == TargetPlatform.iOS;
+    final canLeaveByGesture =
+        isIos &&
+        _surfaceReady &&
+        !ref.watch(
+          browserTabProvider.select((state) => state.activeTab.canGoBack),
+        );
     final navigation = ref.watch(nanoNavModeProvider);
     final dockInset = NanoStandaloneDockLayer.contentReserve(
       context,
@@ -92,10 +104,10 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                 systemNavigationBarColor: colors.surface,
               ),
       child: PopScope(
-        // Intercepta el botón back del sistema para retroceder en historial o salir limpiamente.
-        canPop: false,
+        // WebKit consume el gesto mientras haya historial; después lo recibe Cupertino.
+        canPop: canLeaveByGesture,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _handleBack();
+          if (!didPop && !isIos) _handleBack();
         },
         child: Scaffold(
           // Fondo opaco oscuro: ELIMINA el solapamiento con el dashboard debajo.
@@ -111,7 +123,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                     child: BrowserWindowWidget(
                       isEmbedded: false,
                       initialUrl: widget.initialUrl,
-                      onClose: _goToAutomation,
+                      onClose: _exitBrowser,
                     ),
                   )
                 : const _LoadingPlaceholder(),

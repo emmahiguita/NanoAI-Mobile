@@ -1,61 +1,59 @@
 import Flutter
 import UIKit
-import MachO
+import os
 
 /// Manejador de telemetría y métricas de hardware: com.nanoai/device_metrics.
-/// Obtiene datos reales del kernel Mach, subsistema de archivos y batería en iOS.
+/// Obtiene el margen de memoria del proceso, almacenamiento y batería en iOS.
 internal final class NanoMetricsHandler: NanoChannelHandler {
   private var channel: FlutterMethodChannel?
+  private var ownsBatteryMonitoring = false
 
+  /// UIKit y la batería se consultan desde el hilo principal del canal.
   func register(with messenger: FlutterBinaryMessenger) {
+    if !UIDevice.current.isBatteryMonitoringEnabled {
+      UIDevice.current.isBatteryMonitoringEnabled = true
+      ownsBatteryMonitoring = true
+    }
     channel = FlutterMethodChannel(name: "com.nanoai/device_metrics", binaryMessenger: messenger)
     channel?.setMethodCallHandler { [weak self] (call, result) in
       self?.handle(call: call, result: result)
     }
   }
 
+  /// Libera el canal y el monitoreo que esta instancia activó.
   func detach() {
     channel?.setMethodCallHandler(nil)
     channel = nil
+    if ownsBatteryMonitoring {
+      UIDevice.current.isBatteryMonitoringEnabled = false
+      ownsBatteryMonitoring = false
+    }
   }
 
+  /// Toma una instantánea de UIKit antes de delegar la lectura de almacenamiento.
   private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "getMetrics":
-      DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-        let metrics = self?.collectMetrics() ?? [:]
+      let battery = UIDevice.current.batteryLevel
+      let state = UIDevice.current.batteryState
+      DispatchQueue.global(qos: .utility).async { [weak self] in
+        let metrics = self?.collectMetrics(battery: battery, charging: state == .charging || state == .full) ?? [:]
         DispatchQueue.main.async { result(metrics) }
       }
 
     case "getDeviceIdentity":
-      DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-        let identity = self?.collectIdentity() ?? [:]
-        DispatchQueue.main.async { result(identity) }
-      }
+      result(collectIdentity())
 
     default:
       result(FlutterMethodNotImplemented)
     }
   }
 
-  /// Recopila uso de memoria RAM, batería, almacenamiento y estado térmico.
-  private func collectMetrics() -> [String: Any?] {
-    UIDevice.current.isBatteryMonitoringEnabled = true
-    let batteryLevel = UIDevice.current.batteryLevel
-    let batteryPct = batteryLevel >= 0 ? Double(batteryLevel * 100) : -1.0
-    let isCharging = (UIDevice.current.batteryState == .charging || UIDevice.current.batteryState == .full)
-
+  /// Usa el margen del proceso que iOS publica, que puede ser menor que la RAM física.
+  private func collectMetrics(battery: Float, charging: Bool) -> [String: Any] {
+    let batteryPct = battery >= 0 ? Double(battery * 100) : -1.0
     let totalRamMb = Double(ProcessInfo.processInfo.physicalMemory) / (1024.0 * 1024.0)
-
-    var taskInfo = mach_task_basic_info()
-    var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / 4)
-    let kerr: kern_return_t = withUnsafeMutablePointer(to: &taskInfo) {
-      $0.withMemoryRebound(to: integer_t.self, capacity: 1) {
-        task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
-      }
-    }
-    let usedRamMb = (kerr == KERN_SUCCESS) ? Double(taskInfo.resident_size) / (1024.0 * 1024.0) : 0.0
-    let ramAvailableMb = max(0.0, totalRamMb - usedRamMb)
+    let ramAvailableMb = min(totalRamMb, Double(os_proc_available_memory()) / (1024.0 * 1024.0))
 
     var storageTotalGb: Double = 0.0
     var storageFreeGb: Double = 0.0
@@ -81,10 +79,10 @@ internal final class NanoMetricsHandler: NanoChannelHandler {
       "ramAvailableMb": ramAvailableMb,
       "ramTotalMb": totalRamMb,
       "batteryPct": batteryPct,
-      "isCharging": isCharging,
+      "isCharging": charging,
       "storageTotalGb": storageTotalGb,
       "storageFreeGb": storageFreeGb,
-      "cpuTempC": nil,
+      "cpuTempC": NSNull(),
       "cpuCores": ProcessInfo.processInfo.activeProcessorCount,
       "thermalState": thermalStateStr
     ]

@@ -19,6 +19,7 @@ class SessionGateNotifier extends StateNotifier<AuthState> {
   final AuthRepository _authRepository;
   final AccountRepository _accountRepository;
   StreamSubscription<AuthUser?>? _authSubscription;
+  int _sessionGeneration = 0;
 
   SessionGateNotifier({
     required AuthRepository authRepository,
@@ -29,42 +30,48 @@ class SessionGateNotifier extends StateNotifier<AuthState> {
     _init();
   }
 
+  /// Escucha cambios antes de hidratar para no perder un cierre de sesión.
   Future<void> _init() async {
     state = AuthState.initializing();
+    final generation = _sessionGeneration;
+    _authSubscription = _authRepository.authStateChanges.listen((user) {
+      unawaited(_applySession(user));
+    });
     try {
       final user = await _authRepository.getCurrentUser();
-      if (user != null && user.isNotEmpty) {
-        await _resolveAuthenticatedUser(user);
-      } else {
-        // Un perfil guardado no prueba una sesión OAuth; por eso no inicia sesión.
-        state = AuthState.unauthenticated();
+      if (mounted && generation == _sessionGeneration) {
+        await _applySession(user);
       }
     } catch (_) {
-      state = AuthState.unauthenticated();
-    }
-
-    _authSubscription = _authRepository.authStateChanges.listen((user) {
-      if (user == null || user.isEmpty) {
+      if (mounted && generation == _sessionGeneration) {
         state = AuthState.unauthenticated();
-      } else {
-        _resolveAuthenticatedUser(user);
       }
-    });
+    }
   }
 
-  Future<void> _resolveAuthenticatedUser(AuthUser user) async {
+  /// Solo la generación actual puede publicar el perfil después de leerlo.
+  Future<void> _applySession(AuthUser? user) async {
+    if (!mounted) return;
+    final generation = ++_sessionGeneration;
+    if (user == null || user.isEmpty) {
+      state = AuthState.unauthenticated();
+      return;
+    }
+    final needsVerification =
+        !user.isEmailVerified &&
+        !user.isAnonymous &&
+        !user.isLocalAccount &&
+        !user.uid.startsWith('goog_');
     try {
       final profile = await _accountRepository.bootstrapProfile(user);
+      if (!mounted || generation != _sessionGeneration) return;
 
       if (profile.status == 'disabled') {
         state = AuthState.accountDisabled(user: user, profile: profile);
         return;
       }
 
-      final isGoogleUser =
-          user.uid.startsWith('goog_') ||
-          user.email.toLowerCase().endsWith('@gmail.com');
-      if (!user.isEmailVerified && !user.isAnonymous && !isGoogleUser) {
+      if (needsVerification) {
         state = AuthState.emailVerificationRequired(
           user: user,
           profile: profile,
@@ -74,15 +81,15 @@ class SessionGateNotifier extends StateNotifier<AuthState> {
 
       state = AuthState.authenticated(user: user, profile: profile);
     } catch (_) {
-      // Fallback a autenticación offline local-first
-      state = AuthState.offlineAuthenticated(
-        user: user,
-        profile: AccountProfile.empty.copyWith(
-          uid: user.uid,
-          email: user.email,
-          displayName: user.displayName,
-        ),
+      if (!mounted || generation != _sessionGeneration) return;
+      final profile = AccountProfile.empty.copyWith(
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName,
       );
+      state = needsVerification
+          ? AuthState.emailVerificationRequired(user: user, profile: profile)
+          : AuthState.offlineAuthenticated(user: user, profile: profile);
     }
   }
 

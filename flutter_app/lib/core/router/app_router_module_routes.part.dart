@@ -20,7 +20,9 @@ List<GoRoute> _nanoStandaloneRoutes() => [
     path: '/desktop',
     pageBuilder: (_, state) => nanoRoutePage(
       state,
-      const DesktopLaunchScreen(),
+      defaultTargetPlatform == TargetPlatform.iOS
+          ? const _IosDesktopUnavailable()
+          : const DesktopLaunchScreen(),
       expressiveSlide: true,
     ),
   ),
@@ -85,6 +87,8 @@ List<GoRoute> _nanoStandaloneRoutes() => [
   // /desktop/vnc → cliente RFB real (requiere el puerto activo; ?port=5901)
   GoRoute(
     path: '/desktop/vnc',
+    redirect: (_, _) =>
+        defaultTargetPlatform == TargetPlatform.iOS ? '/desktop' : null,
     pageBuilder: (_, state) => nanoRoutePage(
       state,
       VncScreen(
@@ -94,3 +98,25 @@ List<GoRoute> _nanoStandaloneRoutes() => [
     ),
   ),
 ];
+
+/// Explica la capacidad ausente sin arrancar el entorno Android ni sondear Xvnc.
+class _IosDesktopUnavailable extends StatelessWidget {
+  const _IosDesktopUnavailable();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Escritorio Linux')),
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'El escritorio Linux integrado está disponible en Android.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+        ),
+      ),
+    ),
+  );
+}

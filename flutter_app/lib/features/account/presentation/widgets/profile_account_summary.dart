@@ -48,8 +48,12 @@ class ProfileAccountSummary extends StatelessWidget {
               icon: Icons.mail_outline_rounded,
               label: 'Correo de acceso',
               value: email.isEmpty ? '—' : email,
-              badge: user.isEmailVerified ? 'Verificado' : 'Sin verificar',
-              badgeColor: user.isEmailVerified ? colors.success : colors.error,
+              badge: user.isLocalAccount
+                  ? 'Local'
+                  : (user.isEmailVerified ? 'Verificado' : 'Sin verificar'),
+              badgeColor: user.isLocalAccount
+                  ? colors.onSurfaceVariant
+                  : (user.isEmailVerified ? colors.success : colors.error),
               colors: colors,
             ),
             _SummaryRow(
@@ -102,12 +106,20 @@ class _CompletionBar extends StatelessWidget {
             Expanded(
               child: Text(
                 'Perfil completado',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: colors.onSurface),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colors.onSurface,
+                ),
               ),
             ),
             Text(
               '$percent %',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.primary),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: colors.primary,
+              ),
             ),
           ],
         ),
@@ -151,7 +163,10 @@ class _SummaryRow extends StatelessWidget {
         children: [
           Icon(icon, size: 16, color: colors.onSurfaceVariant),
           const SizedBox(width: 10),
-          Text(label, style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant)),
+          Text(
+            label,
+            style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -159,14 +174,22 @@ class _SummaryRow extends StatelessWidget {
               textAlign: TextAlign.end,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: colors.onSurface),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: colors.onSurface,
+              ),
             ),
           ),
           if (badge != null) ...[
             const SizedBox(width: 6),
             Text(
               badge!,
-              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: badgeColor),
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: badgeColor,
+              ),
             ),
           ],
         ],

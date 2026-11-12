@@ -51,6 +51,29 @@ internal final class NanoSpeechRecognition {
     complete(nil)
   }
 
+  /// Transcribe archivos locales con Apple Speech solo cuando el idioma admite modo offline.
+  func transcribeFile(path: String, language: String, result: @escaping FlutterResult) {
+    guard completion == nil, let file = NanoMessageDocumentHandler.localFile(path),
+          let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)),
+          recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
+      result(nil)
+      return
+    }
+    let id = generation
+    completion = result
+    SFSpeechRecognizer.requestAuthorization { [weak self] status in
+      DispatchQueue.main.async {
+        guard let self = self, self.generation == id else { return }
+        guard status == .authorized else { self.complete(nil); return }
+        self.recognizer = recognizer
+        let request = SFSpeechURLRecognitionRequest(url: file)
+        request.requiresOnDeviceRecognition = true
+        request.shouldReportPartialResults = false
+        self.runTask(recognizer, request: request, id: id, seconds: 22, partial: { _ in })
+      }
+    }
+  }
+
   /// Valida formato y ruta antes de instalar el tap para evitar fallos nativos.
   private func beginCapture(language: String, id: Int, partial: @escaping (String) -> Void) {
     guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)),
@@ -84,26 +107,34 @@ internal final class NanoSpeechRecognition {
       tapInstalled = true
       engine.prepare()
       try engine.start()
-      task = recognizer.recognitionTask(with: request) { [weak self] recognized, error in
-        DispatchQueue.main.async {
-          guard let self = self, self.generation == id else { return }
-          if let recognized = recognized, recognized.isFinal {
-            let text = recognized.bestTranscription.formattedString
-            self.complete(text.isEmpty ? nil : text)
-          } else if error != nil {
-            self.complete(nil)
-          } else if let text = recognized?.bestTranscription.formattedString, !text.isEmpty {
-            partial(text)
-          }
-        }
-      }
+      runTask(recognizer, request: request, id: id, seconds: 60, partial: partial)
       observeInterruption(audio)
-      let timeout = DispatchWorkItem { [weak self] in self?.cancel() }
-      deadline = timeout
-      DispatchQueue.main.asyncAfter(deadline: .now() + 60, execute: timeout)
     } catch {
       fail("audio_error", error.localizedDescription)
     }
+  }
+
+  /// Ignora respuestas tardías y termina la operación al vencer su plazo.
+  private func runTask(
+    _ recognizer: SFSpeechRecognizer, request: SFSpeechRecognitionRequest,
+    id: Int, seconds: Double, partial: @escaping (String) -> Void
+  ) {
+    task = recognizer.recognitionTask(with: request) { [weak self] recognized, error in
+      DispatchQueue.main.async {
+        guard let self = self, self.generation == id else { return }
+        if let recognized = recognized, recognized.isFinal {
+          let text = recognized.bestTranscription.formattedString
+          self.complete(text.isEmpty ? nil : text)
+        } else if error != nil {
+          self.complete(nil)
+        } else if let text = recognized?.bestTranscription.formattedString, !text.isEmpty {
+          partial(text)
+        }
+      }
+    }
+    let timeout = DispatchWorkItem { [weak self] in self?.cancel() }
+    deadline = timeout
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: timeout)
   }
 
   /// Una llamada o pérdida de sesión cancela el turno sin enviar texto parcial.

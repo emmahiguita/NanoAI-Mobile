@@ -15,6 +15,7 @@ internal final class NanoChannelRegistrar {
 
   /// Registra todos los canales nativos de NanoAI para el engine de Flutter.
   func registerAll(with controller: FlutterViewController) {
+    detachAll()
     let messenger = controller.binaryMessenger
 
     handlers = [
@@ -26,6 +27,7 @@ internal final class NanoChannelRegistrar {
       NanoAgentHandler(),
       NanoNotificationsHandler(),
       NanoSpeechHandler(),
+      NanoMessageDocumentHandler(),
       NanoDataStudioHandler()
     ]
 

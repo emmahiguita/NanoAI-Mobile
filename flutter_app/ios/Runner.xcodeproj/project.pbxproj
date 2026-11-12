@@ -11,6 +11,7 @@
 		A4DB10C12026111100000002 /* NanoSpeechAudioFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C12026111100000012 /* NanoSpeechAudioFiles.swift */; };
 		A4DB10C12026111100000003 /* NanoCanonicalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C12026111100000013 /* NanoCanonicalStore.swift */; };
 		A4DB10C12026111100000004 /* NanoStoreDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C12026111100000014 /* NanoStoreDatabase.swift */; };
+		A4DB10C12026111200000001 /* NanoMessageDocumentHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C12026111200000011 /* NanoMessageDocumentHandler.swift */; };
 		A4DB10C12026111100000005 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = A4DB10C12026111100000015 /* libsqlite3.tbd */; };
 		A4DB10C02026111000000001 /* NanoBrowserAdblockHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C02026111000000002 /* NanoBrowserAdblockHandler.swift */; };
 		74858F202026102700000008 /* NanoNotificationsHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000008 /* NanoNotificationsHandler.swift */; };
@@ -59,6 +60,7 @@
 		A4DB10C12026111100000012 /* NanoSpeechAudioFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoSpeechAudioFiles.swift; sourceTree = "<group>"; };
 		A4DB10C12026111100000013 /* NanoCanonicalStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoCanonicalStore.swift; sourceTree = "<group>"; };
 		A4DB10C12026111100000014 /* NanoStoreDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoStoreDatabase.swift; sourceTree = "<group>"; };
+		A4DB10C12026111200000011 /* NanoMessageDocumentHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoMessageDocumentHandler.swift; sourceTree = "<group>"; };
 		A4DB10C12026111100000015 /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
 		A4DB10C12026111100000016 /* Profile.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Profile.xcconfig; path = Flutter/Profile.xcconfig; sourceTree = "<group>"; };
 		A4DB10C02026111000000002 /* NanoBrowserAdblockHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoBrowserAdblockHandler.swift; sourceTree = "<group>"; };
@@ -164,6 +166,7 @@
 				A4DB10C12026111100000012 /* NanoSpeechAudioFiles.swift */,
 				A4DB10C12026111100000013 /* NanoCanonicalStore.swift */,
 				A4DB10C12026111100000014 /* NanoStoreDatabase.swift */,
+				A4DB10C12026111200000011 /* NanoMessageDocumentHandler.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -331,6 +334,7 @@
 				A4DB10C12026111100000002 /* NanoSpeechAudioFiles.swift in Sources */,
 				A4DB10C12026111100000003 /* NanoCanonicalStore.swift in Sources */,
 				A4DB10C12026111100000004 /* NanoStoreDatabase.swift in Sources */,
+				A4DB10C12026111200000001 /* NanoMessageDocumentHandler.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

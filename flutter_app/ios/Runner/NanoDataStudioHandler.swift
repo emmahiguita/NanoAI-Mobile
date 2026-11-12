@@ -1,3 +1,4 @@
+import CryptoKit
 import Flutter
 import UIKit
 
@@ -6,14 +7,15 @@ import UIKit
 internal final class NanoDataStudioHandler: NanoChannelHandler {
   private var studioChannel: FlutterMethodChannel?
   private var storeChannel: FlutterMethodChannel?
-  private let databaseQueue = DispatchQueue(label: "dev.nanoai.sqlite", qos: .userInitiated)
+  private let studioQueue = DispatchQueue(label: "dev.nanoai.sqlite.studio", qos: .userInitiated)
+  private static let storeQueue = DispatchQueue(label: "dev.nanoai.sqlite.automation", qos: .userInitiated)
 
   /// Mantiene el IPC de SQLite fuera del hilo que dibuja Flutter.
   func register(with messenger: FlutterBinaryMessenger) {
     studioChannel = FlutterMethodChannel(name: "com.nanoai/data_studio", binaryMessenger: messenger)
     studioChannel?.setMethodCallHandler { [weak self] (call, result) in
       guard let self else { return result(FlutterMethodNotImplemented) }
-      self.databaseQueue.async {
+      self.studioQueue.async {
         self.handleStudio(call: call) { value in DispatchQueue.main.async { result(value) } }
       }
     }
@@ -21,7 +23,7 @@ internal final class NanoDataStudioHandler: NanoChannelHandler {
     storeChannel = FlutterMethodChannel(name: "com.nanoai/automation_store", binaryMessenger: messenger)
     storeChannel?.setMethodCallHandler { [weak self] (call, result) in
       guard let self else { return result(FlutterMethodNotImplemented) }
-      self.databaseQueue.async {
+      Self.storeQueue.async {
         self.handleStore(call: call) { value in DispatchQueue.main.async { result(value) } }
       }
     }
@@ -49,32 +51,44 @@ internal final class NanoDataStudioHandler: NanoChannelHandler {
     return name
   }
 
-  /// Las bases importadas y el historial interno no se editan desde el Studio.
-  private func isStudioWritable(_ path: String) -> Bool {
+  /// El editor solo abre bases del usuario. El almacén de automatización se sirve por su canal.
+  private func studioPath(_ path: String) throws -> URL {
     let file = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
+    let internalFile = URL(fileURLWithPath: documentsPath(filename: "automation_store.db"))
+      .resolvingSymlinksInPath()
+    guard file.path != internalFile.path else { throw NanoStoreDatabase.Failure.invalidInput }
+    return file
+  }
+
+  /// Las bases importadas se consultan en modo de solo lectura.
+  private func isStudioWritable(_ file: URL) -> Bool {
     let root = URL(fileURLWithPath: documentsPath(filename: "nano_data_studio.db"))
       .deletingLastPathComponent().resolvingSymlinksInPath()
     return file.deletingLastPathComponent().path == root.path &&
-      file.pathExtension == "db" && file.lastPathComponent != "automation_store.db"
+      file.pathExtension == "db"
   }
 
-  private func requireStudioWrite(_ path: String) throws {
-    guard isStudioWritable(path) else { throw NanoStoreDatabase.Failure.invalidInput }
+  /// Usa el mismo archivo resuelto al validar y al abrir SQLite.
+  private func requireStudioWrite(_ path: String) throws -> String {
+    let file = try studioPath(path)
+    guard isStudioWritable(file) else { throw NanoStoreDatabase.Failure.invalidInput }
+    return file.path
   }
 
   /// Valida los nombres y reporta errores reales de SQLite al editor de datos.
   private func handleStudio(call: FlutterMethodCall, result: @escaping FlutterResult) {
-    let args = call.arguments as? [String: Any] ?? [:]
+    let args = (call.arguments as? [String: Any]) ?? [:]
     let defaultPath = documentsPath(filename: "nano_data_studio.db")
-    let path = args["path"] as? String ?? defaultPath
+    let path = (args["path"] as? String) ?? defaultPath
     do {
       switch call.method {
       case "defaultDatabase":
-        _ = try NanoStoreDatabase(path: defaultPath)
-        result(defaultPath)
+        let file = try requireStudioWrite(defaultPath)
+        _ = try NanoStoreDatabase(path: file)
+        result(file)
 
       case "demoDatabase":
-        let demo = documentsPath(filename: "nano_demo_studio.db")
+        let demo = try requireStudioWrite(documentsPath(filename: "nano_demo_studio.db"))
         let db = try NanoStoreDatabase(path: demo)
         try db.transaction {
           try db.write("CREATE TABLE IF NOT EXISTS nano_demo (id INTEGER PRIMARY KEY, categoria TEXT, valor REAL)")
@@ -84,20 +98,20 @@ internal final class NanoDataStudioHandler: NanoChannelHandler {
 
       case "createDatabase":
         let name = try identifier(args["name"]).lowercased()
-        let created = documentsPath(filename: "\(name).db")
-        try requireStudioWrite(created)
+        let created = try requireStudioWrite(documentsPath(filename: "\(name).db"))
         _ = try NanoStoreDatabase(path: created)
         result(created)
 
       case "listTables":
-        result(try NanoStoreDatabase.studioTables(path: path))
+        result(try NanoStoreDatabase.studioTables(path: studioPath(path).path))
 
       case "query":
         guard let sql = args["sql"] as? String else { throw NanoStoreDatabase.Failure.invalidInput }
-        result(try NanoStoreDatabase.studioQuery(path: path, sql: sql, writable: isStudioWritable(path)))
+        let file = try studioPath(path)
+        result(try NanoStoreDatabase.studioQuery(path: file.path, sql: sql, writable: isStudioWritable(file)))
 
       case "createTable":
-        try requireStudioWrite(path)
+        let file = try requireStudioWrite(path)
         let table = try identifier(args["table"])
         guard let columns = args["columns"] as? [[String: String]], !columns.isEmpty, columns.count <= 256 else {
           throw NanoStoreDatabase.Failure.invalidInput
@@ -110,7 +124,7 @@ internal final class NanoDataStudioHandler: NanoChannelHandler {
           }
           return "\"\(name)\" \(type)"
         }.joined(separator: ", ")
-        try NanoStoreDatabase(path: path).write("CREATE TABLE IF NOT EXISTS \"\(table)\" (\(schema))")
+        try NanoStoreDatabase(path: file).write("CREATE TABLE IF NOT EXISTS \"\(table)\" (\(schema))")
         result(nil)
       default:
         result(FlutterMethodNotImplemented)
@@ -122,7 +136,7 @@ internal final class NanoDataStudioHandler: NanoChannelHandler {
 
   /// Atiende las claves del cliente Dart y conserva los nombres de versiones anteriores.
   private func handleStore(call: FlutterMethodCall, result: @escaping FlutterResult) {
-    let args = call.arguments as? [String: Any] ?? [:]
+    let args = (call.arguments as? [String: Any]) ?? [:]
     do {
       let db = try NanoStoreDatabase(path: documentsPath(filename: "automation_store.db"))
       switch call.method {
@@ -155,5 +169,23 @@ internal final class NanoDataStudioHandler: NanoChannelHandler {
       result(FlutterError(code: "AUTOMATION_STORE", message: "SQLite no pudo completar la operación", details: nil))
     }
   }
+}
 
+extension NanoCanonicalStore {
+  /// Valida en el límite nativo el alias que Dart presenta junto con la cuenta Web.
+  static func webScope(_ args: [String: Any]) throws -> (String, String) {
+    let alias = try key(args["alias"])
+    let account = try key(args["account"])
+    guard webAccount(for: alias) == account else { throw NanoStoreDatabase.Failure.invalidInput }
+    return (alias, account)
+  }
+
+  /// La huella se deriva de la cuenta original codificada en el alias.
+  static func webAccount(for alias: String) -> String? {
+    guard alias.hasPrefix("waweb:") else { return nil }
+    let parts = alias.dropFirst(6).split(separator: "/", omittingEmptySubsequences: false)
+    guard parts.count == 2, !parts[1].isEmpty,
+          let account = parts[0].removingPercentEncoding, !account.isEmpty else { return nil }
+    return SHA256.hash(data: Data(account.utf8)).map { String(format: "%02x", $0) }.joined()
+  }
 }

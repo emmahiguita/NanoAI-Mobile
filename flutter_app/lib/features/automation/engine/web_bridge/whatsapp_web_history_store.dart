@@ -88,6 +88,7 @@ final class WhatsAppWebHistoryStore {
     return _channel.invokeMethod<int>('iosWebCanonicalAppend', {
       'account': account,
       'alias': alias,
+      'chat': chat,
       'gapBefore': gapBefore,
       'rows': [
         for (final row in rows)

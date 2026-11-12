@@ -1,5 +1,6 @@
 import AVFoundation
 import Flutter
+import UIKit
 
 /// Adapta la voz nativa de iOS a los tipos y eventos que usa Flutter en Android.
 internal final class NanoSpeechHandler: NSObject, NanoChannelHandler, FlutterStreamHandler, AVSpeechSynthesizerDelegate {
@@ -9,6 +10,7 @@ internal final class NanoSpeechHandler: NSObject, NanoChannelHandler, FlutterStr
   private var methodChannel: FlutterMethodChannel?
   private var eventChannel: FlutterEventChannel?
   private var eventSink: FlutterEventSink?
+  private var backgroundObserver: NSObjectProtocol?
   private var waitingSpeech: [ObjectIdentifier: FlutterResult] = [:]
 
   /// El sintetizador solo confirma las lecturas al recibir su callback real.
@@ -28,18 +30,30 @@ internal final class NanoSpeechHandler: NSObject, NanoChannelHandler, FlutterStr
     let events = FlutterEventChannel(name: "com.nanoai/speech_partial", binaryMessenger: messenger)
     events.setStreamHandler(self)
     eventChannel = events
+    backgroundObserver = NotificationCenter.default.addObserver(
+      forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+    ) { [weak self] _ in self?.releaseAudio() }
   }
 
   /// Resuelve las operaciones pendientes al soltar el motor de Flutter.
   func detach() {
-    recognition.cancel()
-    stopSpeaking()
-    audioFiles.detach()
+    if let observer = backgroundObserver {
+      NotificationCenter.default.removeObserver(observer)
+      backgroundObserver = nil
+    }
+    releaseAudio()
     methodChannel?.setMethodCallHandler(nil)
     eventChannel?.setStreamHandler(nil)
     methodChannel = nil
     eventChannel = nil
     eventSink = nil
+  }
+
+  /// Resuelve dictado y lectura si iOS suspende la sesión de audio de Nano.
+  private func releaseAudio() {
+    recognition.cancel()
+    stopSpeaking()
+    audioFiles.detach()
   }
 
   /// Mantiene los contratos booleanos, textuales y de cancelación de NanoRuntimeApi.
@@ -55,6 +69,9 @@ internal final class NanoSpeechHandler: NSObject, NanoChannelHandler, FlutterStr
       recognition.start(language: language, partial: { [weak self] text in
         self?.eventSink?(text)
       }, result: result)
+    case "transcribeAudioFile":
+      let path = arguments?["path"] as? String ?? ""
+      recognition.transcribeFile(path: path, language: language, result: result)
     case "stop", "cancel":
       if call.method == "stop" { stopSpeaking() }
       recognition.cancel()
@@ -108,8 +125,8 @@ internal final class NanoSpeechHandler: NSObject, NanoChannelHandler, FlutterStr
 
   /// Serializa la resolución con las llamadas recibidas por Flutter.
   private func resolveSpeech(_ utterance: AVSpeechUtterance, completed: Bool) {
-    let identifier = ObjectIdentifier(utterance)
     DispatchQueue.main.async { [weak self] in
+      let identifier = ObjectIdentifier(utterance)
       self?.waitingSpeech.removeValue(forKey: identifier)?(completed)
     }
   }

@@ -8,6 +8,7 @@ import '../../../../core/widgets/nano_components.dart';
 import '../../../../core/widgets/nano_owl_avatar.dart';
 
 import '../../application/account_providers.dart';
+import '../../domain/account_exceptions.dart';
 
 /// QUÉ HACE:
 /// Pantalla que exige la verificación de correo electrónico.
@@ -66,10 +67,19 @@ class _EmailVerificationScreenState
     }
   }
 
+  /// Muestra el estado real del envío y solo inicia la espera cuando se confirmó.
   Future<void> _resend() async {
     if (_cooldownSeconds > 0) return;
-    await ref.read(authRepositoryProvider).sendEmailVerification();
-    _startCooldown();
+    try {
+      await ref.read(authRepositoryProvider).sendEmailVerification();
+      if (mounted) _startCooldown();
+    } on AccountException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
   }
 
   @override
@@ -92,7 +102,10 @@ class _EmailVerificationScreenState
                 children: [
                   const NanoOwlAvatar(size: 64, state: NanoOwlState.listening),
                   const SizedBox(height: NanoSpacing.md),
-                  Text('Verifica tu correo', style: NanoType.headline(colors.onSurface)),
+                  Text(
+                    'Verifica tu correo',
+                    style: NanoType.headline(colors.onSurface),
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     'Enviamos un correo de confirmación a:\n$maskedEmail',

@@ -80,62 +80,70 @@ internal final class NanoAgentHandler: NanoChannelHandler {
     }
   }
 
-  /// Ejecuta reconocimiento de texto sobre imagen mediante Apple Vision offline.
-  /// Acepta ruta de archivo ('path') o datos binarios ('bytes') de la imagen.
+  /// Lee una imagen explícita en segundo plano y devuelve una sola respuesta por llamada.
   private func handleOcr(call: FlutterMethodCall, result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any]
-    var cgImage: CGImage?
-
-    if let path = args?["path"] as? String, let uiImage = UIImage(contentsOfFile: path) {
-      cgImage = uiImage.cgImage
-    } else if let data = (args?["bytes"] as? FlutterStandardTypedData)?.data, let uiImage = UIImage(data: data) {
-      cgImage = uiImage.cgImage
-    }
-
-    guard let targetImage = cgImage else {
-      result([])
-      return
-    }
-
-    let request = VNRecognizeTextRequest { (request, error) in
-      guard error == nil, let observations = request.results as? [VNRecognizedTextObservation] else {
-        result([])
-        return
+    let path = args?["path"] as? String
+    let data = (args?["bytes"] as? FlutterStandardTypedData)?.data
+    visionQueue.async {
+      let rows = autoreleasepool {
+        Self.recognizeImage(path: path, data: data)
       }
+      DispatchQueue.main.async { result(rows) }
+    }
+  }
 
-      let width = Double(targetImage.width)
-      let height = Double(targetImage.height)
-
-      let detected: [[String: Any]] = observations.compactMap { obs in
-        guard let candidate = obs.topCandidates(1).first else { return nil }
-        let box = obs.boundingBox
-        // Conversión de coordenadas normalizadas de Vision (origen abajo-izq) a pixels
-        let x = Int(box.origin.x * width)
-        let y = Int((1.0 - box.origin.y - box.size.height) * height)
-        let w = Int(box.size.width * width)
-        let h = Int(box.size.height * height)
-
-        return [
-          "text": candidate.string,
-          "confidence": candidate.confidence,
-          "bounds": [x, y, x + w, y + h]
+  /// Reduce la decodificación sin perder las coordenadas de la imagen orientada.
+  private static func recognizeImage(path: String?, data: Data?) -> [[String: Any]] {
+    let source: CGImageSource?
+    if let path = path, let file = NanoMessageDocumentHandler.localFile(path) {
+      source = CGImageSourceCreateWithURL(file as CFURL, nil)
+    } else if let data = data, !data.isEmpty, data.count <= 24 * 1024 * 1024 {
+      source = CGImageSourceCreateWithData(data as CFData, nil)
+    } else {
+      source = nil
+    }
+    guard let source = source,
+          let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 1800
+          ] as CFDictionary) else { return [] }
+    let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any]
+    let width = (properties?[kCGImagePropertyPixelWidth as String] as? NSNumber)?.doubleValue
+    let height = (properties?[kCGImagePropertyPixelHeight as String] as? NSNumber)?.doubleValue
+    let orientation = (properties?[kCGImagePropertyOrientation as String] as? NSNumber)?.intValue ?? 1
+    let rotated = (5...8).contains(orientation)
+    let pixelsWide = CGFloat((rotated ? height : width) ?? Double(image.width))
+    let pixelsHigh = CGFloat((rotated ? width : height) ?? Double(image.height))
+    return recognizeText(image).compactMap { observation in
+      guard let candidate = observation.topCandidates(1).first else { return nil }
+      let box = observation.boundingBox
+      return [
+        "text": candidate.string,
+        "confidence": candidate.confidence,
+        "bounds": [
+          Int(box.minX * pixelsWide), Int((1 - box.maxY) * pixelsHigh),
+          Int(box.maxX * pixelsWide), Int((1 - box.minY) * pixelsHigh)
         ]
-      }
-      DispatchQueue.main.async {
-        result(detected)
-      }
+      ]
     }
+  }
 
+  /// Comparte OCR local entre el agente y los lectores de adjuntos.
+  static func recognizeText(_ image: CGImage) -> [VNRecognizedTextObservation] {
+    let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
     request.usesLanguageCorrection = true
-
-    DispatchQueue.global(qos: .userInitiated).async {
-      let handler = VNImageRequestHandler(cgImage: targetImage, options: [:])
-      do {
-        try handler.perform([request])
-      } catch {
-        DispatchQueue.main.async { result([]) }
-      }
+    if #available(iOS 15.0, *), let languages = try? request.supportedRecognitionLanguages() {
+      let preferred = ["es-ES", "en-US"].filter { languages.contains($0) }
+      if !preferred.isEmpty { request.recognitionLanguages = preferred }
+    }
+    do {
+      try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+      return request.results ?? []
+    } catch {
+      return []
     }
   }
 }

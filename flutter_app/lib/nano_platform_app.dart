@@ -32,13 +32,10 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
       if (!mounted) return;
       _applyAndroidImmersiveMode();
       unawaited(BootOrchestrator().run());
-      // Pide los permisos runtime que falten (micrófono, medios y, en Android
-      // 13+, POST_NOTIFICATIONS) tras el primer frame. Solo muestra diálogos de
-      // los que faltan; los ya concedidos no molestan.
-      unawaited(NanoRuntimeApi.instance.requestRuntimePermissions());
-      // WA-UI-LIFECYCLE-01 — bootstrap del router de eventos y scheduler
-      // mientras Nano esté abierta en foreground (UI path).
-      ref.read(notificationEventRouterProvider);
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        unawaited(NanoRuntimeApi.instance.requestRuntimePermissions());
+        ref.read(notificationEventRouterProvider);
+      }
       ref.read(timeTickSchedulerProvider);
     });
   }
@@ -52,7 +49,8 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed &&
+        defaultTargetPlatform == TargetPlatform.android) {
       _applyAndroidImmersiveMode();
       // Recupera mensajes durables al volver a la app sin esperar el ticker de 20 s.
       ref.read(notificationEventRouterProvider).drainPendingEvents();
@@ -146,7 +144,10 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
           value: scheme.brightness == Brightness.dark
               ? SystemUiOverlayStyle.light
               : SystemUiOverlayStyle.dark,
-          child: ColoredBox(color: scheme.surface, child: content),
+          child: ColoredBox(
+            color: NanoThemeExtension.of(context).colors.backgroundPrimary,
+            child: content,
+          ),
         );
       },
     );

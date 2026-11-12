@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'package:flutter/services.dart';
+import '../../../../core/services/nano_runtime_api.dart'
+    show NanoRuntimeChannels;
 import '../../../../core/services/whisper_stt_service.dart';
 import '../../../../core/services/shared_gemini_media_reader.dart';
 import '../../domain/incoming_attachment.dart';
@@ -30,15 +33,28 @@ final class AttachmentContentReader {
     AudioFileTranscriber? transcribe,
     DocumentFileReader? document,
     CloudFileReader? cloud,
-  }) : _transcribe =
-           transcribe ??
-           ((file) =>
-               WhisperSttService.instance.transcribeAudio(audioFile: file)),
+  }) : _transcribe = transcribe ?? _transcribeLocalAudio,
        _document = document ?? MessageDocumentReader().read,
        _cloud = cloud ?? SharedGeminiMediaReader().read;
   final AudioFileTranscriber _transcribe;
   final DocumentFileReader _document;
   final CloudFileReader _cloud;
+
+  /// Selecciona el lector local real de cada sistema y deja el rescate en la nube al flujo autorizado.
+  static Future<String?> _transcribeLocalAudio(File file) async {
+    if (!Platform.isIOS) {
+      return WhisperSttService.instance.transcribeAudio(audioFile: file);
+    }
+    try {
+      return await const MethodChannel(
+        NanoRuntimeChannels.speech,
+      ).invokeMethod<String>('transcribeAudioFile', {'path': file.path});
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
 
   Future<AttachmentReadEvidence> read(
     IncomingAttachment attachment, {

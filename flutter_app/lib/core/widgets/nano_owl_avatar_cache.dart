@@ -1,17 +1,24 @@
 part of 'nano_owl_avatar.dart';
 
-/// Miniaturas compartidas por las poses: mantiene la memoria del avatar
-/// proporcional a su tamaño visible, sin decodificar el lienzo original.
+/// Precarga miniaturas de la secuencia visible y deja las poses fijas a Image.
 extension _NanoOwlAvatarCache on _NanoOwlAvatarState {
+  /// Evita decodificar otras poses en cada montaje del acceso y la sesión.
   void _precacheSprites() {
-    if (!_precached) {
-      _precached = true;
-      final width = (widget.size * MediaQuery.devicePixelRatioOf(context))
-          .ceil();
-      for (final a in NanoOwlFrames.allPrecacheAssets) {
-        // Precarga miniaturas, no todos los sprites a su resolución original.
-        precacheImage(ResizeImage(AssetImage(a), width: width), context);
-      }
+    if (!_motionAllowed || !_foreground) return;
+    final assets = switch (widget.state) {
+      NanoOwlState.sleep => NanoOwlFrames.sleepFrames,
+      NanoOwlState.fly => NanoOwlFrames.flyFrames,
+      NanoOwlState.idle when widget.enableRandomBlink =>
+        NanoOwlFrames.blinkFrames,
+      _ => const <String>[],
+    };
+    if (assets.isEmpty) return;
+    final width = (widget.size * MediaQuery.devicePixelRatioOf(context)).ceil();
+    final sequence = (widget.state, width);
+    if (_precachedSequence == sequence) return;
+    _precachedSequence = sequence;
+    for (final asset in assets) {
+      precacheImage(ResizeImage(AssetImage(asset), width: width), context);
     }
   }
 }

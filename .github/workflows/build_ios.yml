@@ -58,4 +58,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create nano-ios-install-43091794791 "$GITHUB_WORKSPACE/NanoAI.ipa" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "NanoAI iOS - instalación" --notes "Compilación iOS sin firma para el iPhone de desarrollo."
+          gh release create nano-ios-audit-20261112-111438 "$GITHUB_WORKSPACE/NanoAI.ipa" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "NanoAI iOS - instalación" --notes "Compilación iOS sin firma para el iPhone de desarrollo."

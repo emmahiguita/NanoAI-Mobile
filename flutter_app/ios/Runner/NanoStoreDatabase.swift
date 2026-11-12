@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 import SQLite3
 
@@ -6,6 +7,7 @@ internal final class NanoStoreDatabase {
   enum Failure: Error { case invalidInput, database, corruptRow }
 
   private let handle: OpaquePointer
+  private var studioDeadline = UInt64.max
 
   /// Abre la base existente y permite esperar brevemente a otro lector o escritor.
   init(path: String, writable: Bool = true, create: Bool = true) throws {
@@ -34,8 +36,15 @@ internal final class NanoStoreDatabase {
   /// Ejecuta SQL del Studio, acota la respuesta y bloquea acceso a otras bases.
   static func studioQuery(path: String, sql: String, writable: Bool) throws -> [String: Any] {
     guard !sql.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-          sql.utf8.count <= 250_000 else { throw Failure.invalidInput }
+          sql.utf8.count <= 250_000, !sql.contains("\0") else { throw Failure.invalidInput }
     let db = try NanoStoreDatabase(path: path, writable: writable, create: false)
+    sqlite3_limit(db.handle, SQLITE_LIMIT_LENGTH, 8_000_000)
+    db.studioDeadline = DispatchTime.now().uptimeNanoseconds + 8_000_000_000
+    sqlite3_progress_handler(db.handle, 1000, { pointer in
+      guard let pointer else { return 1 }
+      let database = Unmanaged<NanoStoreDatabase>.fromOpaque(pointer).takeUnretainedValue()
+      return DispatchTime.now().uptimeNanoseconds >= database.studioDeadline ? 1 : 0
+    }, Unmanaged.passUnretained(db).toOpaque())
     sqlite3_set_authorizer(db.handle, { _, action, first, second, _, _ in
       if action == SQLITE_ATTACH || action == SQLITE_DETACH { return SQLITE_DENY }
       if action == SQLITE_FUNCTION, let second,
@@ -49,6 +58,7 @@ internal final class NanoStoreDatabase {
     return try db.statement(sql, []) { stmt in
       let count = sqlite3_column_count(stmt)
       let columns = (0..<count).map { String(cString: sqlite3_column_name(stmt, $0)) }
+      let mutates = sqlite3_stmt_readonly(stmt) == 0
       var rows: [[Any]] = []
       var truncated = false
       var bytes = 0
@@ -69,13 +79,19 @@ internal final class NanoStoreDatabase {
           default: row.append(NSNull()); bytes += 1
           }
         }
-        if rows.count >= 5000 || bytes > 4_000_000 { truncated = true; break }
+        if rows.count >= 5000 || bytes > 4_000_000 {
+          truncated = true
+          // RETURNING puede devolver más filas que la vista. Confirma la ejecución
+          // antes de presentar el cambio como aplicado.
+          while mutates && status == SQLITE_ROW { status = sqlite3_step(stmt) }
+          break
+        }
         rows.append(row)
         status = sqlite3_step(stmt)
       }
-      guard truncated || status == SQLITE_DONE else { throw Failure.database }
+      guard (truncated && !mutates) || status == SQLITE_DONE else { throw Failure.database }
       var result: [String: Any] = ["columns": columns, "rows": rows, "truncated": truncated, "path": path]
-      if sqlite3_stmt_readonly(stmt) == 0 { result["affectedRows"] = Int(sqlite3_changes(db.handle)) }
+      if mutates { result["affectedRows"] = Int(sqlite3_changes(db.handle)) }
       return result
     }
   }
@@ -129,17 +145,26 @@ internal final class NanoStoreDatabase {
     }
   }
 
-  /// SQLite copia cada texto enlazado antes de que Swift libere su búfer.
+  /// Prepara una única instrucción y copia los textos antes de liberar sus búferes.
   private func statement<T>(
     _ sql: String, _ values: [Any], _ operation: (OpaquePointer) throws -> T
   ) throws -> T {
     var prepared: OpaquePointer?
-    guard sqlite3_prepare_v2(handle, sql, -1, &prepared, nil) == SQLITE_OK,
-          let stmt = prepared else {
+    let prepareStatus = sql.withCString { start in
+      var tail: UnsafePointer<CChar>?
+      let status = sqlite3_prepare_v2(handle, start, -1, &prepared, &tail)
+      guard status == SQLITE_OK, let tail, tail.pointee != 0 else { return status }
+      let trailing = String(cString: tail).replacingOccurrences(
+        of: #"(?s)/\*.*?\*/|--[^\r\n]*"#, with: "", options: .regularExpression
+      )
+      return trailing.allSatisfy { $0.isWhitespace || $0 == ";" } ? SQLITE_OK : SQLITE_ERROR
+    }
+    guard prepareStatus == SQLITE_OK, let stmt = prepared else {
       if let prepared { sqlite3_finalize(prepared) }
       throw Failure.database
     }
     defer { sqlite3_finalize(stmt) }
+    guard sqlite3_bind_parameter_count(stmt) == values.count else { throw Failure.invalidInput }
     for (offset, value) in values.enumerated() {
       let index = Int32(offset + 1)
       let status: Int32

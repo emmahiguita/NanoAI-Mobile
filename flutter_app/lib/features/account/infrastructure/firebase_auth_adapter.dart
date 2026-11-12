@@ -10,6 +10,8 @@ import 'google_auth_adapter.dart';
 import 'local_account_storage.dart';
 import 'secure_storage_adapter.dart';
 
+part 'local_auth_session.part.dart';
+
 /// Adaptador local de correo y sesión; detecta y sincroniza sesiones Google del navegador.
 ///
 /// Si el usuario inició sesión una vez con Google en el navegador integrado o en Nano,
@@ -38,53 +40,6 @@ class LocalAuthAdapter implements AuthRepository {
       _onBrowserGoogleSessionDetected,
     );
     _ready = _init();
-  }
-
-  Future<void> _init() async {
-    _currentUser = await _localStorage.getUser();
-    _explicitSignOut = await _localStorage.hasExplicitSignOut();
-    if (!_explicitSignOut && _shouldAdoptGoogleSession(_currentUser)) {
-      final restored = await _googleAuth.restoreExistingSession();
-      if (restored != null && !_explicitSignOut) {
-        _currentUser = restored;
-        await _localStorage.saveUser(restored);
-      }
-    }
-    _authStateController.add(_currentUser);
-  }
-
-  /// Una cuenta activa conserva su identidad aunque otra web inicie sesión.
-  bool _shouldAdoptGoogleSession(AuthUser? user) =>
-      user == null || user.isEmpty || user.email == 'operador@nano.local';
-
-  /// Adopta una cuenta web comprobada y sincroniza la sesión en Nano.
-  Future<void> _onBrowserGoogleSessionDetected(
-    GoogleAccountProfile profile,
-  ) async {
-    if (!profile.isConnected ||
-        !profile.identityVerified ||
-        profile.email.trim().isEmpty) {
-      return;
-    }
-    await _ready;
-    if (_browserAdoption != null) {
-      return;
-    }
-    final user = GoogleAuthAdapter.userFromProfile(profile);
-    final adoption = _localStorage
-        .saveUser(user)
-        .then((_) => true, onError: (Object _, StackTrace __) => false);
-    _browserAdoption = adoption;
-    try {
-      final saved = await adoption;
-      if (saved) {
-        _explicitSignOut = false;
-        _currentUser = user;
-        _authStateController.add(user);
-      }
-    } finally {
-      _browserAdoption = null;
-    }
   }
 
   @override
@@ -130,7 +85,7 @@ class LocalAuthAdapter implements AuthRepository {
       uid: AuthCredentialsHelper.deriveUserUid(clean),
       email: clean,
       displayName: clean.split('@').first,
-      isEmailVerified: true,
+      isEmailVerified: false,
     );
 
     await _secureStorage.write('pwd_$clean', incomingHash);
@@ -193,26 +148,20 @@ class LocalAuthAdapter implements AuthRepository {
     return user;
   }
 
+  /// El acceso local no tiene un servidor que pueda enviar correos de recuperación.
   @override
-  Future<void> sendPasswordResetEmail(String email) async {
-    if (!email.trim().toLowerCase().contains('@')) {
-      throw const InvalidCredentialsException('invalid-email');
-    }
-  }
+  Future<void> sendPasswordResetEmail(String email) async =>
+      throw const LocalEmailUnavailableException();
 
+  /// Impide que la interfaz confirme un correo que el dispositivo no envió.
   @override
-  Future<void> sendEmailVerification() async {}
+  Future<void> sendEmailVerification() async =>
+      throw const LocalEmailUnavailableException();
 
+  /// Refresca la sesión guardada sin modificar la evidencia de verificación.
   @override
-  Future<AuthUser> reloadUser() async {
-    final current = await getCurrentUser();
-    if (current == null) throw const UserNotFoundException();
-    final updated = current.copyWith(isEmailVerified: true);
-    await _localStorage.saveUser(updated);
-    _currentUser = updated;
-    _authStateController.add(updated);
-    return updated;
-  }
+  Future<AuthUser> reloadUser() async =>
+      await getCurrentUser() ?? (throw const UserNotFoundException());
 
   @override
   Future<void> signOut() async {

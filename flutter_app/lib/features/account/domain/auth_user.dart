@@ -42,6 +42,9 @@ class AuthUser {
   bool get isEmpty => uid.isEmpty;
   bool get isNotEmpty => uid.isNotEmpty;
 
+  /// Identifica el acceso con contraseña guardada en este dispositivo.
+  bool get isLocalAccount => uid.startsWith('usr_');
+
   /// Obtiene iniciales para avatares en la interfaz de usuario.
   String get initials {
     if (displayName.trim().isNotEmpty) {

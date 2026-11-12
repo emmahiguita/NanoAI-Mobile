@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nanoai/core/widgets/nano_screen_shell.dart';
@@ -15,6 +16,7 @@ class TerminalHubScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isIos = defaultTargetPlatform == TargetPlatform.iOS;
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
 
@@ -48,15 +50,25 @@ class TerminalHubScreen extends StatelessWidget {
               ),
             ),
             children: [
+              if (isIos)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'La consola local y Antigravity CLI están disponibles en Android.',
+                  ),
+                ),
               Wrap(
                 spacing: columnGap,
                 runSpacing: 4,
                 children: [
                   for (final destination in _destinations)
-                    SizedBox(
-                      width: tileWidth,
-                      child: _TerminalDestinationTile(destination: destination),
-                    ),
+                    if (!isIos || destination.route == '/database')
+                      SizedBox(
+                        width: tileWidth,
+                        child: _TerminalDestinationTile(
+                          destination: destination,
+                        ),
+                      ),
                 ],
               ),
             ],

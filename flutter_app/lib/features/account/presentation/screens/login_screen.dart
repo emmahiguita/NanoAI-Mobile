@@ -58,7 +58,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         });
       }
     }
-    if (mounted && error == null && !cancelled) context.go('/dashboard');
+    if (mounted && error == null && !cancelled) context.go('/session-gate');
   }
 
   void _handleLogin() {
@@ -161,7 +161,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     fontSize: 11.0,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.6,
-                    color: FrostLoginSurface.slateBlueGrey.withValues(alpha: 0.65),
+                    color: FrostLoginSurface.slateBlueGrey.withValues(
+                      alpha: 0.65,
+                    ),
                     decoration: TextDecoration.none,
                   ),
                 ),

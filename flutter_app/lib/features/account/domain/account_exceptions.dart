@@ -48,6 +48,14 @@ class EmailNotVerifiedException extends AccountException {
     : super('Debes verificar tu correo antes de continuar.', code);
 }
 
+/// El acceso local no dispone de un servicio de entrega de correo.
+class LocalEmailUnavailableException extends AccountException {
+  const LocalEmailUnavailableException()
+    : super(
+        'Las cuentas locales no reciben correos de verificación ni de recuperación.',
+      );
+}
+
 class UserNotFoundException extends AccountException {
   const UserNotFoundException([String? code])
     : super('No se encontró una cuenta con este correo.', code);
