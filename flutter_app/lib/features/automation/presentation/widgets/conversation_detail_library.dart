@@ -50,7 +50,7 @@ extension ConversationDetailLibrary on _ConversationDetailSheetState {
       lastMessage: widget.item.lastMessage,
       store: ref.read(conversationMemoryStoreProvider),
       personaContext: ref.read(personaContextProvider),
-      deviceContacts: ref.read(allWhatsAppContactsProvider).value,
+      deviceContacts: ref.read(allWhatsAppContactsProvider).valueOrNull,
     );
     if (phone != null && phone.length >= 7) {
       return (contact: phone, name: name, kind: 'direct', verified: true);

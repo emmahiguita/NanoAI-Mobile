@@ -43,6 +43,11 @@ post_install do |installer|
     target.build_configurations.each do |config|
       config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '14.0'
       config.build_settings['ENABLE_BITCODE'] = 'NO'
+      # El chat solo obtiene ubicación con la app en primer plano.
+      if target.name == 'geolocator_apple'
+        definitions = Array(config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] || '$(inherited)')
+        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = definitions | ['BYPASS_PERMISSION_LOCATION_ALWAYS=1']
+      end
     end
   end
 end

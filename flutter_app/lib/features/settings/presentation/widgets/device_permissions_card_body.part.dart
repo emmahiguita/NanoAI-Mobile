@@ -6,6 +6,8 @@ const _iosDevicePermissionLabels = <String, (String, IconData)>{
   'speech': ('Reconocimiento de voz', Icons.record_voice_over_rounded),
   'camera': ('Cámara', Icons.photo_camera_rounded),
   'photos': ('Fototeca', Icons.perm_media_rounded),
+  'contacts': ('Contactos para mensajería', Icons.contacts_rounded),
+  'location': ('Ubicación para el clima', Icons.location_on_rounded),
 };
 
 /// Presenta permisos con filas táctiles de al menos 44 puntos y bloquea las acciones durante una solicitud.
@@ -13,6 +15,7 @@ class _DevicePermissionsCardBody extends StatelessWidget {
   final NanoColors colors;
   final Map<String, (String, IconData)> labels;
   final Map<String, bool> status;
+  final Set<String> limited;
   final bool busy;
   final String? message;
   final ValueChanged<String> onOpenSingle;
@@ -22,6 +25,7 @@ class _DevicePermissionsCardBody extends StatelessWidget {
     required this.colors,
     required this.labels,
     required this.status,
+    required this.limited,
     required this.busy,
     required this.message,
     required this.onOpenSingle,
@@ -114,6 +118,9 @@ class _DevicePermissionsCardBody extends StatelessWidget {
   /// Renderiza una fila individual de permiso con altura mínima uniforme de 44 px.
   Widget _buildPermissionRow(MapEntry<String, (String, IconData)> entry) {
     final isGranted = status[entry.key] == true;
+    final stateLabel = limited.contains(entry.key)
+        ? 'Limitado'
+        : (isGranted ? 'Activo' : 'Pendiente');
     final stateColor = isGranted ? colors.primary : colors.onSurfaceVariant;
     return InkWell(
       onTap: busy ? null : () => onOpenSingle(entry.key),
@@ -144,7 +151,7 @@ class _DevicePermissionsCardBody extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  isGranted ? 'Activo' : 'Pendiente',
+                  stateLabel,
                   style: TextStyle(fontFamily: 'Inter', fontSize: 11, fontWeight: FontWeight.w600, color: stateColor),
                 ),
               ),
@@ -182,7 +189,9 @@ class _DevicePermissionsCardBody extends StatelessWidget {
             Icon(Icons.check_circle_rounded, size: 14, color: colors.primary),
             const SizedBox(width: 6),
             Text(
-              'Todos los accesos concedidos',
+              limited.isEmpty
+                  ? 'Todos los accesos concedidos'
+                  : 'Accesos disponibles',
               style: TextStyle(fontFamily: 'Inter', fontSize: 11.5, fontWeight: FontWeight.w500, color: colors.onSurfaceVariant),
             ),
           ],

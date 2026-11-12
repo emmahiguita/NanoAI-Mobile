@@ -59,6 +59,8 @@
 	<string>NanoAI requiere reconocimiento de voz para interactuar con el asistente Búho.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>NanoAI requiere acceso a la cámara para captura y análisis multimodal.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>NanoAI muestra los contactos que autorices para encontrar destinatarios en el módulo de mensajería.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>NanoAI requiere acceso a la fototeca para análisis de imágenes e inferencia de visión.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

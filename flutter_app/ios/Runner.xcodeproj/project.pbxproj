@@ -20,6 +20,7 @@
 		74858F202026102700000002 /* NanoMetricsHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000002 /* NanoMetricsHandler.swift */; };
 		74858F202026102700000003 /* NanoEngineHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000003 /* NanoEngineHandler.swift */; };
 		74858F202026102700000004 /* NanoPermissionsHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000004 /* NanoPermissionsHandler.swift */; };
+		A6CD2BE02026111200000001 /* NanoContactsHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CD2BE02026111200000002 /* NanoContactsHandler.swift */; };
 		74858F202026102700000005 /* NanoAgentHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000005 /* NanoAgentHandler.swift */; };
 		74858F202026102700000006 /* NanoSpeechHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000006 /* NanoSpeechHandler.swift */; };
 		74858F202026102700000007 /* NanoDataStudioHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000007 /* NanoDataStudioHandler.swift */; };
@@ -70,6 +71,7 @@
 		74858F102026102700000002 /* NanoMetricsHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoMetricsHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000003 /* NanoEngineHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoEngineHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000004 /* NanoPermissionsHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoPermissionsHandler.swift; sourceTree = "<group>"; };
+		A6CD2BE02026111200000002 /* NanoContactsHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoContactsHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000005 /* NanoAgentHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoAgentHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000006 /* NanoSpeechHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoSpeechHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000007 /* NanoDataStudioHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoDataStudioHandler.swift; sourceTree = "<group>"; };
@@ -159,6 +161,7 @@
 				74858F102026102700000002 /* NanoMetricsHandler.swift */,
 				74858F102026102700000003 /* NanoEngineHandler.swift */,
 				74858F102026102700000004 /* NanoPermissionsHandler.swift */,
+				A6CD2BE02026111200000002 /* NanoContactsHandler.swift */,
 				74858F102026102700000005 /* NanoAgentHandler.swift */,
 				74858F102026102700000006 /* NanoSpeechHandler.swift */,
 				74858F102026102700000007 /* NanoDataStudioHandler.swift */,
@@ -327,6 +330,7 @@
 				74858F202026102700000002 /* NanoMetricsHandler.swift in Sources */,
 				74858F202026102700000003 /* NanoEngineHandler.swift in Sources */,
 				74858F202026102700000004 /* NanoPermissionsHandler.swift in Sources */,
+				A6CD2BE02026111200000001 /* NanoContactsHandler.swift in Sources */,
 				74858F202026102700000005 /* NanoAgentHandler.swift in Sources */,
 				74858F202026102700000006 /* NanoSpeechHandler.swift in Sources */,
 				74858F202026102700000007 /* NanoDataStudioHandler.swift in Sources */,

@@ -10,8 +10,11 @@
 /// y despliega [ConversationDetailSheet] con el historial y capacidades de envío listas.
 library;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/services/nano_runtime_api.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../application/whatsapp_contacts_provider.dart';
 import 'messaging_center_banners.dart';
@@ -28,26 +31,37 @@ class MessagingContactsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final hasPermissionAsync = ref.watch(contactsPermissionProvider);
     final allContactsAsync = ref.watch(allWhatsAppContactsProvider);
-    final contacts = ref.watch(filteredWhatsAppContactsProvider);
 
     return hasPermissionAsync.when(
       data: (hasPermission) {
         if (!hasPermission) {
           return SliverToBoxAdapter(
-            child: MessagingPermissionBanner(
-              icon: Icons.contacts_rounded,
-              color: const Color(0xFF25D366),
-              title: 'Permiso de Contactos requerido',
-              subtitle:
-                  'NanoAI necesita permiso de lectura de contactos para encontrar tus chats de WhatsApp.',
-              actionLabel: 'Permitir acceso',
-              onAction: () async {
-                await ref
-                    .read(whatsappContactsServiceProvider)
-                    .requestPermission();
-                if (!context.mounted) return;
-                ref.invalidate(contactsPermissionProvider);
-              },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                MessagingPermissionBanner(
+                  icon: Icons.contacts_rounded,
+                  color: const Color(0xFF25D366),
+                  title: 'Permiso de Contactos requerido',
+                  subtitle: Platform.isIOS
+                      ? 'Permite usar la agenda del iPhone para elegir destinatarios.'
+                      : 'NanoAI necesita acceso a los contactos para encontrar tus chats de WhatsApp.',
+                  actionLabel: 'Permitir acceso',
+                  onAction: () async {
+                    await ref
+                        .read(whatsappContactsServiceProvider)
+                        .requestPermission();
+                    if (!context.mounted) return;
+                    ref.invalidate(contactsPermissionProvider);
+                  },
+                ),
+                if (Platform.isIOS)
+                  TextButton(
+                    onPressed: () =>
+                        NanoRuntimeApi.instance.openAppPermissionSettings(),
+                    child: const Text('Abrir Ajustes'),
+                  ),
+              ],
             ),
           );
         }
@@ -73,6 +87,7 @@ class MessagingContactsView extends ConsumerWidget {
           );
         }
 
+        final contacts = ref.watch(filteredWhatsAppContactsProvider);
         return SliverMainAxisGroup(
           slivers: [
             const SliverToBoxAdapter(child: MessagingContactsPolicyBar()),

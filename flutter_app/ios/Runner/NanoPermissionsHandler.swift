@@ -3,16 +3,20 @@ import UIKit
 import AVFoundation
 import Speech
 import Photos
+import Contacts
 
 /// Manejador de permisos de hardware y privacidad: com.nanoai/device_permissions.
 /// Gestiona consultas e invocaciones de permisos respetando las APIs de Apple.
 internal final class NanoPermissionsHandler: NanoChannelHandler {
   private var channel: FlutterMethodChannel?
+  private let contacts = CNContactStore()
 
+  /// Registra el canal y resuelve llamadas que llegan al desmontar el motor.
   func register(with messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: "com.nanoai/device_permissions", binaryMessenger: messenger)
     channel?.setMethodCallHandler { [weak self] (call, result) in
-      self?.handle(call: call, result: result)
+      guard let self = self else { result(FlutterMethodNotImplemented); return }
+      self.handle(call: call, result: result)
     }
   }
 
@@ -25,21 +29,24 @@ internal final class NanoPermissionsHandler: NanoChannelHandler {
   private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "status":
+      let permissions = allPermissionsStatus()
       result([
-        "microphone": checkPermission(name: "microphone") == "authorized",
-        "media": checkPermission(name: "photos") == "authorized",
-        "photos": checkPermission(name: "photos") == "authorized",
-        "camera": checkPermission(name: "camera") == "authorized",
-        "speech": checkPermission(name: "speech") == "authorized",
+        "microphone": Self.isUsable(permissions["microphone"]),
+        "media": Self.isUsable(permissions["photos"]),
+        "photos": Self.isUsable(permissions["photos"]),
+        "camera": Self.isUsable(permissions["camera"]),
+        "speech": Self.isUsable(permissions["speech"]),
+        "contacts": Self.isUsable(permissions["contacts"]),
+        "details": permissions,
         "accessibility": false,
         "notificationAccess": false,
         "allFiles": false
-      ])
+      ] as [String: Any])
 
     case "requestRuntime":
       requestPermission(name: "microphone") { [weak self] microphone in
-        guard let self = self else { result(false); return }
-        self.requestPermission(name: "photos") { photos in result(microphone && photos) }
+        guard let self = self, microphone else { result(false); return }
+        self.requestPermission(name: "photos") { photos in result(photos) }
       }
 
     case "openAppDetails":
@@ -81,16 +88,23 @@ internal final class NanoPermissionsHandler: NanoChannelHandler {
     }
   }
 
+  /// Publica estados detallados para distinguir acceso completo, limitado y pendiente.
   private func allPermissionsStatus() -> [String: String] {
     return [
       "microphone": checkPermission(name: "microphone"),
       "camera": checkPermission(name: "camera"),
       "speech": checkPermission(name: "speech"),
-      "photos": checkPermission(name: "photos")
+      "photos": checkPermission(name: "photos"),
+      "contacts": checkPermission(name: "contacts")
     ]
   }
 
-  /// Distingue la autorización limitada a fotos de la denegación completa.
+  /// Fotos y contactos limitados son utilizables dentro de la selección del usuario.
+  private static func isUsable(_ status: String?) -> Bool {
+    status == "authorized" || status == "limited"
+  }
+
+  /// Consulta el estado de cada API sin disparar diálogos del sistema.
   private func checkPermission(name: String) -> String {
     switch name.lowercased() {
     case "microphone":
@@ -118,20 +132,22 @@ internal final class NanoPermissionsHandler: NanoChannelHandler {
       }
 
     case "photos":
-      if #available(iOS 14, *) {
-        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
-        case .authorized, .limited: return "authorized"
-        case .denied, .restricted: return "denied"
-        case .notDetermined: return "not_determined"
-        @unknown default: return "unknown"
-        }
-      } else {
-        switch PHPhotoLibrary.authorizationStatus() {
-        case .authorized: return "authorized"
-        case .denied, .restricted: return "denied"
-        case .notDetermined: return "not_determined"
-        @unknown default: return "unknown"
-        }
+      switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+      case .authorized: return "authorized"
+      case .limited: return "limited"
+      case .denied, .restricted: return "denied"
+      case .notDetermined: return "not_determined"
+      @unknown default: return "unknown"
+      }
+
+    case "contacts":
+      let status = CNContactStore.authorizationStatus(for: .contacts)
+      if #available(iOS 18.0, *), status == .limited { return "limited" }
+      switch status {
+      case .authorized: return "authorized"
+      case .denied, .restricted: return "denied"
+      case .notDetermined: return "not_determined"
+      default: return "unknown"
       }
 
     default:
@@ -139,8 +155,13 @@ internal final class NanoPermissionsHandler: NanoChannelHandler {
     }
   }
 
-  /// Entrega cada respuesta de privacidad en el hilo principal de Flutter.
+  /// Pide solo permisos aún sin decisión y entrega el resultado en el hilo de Flutter.
   private func requestPermission(name: String, completion: @escaping (Bool) -> Void) {
+    let status = checkPermission(name: name)
+    guard status == "not_determined" else {
+      completion(Self.isUsable(status))
+      return
+    }
     switch name.lowercased() {
     case "microphone":
       AVAudioSession.sharedInstance().requestRecordPermission { granted in
@@ -155,13 +176,13 @@ internal final class NanoPermissionsHandler: NanoChannelHandler {
         DispatchQueue.main.async { completion(status == .authorized) }
       }
     case "photos":
-      if #available(iOS 14, *) {
-        PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
-          DispatchQueue.main.async { completion(status == .authorized || status == .limited) }
-        }
-      } else {
-        PHPhotoLibrary.requestAuthorization { status in
-          DispatchQueue.main.async { completion(status == .authorized) }
+      PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
+        DispatchQueue.main.async { completion(status == .authorized || status == .limited) }
+      }
+    case "contacts":
+      contacts.requestAccess(for: .contacts) { [weak self] _, _ in
+        DispatchQueue.main.async {
+          completion(Self.isUsable(self?.checkPermission(name: "contacts")))
         }
       }
     default:

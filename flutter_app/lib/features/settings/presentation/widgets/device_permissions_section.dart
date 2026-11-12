@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:nanoai/core/services/nano_runtime_api.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
 import 'package:nanoai/features/automation/presentation/automation_visual_theme.dart';
 
 part 'device_permissions_card_body.part.dart';
+part 'device_permissions_ios.part.dart';
 
 /// Consulta los permisos nativos de cada plataforma y los refresca al volver
 /// de Ajustes. Solo Android encadena paneles de permisos especiales.
@@ -22,6 +24,7 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
   final _runtime = NanoRuntimeApi.instance;
   final _attemptedSpecial = <String>{};
   Map<String, bool> _status = const {};
+  Set<String> _limited = const {};
   bool _busy = false;
   bool _grantFlow = false;
   bool _specialPanelOpen = false;
@@ -68,10 +71,15 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
   /// Sincroniza solo los permisos disponibles en la plataforma activa.
   Future<void> _refresh() async {
     final raw = await _runtime.devicePermissionStatus();
+    final location = _isIos && await _IosDevicePermissions.hasLocation();
     if (!mounted) return;
     setState(() {
-      _status = {for (final key in _labels.keys) key: raw[key] == true};
-      _busy = false;
+      _status = {
+        for (final key in _labels.keys)
+          key: key == 'location' ? location : raw[key] == true,
+      };
+      _limited = _isIos ? _IosDevicePermissions.limitedFrom(raw['details']) : {};
+      if (!_isIos) _busy = false;
     });
   }
 
@@ -91,15 +99,16 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
     if (_isIos) {
       for (final key in _iosDevicePermissionLabels.keys) {
         if (!mounted) return;
-        if (_status[key] != true) await _requestIos(key);
+        if (_status[key] != true) await _IosDevicePermissions.request(key);
       }
       await _refresh();
       if (mounted) {
-        setState(
-          () => _message = _status.values.every((value) => value)
-              ? 'Todos los permisos están activos.'
-              : 'Puedes completar los permisos pendientes en Ajustes.',
-        );
+        setState(() {
+          _busy = false;
+          _message = _status.values.every((value) => value)
+              ? 'Los permisos necesarios están disponibles.'
+              : 'Puedes completar los permisos pendientes en Ajustes.';
+        });
       }
       return;
     }
@@ -151,9 +160,12 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
     if (_isIos) {
       if (_busy) return;
       setState(() => _busy = true);
-      final granted = await _requestIos(key);
-      if (!granted && mounted) await _runtime.openAppPermissionSettings();
+      final openSettings =
+          _limited.contains(key) || !await _IosDevicePermissions.request(key);
+      if (!mounted) return;
+      if (openSettings) await _runtime.openAppPermissionSettings();
       await _refresh();
+      if (mounted) setState(() => _busy = false);
       return;
     }
     final opened = switch (key) {
@@ -169,20 +181,6 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
     await _refresh();
   }
 
-  /// Solicita un solo permiso Apple y permite abrir Ajustes si fue denegado.
-  Future<bool> _requestIos(String key) async {
-    try {
-      return await const MethodChannel('com.nanoai/device_permissions').invokeMethod<bool>('requestPermission', {
-            'permission': key,
-          }) ??
-          false;
-    } on PlatformException {
-      return false;
-    } on MissingPluginException {
-      return false;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
@@ -190,6 +188,7 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
       colors: colors,
       labels: _labels,
       status: _status,
+      limited: _limited,
       busy: _busy,
       message: _message,
       onOpenSingle: _openSingle,

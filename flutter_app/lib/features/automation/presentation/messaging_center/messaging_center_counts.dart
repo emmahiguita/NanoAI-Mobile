@@ -4,17 +4,21 @@
 
 part of 'messaging_center_providers.dart';
 
+/// Los contadores usan el último estado disponible mientras la lista muestra el error.
 List<ConversationSummaryItem> _visibleHubItems(Ref ref) {
-  final all = ref.watch(allHubConversationsProvider).value ?? const [];
-  final removed = ref.watch(removedConversationIdsProvider).value ?? const {};
+  final all = ref.watch(allHubConversationsProvider).valueOrNull ?? const [];
+  final removed =
+      ref.watch(removedConversationIdsProvider).valueOrNull ?? const {};
   return all
       .where((item) => !isMessagingConversationRemoved(item, removed))
       .toList(growable: false);
 }
 
+/// Aplica el archivo disponible sin relanzar fallos desde la cabecera.
 List<ConversationSummaryItem> _activeHubItems(Ref ref) {
   final visible = _visibleHubItems(ref);
-  final archived = ref.watch(archivedConversationIdsProvider).value ?? const {};
+  final archived =
+      ref.watch(archivedConversationIdsProvider).valueOrNull ?? const {};
   return visible
       .where((item) => !isMessagingConversationArchived(item, archived))
       .toList(growable: false);

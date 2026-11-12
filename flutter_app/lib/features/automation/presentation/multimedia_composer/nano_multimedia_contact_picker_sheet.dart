@@ -95,7 +95,7 @@ class _RecipientPickerMenuState extends ConsumerState<RecipientPickerMenu> {
     final granted = await ref
         .read(whatsappContactsServiceProvider)
         .requestPermission();
-    if (granted) {
+    if (mounted && granted) {
       ref.invalidate(contactsPermissionProvider);
       ref.invalidate(allWhatsAppContactsProvider);
     }
@@ -105,7 +105,7 @@ class _RecipientPickerMenuState extends ConsumerState<RecipientPickerMenu> {
     final contact = await ref
         .read(whatsappContactsServiceProvider)
         .pickSingleContact();
-    if (contact != null) _toggleContact(contact.name);
+    if (mounted && contact != null) _toggleContact(contact.name);
   }
 
   @override
@@ -113,7 +113,7 @@ class _RecipientPickerMenuState extends ConsumerState<RecipientPickerMenu> {
     final media = MediaQuery.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accentColor = Theme.of(context).colorScheme.primary;
-    final hasPerm = ref.watch(contactsPermissionProvider).value ?? false;
+    final hasPerm = ref.watch(contactsPermissionProvider).valueOrNull ?? false;
     final contactsAsync = ref.watch(allWhatsAppContactsProvider);
     final filtered = contactsAsync.maybeWhen(
       data: _filterContacts,

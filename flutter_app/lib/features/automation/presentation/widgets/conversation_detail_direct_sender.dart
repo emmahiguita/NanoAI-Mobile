@@ -11,7 +11,7 @@ extension ConversationDetailDirectSender on _ConversationDetailSheetState {
   }) async {
     final memoryStore = ref.read(conversationMemoryStoreProvider);
     final personaContext = ref.read(personaContextProvider);
-    final whatsAppContacts = ref.read(allWhatsAppContactsProvider).value;
+    final whatsAppContacts = ref.read(allWhatsAppContactsProvider).valueOrNull;
 
     final phoneDigits = ConversationPhoneResolver.resolve(
       conversationId: conversationId,

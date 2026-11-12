@@ -24,7 +24,7 @@ class MessagingFilterChips extends ConsumerWidget {
     MessagingCategoryFilter.archived,
   ];
 
-  /// Lee contadores reales y conserva el proveedor canónico de selección.
+  /// Muestra los conteos disponibles sin impedir el acceso a la hoja de contactos.
   /// Ajusta los filtros al ancho disponible y abre [ContactsSideSheet] para contactos.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,7 +33,8 @@ class MessagingFilterChips extends ConsumerWidget {
     final archived =
         ref.watch(categoryCountsProvider)[MessagingCategoryFilter.archived] ??
         0;
-    final contacts = ref.watch(allWhatsAppContactsProvider).value?.length ?? 0;
+    final contacts =
+        ref.watch(allWhatsAppContactsProvider).valueOrNull?.length ?? 0;
     final colors = Theme.of(context).colorScheme;
     String label(MessagingCategoryFilter tab) {
       final count = switch (tab) {
