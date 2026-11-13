@@ -162,6 +162,8 @@ internal final class NanoDataStudioHandler: NanoChannelHandler {
       case "canonicalMessageUpsert", "canonicalMessageList", "conversationCoverageRecord",
            "conversationCoverageList", "iosWebCanonicalAppend", "iosWebCanonicalPage":
         result(try NanoCanonicalStore(database: db).handle(call.method, args))
+      case let method where NanoPersonalStore.methods.contains(method):
+        result(try NanoPersonalStore(database: db).handle(method, args))
       default:
         result(FlutterMethodNotImplemented)
       }

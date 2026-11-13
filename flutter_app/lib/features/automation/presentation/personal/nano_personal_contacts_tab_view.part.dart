@@ -15,14 +15,8 @@ extension _NanoPersonalContactsTabView on _NanoPersonalContactsTabState {
         )
         .toList();
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        8,
-        16,
-        MediaQuery.orientationOf(context) == Orientation.landscape
-            ? kNanoBarScrollReserveLandscape
-            : kNanoBarScrollReserve,
-      ),
+      padding: nanoPersonalTabPadding(context),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         if (_busy) const LinearProgressIndicator(),
         Wrap(

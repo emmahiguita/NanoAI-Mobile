@@ -26,6 +26,20 @@ abstract final class BrowserSystemWebSession {
   static bool isYouTubeAppScheme(String scheme) =>
       scheme == 'youtube' || scheme == 'vnd.youtube';
 
+  /// Reintenta el host móvil en la dirección principal sin perder vídeo ni búsqueda.
+  static Uri? alternateYouTubeAddress(Uri? failed) {
+    if (failed == null ||
+        !isYouTube(failed) ||
+        failed.host != 'm.youtube.com') {
+      return null;
+    }
+    return failed.replace(host: youtubeHome.host);
+  }
+
+  /// Usa el host principal al iniciar una navegación iOS; el sitio elige su layout.
+  static String initialYouTubeAddress(String address) =>
+      alternateYouTubeAddress(Uri.tryParse(address))?.toString() ?? address;
+
   /// Traduce un enlace de vídeo a HTTPS en la misma pestaña y evita volver a cargarlo.
   static Future<void> keepYouTubeInBrowser(
     InAppWebViewController controller,
@@ -34,8 +48,9 @@ abstract final class BrowserSystemWebSession {
     required bool Function() isAlive,
   }) async {
     final page = (await controller.getUrl())?.uriValue;
-    if (!isAlive() || (!userGesture && (page == null || !isYouTube(page))))
+    if (!isAlive() || (!userGesture && (page == null || !isYouTube(page)))) {
       return;
+    }
     final id =
         deepLink.queryParameters['v'] ??
         [
@@ -49,7 +64,7 @@ abstract final class BrowserSystemWebSession {
         isYouTube(page) &&
         (page.queryParameters['v'] == id || page.pathSegments.lastOrNull == id);
     if (sameVideo) return;
-    final target = Uri.https('m.youtube.com', '/watch', {
+    final target = Uri.https(youtubeHome.host, '/watch', {
       'v': id,
       if (time != null && _videoTime.hasMatch(time)) 't': time,
     });

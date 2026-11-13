@@ -5,7 +5,10 @@ import 'browser_youtube_ad_audio_guard.dart';
 abstract final class BrowserAdblockYtSkipper {
   /// Se instala antes del reproductor y se suspende con el documento, sin
   /// confundir controles ocultos con anuncios ni modificar el volumen del sistema.
-  static String buildScript({bool dataSaver = false}) =>
+  static String buildScript({
+    bool dataSaver = false,
+    bool rewritePlayerData = true,
+  }) =>
       '''
 (function() {
   const host = location.hostname;
@@ -48,6 +51,7 @@ abstract final class BrowserAdblockYtSkipper {
     counted = true;
     try { window.flutter_inappwebview?.callHandler('nanoShieldBlocked', 1); } catch (_) {}
   }
+  ${rewritePlayerData ? '''
   function prune(value) {
     try {
       if (window.__nanoPruneYouTubeAds) window.__nanoPruneYouTubeAds(value);
@@ -64,7 +68,7 @@ abstract final class BrowserAdblockYtSkipper {
         configurable: true, get: () => value, set: v => { value = prune(v); }
       });
     } catch (_) {}
-  }
+  }''' : ''}
   function skip(p, v) {
     // El contenido principal nunca se adelanta por una clase publicitaria tardía.
     const expected = expectedDuration(p);

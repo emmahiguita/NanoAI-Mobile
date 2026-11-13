@@ -148,13 +148,17 @@ mixin _BrowserInstanceLifecycle
         .updateTabById(widget.tab.id, title: title);
   }
 
-  /// Reintenta sobre el controlador real o navega si todavía no existe.
+  /// Reintenta la dirección solicitada, incluso tras un fallo provisional sin documento.
   void _retryPage() {
     final controller = _registry.controllerFor(widget.tab.id);
     if (controller == null) {
-      widget.onNavigate?.call(widget.tab.url);
+      unawaited(_recoverRenderer(_registry, widget.tab.id));
       return;
     }
+    final target = Uri.tryParse(widget.tab.url);
+    final alternate = BrowserWebkitBridge.required
+        ? BrowserSystemWebSession.alternateYouTubeAddress(target)
+        : null;
     ref
         .read(browserTabProvider.notifier)
         .updateTabById(
@@ -163,7 +167,9 @@ mixin _BrowserInstanceLifecycle
           isLoading: true,
           progress: 0.1,
         );
-    controller.reload();
+    final address = alternate ?? target;
+    if (address == null) return;
+    unawaited(controller.loadUrl(urlRequest: URLRequest(url: WebUri.uri(address))));
   }
 
   /// Recarga la pestaña activa sin crear una segunda sesión.

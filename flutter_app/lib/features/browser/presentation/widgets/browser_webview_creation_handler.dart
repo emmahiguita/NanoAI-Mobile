@@ -4,6 +4,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../application/browser_privacy_shield_notifier.dart';
 import '../../application/browser_tab_notifier.dart';
 import '../../application/browser_webview_registry.dart';
+import '../../infrastructure/browser_system_web_session.dart';
 import '../../infrastructure/browser_webkit_bridge.dart';
 import 'browser_webview_lifecycle_handler.dart';
 
@@ -38,22 +39,26 @@ abstract final class BrowserWebViewCreationHandler {
         final url = (await controller.getUrl())?.toString();
         if (url != null && url.isNotEmpty && url != 'about:blank') return;
       }
+      final address = BrowserWebkitBridge.required
+          ? BrowserSystemWebSession.initialYouTubeAddress(handler.tab.url)
+          : handler.tab.url;
       if (prepareInitial) {
-        await handler.identity.loadInitial(controller, handler.tab.url);
+        await handler.identity.loadInitial(controller, address);
       } else if (BrowserWebkitBridge.required || initialized) {
         await controller.loadUrl(
-          urlRequest: URLRequest(url: WebUri(handler.tab.url)),
+          urlRequest: URLRequest(url: WebUri(address)),
         );
       }
-    } catch (_) {
+    } catch (error) {
       if (!handler.isAlive()) return;
+      debugPrint('Nano Browser: no se pudo preparar la vista ($error).');
       handler.ref
           .read(browserTabProvider.notifier)
           .updateTabById(
             handler.tab.id,
             hasError: true,
             isLoading: false,
-            errorMessage: 'No se pudo iniciar la página. Reabre la pestaña.',
+            errorMessage: 'No se pudo iniciar la página. Pulsa Reintentar.',
           );
     }
   }

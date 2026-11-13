@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/navigation/nano_nav_constants.dart'
-    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
+import 'nano_personal_tab_padding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/services/nano_runtime_api.dart';
 import '../../engine/agent_dependencies.dart'

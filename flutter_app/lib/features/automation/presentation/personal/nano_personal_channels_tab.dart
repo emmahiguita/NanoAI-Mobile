@@ -1,9 +1,9 @@
 /// NANO-PERSONAL-CHANNELS-TAB — Pestaña "Supervisión y Canales" de Nano Personal.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/navigation/nano_nav_constants.dart'
-    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
+import 'nano_personal_tab_padding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/widgets/feather_core_icon.dart';
@@ -14,13 +14,21 @@ import '../../engine/messaging/messaging_package.dart';
 import '../../personal_agent/domain/conversation_autonomy_mode.dart';
 import '../automation_visual_theme.dart';
 import '../widgets/settings_tile_components.dart';
+import '../whatsapp_web/whatsapp_web_screen.dart';
 import 'nano_personal_cloud_api_card.dart';
+
+part 'nano_personal_ios_channels.part.dart';
 
 class NanoPersonalChannelsTab extends ConsumerWidget {
   const NanoPersonalChannelsTab({super.key});
 
+  /// En iOS ofrece el acceso Web existente, donde no hay lector de notificaciones de WhatsApp.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return const _IosPersonalChannels();
+    }
+
     final visual = AutomationVisual.of(context);
     final ruleRegistry = ref.watch(ruleRegistryProvider);
     final isWppActive = ruleRegistry.isWhatsAppRuleActive(
@@ -34,14 +42,8 @@ class NanoPersonalChannelsTab extends ConsumerWidget {
     );
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        8,
-        16,
-        MediaQuery.orientationOf(context) == Orientation.landscape
-            ? kNanoBarScrollReserveLandscape
-            : kNanoBarScrollReserve,
-      ),
+      padding: nanoPersonalTabPadding(context),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         const NanoPersonalCloudApiCard(),
         // 1. Modo de Supervisión

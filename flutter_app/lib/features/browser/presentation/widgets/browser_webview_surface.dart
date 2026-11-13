@@ -20,6 +20,7 @@ import 'browser_gesture_arena.dart';
 import 'browser_adblock_status_view.dart';
 import 'browser_keep_alive_wrapper.dart';
 import 'browser_web_identity_coordinator.dart';
+import 'browser_webkit_response_policy.dart';
 import 'browser_webview_lifecycle_handler.dart';
 import 'browser_webview_request_handler.dart';
 import 'browser_webview_initial_scripts.dart';
@@ -170,6 +171,9 @@ class BrowserWebViewSurface extends ConsumerWidget {
         shouldInterceptRequest: (_, request) =>
             BrowserWebViewRequestHandler.intercept(handler, request),
         onDownloadStartRequest: handler.navigation.onDownloadStartRequest,
+        onNavigationResponse: BrowserWebkitBridge.required
+            ? BrowserWebkitResponsePolicy.decide
+            : null,
         // WebKit valida la cadena con el almacén de confianza del sistema.
         onReceivedServerTrustAuthRequest: BrowserWebkitBridge.required
             ? null

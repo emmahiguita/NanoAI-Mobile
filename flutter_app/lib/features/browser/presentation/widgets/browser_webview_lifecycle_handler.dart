@@ -15,7 +15,6 @@ import 'package:nanoai/features/browser/presentation/widgets/browser_webview_loa
 import 'package:nanoai/features/browser/presentation/widgets/browser_webview_navigation_guard.dart';
 import 'package:nanoai/main.dart';
 
-/// Coordinador del ciclo de vida del WebView, eventos de red, escudos y errores.
 class BrowserWebViewLifecycleHandler {
   final BuildContext Function() getContext;
   final WidgetRef ref;
@@ -133,17 +132,18 @@ class BrowserWebViewLifecycleHandler {
   /// Registra fallos de red y SSL, ignorando las cargas canceladas por WebKit.
   void onReceivedError(InAppWebViewController ctrl, WebResourceRequest request, WebResourceError error) {
     if (!owns(ctrl) || !(request.isForMainFrame ?? true) ||
-        error.type == WebResourceErrorType.CANCELLED) {
+        error.type == WebResourceErrorType.CANCELLED ||
+        error.description.startsWith('domain=WebKitErrorDomain, code=102,')) {
       return;
     }
-    if (request.url.uriValue.scheme.toLowerCase() == 'https') {
-      ref.read(browserPrivacyShieldProvider.notifier).markHttpFallbackHost(request.url.uriValue.host);
-    }
+    final failed = request.url.uriValue;
+    reportedUrl = failed.scheme == 'http' || failed.scheme == 'https' ? failed.toString() : reportedUrl;
     ref.read(browserTabProvider.notifier).updateTabById(
-      tab.id, hasError: true, errorMessage: error.description, isLoading: false, progress: 0.0,
+      tab.id, url: reportedUrl, hasError: true, errorCode: error.type.toNativeValue(),
+      errorMessage: error.description, isLoading: false, progress: 0.0,
     );
   }
-  /// Procesa errores HTTP 4xx y 5xx para visualizarlos amigablemente.
+  /// Muestra los fallos HTTP del documento principal.
   void onReceivedHttpError(InAppWebViewController ctrl, WebResourceRequest request, WebResourceResponse res) {
     if (!owns(ctrl) || !(request.isForMainFrame ?? true)) return;
     final code = res.statusCode ?? 0;

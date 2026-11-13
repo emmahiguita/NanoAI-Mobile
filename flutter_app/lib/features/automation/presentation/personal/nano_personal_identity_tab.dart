@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/navigation/nano_nav_constants.dart'
-    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
+import 'nano_personal_tab_padding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../engine/messaging/tone_profile.dart';
 import '../../engine/messaging/tone_profile_providers.dart';
@@ -21,7 +20,8 @@ class NanoPersonalIdentityTab extends ConsumerStatefulWidget {
 }
 
 class _NanoPersonalIdentityTabState
-    extends ConsumerState<NanoPersonalIdentityTab> {
+    extends ConsumerState<NanoPersonalIdentityTab>
+    with AutomaticKeepAliveClientMixin<NanoPersonalIdentityTab> {
   final _name = TextEditingController(),
       _nickname = TextEditingController(),
       _occupation = TextEditingController(),
@@ -111,9 +111,15 @@ class _NanoPersonalIdentityTabState
     maxLines: lines,
     decoration: InputDecoration(labelText: label),
   );
+
+  /// Mantiene los campos sin guardar mientras se consultan otras pestañas.
   @override
-  /// Usa el margen de contenido; NanoShellBarScope reserva la navegacion.
+  bool get wantKeepAlive => true;
+
+  /// Reserva el margen de navegación y conserva los editores hasta salir del perfil.
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_loadFailed) {
       return Center(
@@ -125,14 +131,8 @@ class _NanoPersonalIdentityTabState
     }
     final tone = ref.watch(toneProfileNotifierProvider);
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        8,
-        16,
-        MediaQuery.orientationOf(context) == Orientation.landscape
-            ? kNanoBarScrollReserveLandscape
-            : kNanoBarScrollReserve,
-      ),
+      padding: nanoPersonalTabPadding(context),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         Card.filled(
           child: Padding(

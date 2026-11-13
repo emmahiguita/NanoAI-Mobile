@@ -161,6 +161,11 @@ abstract final class BrowserPrivacyShieldRules {
   );
 
   /// Construye el script auto-skipper para anuncios de YouTube con ahorro de datos en música.
-  static String buildYouTubeAdSkipperScript({bool dataSaver = false}) =>
-      BrowserAdblockScripts.buildYouTubeAdSkipperScript(dataSaver: dataSaver);
+  static String buildYouTubeAdSkipperScript({
+    bool dataSaver = false,
+    bool rewritePlayerData = true,
+  }) => BrowserAdblockScripts.buildYouTubeAdSkipperScript(
+    dataSaver: dataSaver,
+    rewritePlayerData: rewritePlayerData,
+  );
 }

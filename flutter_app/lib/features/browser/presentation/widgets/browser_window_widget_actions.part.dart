@@ -24,7 +24,10 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
 
   /// Abre los accesos con preparación de sesión Google activa integrada en Nano.
   Future<void> _onUrlSubmit(String input, [String? tabId]) async {
-    final rawUrl = BrowserUrlResolver.resolveUrl(input);
+    final resolved = BrowserUrlResolver.resolveUrl(input);
+    final rawUrl = BrowserWebkitBridge.required
+        ? BrowserSystemWebSession.initialYouTubeAddress(resolved)
+        : resolved;
     final activeEmail = ref.read(googleAccountProvider).email.trim().isNotEmpty
         ? ref.read(googleAccountProvider).email.trim()
         : ref.read(sessionGateProvider).user.email.trim();

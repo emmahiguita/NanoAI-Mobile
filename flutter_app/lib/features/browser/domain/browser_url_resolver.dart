@@ -123,7 +123,7 @@ class BrowserUrlResolver {
 
     // Comprobar si parece un dominio válido (ej. github.com, chatgpt.com, sub.domain.org/path)
     final domainRegex = RegExp(
-      r'^[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(:\d+)?(\/.*)?$',
+      r'^(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?::\d+)?(?:[/?#].*)?$',
       caseSensitive: false,
     );
     if (!trimmed.contains(' ') && domainRegex.hasMatch(trimmed)) {

@@ -8,14 +8,8 @@ extension _NanoPersonalMemoryTabView on _NanoPersonalMemoryTabState {
     final visual = AutomationVisual.of(context);
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        8,
-        16,
-        MediaQuery.orientationOf(context) == Orientation.landscape
-            ? kNanoBarScrollReserveLandscape
-            : kNanoBarScrollReserve,
-      ),
+      padding: nanoPersonalTabPadding(context),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         if (_writing) const LinearProgressIndicator(),
         if (_error != null)
@@ -52,7 +46,7 @@ extension _NanoPersonalMemoryTabView on _NanoPersonalMemoryTabState {
             label: const Text('Agregar nuevo dato sobre mí'),
             style: FilledButton.styleFrom(
               backgroundColor: visual.accent,
-              foregroundColor: Colors.black,
+              foregroundColor: visual.onAccent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),

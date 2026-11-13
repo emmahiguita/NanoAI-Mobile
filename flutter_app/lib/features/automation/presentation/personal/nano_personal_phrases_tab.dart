@@ -7,8 +7,7 @@ import '../../personal_agent/domain/persona_example.dart';
 import '../automation_visual_theme.dart';
 import 'nano_personal_example_card.dart';
 import 'nano_personal_phrase_dialog.dart';
-import '../../../../core/widgets/navigation/nano_nav_constants.dart'
-    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
+import 'nano_personal_tab_padding.dart';
 
 part 'nano_personal_phrase_actions.part.dart';
 
@@ -62,14 +61,8 @@ class _NanoPersonalPhrasesTabState extends State<NanoPersonalPhrasesTab> {
     final displayed = _filteredExamples;
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        8,
-        16,
-        MediaQuery.orientationOf(context) == Orientation.landscape
-            ? kNanoBarScrollReserveLandscape
-            : kNanoBarScrollReserve,
-      ),
+      padding: nanoPersonalTabPadding(context),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         if (_writing) const LinearProgressIndicator(),
         if (_error != null)
@@ -120,7 +113,7 @@ class _NanoPersonalPhrasesTabState extends State<NanoPersonalPhrasesTab> {
             label: const Text('Agregar diálogo e intención'),
             style: FilledButton.styleFrom(
               backgroundColor: visual.accent,
-              foregroundColor: Colors.black,
+              foregroundColor: visual.onAccent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),

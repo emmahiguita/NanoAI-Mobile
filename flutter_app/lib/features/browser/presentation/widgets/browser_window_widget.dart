@@ -13,6 +13,7 @@ import 'package:nanoai/features/browser/presentation/widgets/browser_window_stac
 import '../../../account/application/account_providers.dart';
 import '../../../account/presentation/google_account_provider.dart';
 import '../../infrastructure/browser_system_web_session.dart';
+import '../../infrastructure/browser_webkit_bridge.dart';
 import '../../infrastructure/google_session_cookie_bridge.dart';
 import 'browser_system_session_notice.dart';
 

@@ -9,19 +9,25 @@ class BrowserLoadErrorDescription {
       return 'El servidor respondió con el error HTTP $code. '
           'Puedes reintentar o comprobar si la dirección sigue disponible.';
     }
-    if (error.contains('name_not_resolved')) {
+    if (code == -1003 || code == -1006 || error.contains('name_not_resolved')) {
       return 'No se pudo encontrar el servidor. Revisa la dirección y tu conexión.';
     }
-    if (error.contains('internet_disconnected') || error.contains('offline')) {
+    if (code == -1009 ||
+        error.contains('internet_disconnected') ||
+        error.contains('offline')) {
       return 'No se pudo acceder a la red. Comprueba Wi-Fi o datos móviles.';
     }
-    if (error.contains('timed_out') || error.contains('timeout')) {
+    if (code == -1001 ||
+        error.contains('timed_out') ||
+        error.contains('timeout')) {
       return 'La carga tardó demasiado. El servidor o la conexión pueden estar demorados.';
     }
-    if (error.contains('connection_refused')) {
+    if (code == -1004 || error.contains('connection_refused')) {
       return 'El servidor rechazó la conexión. Comprueba la dirección e inténtalo de nuevo.';
     }
-    if (error.contains('ssl') || error.contains('cert')) {
+    if ((code != null && code <= -1200 && code >= -1206) ||
+        error.contains('ssl') ||
+        error.contains('cert')) {
       return 'No se pudo establecer una conexión segura. '
           'No introduzcas datos personales hasta verificar el sitio.';
     }

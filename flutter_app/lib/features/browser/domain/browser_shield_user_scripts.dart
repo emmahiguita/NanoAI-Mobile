@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import 'browser_privacy_shield_rules.dart';
@@ -18,16 +20,19 @@ abstract final class BrowserShieldUserScripts {
       injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
       forMainFrameOnly: false,
     ),
-    UserScript(
-      groupName: BrowserPrivacyShieldRules.networkInterceptorScriptGroup,
-      source: BrowserPrivacyShieldRules.networkInterceptorScript,
-      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-      forMainFrameOnly: false,
-    ),
+    // WebKit filtra las peticiones publicitarias en la capa nativa.
+    if (!Platform.isIOS)
+      UserScript(
+        groupName: BrowserPrivacyShieldRules.networkInterceptorScriptGroup,
+        source: BrowserPrivacyShieldRules.networkInterceptorScript,
+        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        forMainFrameOnly: false,
+      ),
     UserScript(
       groupName: BrowserPrivacyShieldRules.youtubeSkipperScriptGroup,
       source: BrowserPrivacyShieldRules.buildYouTubeAdSkipperScript(
         dataSaver: dataSaver,
+        rewritePlayerData: !Platform.isIOS,
       ),
       injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
       forMainFrameOnly: false,

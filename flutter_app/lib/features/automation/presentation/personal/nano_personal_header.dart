@@ -7,18 +7,16 @@ class NanoPersonalHeader extends StatelessWidget {
   const NanoPersonalHeader({
     super.key,
     this.isActive = false,
-    this.activeChannels = const [],
-    this.compact = false,
+    this.usesWhatsAppWeb = false,
   });
-  final bool isActive, compact;
-  final List<String> activeChannels;
+  final bool isActive, usesWhatsAppWeb;
 
   @override
-  /// Mantiene identidad legible con la misma escala de encabezado que Negocios.
+  /// Informa la vía disponible para WhatsApp según la plataforma.
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, compact ? 0 : 4, 16, compact ? 6 : 8),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -26,25 +24,25 @@ class NanoPersonalHeader extends StatelessWidget {
             'Nano Personal',
             style: TextStyle(
               color: visual.text,
-              fontSize: compact ? 20 : 22,
+              fontSize: 22,
               fontWeight: FontWeight.w700,
               letterSpacing: -.5,
             ),
           ),
-          if (!compact) ...[
-            const SizedBox(height: 5),
-            Text(
-              'Tu identidad, agenda y forma de responder.',
-              style: TextStyle(color: visual.textMuted, fontSize: 14),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              isActive
-                  ? 'WhatsApp · regla habilitada'
-                  : 'WhatsApp · regla desactivada',
-              style: TextStyle(color: visual.textMuted, fontSize: 13),
-            ),
-          ],
+          const SizedBox(height: 5),
+          Text(
+            'Tu identidad, agenda y forma de responder.',
+            style: TextStyle(color: visual.textMuted, fontSize: 14),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            usesWhatsAppWeb
+                ? 'WhatsApp Web · disponible en Supervisión'
+                : isActive
+                ? 'WhatsApp · regla habilitada'
+                : 'WhatsApp · regla desactivada',
+            style: TextStyle(color: visual.textMuted, fontSize: 13),
+          ),
         ],
       ),
     );

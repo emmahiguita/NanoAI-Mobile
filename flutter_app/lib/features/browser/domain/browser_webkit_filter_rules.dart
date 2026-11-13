@@ -28,7 +28,7 @@ abstract final class BrowserWebkitFilterRules {
   /// Abre WebKit con filtros locales mientras se compilan EasyList y EasyPrivacy.
   static List<Map<String, dynamic>> essential() => [
     for (final domain in BrowserAdblockCatalog.blockedDomains)
-      _block('^https?://([a-z0-9-]+\\.)*${RegExp.escape(domain)}/'),
+      _block('^https?://([^:/]+\\.)?${RegExp.escape(domain)}[:/]'),
     ...youTubeAds(),
   ];
 
@@ -40,7 +40,8 @@ abstract final class BrowserWebkitFilterRules {
       'get_midroll_info',
       'ytcs/adinteraction',
     ])
-      _block('^https?://([a-z0-9-]+\\.)*youtube(-nocookie)?\\.com/$route'),
+      for (final host in ['youtube.com', 'youtube-nocookie.com'])
+        _block('^https?://([^:/]+\\.)?${RegExp.escape(host)}/$route'),
   ];
 
   /// Mantiene los filtros sencillos compatibles con el compilador de WebKit.

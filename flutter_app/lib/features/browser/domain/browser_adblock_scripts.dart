@@ -67,6 +67,11 @@ abstract final class BrowserAdblockScripts {
 ''';
 
   /// Delega audio y salto al controlador YouTube, separado del bloqueo de red.
-  static String buildYouTubeAdSkipperScript({bool dataSaver = false}) =>
-      BrowserAdblockYtSkipper.buildScript(dataSaver: dataSaver);
+  static String buildYouTubeAdSkipperScript({
+    bool dataSaver = false,
+    bool rewritePlayerData = true,
+  }) => BrowserAdblockYtSkipper.buildScript(
+    dataSaver: dataSaver,
+    rewritePlayerData: rewritePlayerData,
+  );
 }
