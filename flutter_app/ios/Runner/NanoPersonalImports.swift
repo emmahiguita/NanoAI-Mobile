@@ -28,7 +28,7 @@ extension NanoPersonalStore {
     case "personalLearningObserve": return try observe(args)
     case "personalLearningClear":
       let pattern = try Self.key(args["pattern"], limit: 2_000)
-      try db.write("DELETE FROM personal_learning_observations WHERE pattern=?", [digest(pattern)])
+      try db.write("DELETE FROM personal_learning_observations WHERE pattern=?", [Self.digest(pattern)])
       return nil
     default: throw NanoStoreDatabase.Failure.invalidInput
     }
@@ -147,8 +147,8 @@ extension NanoPersonalStore {
 
   /// Dos observaciones iguales dentro del plazo permiten consolidar una frase.
   private func observe(_ args: Row) throws -> Int {
-    let pattern = digest(try Self.key(args["pattern"], limit: 2_000))
-    let response = digest(try Self.key(args["response"], limit: 2_000))
+    let pattern = Self.digest(try Self.key(args["pattern"], limit: 2_000))
+    let response = Self.digest(try Self.key(args["response"], limit: 2_000))
     let now = Self.now
     return try db.transaction {
       try db.write("DELETE FROM personal_learning_observations WHERE expires_at<=?", [now])
@@ -156,8 +156,8 @@ extension NanoPersonalStore {
       try db.write("""
         INSERT INTO personal_learning_observations (pattern,response,expires_at) VALUES (?,?,?)
         ON CONFLICT(pattern) DO UPDATE SET response=excluded.response,expires_at=excluded.expires_at
-        """, [pattern, response, now + 604_800_000])
-      try db.write("DELETE FROM personal_learning_observations WHERE pattern IN (SELECT pattern FROM personal_learning_observations ORDER BY expires_at DESC LIMIT -1 OFFSET 256)")
+      """, [pattern, response, now + 1_209_600_000])
+      try db.write("DELETE FROM personal_learning_observations WHERE pattern IN (SELECT pattern FROM personal_learning_observations ORDER BY expires_at DESC LIMIT -1 OFFSET 90)")
       return 1
     }
   }
@@ -169,7 +169,8 @@ extension NanoPersonalStore {
     return value
   }
 
-  private func digest(_ value: String) -> String {
+  /// Vincula claves a su fuente sin guardar texto de observación.
+  static func digest(_ value: String) -> String {
     SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
   }
 }

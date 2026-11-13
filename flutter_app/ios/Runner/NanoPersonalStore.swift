@@ -74,7 +74,7 @@ internal struct NanoPersonalStore {
     let new = try Self.key(args["newKey"], limit: 80)
     let conversation = try Self.key(args["conversationId"], limit: 2000)
     guard old != "owner", !old.hasPrefix("role:"), !old.hasPrefix("contact:"),
-          new.range(of: "^contact:[a-f0-9]{64}$", options: .regularExpression) != nil
+          new == "contact:\(Self.digest(conversation))"
     else { throw NanoStoreDatabase.Failure.invalidInput }
     return try db.transaction {
       guard let profile = try db.read("SELECT display_name, facts_json FROM relationship_profiles WHERE relationship_key=?", [old]).first,
