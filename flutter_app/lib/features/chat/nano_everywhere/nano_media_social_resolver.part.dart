@@ -41,14 +41,17 @@ extension _NanoMediaSocialResolver on NanoMediaDetector {
             _ => NanoMediaType.video,
           };
           final name = entry['filename']?.toString() ?? 'nano_${type.name}.mp4';
+          final rawTitle = entry['title']?.toString().trim() ?? '';
+          final duration = entry['duration']?.toString().trim() ?? '';
           final thumb =
               entry['thumbnail']?.toString() ?? NanoMediaFormat.thumbnailForUri(source);
+          final qualityBase = entry['quality']?.toString() ?? type.name.toUpperCase();
           items.add(
             NanoMediaResource(
               url: u.toString(),
               type: type,
-              title: '[$service] $name',
-              quality: entry['quality']?.toString() ?? type.name.toUpperCase(),
+              title: rawTitle.isNotEmpty ? '[$service] $rawTitle' : '[$service] $name',
+              quality: duration.isNotEmpty ? '$qualityBase · $duration' : qualityBase,
               mimeType: entry['mimeType']?.toString(),
               estimatedBytes: (entry['sizeBytes'] as num?)?.toInt(),
               sourceUrl: source.toString(),

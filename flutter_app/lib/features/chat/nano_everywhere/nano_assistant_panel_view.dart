@@ -88,13 +88,8 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
-                for (final res in controller.detectedMedia)
-                  NanoMediaDownloadRow(
-                    resource: res,
-                    onDownload: _busy
-                        ? null
-                        : () => controller.downloadMedia([res]),
-                  ),
+                if (controller.detectedMedia.isNotEmpty)
+                  NanoMediaSheet(controller: controller),
                 if (controller.answers.isNotEmpty) ...[
                   NanoAssistantAnswersView(
                     answers: controller.answers,

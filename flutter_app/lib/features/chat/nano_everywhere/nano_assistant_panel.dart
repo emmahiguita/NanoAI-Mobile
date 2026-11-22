@@ -25,6 +25,7 @@ import '../../automation/presentation/widgets/whatsapp_automation_menu.dart';
 import '../../automation/presentation/multimedia_composer/whatsapp_message_composer.dart';
 import 'nano_assistant_voice.dart';
 import 'nano_assistant_conversation_controls.dart';
+import 'nano_media_sheet.dart';
 part 'nano_assistant_workspace_menu.dart';
 part 'nano_assistant_panel_actions.dart';
 part 'nano_assistant_attachments.dart';

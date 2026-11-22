@@ -1,10 +1,17 @@
-// nano_media_sheet.dart — Vista interactiva de selección y descarga multiformato.
-// QUÉ: Presenta los archivos descubiertos (Video MP4, Audio MP3/M4A, Foto HD, PDF)
-//      con filtros rápidos por formato, tamaño estimado y descarga en lote.
-// CÓMO: Permite filtrar por tipo, marcar individualmente o en lote y delega la
-//       descarga en NanoAiController.downloadMedia.
-// POR QUÉ: Mantiene nano_assistant_panel.dart compacto (<200 líneas) y ofrece
-//          selección clara entre Video, Audio MP3 y Galerías de Fotos.
+// nano_media_sheet.dart — Vista ejecutiva multiformato con miniatura HD y metadatos.
+//
+// QUÉ HACE:
+// Presenta una tarjeta superior con miniatura 16:9, título real, origen/host y resumen
+// de formatos detectados (Video MP4, Audio MP3/M4A, Foto HD), más filtros y descarga en lote.
+//
+// CÓMO FUNCIONA:
+// Sincroniza selección con `controller.detectedMedia`, filtra por [NanoMediaType]
+// y delega la descarga real en `controller.downloadMedia(...)`.
+//
+// POR QUÉ:
+// Ofrece una experiencia visual clara, monocromática y sin bordes de color (< 200 líneas).
+library;
+
 import 'package:flutter/material.dart';
 import 'nano_ai_controller.dart';
 import 'nano_ai_models.dart';
@@ -53,13 +60,66 @@ class _NanoMediaSheetState extends State<NanoMediaSheet> {
         ? allItems
         : allItems.where((e) => e.type == _filterType).toList();
     final hasMultipleTypes = allItems.map((e) => e.type).toSet().length > 1;
-    final t = Theme.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final lead = allItems.first;
+    final leadThumb = allItems
+        .map((e) => e.thumbnailUrl ?? (e.type == NanoMediaType.image ? e.url : null))
+        .firstWhere((u) => u != null && u.isNotEmpty, orElse: () => null);
+    final host = Uri.tryParse(lead.sourceUrl ?? lead.url)?.host ?? 'Web';
 
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 6, bottom: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHigh.withValues(alpha: 0.72),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    width: 84,
+                    height: 52,
+                    child: leadThumb != null
+                        ? Image.network(
+                            leadThumb,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => _thumbFallback(lead.type, colors),
+                          )
+                        : _thumbFallback(lead.type, colors),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        lead.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$host · ${allItems.length} formato(s) disponibles',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
           if (hasMultipleTypes)
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -70,73 +130,37 @@ class _NanoMediaSheetState extends State<NanoMediaSheet> {
                   if (allItems.any((e) => e.type == NanoMediaType.video))
                     _buildFilterChip(NanoMediaType.video, 'Video MP4'),
                   if (allItems.any((e) => e.type == NanoMediaType.audio))
-                    _buildFilterChip(NanoMediaType.audio, 'Audio / MP3'),
+                    _buildFilterChip(NanoMediaType.audio, 'Audio MP3'),
                   if (allItems.any((e) => e.type == NanoMediaType.image))
-                    _buildFilterChip(NanoMediaType.image, 'Foto / Galería'),
+                    _buildFilterChip(NanoMediaType.image, 'Foto HD'),
                 ],
               ),
             ),
-          Row(
-            children: [
-              Text(
-                '${_selected.length}/${allItems.length} seleccionados',
-                style: t.textTheme.labelMedium,
-              ),
-              const Spacer(),
-              TextButton(
-                onPressed: () => setState(() {
-                  if (_selected.length == items.length &&
-                      items.every(_selected.contains)) {
-                    _selected.removeAll(items);
-                  } else {
-                    _selected.addAll(items);
-                  }
-                }),
-                child: Text(
-                  _selected.length == items.length &&
-                          items.every(_selected.contains)
-                      ? 'Limpiar'
-                      : 'Todos',
-                ),
-              ),
-            ],
-          ),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 190),
+            constraints: const BoxConstraints(maxHeight: 175),
             child: ListView.builder(
               shrinkWrap: true,
               itemCount: items.length,
               itemBuilder: (context, i) {
                 final item = items[i];
-                final isChecked = _selected.contains(item);
                 final sizeStr = _formatSize(item.estimatedBytes);
                 final qStr = item.quality ?? 'Original';
                 return CheckboxListTile(
                   dense: true,
-                  value: isChecked,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  value: _selected.contains(item),
+                  secondary: Icon(_iconFor(item.type), size: 20, color: colors.onSurface),
                   title: Text(
-                    item.title,
+                    '${item.typeLabel} · $qStr',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    sizeStr != null
-                        ? '${item.typeLabel} · $qStr · $sizeStr'
-                        : '${item.typeLabel} · $qStr',
-                  ),
-                  secondary: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: (item.thumbnailUrl != null || item.type == NanoMediaType.image)
-                          ? Image.network(
-                              item.thumbnailUrl ?? item.url,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Icon(_iconFor(item.type), color: const Color(0xFF23C6C1)),
-                            )
-                          : Icon(_iconFor(item.type), color: const Color(0xFF23C6C1)),
-                    ),
+                    sizeStr != null ? '$sizeStr · ${item.title}' : item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11),
                   ),
                   onChanged: (val) => setState(() {
                     if (val == true) {
@@ -154,7 +178,7 @@ class _NanoMediaSheetState extends State<NanoMediaSheet> {
             onPressed: _selected.isEmpty
                 ? null
                 : () => widget.controller.downloadMedia(_selected.toList()),
-            icon: const Icon(Icons.download_rounded),
+            icon: const Icon(Icons.download_rounded, size: 18),
             label: Text('Descargar (${_selected.length})'),
           ),
         ],
@@ -162,31 +186,32 @@ class _NanoMediaSheetState extends State<NanoMediaSheet> {
     );
   }
 
-  Widget _buildFilterChip(NanoMediaType? type, String label) {
-    final selected = _filterType == type;
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: ChoiceChip(
-        label: Text(label, style: const TextStyle(fontSize: 11)),
-        selected: selected,
-        visualDensity: VisualDensity.compact,
-        onSelected: (_) => setState(() => _filterType = type),
-      ),
-    );
-  }
+  Widget _thumbFallback(NanoMediaType type, ColorScheme colors) => Container(
+    color: colors.surfaceContainerHighest,
+    alignment: Alignment.center,
+    child: Icon(_iconFor(type), size: 22, color: colors.onSurfaceVariant),
+  );
+
+  Widget _buildFilterChip(NanoMediaType? type, String label) => Padding(
+    padding: const EdgeInsets.only(right: 6),
+    child: ChoiceChip(
+      label: Text(label, style: const TextStyle(fontSize: 11)),
+      selected: _filterType == type,
+      visualDensity: VisualDensity.compact,
+      onSelected: (_) => setState(() => _filterType = type),
+    ),
+  );
 
   String? _formatSize(int? bytes) {
     if (bytes == null || bytes <= 0) return null;
-    if (bytes >= 1024 * 1024) {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-    }
+    if (bytes >= 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
     return '${(bytes / 1024).toStringAsFixed(0)} KB';
   }
 
   IconData _iconFor(NanoMediaType type) => switch (type) {
-    NanoMediaType.video => Icons.play_circle_fill_rounded,
-    NanoMediaType.image => Icons.image_rounded,
+    NanoMediaType.video => Icons.play_circle_outline_rounded,
+    NanoMediaType.image => Icons.image_outlined,
     NanoMediaType.audio => Icons.audiotrack_rounded,
-    NanoMediaType.document => Icons.description_rounded,
+    NanoMediaType.document => Icons.description_outlined,
   };
 }

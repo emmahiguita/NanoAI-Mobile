@@ -18,6 +18,9 @@ data class ResolvedFormatItem(
     val quality: String,
     val sizeBytes: Long? = null,
     val sourceService: String = "Web",
+    val thumbnail: String? = null,
+    val title: String? = null,
+    val duration: String? = null,
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "url" to url,
@@ -27,6 +30,9 @@ data class ResolvedFormatItem(
         "quality" to quality,
         "sizeBytes" to sizeBytes,
         "sourceService" to sourceService,
+        "thumbnail" to thumbnail,
+        "title" to title,
+        "duration" to duration,
         "verified" to true,
     )
 }
@@ -47,6 +53,8 @@ object NanoCliMediaExtractor {
         val root = File(context.filesDir, "nano")
         return listOf(
             File(root, "bin/$name"),
+            File(root, "usr/bin/$name"),
+            File(root, "home/.local/bin/$name"),
             File(root, "rootfs/usr/bin/$name"),
             File(root, "rootfs/bin/$name"),
         ).firstOrNull { it.isFile && it.canExecute() }
@@ -55,12 +63,13 @@ object NanoCliMediaExtractor {
     private fun buildEnv(context: Context): Map<String, String> {
         val root = File(context.filesDir, "nano")
         val usr = File(root, "rootfs/usr")
+        val directUsr = File(root, "usr")
         val home = File(root, "home").apply { mkdirs() }
         return mapOf(
             "HOME" to home.absolutePath,
             "TMPDIR" to context.cacheDir.absolutePath,
-            "PATH" to "${File(root, "bin").absolutePath}:${File(usr, "bin").absolutePath}:/system/bin",
-            "LD_LIBRARY_PATH" to "${File(usr, "lib").absolutePath}:${File(root, "lib").absolutePath}",
+            "PATH" to "${File(root, "bin").absolutePath}:${File(directUsr, "bin").absolutePath}:${File(home, ".local/bin").absolutePath}:${File(usr, "bin").absolutePath}:/system/bin",
+            "LD_LIBRARY_PATH" to "${File(directUsr, "lib").absolutePath}:${File(usr, "lib").absolutePath}:${File(root, "lib").absolutePath}",
             "PYTHONIOENCODING" to "utf-8",
         )
     }
@@ -100,6 +109,9 @@ object NanoCliMediaExtractor {
         val results = mutableListOf<ResolvedFormatItem>()
         val ts = System.currentTimeMillis().toString().takeLast(6)
         val slug = service.lowercase().replace(Regex("[^a-z0-9]"), "")
+        val mediaTitle = json.optString("title", "").trim().takeIf { it.isNotEmpty() }
+        val thumb = json.optString("thumbnail", "").trim().takeIf { it.startsWith("http") }
+        val dur = json.optString("duration_string", "").trim().takeIf { it.isNotEmpty() }
         val formats = json.optJSONArray("formats") ?: JSONArray()
         for (i in 0 until formats.length()) {
             val f = formats.optJSONObject(i) ?: continue
@@ -113,15 +125,14 @@ object NanoCliMediaExtractor {
             val size = f.optLong("filesize", f.optLong("filesize_approx", -1L)).takeIf { it > 0 }
             if (vcodec != "none" && acodec != "none" && (ext == "mp4" || ext == "webm")) {
                 val q = if (height > 0) "${height}p MP4" else "Video ${ext.uppercase()}"
-                results.add(ResolvedFormatItem(directUrl, "nano_${slug}_${height.takeIf { it > 0 } ?: "hd"}_$ts.mp4", "video/mp4", "video", q, size, service))
+                results.add(ResolvedFormatItem(directUrl, "nano_${slug}_${height.takeIf { it > 0 } ?: "hd"}_$ts.mp4", "video/mp4", "video", q, size, service, thumb, mediaTitle, dur))
             } else if (vcodec == "none" && acodec != "none" && ext in setOf("m4a", "mp3", "webm", "opus")) {
                 val abr = f.optInt("abr", 128)
-                results.add(ResolvedFormatItem(directUrl, "nano_${slug}_audio_$ts.mp3", "audio/mpeg", "audio", "Audio ${abr}kbps MP3", size, service))
+                results.add(ResolvedFormatItem(directUrl, "nano_${slug}_audio_$ts.mp3", "audio/mpeg", "audio", "Audio ${abr}kbps MP3", size, service, thumb, mediaTitle, dur))
             }
         }
-        val thumb = json.optString("thumbnail", "")
-        if (thumb.startsWith("http")) {
-            results.add(ResolvedFormatItem(thumb, "nano_${slug}_cover_$ts.jpg", "image/jpeg", "image", "Foto / Portada HD", null, service))
+        if (thumb != null) {
+            results.add(ResolvedFormatItem(thumb, "nano_${slug}_cover_$ts.jpg", "image/jpeg", "image", "Foto / Portada HD", null, service, thumb, mediaTitle, dur))
         }
         return results.distinctBy { it.url }.take(8)
     }
