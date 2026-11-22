@@ -1,18 +1,17 @@
-// automation_dev_screen.dart — Consola de Modo Desarrollador y Diagnóstico Integral.
+// automation_dev_screen.dart — Consola de Modo Desarrollador y Diagnóstico.
 //
 // QUÉ HACE:
-// Centraliza el interruptor maestro de Modo Desarrollador (habilitable en release),
-// la tarjeta factual de permisos/puentes ([CapabilityStatusCard]), accesos directos
-// al Flasheador/Sideload, Estudio Documental, Gestor de Skills, Laboratorio de
-// Escritura Verificada, motor de automatización, grafo de ejecución, Edge AI y C14.
+// Permite activar el Modo Desarrollador en builds release y acceder a la tarjeta
+// de permisos/puentes ([CapabilityStatusCard]), motor de automatización, grafo de
+// ejecución, Edge AI, Skills, Escritura verificada y C14.
 //
 // CÓMO FUNCIONA:
-// Observa `developerMode` en [settingsProvider] para desbloquear todas las opciones
-// avanzadas de diagnóstico y benchmarking tanto en debug como en APK release.
+// Observa `developerMode` en [settingsProvider] para desbloquear las secciones
+// técnicas de diagnóstico tanto en debug como en APK release.
 //
 // POR QUÉ:
-// Permite al usuario activar el Modo Desarrollador en su dispositivo real y usar
-// todas las herramientas y componentes antes huérfanos sin depender de `kDebugMode`.
+// Mantiene las opciones de desarrollo dentro de su consola dedicada sin saturar
+// el menú principal de Herramientas (< 200 líneas).
 library;
 
 import 'package:flutter/cupertino.dart';
@@ -28,19 +27,12 @@ import 'package:nanoai/features/edge/edge_dev_section.dart';
 
 import '../agent_console_section.dart';
 import '../automation_visual_theme.dart';
-import '../document_studio/document_studio_screen.dart';
 import '../execution_graph_section.dart';
 import '../skill_dev_section.dart';
 import '../widgets/c14_debug_benchmark_section.dart';
 import '../widgets/capability_status_card.dart';
 import '../widgets/engine_status_card.dart';
-import 'nano_flasher_tools_screen.dart';
-import 'skill_manager_screen.dart';
 import 'text_keyword_lab_screen.dart';
-
-export '../document_studio/document_studio_screen.dart';
-export 'nano_flasher_tools_screen.dart';
-export 'skill_manager_screen.dart';
 
 class AutomationDevScreen extends ConsumerWidget {
   const AutomationDevScreen({super.key});
@@ -61,7 +53,7 @@ class AutomationDevScreen extends ConsumerWidget {
             backgroundColor: visual.canvas,
             appBar: AppBar(
               backgroundColor: Colors.transparent,
-              title: const Text('Modo Desarrollador y Consola'),
+              title: const Text('Consola de desarrollo'),
             ),
             body: Stack(
               children: [
@@ -74,7 +66,7 @@ class AutomationDevScreen extends ConsumerWidget {
                     kNanoBarScrollReserve,
                   ),
                   children: [
-                    _DeveloperModeMasterCard(
+                    _DeveloperModeToggleCard(
                       developerMode: developerMode,
                       onChanged: (v) => ref
                           .read(settingsProvider.notifier)
@@ -94,6 +86,16 @@ class AutomationDevScreen extends ConsumerWidget {
                       const SizedBox(height: NanoSpacing.md),
                       const SkillDevSection(),
                       const SizedBox(height: NanoSpacing.md),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          nanoGlassPageRoute<void>(
+                            builder: (_) => const TextKeywordLabScreen(),
+                          ),
+                        ),
+                        icon: const Icon(CupertinoIcons.keyboard, size: 16),
+                        label: const Text('Escritura verificada'),
+                      ),
+                      const SizedBox(height: NanoSpacing.md),
                       const C14DebugBenchmarkSection(),
                     ],
                   ],
@@ -107,8 +109,8 @@ class AutomationDevScreen extends ConsumerWidget {
   }
 }
 
-class _DeveloperModeMasterCard extends StatelessWidget {
-  const _DeveloperModeMasterCard({
+class _DeveloperModeToggleCard extends StatelessWidget {
+  const _DeveloperModeToggleCard({
     required this.developerMode,
     required this.onChanged,
   });
@@ -120,73 +122,25 @@ class _DeveloperModeMasterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
     return AutomationSurfaceCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              'Activar Modo Desarrollador',
-              style: TextStyle(
-                color: visual.text,
-                fontSize: 14.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            subtitle: Text(
-              developerMode
-                  ? 'Opciones avanzadas, Flasheador, Sideload, Laboratorio y Benchmarks activos.'
-                  : 'Habilita diagnóstico profundo, Flasheador APK, consola ADB/Shizuku y C14.',
-              style: TextStyle(color: visual.textMuted, fontSize: 12),
-            ),
-            value: developerMode,
-            onChanged: onChanged,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      child: SwitchListTile.adaptive(
+        contentPadding: EdgeInsets.zero,
+        title: Text(
+          'Activar Modo Desarrollador',
+          style: TextStyle(
+            color: visual.text,
+            fontSize: 14.5,
+            fontWeight: FontWeight.w700,
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.tonalIcon(
-                onPressed: () => Navigator.of(context).push(
-                  nanoGlassPageRoute<void>(
-                    builder: (_) => const NanoFlasherToolsScreen(),
-                  ),
-                ),
-                icon: const Icon(CupertinoIcons.bolt_horizontal_circle, size: 16),
-                label: const Text('Flasheador y Sistema'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  nanoGlassPageRoute<void>(
-                    builder: (_) => const DocumentStudioScreen(),
-                  ),
-                ),
-                icon: const Icon(CupertinoIcons.doc_text_search, size: 16),
-                label: const Text('Estudio Documental'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  nanoGlassPageRoute<void>(
-                    builder: (_) => const SkillManagerScreen(),
-                  ),
-                ),
-                icon: const Icon(CupertinoIcons.square_stack_3d_up, size: 16),
-                label: const Text('Gestor de Skills'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  nanoGlassPageRoute<void>(
-                    builder: (_) => const TextKeywordLabScreen(),
-                  ),
-                ),
-                icon: const Icon(CupertinoIcons.keyboard, size: 16),
-                label: const Text('Escritura verificada'),
-              ),
-            ],
-          ),
-        ],
+        ),
+        subtitle: Text(
+          developerMode
+              ? 'Diagnóstico, grafo de ejecución, Edge AI y C14 habilitados.'
+              : 'Habilita las herramientas de diagnóstico avanzadas.',
+          style: TextStyle(color: visual.textMuted, fontSize: 12),
+        ),
+        value: developerMode,
+        onChanged: onChanged,
       ),
     );
   }
