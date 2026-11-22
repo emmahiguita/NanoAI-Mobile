@@ -54,14 +54,15 @@ open class NanoOwlWindowService : Service() {
         }
         bubble = FrameLayout(this).apply {
             background = NanoOwlGlassDrawable()
-            contentDescription = "Asistente Nano sobre otras apps"
-            isClickable = true
+            contentDescription = "Asistente Nano sobre otras apps"; isClickable = true
+            visibility = if (dev.nanoai.mobile.MainActivity.isForeground) View.GONE else View.VISIBLE
             addView(owl, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER))
             NanoOwlNotificationBadge.attach(this@NanoOwlWindowService, this)
         }
         placement = NanoOverlayWindowLayout.bubble(this)
         touch = NanoBubbleTouchHelper(this, placement, ::updateBubble,
-            { if (compact) dock(false) else expand() }, { dock(!compact) })
+            { if (compact) dock(false) else expand() }, { dock(!compact) },
+            { x, y -> (bubble.background as? NanoOwlGlassDrawable)?.setMotion(x, y) })
         bubble.setOnTouchListener(touch)
         manager.addView(bubble, placement)
         motion = NanoOwlAnimator(owl)
@@ -166,7 +167,6 @@ open class NanoOwlWindowService : Service() {
         NanoOverlayStyle.configure(this)
         if (::bubble.isInitialized) bubble.background = NanoOwlGlassDrawable()
     }
-
     override fun onConfigurationChanged(config: android.content.res.Configuration) {
         super.onConfigurationChanged(config)
         refreshAppearance()

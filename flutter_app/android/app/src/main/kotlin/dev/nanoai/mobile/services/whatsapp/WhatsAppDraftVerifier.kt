@@ -2,20 +2,29 @@ package dev.nanoai.mobile.services.whatsapp
 
 import android.view.accessibility.AccessibilityNodeInfo
 
-/** Comprueba el contenido real del editor antes del único clic autorizado.
- * No escribe ni busca coincidencias en burbujas; un borrador distinto bloquea el envío. */
+/**
+ * QUÉ HACE: Comprueba el contenido real del editor antes del clic autorizado en WhatsApp.
+ * CÓMO FUNCIONA: Verifica visibilidad, estado editable y coincidencia de texto tolerante a espacios/concatenación.
+ * POR QUÉ: Evita falsos negativos cuando el borrador tiene espacios al final o prefijos previos (< 40 líneas).
+ */
 internal object WhatsAppDraftVerifier {
-    /** Relee candidatos de la ventana actual y exige un unico editor real antes del clic. */
     fun matches(root: AccessibilityNodeInfo, expected: String): Boolean {
         if (expected.isBlank()) return false
         val pkg = root.packageName?.toString() ?: return false
         if (pkg != "com.whatsapp" && pkg != "com.whatsapp.w4b") return false
         val editors = root.findAccessibilityNodeInfosByViewId("$pkg:id/entry").orEmpty()
+        val cleanExpected = expected.replace("\r\n", "\n").trim()
         return try {
-            editors.singleOrNull()?.let { it.isVisibleToUser && it.isEditable &&
-                it.isEnabled && !it.isPassword && !it.isShowingHintText &&
-                it.windowId == root.windowId &&
-                it.text?.toString()?.replace("\r\n", "\n") == expected.replace("\r\n", "\n") } == true
-        } finally { editors.forEach(AccessibilityNodeInfo::recycle) }
+            editors.singleOrNull()?.let { editor ->
+                if (!editor.isVisibleToUser || !editor.isEditable || !editor.isEnabled ||
+                    editor.isPassword || editor.isShowingHintText || editor.windowId != root.windowId) {
+                    return@let false
+                }
+                val currentText = editor.text?.toString()?.replace("\r\n", "\n")?.trim().orEmpty()
+                currentText == cleanExpected || currentText.contains(cleanExpected)
+            } == true
+        } finally {
+            editors.forEach(AccessibilityNodeInfo::recycle)
+        }
     }
 }

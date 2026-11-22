@@ -76,8 +76,8 @@ internal class NanoKeyboardToolbar(
         centerContainer.addView(nanoLocalContainer)
 
         // 3. Botones rápidos de la derecha: Micrófono y Menú de herramientas
-        addView(createQuickIcon("🎤", density, palette) { onVoiceRequested() })
-        addView(createQuickIcon("⋮", density, palette) {
+        addView(NanoKeyboardToolbarItems.createQuickIcon(context, "🎤", density, palette) { onVoiceRequested() })
+        addView(NanoKeyboardToolbarItems.createQuickIcon(context, "⋮", density, palette) {
             switchBarMode(if (currentMode == BarMode.TOOLS) BarMode.SUGGESTIONS else BarMode.TOOLS)
         })
     }
@@ -120,37 +120,20 @@ internal class NanoKeyboardToolbar(
             gravity = Gravity.CENTER_VERTICAL
             visibility = GONE
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
-            addView(createPill("📋 Pegar", density, palette) { service.pasteClipboard() })
-            addView(createPill("⌨️ Teclados", density, palette) { service.chooseKeyboard() })
-            addView(createPill("⚙️ Ajustes", density, palette) { NanoInputStatus.openKeyboardSettings(context) })
+            addView(NanoKeyboardToolbarItems.createPill(context, "📋 Pegar", density, palette) { service.pasteClipboard() })
+            addView(NanoKeyboardToolbarItems.createPill(context, "⌨️ Teclados", density, palette) { service.chooseKeyboard() })
+            addView(NanoKeyboardToolbarItems.createPill(context, "⚙️ Ajustes", density, palette) { NanoInputStatus.openKeyboardSettings(context) })
         }
     }
 
-    /** Acciones en una fila desplazable para conservar el ancho del teclado. */
+    /** Acciones de Nano Local delegadas a [NanoKeyboardToolbarItems]. */
     private fun buildNanoLocalBar(density: Float, palette: NanoKeyboardTheme.Palette) {
-        val actions = listOf(
-            "Redactar" to NanoLocalAssistant.Action.DRAFT,
-            "Ortografía" to NanoLocalAssistant.Action.CORRECT,
-            "Mejorar" to NanoLocalAssistant.Action.IMPROVE,
-            "Resumir" to NanoLocalAssistant.Action.SUMMARIZE,
+        nanoLocalContainer = NanoKeyboardToolbarItems.buildNanoLocalBar(
+            context = context,
+            density = density,
+            palette = palette,
+            onAction = onNanoActionRequested,
         )
-        nanoLocalContainer = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            visibility = GONE
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
-            addView(android.widget.HorizontalScrollView(context).apply {
-                isHorizontalScrollBarEnabled = false
-                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
-                addView(LinearLayout(context).apply {
-                    orientation = HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    for ((label, action) in actions) {
-                        addView(createPill(label, density, palette) { onNanoActionRequested(action) })
-                    }
-                })
-            })
-        }
     }
 
     private fun switchBarMode(newMode: BarMode) {
@@ -180,31 +163,4 @@ internal class NanoKeyboardToolbar(
             }
         }
     }
-
-    private fun createPill(label: String, density: Float, palette: NanoKeyboardTheme.Palette, onClick: () -> Unit): View =
-        TextView(context).apply {
-            text = label
-            textSize = 11.5f
-            setTextColor(palette.textPrimary)
-            gravity = Gravity.CENTER
-            val padH = (6 * density).toInt()
-            setPadding(padH, 0, padH, 0)
-            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, (28 * density).toInt()).apply {
-                val m = (3 * density).toInt()
-                setMargins(m, 0, m, 0)
-            }
-            background = NanoKeyboardTheme.keyDrawable(palette.keySpecialBackground, palette.keyBorder, 5f, density)
-            setOnClickListener { onClick() }
-        }
-
-    private fun createQuickIcon(icon: String, density: Float, palette: NanoKeyboardTheme.Palette, onClick: () -> Unit): View =
-        TextView(context).apply {
-            text = icon
-            textSize = 14f
-            gravity = Gravity.CENTER
-            val size = (30 * density).toInt()
-            layoutParams = LayoutParams(size, size).apply { leftMargin = (4 * density).toInt() }
-            setTextColor(palette.textPrimary)
-            setOnClickListener { onClick() }
-        }
 }

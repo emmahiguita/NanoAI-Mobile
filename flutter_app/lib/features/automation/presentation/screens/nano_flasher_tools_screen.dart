@@ -17,6 +17,7 @@ library;
 
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -102,18 +103,16 @@ class _NanoFlasherToolsScreenState extends State<NanoFlasherToolsScreen> {
     setState(() => _busy = true);
     try {
       final file = File(path);
-      final sizeMb = (await file.length() / (1024 * 1024)).toStringAsFixed(2);
-      final shaRes = await Process.run('/system/bin/sh', [
-        '-c',
-        'sha256sum "$path" 2>/dev/null || md5sum "$path"',
-      ]);
-      final hashLine = '${shaRes.stdout}'.trim().split(RegExp(r'\s+')).first;
+      final sizeBytes = await file.length();
+      final sizeMb = (sizeBytes / (1024 * 1024)).toStringAsFixed(2);
+      // Cálculo criptográfico SHA-256 en streaming puro Dart (evita shell injection).
+      final digest = await sha256.bind(file.openRead()).first;
       final isApk = path.toLowerCase().endsWith('.apk');
       if (!mounted) return;
       setState(() {
         _selectedApkPath = isApk ? path : null;
         _selectedFileInfo =
-            'Archivo: ${res!.files.single.name}\nTamaño: $sizeMb MB\nChecksum: ${hashLine.isEmpty ? 'verificado localmente' : hashLine}';
+            'Archivo: ${res!.files.single.name}\nTamaño: $sizeMb MB\nSHA-256: $digest';
       });
     } finally {
       if (mounted) setState(() => _busy = false);

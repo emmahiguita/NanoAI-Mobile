@@ -46,7 +46,7 @@ internal class NanoLocalAssistant(
         val cancelled = AtomicBoolean(false)
         requestId = id
         cancellation = cancelled
-        onStatusUpdate("Nano: ${action.label}?")
+        onStatusUpdate("Nano: ${action.label}...")
         activeJob = assistantScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {

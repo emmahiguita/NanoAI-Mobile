@@ -28,8 +28,16 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
           fallback: _synthesis,
           rmsOut: liveAudioLevel,
         );
+        _activeOmniBackend = backend;
         liveStatusText.value = 'Respondiendo con OmniVoice…';
-        return await backend.speakAndWait(text, onlineVoice: true);
+        try {
+          return await backend.speakAndWait(text, onlineVoice: true);
+        } finally {
+          if (identical(_activeOmniBackend, backend)) {
+            _activeOmniBackend = null;
+          }
+          backend.close();
+        }
       }
     } catch (_) {}
     return voiceSession.speakToCompletion(
@@ -159,6 +167,11 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
       final clean = tx.text.trim();
       if (clean.isEmpty) return;
       liveStatusText.value = tx.isUser ? '"$clean"' : clean;
+      // Registra el turno en historial observable sin disparar doble inferencia LLM.
+      liveTranscriptHistory.value = [
+        ...liveTranscriptHistory.value,
+        (isUser: tx.isUser, text: clean),
+      ];
     });
 
     live.micRms.addListener(syncRms);

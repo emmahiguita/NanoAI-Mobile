@@ -25,7 +25,7 @@ internal object EngineBinaryInstaller {
         }
 
         assets.open(assetPath).use { input ->
-            val tmp = File(dest.parentFile, "nanortime.tmp")
+            val tmp = File(dest.parentFile, "${dest.name}.tmp")
             FileOutputStream(tmp).use { output ->
                 val buffer = ByteArray(64 * 1024)
                 var total = 0L

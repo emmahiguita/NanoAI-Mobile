@@ -2,6 +2,11 @@ package dev.nanoai.mobile.services
 
 import android.graphics.*
 import android.graphics.drawable.Drawable
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 
 /** Lente circular del búho sobre otras apps. Refleja los tokens de Nano sin
  * otro motor Flutter, captura de pantalla ni reloj de animación adicional. */
@@ -12,6 +17,25 @@ internal class NanoOwlGlassDrawable : Drawable() {
     private var rim: Shader? = null
     private var glint: Shader? = null
     private var radius = 0f
+    private var stretchX = 1f
+    private var stretchY = 1f
+    private var rotation = 0f
+
+    /** Abre la lente hacia el gesto y la mantiene dentro de la ventana de Android. */
+    fun setMotion(x: Float, y: Float) {
+        val energy = hypot(x, y).coerceIn(0f, 1f)
+        val angle = if (energy > .001f) atan2(y, x) else 0f
+        val major = 1f + .20f * energy + .11f * abs(x)
+        val minor = 1f - .14f * energy - .06f * abs(x)
+        val width = hypot(cos(angle) * major, sin(angle) * minor)
+        val height = hypot(sin(angle) * major, cos(angle) * minor)
+        // El borde tiene reserva propia. No se ensancha la zona táctil del sistema.
+        val fit = (1.045f / maxOf(width, height)).coerceAtMost(1f)
+        stretchX = major * fit
+        stretchY = minor * fit
+        rotation = Math.toDegrees(angle.toDouble()).toFloat()
+        invalidateSelf()
+    }
 
     /** Recalcula los gradientes únicamente cuando cambia el tamaño. El búho
      * conserva sus sprites y su respiración independientes dentro de la lente. */
@@ -41,6 +65,11 @@ internal class NanoOwlGlassDrawable : Drawable() {
     /** Pinta cristal y borde; no difumina el personaje ni redecodifica imágenes. */
     override fun draw(canvas: Canvas) {
         if (radius <= 0f) return
+        val checkpoint = canvas.save()
+        val cx = lens.centerX()
+        val cy = lens.centerY()
+        canvas.rotate(rotation, cx, cy)
+        canvas.scale(stretchX, stretchY, cx, cy)
         paint.style = Paint.Style.FILL
         paint.shader = fill
         canvas.drawCircle(lens.centerX(), lens.centerY(), radius, paint)
@@ -51,6 +80,7 @@ internal class NanoOwlGlassDrawable : Drawable() {
         paint.shader = rim
         canvas.drawCircle(lens.centerX(), lens.centerY(), radius, paint)
         paint.shader = null
+        canvas.restoreToCount(checkpoint)
     }
 
     /** Permite la atenuación del framework sin cambiar preferencias globales. */

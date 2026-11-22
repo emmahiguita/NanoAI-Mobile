@@ -310,6 +310,29 @@ class ShareChannelHandler(private val activity: Activity) : MethodChannel.Method
                 return
             }
 
+            // 3. Ruta INSTAGRAM Direct
+            if (requestedPkg.contains("instagram")) {
+                val cleanUser = cleanContact.removePrefix("@").trim()
+                val uri = if (cleanUser.isNotBlank()) {
+                    Uri.parse("https://instagram.com/_u/$cleanUser")
+                } else {
+                    Uri.parse("instagram://direct")
+                }
+                val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                    setPackage(requestedPkg)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                try {
+                    activity.startActivity(intent)
+                    result.success(true)
+                } catch (e: ActivityNotFoundException) {
+                    intent.setPackage(null)
+                    activity.startActivity(intent)
+                    result.success(true)
+                }
+                return
+            }
+
             // 3. Ruta SMS / Mensajes
             if (requestedPkg.contains("messaging") || requestedPkg.contains("mms")) {
                 val uri = Uri.parse("smsto:$digits")

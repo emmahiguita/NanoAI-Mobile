@@ -20,8 +20,10 @@ class NanoInputMethodService : InputMethodService() {
     private var voiceInputHelper: NanoVoiceInputHelper? = null
     private var localAssistant: NanoLocalAssistant? = null
 
+    /** Publica el IME local para escritura únicamente durante su ciclo de vida. */
     override fun onCreate() {
         super.onCreate()
+        NanoKeyboardAutomation.attach(this)
         voiceInputHelper = NanoVoiceInputHelper(
             context = this,
             onResult = { text -> type(text) },
@@ -63,7 +65,9 @@ class NanoInputMethodService : InputMethodService() {
         super.onFinishInputView(finishingInput)
     }
 
+    /** Revoca el acceso al editor antes de liberar el teclado. */
     override fun onDestroy() {
+        NanoKeyboardAutomation.detach(this)
         voiceInputHelper?.stopListening()
         voiceInputHelper = null
         localAssistant?.dispose()
@@ -177,7 +181,8 @@ class NanoInputMethodService : InputMethodService() {
         }
     }
 
-    private fun isSensitive(type: Int): Boolean {
+    /** Protege contraseñas y editores sin tipo en ambas rutas del teclado. */
+    internal fun isSensitive(type: Int): Boolean {
         val kind = type and InputType.TYPE_MASK_CLASS
         val variation = type and InputType.TYPE_MASK_VARIATION
         return (kind == InputType.TYPE_CLASS_TEXT && variation in setOf(

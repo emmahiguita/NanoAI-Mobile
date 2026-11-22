@@ -16,6 +16,7 @@ class AutomationStoreChannelHandler(
 
     private val db = NanoApplication.from(context).automationStoreDb
     private val conversationMemory = AutomationConversationStoreHandler(db)
+    private val learningObservations = PersonalLearningObservationHandler(db)
     private val webHistory = WebHistoryStoreHandler(context, db)
     private val notificationHistory = NotificationHistoryChannelHandler(db, context)
     private val mediaCatalog = dev.nanoai.mobile.media.WhatsAppMediaCatalogHandler(context)
@@ -36,6 +37,7 @@ class AutomationStoreChannelHandler(
         if (notificationHistory.handle(call, result)) return
         // La persistencia conversacional se delega a un único dueño para aislar sus rutas.
         if (conversationMemory.handle(call, result)) return
+        if (learningObservations.handle(call, result)) return
         when (call.method) {
             "loadAll" -> result.success(db.loadAll())
 

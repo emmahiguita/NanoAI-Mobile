@@ -13,12 +13,9 @@ import dev.nanoai.mobile.services.AgentAccessibilityBridge
 import java.io.File
 
 /**
- * QUÉ HACE: Despacha una foto, video o documento a múltiples destinatarios de WhatsApp en cascada Fast-Chain.
- * CÓMO FUNCIONA: Pre-resuelve los vínculos nativos en ContactsContract.Data / ExactPhoneContactResolver.
- *                Para cada contacto abre WhatsApp directamente con ACTION_SEND + EXTRA_STREAM + jid,
- *                auto-envía sin salir de WhatsApp en pasos intermedios (returnToNano = false),
- *                y regresa automáticamente a Nano AI al terminar el último destinatario (returnToNano = true).
- * POR QUÉ: Permite enviar fotos o videos a dos personas, varias o todas de forma 100% determinista (< 190 líneas).
+ * QUÉ HACE: Despacha una foto, video o documento a múltiples destinatarios en cascada Fast-Chain.
+ * CÓMO FUNCIONA: Resuelve contactos en hilo secundario (evita ANR con 295+ contactos) y,
+ *                si un contacto individual falla, continúa con los restantes sin abortar la difusión.
  */
 internal class WhatsAppSequentialMediaSender(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
@@ -40,60 +37,40 @@ internal class WhatsAppSequentialMediaSender(private val context: Context) {
             onDone(false, listOf(MediaOutcome("", "invalid", "Archivo inexistente o sin destinatarios.")))
             return
         }
-
-        val links = mutableListOf<Pair<String, WhatsAppContactLink>>()
-        val preflight = unique.map { query ->
-            when (val r = WhatsAppContactLinkResolver.resolve(context, query, pkg)) {
-                is WhatsAppLinkResult.Found -> {
-                    links += query to r.link
-                    MediaOutcome(query, "resolved", r.link.jid)
+        Thread {
+            val batch = WhatsAppBulkRecipientResolver.resolveAll(context, unique, pkg)
+            val unresolved = batch.unresolved.map { MediaOutcome(it.recipient, it.status, it.detail) }
+            main.post {
+                if (batch.resolved.isEmpty()) {
+                    Log.w(TAG, "Ningún destinatario válido para multimedia (${unresolved.size} sin resolver)")
+                    onDone(false, unresolved)
+                    return@post
                 }
-                is WhatsAppLinkResult.Ambiguous -> {
-                    val phone = ExactPhoneContactResolver.resolve(context, query)
-                    if (!phone.isNullOrBlank()) {
-                        val link = WhatsAppContactLink(0L, 0L, "$phone@s.whatsapp.net", query)
-                        links += query to link
-                        MediaOutcome(query, "resolved", link.jid)
-                    } else {
-                        MediaOutcome(query, "ambiguous", "${r.count} cuentas encontradas.")
-                    }
-                }
-                WhatsAppLinkResult.NotFound -> {
-                    val digits = query.filter(Char::isDigit)
-                    val phone = if (digits.length in 7..15) digits else ExactPhoneContactResolver.resolve(context, query)
-                    if (!phone.isNullOrBlank()) {
-                        val link = WhatsAppContactLink(0L, 0L, "$phone@s.whatsapp.net", query)
-                        links += query to link
-                        MediaOutcome(query, "resolved", link.jid)
-                    } else {
-                        MediaOutcome(query, "not_linked", "Sin número ni vínculo de WhatsApp.")
-                    }
-                }
+                startMediaDispatch(file, batch.resolved, unresolved, caption, pkg, onDone)
             }
-        }
+        }.start()
+    }
 
-        if (links.isEmpty()) {
-            Log.w(TAG, "Ningún destinatario válido para multimedia: $preflight")
-            onDone(false, preflight)
-            return
-        }
-
-        val authority = "${context.packageName}.fileprovider"
+    private fun startMediaDispatch(
+        file: File,
+        links: List<Pair<String, WhatsAppContactLink>>,
+        unresolved: List<MediaOutcome>,
+        caption: String,
+        pkg: String,
+        onDone: (Boolean, List<MediaOutcome>) -> Unit,
+    ) {
         val fileUri: Uri = try {
-            FileProvider.getUriForFile(context, authority, file)
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         } catch (e: Exception) {
             Log.e(TAG, "Error obteniendo URI para archivo: ${e.message}")
             onDone(false, listOf(MediaOutcome("", "file_error", e.message.orEmpty())))
             return
         }
         val mimeType = resolveMimeType(file.name)
-
         listOf(pkg, "com.whatsapp", "com.whatsapp.w4b").forEach { p ->
             try { context.grantUriPermission(p, fileUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
         }
-
-        val done = mutableListOf<MediaOutcome>()
-        sendNext(links, 0, fileUri, mimeType, file.name, caption, pkg, done, onDone)
+        sendNext(links, 0, fileUri, mimeType, file.name, caption, pkg, unresolved.toMutableList(), onDone)
     }
 
     private fun sendNext(
@@ -108,7 +85,7 @@ internal class WhatsAppSequentialMediaSender(private val context: Context) {
         onDone: (Boolean, List<MediaOutcome>) -> Unit,
     ) {
         if (index >= links.size) {
-            onDone(true, done)
+            onDone(done.any { it.status == "sent" }, done)
             return
         }
         val (requested, link) = links[index]
@@ -127,29 +104,25 @@ internal class WhatsAppSequentialMediaSender(private val context: Context) {
         ) { success, message ->
             main.post {
                 done += MediaOutcome(requested, if (success) "sent" else "failed", message)
-                if (!success) {
-                    if (!isLast) AgentAccessibilityBridge.service?.let(WhatsAppReturnController::schedule)
-                    return@post finishWithRemaining(links, index + 1, done, onDone)
-                }
                 if (isLast) {
+                    if (!success) AgentAccessibilityBridge.service?.let(WhatsAppReturnController::schedule)
                     awaitReturn(SystemClock.elapsedRealtime() + RETURN_WAIT_MS) {
-                        onDone(true, done)
+                        onDone(done.any { it.status == "sent" }, done)
                     }
                 } else {
+                    val hopDelay = WhatsAppCadenceController.nextMediaHopMs(index + 1)
                     main.postDelayed(
                         { sendNext(links, index + 1, fileUri, mimeType, fileName, caption, pkg, done, onDone) },
-                        CHAIN_HOP_MS,
+                        hopDelay,
                     )
                 }
             }
         }
-
         if (!armed) {
             done += MediaOutcome(requested, "not_armed", "No se pudo armar el auto-envío.")
-            finishWithRemaining(links, index + 1, done, onDone)
+            advanceAfterFailure(links, index, fileUri, mimeType, fileName, caption, pkg, done, onDone)
             return
         }
-
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = mimeType
             putExtra(Intent.EXTRA_STREAM, fileUri)
@@ -159,14 +132,34 @@ internal class WhatsAppSequentialMediaSender(private val context: Context) {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             setPackage(pkg)
         }
-
         try {
-            val launchContext = AgentAccessibilityBridge.service ?: context
-            launchContext.startActivity(intent)
+            (AgentAccessibilityBridge.service ?: context).startActivity(intent)
         } catch (e: Exception) {
             AgentAccessibilityBridge.disarmAutoSend("Fallo al iniciar WhatsApp: ${e.message}")
             done += MediaOutcome(requested, "launch_failed", e.message.orEmpty())
-            finishWithRemaining(links, index + 1, done, onDone)
+            advanceAfterFailure(links, index, fileUri, mimeType, fileName, caption, pkg, done, onDone)
+        }
+    }
+
+    private fun advanceAfterFailure(
+        links: List<Pair<String, WhatsAppContactLink>>,
+        index: Int,
+        fileUri: Uri,
+        mimeType: String,
+        fileName: String,
+        caption: String,
+        pkg: String,
+        done: MutableList<MediaOutcome>,
+        onDone: (Boolean, List<MediaOutcome>) -> Unit,
+    ) {
+        if (index >= links.lastIndex) {
+            onDone(done.any { it.status == "sent" }, done)
+        } else {
+            val hopDelay = WhatsAppCadenceController.nextMediaHopMs(index + 1)
+            main.postDelayed(
+                { sendNext(links, index + 1, fileUri, mimeType, fileName, caption, pkg, done, onDone) },
+                hopDelay,
+            )
         }
     }
 
@@ -176,16 +169,6 @@ internal class WhatsAppSequentialMediaSender(private val context: Context) {
         } else {
             main.postDelayed({ awaitReturn(deadline, next) }, POLL_MS)
         }
-    }
-
-    private fun finishWithRemaining(
-        links: List<Pair<String, WhatsAppContactLink>>,
-        from: Int,
-        done: MutableList<MediaOutcome>,
-        onDone: (Boolean, List<MediaOutcome>) -> Unit,
-    ) {
-        for (i in from until links.size) done += MediaOutcome(links[i].first, "skipped", "Detenido por fallo.")
-        onDone(false, done)
     }
 
     private fun resolveMimeType(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {

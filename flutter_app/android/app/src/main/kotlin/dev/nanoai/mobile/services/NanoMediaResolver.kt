@@ -1,89 +1,129 @@
 package dev.nanoai.mobile.services
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.Executors
 
 /**
- * NanoMediaResolver — Resolvedor universal de enlaces multimedia (YouTube, X, Insta, FB, TikTok).
+ * Resultado consolidado de resolución multimedia con soporte multiformato.
  *
- * QUÉ: Convierte enlaces de redes sociales o web a streams directos MP4 (video) y MP3 (audio).
- * CÓMO: 1) Si la URL ya es un archivo directo (.mp4/.mp3), la retorna inmediatamente.
- *       2) Para YouTube y redes sociales, delega en NanoSnaptubeSniffer para interceptar
- *          el stream real del reproductor móvil mediante shouldInterceptRequest.
- * POR QUÉ: Permite descargas reales y autónomas estilo Snaptube sin servidores externos (SOLID-S).
- * LIMPIO: Limpia el sniffer al terminar para evitar retención de memoria.
+ * QUÉ HACE:
+ * Mantiene compatibilidad total hacia atrás (`downloadUrl`, `filename`, `isAudioOnly`,
+ * `sourceService`) mientras expone `formats` con todas las variantes encontradas
+ * (Video HD/SD MP4, Audio MP3/M4A y Galerías de Fotos HD).
  */
-internal class NanoMediaResolver(private val context: Context) {
+data class ResolvedMedia(
+    val downloadUrl: String,
+    val filename: String,
+    val isAudioOnly: Boolean,
+    val sourceService: String,
+    val formats: List<ResolvedFormatItem> = emptyList(),
+)
+
+/**
+ * Orquestador de resolución multimedia de 3 niveles para Búho AI:
+ * 1. `NanoCliMediaExtractor` (`yt-dlp` / `gallery-dl` en el rootfs Linux de Nano).
+ * 2. `NanoSocialApiExtractor` (extractores nativos directos para X, TikTok, Reddit, Vimeo, Pinterest).
+ * 3. `NanoSnaptubeSniffer` (WebView headless con extracción DOM y red para YouTube, Instagram, Facebook).
+ */
+class NanoMediaResolver(private val context: Context) {
 
     private val sniffer = NanoSnaptubeSniffer(context)
+    private val worker = Executors.newCachedThreadPool()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
-    data class MediaResult(
-        val downloadUrl: String,
-        val filename: String,
-        val isAudioOnly: Boolean,
-        val sourceService: String,
-    )
-
-    companion object {
-        private val SOCIAL_DOMAINS = listOf(
-            "youtube.com", "youtu.be", "twitter.com", "x.com",
-            "instagram.com", "tiktok.com", "facebook.com", "fb.watch", "reddit.com"
-        )
-
-        fun isSupportedSocialUrl(url: String): Boolean =
-            SOCIAL_DOMAINS.any { url.contains(it, ignoreCase = true) }
-
-        fun extractUrlFromText(text: String): String? {
-            val words = text.split(Regex("\\s+"))
-            return words.firstOrNull { it.startsWith("http://") || it.startsWith("https://") }
-        }
-    }
-
-    /**
-     * Resuelve una URL a un stream descargable directo.
-     * @param inputUrl URL de YouTube, X, Instagram, TikTok o enlace directo.
-     * @param audioOnly true para MP3, false para MP4 (video + audio).
-     * @param callback Callback (MediaResult?, errorMsg?) despachado en el main thread.
-     */
     fun resolveMedia(
-        inputUrl: String,
-        audioOnly: Boolean,
-        callback: (MediaResult?, String?) -> Unit
+        url: String,
+        isAudioOnly: Boolean = false,
+        onResult: (media: ResolvedMedia?, error: String?) -> Unit,
     ) {
-        val cleanUrl = inputUrl.trim()
-        if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
-            callback(null, "URL no válida. Debe comenzar con http:// o https://")
-            return
-        }
+        val service = detectService(url)
+        worker.execute {
+            val cliFormats = NanoCliMediaExtractor.extractFormats(context, url, service)
+            if (cliFormats.isNotEmpty()) {
+                val media = buildResolvedMedia(cliFormats, isAudioOnly, service)
+                mainHandler.post { onResult(media, null) }
+                return@execute
+            }
 
-        // 1. Enlace directo a archivo multimedia
-        if (NanoMediaDownloader.isMediaUrl(cleanUrl)) {
-            val name = cleanUrl.substringAfterLast("/").substringBefore("?")
-            callback(MediaResult(cleanUrl, name, audioOnly, "Directo"), null)
-            return
-        }
+            val apiFormats = NanoSocialApiExtractor.extract(url, service)
+            if (apiFormats.isNotEmpty()) {
+                val media = buildResolvedMedia(apiFormats, isAudioOnly, service)
+                mainHandler.post { onResult(media, null) }
+                return@execute
+            }
 
-        // 2. Extracción mediante Sniffer de streams de reproductor web
-        val serviceName = when {
-            cleanUrl.contains("youtu") -> "YouTube"
-            cleanUrl.contains("twitter") || cleanUrl.contains("x.com") -> "X / Twitter"
-            cleanUrl.contains("instagram") -> "Instagram"
-            cleanUrl.contains("tiktok") -> "TikTok"
-            cleanUrl.contains("facebook") || cleanUrl.contains("fb.watch") -> "Facebook"
-            else -> "Web Media"
-        }
-
-        sniffer.sniffStream(cleanUrl, audioOnly) { stream, error ->
-            if (stream != null) {
-                val ext = if (audioOnly) "mp3" else "mp4"
-                val filename = "${serviceName.lowercase().replace(" ", "_")}_${System.currentTimeMillis()}.$ext"
-                callback(MediaResult(stream.url, filename, audioOnly, serviceName), null)
-            } else {
-                callback(null, error ?: "No se pudo extraer el stream de $serviceName.")
+            mainHandler.post {
+                sniffer.sniffFormats(url, service, isAudioOnly) { sniffed, error ->
+                    if (sniffed.isNotEmpty()) {
+                        onResult(buildResolvedMedia(sniffed, isAudioOnly, service), null)
+                    } else {
+                        onResult(null, error ?: "No se encontró flujo descargable en $service")
+                    }
+                }
             }
         }
     }
 
+    private fun buildResolvedMedia(
+        formats: List<ResolvedFormatItem>,
+        isAudioOnly: Boolean,
+        service: String,
+    ): ResolvedMedia {
+        val primary = if (isAudioOnly) {
+            formats.firstOrNull { it.kind == "audio" } ?: formats.first()
+        } else {
+            formats.firstOrNull { it.kind == "video" } ?: formats.first()
+        }
+        return ResolvedMedia(
+            downloadUrl = primary.url,
+            filename = primary.filename,
+            isAudioOnly = isAudioOnly || primary.kind == "audio",
+            sourceService = service,
+            formats = formats,
+        )
+    }
+
     fun destroy() {
-        sniffer.destroy()
+        worker.shutdownNow()
+        sniffer.cleanup()
+    }
+
+    companion object {
+        private val SOCIAL_HOSTS = listOf(
+            "youtube.com/", "youtu.be/",
+            "facebook.com/", "fb.watch/", "fb.com/",
+            "instagram.com/", "instagr.am/",
+            "tiktok.com/", "vm.tiktok.com/",
+            "twitter.com/", "x.com/", "t.co/",
+            "reddit.com/", "redd.it/", "v.redd.it/",
+            "pinterest.com/", "pin.it/",
+            "vimeo.com/", "dailymotion.com/",
+            "threads.net/", "bsky.app/", "soundcloud.com/",
+        )
+
+        fun isSupportedSocialUrl(url: String): Boolean {
+            val l = url.lowercase()
+            return SOCIAL_HOSTS.any { l.contains(it) }
+        }
+
+        fun detectService(url: String): String {
+            val l = url.lowercase()
+            return when {
+                l.contains("youtube.com") || l.contains("youtu.be") -> "YouTube"
+                l.contains("facebook.com") || l.contains("fb.watch") || l.contains("fb.com") -> "Facebook"
+                l.contains("instagram.com") || l.contains("instagr.am") -> "Instagram"
+                l.contains("tiktok.com") -> "TikTok"
+                l.contains("twitter.com") || l.contains("x.com") || l.contains("t.co/") -> "X"
+                l.contains("reddit.com") || l.contains("redd.it") -> "Reddit"
+                l.contains("pinterest.") || l.contains("pin.it") -> "Pinterest"
+                l.contains("vimeo.com") -> "Vimeo"
+                l.contains("dailymotion.com") -> "Dailymotion"
+                l.contains("threads.net") -> "Threads"
+                l.contains("soundcloud.com") -> "SoundCloud"
+                else -> "Web"
+            }
+        }
     }
 }

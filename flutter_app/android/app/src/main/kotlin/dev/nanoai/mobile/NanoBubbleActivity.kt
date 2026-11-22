@@ -38,8 +38,12 @@ class NanoBubbleActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
 
-        MethodChannel(messenger, AutomationStoreChannelHandler.CHANNEL_NAME)
-            .setMethodCallHandler(AutomationStoreChannelHandler(applicationContext))
+        MethodChannel(
+            messenger,
+            AutomationStoreChannelHandler.CHANNEL_NAME,
+            io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
+            messenger.makeBackgroundTaskQueue(),
+        ).setMethodCallHandler(AutomationStoreChannelHandler(applicationContext))
 
         val contacts = ContactsChannelHandler(this, CoroutineScope(Dispatchers.IO))
         MethodChannel(messenger, ContactsChannelHandler.CHANNEL_NAME).setMethodCallHandler(contacts)

@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import dev.nanoai.mobile.input.NanoKeyboardAutomation
 
 /** Escribe en un único editor actual; el teclado o un overlay no eligen la ventana. */
 internal object NanoAccessibilityInput {
@@ -34,11 +35,41 @@ internal object NanoAccessibilityInput {
             if (pkg in setOf("com.whatsapp", "com.whatsapp.w4b") &&
                 node.viewIdResourceName == "$pkg:id/entry" &&
                 !NanoAccessibilityText.isEmptyEditor(node)) return false
-            if (!node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SET_TEXT }) return false
+            if (!node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SET_TEXT }) {
+                val previous = if (NanoAccessibilityText.isEmptyEditor(node)) "" else
+                    node.text?.toString() ?: return false
+                return NanoKeyboardAutomation.replace(pkg, id, previous, text) {
+                    node.refresh() && matches(node, id, bounds) &&
+                        uniqueImeEditor(service, pkg, id)
+                }
+            }
             node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
             })
         } finally { node.recycle() }
+    }
+
+    /** Descarta ids de editores repetidos, incluso si solo uno tiene foco. */
+    private fun uniqueImeEditor(service: AccessibilityService, pkg: String, id: String): Boolean {
+        if (!id.startsWith("$pkg:id/")) return false
+        var count = 0
+        for (window in service.windows.orEmpty()) {
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val root = window.root ?: continue
+            try {
+                if (root.packageName?.toString() != pkg) continue
+                val matches = root.findAccessibilityNodeInfosByViewId(id)
+                try {
+                    count += matches.count { it.isEditable }
+                } finally {
+                    matches.forEach { it.recycle() }
+                }
+                if (count > 1) return false
+            } finally {
+                root.recycle()
+            }
+        }
+        return count == 1
     }
 
     /** Mantiene la ventana activa si es del destino; con IME busca una única app enfocada. */

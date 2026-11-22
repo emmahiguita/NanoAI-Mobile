@@ -81,8 +81,12 @@ internal class AutomationRuntimeChannels(
             .setMethodCallHandler(AgentChannelHandler())
         MethodChannel(messenger, RuntimeChannelHandler.CHANNEL_NAME)
             .setMethodCallHandler(RuntimeChannelHandler())
-        MethodChannel(messenger, AutomationStoreChannelHandler.CHANNEL_NAME)
-            .setMethodCallHandler(AutomationStoreChannelHandler(service.applicationContext))
+        MethodChannel(
+            messenger,
+            AutomationStoreChannelHandler.CHANNEL_NAME,
+            io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
+            messenger.makeBackgroundTaskQueue(),
+        ).setMethodCallHandler(AutomationStoreChannelHandler(service.applicationContext))
         val language = dev.nanoai.mobile.channels.LanguageAssistChannelHandler(service)
         languageHandler = language
         MethodChannel(messenger, dev.nanoai.mobile.channels.LanguageAssistChannelHandler.CHANNEL_NAME)

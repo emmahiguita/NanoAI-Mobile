@@ -13,15 +13,19 @@ internal class NotificationHistorySqlStore(
     private val readable: () -> SQLiteDatabase,
     private val writable: () -> SQLiteDatabase,
 ) {
+    /** Conserva el ID de filas antiguas con texto; los adjuntos sin pie usan su identidad de origen. */
     fun append(events: List<NotificationHistoryEvent>) {
         if (events.isEmpty()) return
         val db = writable()
         db.beginTransaction()
         try {
             events.takeLast(MAX_BATCH).forEach { event ->
-                if (event.body.isBlank() || event.conversationId.isBlank()) return@forEach
+                if (event.conversationId.isBlank() ||
+                    (event.body.isBlank() && event.attachmentId.isBlank())) return@forEach
                 val historyId = digest("${event.packageName}\u0000${event.conversationId}")
-                val eventId = digest("$historyId\u0000${event.atMs}\u0000${event.sender}\u0000${event.body}")
+                val contentId = event.body.ifBlank { "media:${event.isSelf}:${event.attachmentId}" }
+                val legacyId = digest("$historyId\u0000${event.atMs}\u0000${event.sender}\u0000$contentId")
+                val eventId = attachmentEventId(db, legacyId, event.attachmentId)
                 val verification = SocialHistoryAdmission.verification(event.packageName, event.verifiedMessage)
                 val row = ContentValues().apply {
                     put("history_id", historyId)
@@ -37,6 +41,8 @@ internal class NotificationHistorySqlStore(
                     put("is_self", if (event.isSelf) 1 else 0)
                     put("message_verified", verification)
                     put("identity_json", event.identityJson)
+                    put("attachments_json", event.attachmentsJson)
+                    put("attachment_id", event.attachmentId)
                 }
                 db.insertWithOnConflict(TABLE, null, row, SQLiteDatabase.CONFLICT_IGNORE)
                 // Una recaptura real verifica el registro anterior sin duplicar ni cambiar su cuerpo.
@@ -44,6 +50,8 @@ internal class NotificationHistorySqlStore(
                     TABLE, ContentValues().apply {
                         put("message_verified", verification)
                         if (event.identityJson.isNotBlank()) put("identity_json", event.identityJson)
+                        if (event.attachmentsJson.isNotBlank()) put("attachments_json", event.attachmentsJson)
+                        if (event.attachmentId.isNotBlank()) put("attachment_id", event.attachmentId)
                     }, "event_id = ?", arrayOf(eventId),
                 )
             }
@@ -71,7 +79,7 @@ internal class NotificationHistorySqlStore(
                 "historyId" to cursor.getString(0), "packageName" to cursor.getString(1),
                 "conversationId" to cursor.getString(2), "displayName" to cursor.getString(3),
                 "notificationKey" to cursor.getString(4), "lastSender" to cursor.getString(5),
-                "lastMessage" to cursor.getString(6), "lastAtMs" to cursor.getLong(7),
+                "lastMessage" to cursor.getString(6).ifBlank { "Archivo adjunto" }, "lastAtMs" to cursor.getLong(7),
                 "isGroup" to (cursor.getInt(8) != 0), "entryCount" to cursor.getInt(9),
                 "identityJson" to cursor.getString(10), "messageVerified" to (cursor.getInt(11) > 0),
             ))
@@ -94,6 +102,14 @@ internal class NotificationHistorySqlStore(
         return rows.reversed()
     }
 
+    /** Enriquece la fila histórica sin fusionar dos URI con el mismo pie e instante. */
+    private fun attachmentEventId(db: SQLiteDatabase, legacyId: String, attachmentId: String): String {
+        if (attachmentId.isBlank()) return legacyId
+        val previous = db.query(TABLE, arrayOf("attachment_id"), "event_id=?", arrayOf(legacyId),
+            null, null, null).use { if (it.moveToFirst()) it.getString(0) else "" }
+        return if (previous.isBlank() || previous == attachmentId) legacyId else digest("$legacyId:$attachmentId")
+    }
+
     private fun digest(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
 
@@ -106,16 +122,26 @@ internal class NotificationHistorySqlStore(
         val older = if (beforeMs == null) "" else " AND (at_ms < ? OR (at_ms = ? AND event_id < ?))"
         val args = if (beforeMs == null) arrayOf(historyId) else
             arrayOf(historyId, beforeMs.toString(), beforeMs.toString(), beforeId.orEmpty())
-        val rows = readable().query(TABLE,
-            arrayOf("event_id", "sender", "body", "at_ms", "is_self"),
+        val db = readable()
+        // El lector independiente puede abrir una base antigua antes de su primera migración.
+        val attachments = if ("attachments_json" in columns(db)) "attachments_json" else "'' AS attachments_json"
+        val rows = db.query(TABLE,
+            arrayOf("event_id", "sender", "body", "at_ms", "is_self", attachments),
             "history_id = ? AND ${SocialHistoryAdmission.predicate()}$older", args,
             null, null, "at_ms DESC, event_id DESC", (count + 1).toString(),
         ).use { cursor -> buildList {
-            while (cursor.moveToNext()) add(mapOf(
-                "eventId" to cursor.getString(0), "sender" to cursor.getString(1),
-                "body" to cursor.getString(2), "atMs" to cursor.getLong(3),
-                "isSelf" to (cursor.getInt(4) != 0),
-            ))
+            while (cursor.moveToNext()) {
+                val metadata = cursor.getString(5)
+                val body = cursor.getString(2).ifBlank {
+                    if (metadata.isBlank()) "Adjunto no disponible" else ""
+                }
+                add(mapOf(
+                    "eventId" to cursor.getString(0), "sender" to cursor.getString(1),
+                    "body" to body, "atMs" to cursor.getLong(3),
+                    "isSelf" to (cursor.getInt(4) != 0),
+                    "messageAttachments" to metadata,
+                ))
+            }
         } }
         return mapOf("rows" to rows.take(count), "hasMore" to (rows.size > count))
     }
@@ -125,6 +151,13 @@ internal class NotificationHistorySqlStore(
         private const val MAX_BATCH = 30
         private const val MAX_FIELD = 500
 
+        /** Lee las columnas reales sin asumir que la base ya pasó por onOpen. */
+        private fun columns(db: SQLiteDatabase): Set<String> =
+            db.rawQuery("PRAGMA table_info($TABLE)", null).use { cursor ->
+                val name = cursor.getColumnIndexOrThrow("name")
+                buildSet { while (cursor.moveToNext()) add(cursor.getString(name)) }
+            }
+
         /** DDL idempotente para instalaciones existentes sin recrear la base. */
         fun ensureSchema(db: SQLiteDatabase) {
             db.execSQL("CREATE TABLE IF NOT EXISTS $TABLE (id INTEGER PRIMARY KEY AUTOINCREMENT, history_id TEXT NOT NULL, event_id TEXT NOT NULL UNIQUE, package_name TEXT NOT NULL, conversation_id TEXT NOT NULL, display_name TEXT NOT NULL, notification_key TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, at_ms INTEGER NOT NULL, is_group INTEGER NOT NULL, is_self INTEGER NOT NULL)")
@@ -132,13 +165,10 @@ internal class NotificationHistorySqlStore(
             db.execSQL("CREATE INDEX IF NOT EXISTS notification_history_by_cursor ON $TABLE(history_id, at_ms DESC, event_id DESC)")
             SocialHistoryAdmission.ensureSchema(db, TABLE)
             // Migración aditiva: no borra ni inventa identidad para filas antiguas.
-            val hasIdentity = db.rawQuery("PRAGMA table_info($TABLE)", null).use { cursor ->
-                val name = cursor.getColumnIndexOrThrow("name")
-                var found = false
-                while (cursor.moveToNext()) if (cursor.getString(name) == "identity_json") found = true
-                found
-            }
-            if (!hasIdentity) db.execSQL("ALTER TABLE $TABLE ADD COLUMN identity_json TEXT NOT NULL DEFAULT ''")
+            val existingColumns = columns(db)
+            if ("identity_json" !in existingColumns) db.execSQL("ALTER TABLE $TABLE ADD COLUMN identity_json TEXT NOT NULL DEFAULT ''")
+            if ("attachments_json" !in existingColumns) db.execSQL("ALTER TABLE $TABLE ADD COLUMN attachments_json TEXT NOT NULL DEFAULT ''")
+            if ("attachment_id" !in existingColumns) db.execSQL("ALTER TABLE $TABLE ADD COLUMN attachment_id TEXT NOT NULL DEFAULT ''")
             // Los avisos se filtran al leer; no borres texto humano que contenga
             // una frase parecida a un aviso durante una apertura de la base.
             db.execSQL("UPDATE $TABLE SET display_name = (SELECT d.display_name FROM $TABLE d WHERE d.history_id = $TABLE.history_id AND d.display_name NOT IN ('Tú', 'Tu', '0', '') ORDER BY d.at_ms DESC LIMIT 1) WHERE display_name IN ('Tú', 'Tu') AND EXISTS (SELECT 1 FROM $TABLE d WHERE d.history_id = $TABLE.history_id AND d.display_name NOT IN ('Tú', 'Tu', '0', ''))")
@@ -160,4 +190,6 @@ internal data class NotificationHistoryEvent(
     // Solo el extractor que ha pasado la admisión nativa puede verificar un evento nuevo.
     val verifiedMessage: Boolean = false,
     val identityJson: String = "",
+    val attachmentId: String = "",
+    val attachmentsJson: String = "",
 )

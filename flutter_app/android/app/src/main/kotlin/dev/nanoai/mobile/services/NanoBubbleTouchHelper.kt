@@ -21,18 +21,24 @@ internal class NanoBubbleTouchHelper(
     private val onUpdate: () -> Unit,
     private val onClick: () -> Unit,
     private val onDoubleTap: () -> Unit,
+    onDragMotion: (Float, Float) -> Unit,
 ) : View.OnTouchListener {
 
     private fun dp(n: Int) = NanoOverlayStyle.dp(context, n)
+    private val deformation = NanoOwlDragDeformation(
+        context.resources.displayMetrics.density, onDragMotion,
+    )
     private var snapping: ValueAnimator? = null
     private var sx = 0f; private var sy = 0f; private var px = 0; private var py = 0
     private var moved = false
     private var ignoreTapUp = false
     private var lastDownTime = 0L
 
+    /** Mantiene el gesto magnético y envía el movimiento renderizado a la lente. */
     override fun onTouch(v: View, e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                deformation.begin(e)
                 sx = e.rawX; sy = e.rawY; px = layout.x; py = layout.y
                 moved = false
                 snapping?.cancel()
@@ -50,6 +56,7 @@ internal class NanoBubbleTouchHelper(
             }
             MotionEvent.ACTION_MOVE -> {
                 if (abs(e.rawX - sx) > dp(5) || abs(e.rawY - sy) > dp(5)) moved = true
+                deformation.move(e, moved && !ignoreTapUp)
                 if (moved) {
                     val d = context.resources.displayMetrics
                     layout.x = (px + e.rawX - sx).toInt().coerceIn(0, (d.widthPixels - layout.width).coerceAtLeast(0))
@@ -59,20 +66,26 @@ internal class NanoBubbleTouchHelper(
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
+                deformation.release()
                 ignoreTapUp = false
                 moved = false
                 snapping?.cancel()
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                if (ignoreTapUp) { ignoreTapUp = false; return true }
-                if (!moved) onClick() else snapToEdge()
+                if (ignoreTapUp) {
+                    ignoreTapUp = false
+                    deformation.release()
+                    return true
+                }
+                if (moved) snapToEdge() else onClick()
                 return true
             }
         }
         return false
     }
 
+    /** Usa el mismo cuadro para el acople de la ventana y la tensión del cristal. */
     private fun snapToEdge() {
         val d = context.resources.displayMetrics
         val limit = (d.widthPixels - layout.width).coerceAtLeast(0)
@@ -81,13 +94,16 @@ internal class NanoBubbleTouchHelper(
             duration = 220
             addUpdateListener {
                 layout.x = (it.animatedValue as Int).coerceIn(0, limit)
+                deformation.followSnap(goal - layout.x)
                 onUpdate()
             }
             start()
         }
     }
 
+    /** Libera tanto el acople de la ventana como el retorno de su lente. */
     fun cancel() {
+        deformation.clear()
         snapping?.cancel()
         snapping = null
     }

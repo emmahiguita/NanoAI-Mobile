@@ -3,14 +3,17 @@ package dev.nanoai.mobile.media
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.media.ThumbnailUtils
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.util.Size
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -31,6 +34,7 @@ internal class WhatsAppMediaCatalogHandler(context: Context) {
                     val value: Any? = when (call.method) {
                         "whatsappMediaScan" -> source.scan()
                         "whatsappMediaPage" -> db.page(source.allowedKinds(), call.argument<Number>("beforeMs")?.toLong(), call.argument("beforeUri"))
+                        "draftVideoThumbnail" -> draftVideoThumbnail(call.argument<String>("path").orEmpty())
                         else -> {
                             val raw = call.argument<String>("uri").orEmpty()
                             val row = db.find(raw) ?: error("Unknown indexed URI")
@@ -65,13 +69,35 @@ internal class WhatsAppMediaCatalogHandler(context: Context) {
     private fun thumbnail(uri: Uri): ByteArray? {
         if (Build.VERSION.SDK_INT < 29) return null
         val bitmap = app.contentResolver.loadThumbnail(uri, Size(320, 320), null)
+        return encodeThumbnail(bitmap)
+    }
+
+    /** Lee solamente una copia local preparada por el compositor en el catálogo privado. */
+    @Suppress("DEPRECATION")
+    private fun draftVideoThumbnail(path: String): ByteArray? {
+        val root = File(app.filesDir, "nano/catalog").canonicalFile
+        val file = File(path).canonicalFile
+        if (!file.path.startsWith(root.path + File.separator) || !file.isFile) return null
+        val bitmap = if (Build.VERSION.SDK_INT >= 29) {
+            ThumbnailUtils.createVideoThumbnail(file, Size(256, 256), null)
+        } else {
+            ThumbnailUtils.createVideoThumbnail(file.path, MediaStore.Video.Thumbnails.MINI_KIND)
+        }
+        return bitmap?.let(::encodeThumbnail)
+    }
+
+    /** Devuelve solo los bytes comprimidos y libera el fotograma en el mismo trabajador. */
+    private fun encodeThumbnail(bitmap: Bitmap): ByteArray {
         return try {
             ByteArrayOutputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 75, out); out.toByteArray() }
         } finally { bitmap.recycle() }
     }
 
     companion object {
-        private val METHODS = setOf("whatsappMediaScan", "whatsappMediaPage", "whatsappMediaThumbnail", "whatsappMediaOpen")
+        private val METHODS = setOf(
+            "whatsappMediaScan", "whatsappMediaPage", "whatsappMediaThumbnail",
+            "whatsappMediaOpen", "draftVideoThumbnail"
+        )
         // Un único trabajador compartido entre motores; su hilo termina tras inactividad.
         private val io = ThreadPoolExecutor(0, 1, 15, TimeUnit.SECONDS, ArrayBlockingQueue(24),
             { task -> Thread(task, "nano-media-catalog").apply { isDaemon = true } })

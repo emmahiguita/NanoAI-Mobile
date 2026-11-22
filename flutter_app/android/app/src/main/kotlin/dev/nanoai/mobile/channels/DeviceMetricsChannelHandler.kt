@@ -3,11 +3,12 @@ package dev.nanoai.mobile.channels
 import dev.nanoai.mobile.DeviceMetricsProvider
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
 
 /**
  * Handler dedicado para el canal de métricas del dispositivo.
- * StatFs + lecturas de /proc y /sys corren en hilo de fondo: el dashboard
- * llama getMetrics cada 3s y no debe causar jank en el main thread.
+ * Usa un executor de hilo único daemon para evitar la creación y recolección
+ * de basura recurrente de hilos del sistema operativo en cada muestreo.
  */
 class DeviceMetricsChannelHandler(
     private val deviceMetricsProvider: DeviceMetricsProvider,
@@ -17,14 +18,18 @@ class DeviceMetricsChannelHandler(
         const val CHANNEL_NAME = "com.nanoai/device_metrics"
     }
 
+    private val executor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "nano-metrics-worker").apply { isDaemon = true }
+    }
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "getMetrics" -> Thread({
+            "getMetrics" -> executor.execute {
                 result.success(deviceMetricsProvider.getDeviceMetrics())
-            }, "metrics-fetch").start()
-            "getDeviceIdentity" -> Thread({
+            }
+            "getDeviceIdentity" -> executor.execute {
                 result.success(deviceMetricsProvider.getDeviceIdentity())
-            }, "metrics-identity").start()
+            }
             else -> result.notImplemented()
         }
     }

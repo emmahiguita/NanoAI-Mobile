@@ -13,7 +13,7 @@ internal fun TextView.installWhatsAppToolIcon(context: Context, inline: Boolean 
     try {
         val options = BitmapFactory.Options().apply { inSampleSize = 16 }
         val bitmap = context.assets.open(
-            "flutter_assets/assets/automation/whatsapp_personal_icon.png"
+            "flutter_assets/assets/automation/whatsapp_personal_icon.webp"
         ).use { BitmapFactory.decodeStream(it, null, options) }
         val drawable = BitmapDrawable(resources, bitmap).apply {
             val side = NanoOverlayStyle.dp(context, 24)

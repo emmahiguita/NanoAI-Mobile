@@ -1,7 +1,9 @@
 package dev.nanoai.mobile.services.whatsapp
 
 import android.accessibilityservice.AccessibilityService
+import android.os.SystemClock
 import android.util.Log
+import android.view.accessibility.AccessibilityNodeInfo
 
 /**
  * QUÉ HACE: Controlador del ciclo de auto-envío y retorno automático para Accesibilidad en WhatsApp.
@@ -18,6 +20,7 @@ object WhatsAppAutoSendController {
     private var pickerSessionDetected = false
     private var pickerRecipientSelected = false
     private var pickerAdvanceClicked = false
+    private var loadingDialogSinceMs = 0L
 
     fun resetSession() {
         WhatsAppUsernameVerifier.reset()
@@ -26,6 +29,7 @@ object WhatsAppAutoSendController {
         pickerSessionDetected = false
         pickerRecipientSelected = false
         pickerAdvanceClicked = false
+        loadingDialogSinceMs = 0L
     }
 
     /**
@@ -71,6 +75,8 @@ object WhatsAppAutoSendController {
 
             Log.i(TAG, "Tick auto-send: rootClass=${rootNode.className}, contact='$targetContact', alias='$expectedAlias', picker=$pickerWindow, advanceClicked=$pickerAdvanceClicked")
 
+            if (handleAlertDialogIfPresent(service, rootNode)) return false
+
             if (pickerWindow) pickerSessionDetected = true
             if (pickerSessionDetected && !pickerAdvanceClicked) {
                 if (!pickerRecipientSelected) {
@@ -94,8 +100,8 @@ object WhatsAppAutoSendController {
                     pickerAdvanceClicked = true
                     pickerSessionDetected = false
                     if (expectedText != null) {
-                        Log.i(TAG, "Texto enviado desde selector de WhatsApp; programando retorno a Nano")
-                        scheduleReturnToNano(service)
+                        Log.i(TAG, "Texto enviado desde selector; returnToNano=$returnToNano")
+                        if (returnToNano) scheduleReturnToNano(service) else WhatsAppSendProgress.finishReturn(true)
                         return true
                     }
                 }
@@ -146,6 +152,46 @@ object WhatsAppAutoSendController {
         } finally {
             rootNode.recycle()
         }
+    }
+
+    private fun handleAlertDialogIfPresent(
+        service: AccessibilityService,
+        rootNode: AccessibilityNodeInfo,
+    ): Boolean {
+        if (rootNode.className?.toString() != "android.app.AlertDialog") {
+            loadingDialogSinceMs = 0L
+            return false
+        }
+        val pkg = rootNode.packageName?.toString().orEmpty().ifBlank { "com.whatsapp" }
+        val isSpinner = rootNode
+            .findAccessibilityNodeInfosByViewId("$pkg:id/progress_dialog_spinner")
+            .isNotEmpty()
+        if (isSpinner) {
+            val now = SystemClock.elapsedRealtime()
+            if (loadingDialogSinceMs == 0L) loadingDialogSinceMs = now
+            val elapsed = now - loadingDialogSinceMs
+            if (elapsed >= 4_500L) {
+                Log.w(TAG, "Diálogo 'Buscando…' bloqueado ${elapsed}ms; cerrando con BACK para destrabar")
+                loadingDialogSinceMs = 0L
+                service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            } else {
+                Log.d(TAG, "Esperando diálogo 'Buscando…' de WhatsApp (${elapsed}ms)")
+            }
+            return true
+        }
+        val okButtons = rootNode.findAccessibilityNodeInfosByViewId("android:id/button1")
+        if (okButtons.isNotEmpty()) {
+            val msg = rootNode
+                .findAccessibilityNodeInfosByViewId("android:id/message")
+                .firstOrNull()?.text?.toString().orEmpty()
+            Log.w(TAG, "AlertDialog de WhatsApp detectado ('$msg'); cerrando y abortando envío actual")
+            okButtons.firstOrNull()?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            dev.nanoai.mobile.services.AgentAccessibilityBridge.disarmAutoSend(
+                msg.ifBlank { "WhatsApp mostró un diálogo de error." },
+            )
+            return true
+        }
+        return false
     }
 
     private fun scheduleReturnToNano(service: AccessibilityService) =

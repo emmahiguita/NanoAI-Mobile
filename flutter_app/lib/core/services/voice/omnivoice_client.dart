@@ -134,4 +134,7 @@ class OmniVoiceClient {
       if (!controller.isClosed) await controller.close();
     }
   }
+
+  /// Libera el pool de conexiones HTTP subyacente para evitar fugas de sockets.
+  void close() => _http.close();
 }

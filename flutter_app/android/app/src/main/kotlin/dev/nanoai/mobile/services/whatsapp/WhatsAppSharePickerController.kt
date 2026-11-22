@@ -6,11 +6,7 @@ import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 
 internal enum class SharePickerProgress {
-    NOT_PICKER,
-    SEARCH_STARTED,
-    WAITING_RESULTS,
-    RECIPIENT_SELECTED,
-    AMBIGUOUS,
+    NOT_PICKER, SEARCH_STARTED, WAITING_RESULTS, RECIPIENT_SELECTED, AMBIGUOUS
 }
 
 /** Automatiza únicamente el selector externo de WhatsApp con coincidencia exacta y soporte multi-contacto. */
@@ -21,23 +17,15 @@ internal object WhatsAppSharePickerController {
     private val searchLabels = setOf("buscar", "search")
     private val advanceLabels = setOf("siguiente", "next", "continuar", "continue", "enviar", "send")
     private val advanceResourceIds = arrayOf(
-        "com.whatsapp:id/send",
-        "com.whatsapp.w4b:id/send",
-        "com.whatsapp:id/next_btn",
-        "com.whatsapp.w4b:id/next_btn",
-        "com.whatsapp:id/fab",
-        "com.whatsapp.w4b:id/fab"
+        "com.whatsapp:id/send", "com.whatsapp.w4b:id/send",
+        "com.whatsapp:id/next_btn", "com.whatsapp.w4b:id/next_btn",
+        "com.whatsapp:id/fab", "com.whatsapp.w4b:id/fab",
     )
-    private val pickerSearchHints = setOf(
-        "nombre numero o nombre de usuario",
-        "name number or username",
-    )
+    private val pickerSearchHints = setOf("nombre numero o nombre de usuario", "name number or username")
 
     private val selectedCandidates = mutableSetOf<String>()
 
-    fun resetSession() {
-        selectedCandidates.clear()
-    }
+    fun resetSession() = selectedCandidates.clear()
 
     fun isPicker(root: AccessibilityNodeInfo, windowClassName: String? = null): Boolean {
         if (isPickerWindowClass(windowClassName)) return true
@@ -82,13 +70,10 @@ internal object WhatsAppSharePickerController {
             val bounds = Rect().also(node::getBoundsInScreen)
             val isRowArea = rootBounds.height() > 0 &&
                 bounds.centerY() > rootBounds.top + (rootBounds.height() * 0.12f)
-            if (!node.isEditable && isRowArea) {
+            if (!node.isEditable && isRowArea && isContactTitleNode(node)) {
                 val nodeValues = WhatsAppPickerInteractionHelper.nodeValues(node)
                 for (cand in pendingCandidates) {
-                    if (nodeValues.any {
-                        val norm = WhatsAppPickerInteractionHelper.normalizeIdentity(it)
-                        norm == cand || (cand.length >= 3 && (norm.startsWith("$cand ") || norm == cand))
-                    }) {
+                    if (nodeValues.any { WhatsAppPickerInteractionHelper.normalizeIdentity(it) == cand }) {
                         val rowKey = WhatsAppPickerInteractionHelper.rowBoundsKey(node)
                         if (rowKey != null) matchedRows[cand] = rowKey
                     }
@@ -101,10 +86,9 @@ internal object WhatsAppSharePickerController {
             var anyClicked = false
             for ((cand, rowKey) in matchedRows) {
                 val clicked = WhatsAppPickerInteractionHelper.walk(root) { node ->
-                    !node.isEditable &&
+                    !node.isEditable && isContactTitleNode(node) &&
                         WhatsAppPickerInteractionHelper.nodeValues(node).any {
-                            val norm = WhatsAppPickerInteractionHelper.normalizeIdentity(it)
-                            norm == cand || (cand.length >= 3 && (norm.startsWith("$cand ") || norm == cand))
+                            WhatsAppPickerInteractionHelper.normalizeIdentity(it) == cand
                         } &&
                         WhatsAppPickerInteractionHelper.rowBoundsKey(node) == rowKey &&
                         WhatsAppPickerInteractionHelper.performClickOrTap(node)
@@ -133,11 +117,7 @@ internal object WhatsAppSharePickerController {
             if (clickSearch(root)) return SharePickerProgress.SEARCH_STARTED
         }
 
-        return if (candidates.all { it in selectedCandidates }) {
-            SharePickerProgress.RECIPIENT_SELECTED
-        } else {
-            SharePickerProgress.WAITING_RESULTS
-        }
+        return if (candidates.all { it in selectedCandidates }) SharePickerProgress.RECIPIENT_SELECTED else SharePickerProgress.WAITING_RESULTS
     }
 
     fun clickAdvance(root: AccessibilityNodeInfo): Boolean {
@@ -192,18 +172,25 @@ internal object WhatsAppSharePickerController {
         }
     }
 
-    private fun clickSearch(root: AccessibilityNodeInfo): Boolean {
-        return WhatsAppPickerInteractionHelper.walk(root) { node ->
+    /** Evita seleccionar subtítulos de miembros de grupo; prioriza el título principal de la fila. */
+    private fun isContactTitleNode(node: AccessibilityNodeInfo): Boolean {
+        val id = node.viewIdResourceName.orEmpty()
+        if (id.isNotEmpty()) {
+            return id.endsWith(":id/contactpicker_row_name") ||
+                id.endsWith(":id/conversations_row_contact_name") ||
+                id.endsWith(":id/name")
+        }
+        return node.className?.toString()?.endsWith("TextView") == true
+    }
+
+    private fun clickSearch(root: AccessibilityNodeInfo): Boolean =
+        WhatsAppPickerInteractionHelper.walk(root) { node ->
             WhatsAppPickerInteractionHelper.nodeValues(node)
                 .map(WhatsAppPickerInteractionHelper::normalizeLabel)
                 .any(searchLabels::contains) &&
                 WhatsAppPickerInteractionHelper.performClickOrTap(node)
         }
-    }
 
-    private fun isPickerWindowClass(value: String?): Boolean {
-        val className = value.orEmpty()
-        return className.contains("ExternalShare", ignoreCase = true) ||
-            className.contains("ContactPicker", ignoreCase = true)
-    }
+    private fun isPickerWindowClass(value: String?): Boolean =
+        value.orEmpty().let { it.contains("ExternalShare", true) || it.contains("ContactPicker", true) }
 }

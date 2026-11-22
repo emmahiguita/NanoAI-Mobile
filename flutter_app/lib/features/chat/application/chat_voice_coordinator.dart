@@ -26,8 +26,11 @@ class ChatVoiceCoordinator {
   final SpeechSynthesisBackend _synthesis;
   VoiceSessionManager? _voiceSessionCache;
   LiveVoiceSession? _liveSession;
+  OmniVoiceSynthesisBackend? _activeOmniBackend;
   final ValueNotifier<double> liveAudioLevel = ValueNotifier<double>(0.0);
   final ValueNotifier<String> liveStatusText = ValueNotifier<String>('');
+  final ValueNotifier<List<({bool isUser, String text})>> liveTranscriptHistory =
+      ValueNotifier<List<({bool isUser, String text})>>(const []);
   bool _voiceConversationActive = false;
   bool _voiceConversationRunning = false;
   final _conversationOwner = Object();
@@ -136,9 +139,10 @@ class ChatVoiceCoordinator {
     );
   }
 
-  /// Detiene el modo conversación continua.
+  /// Detiene el modo conversación continua (Live, OmniVoice o TTS por turnos).
   void stopVoiceConversation() {
     unawaited(_liveSession?.stop());
+    unawaited(_activeOmniBackend?.stop());
     if (!_voiceConversationActive) return;
     _voiceConversationActive = false;
     unawaited(voiceSession.stop(owner: _conversationOwner));
@@ -146,10 +150,17 @@ class ChatVoiceCoordinator {
 
   Future<void> dispose() async {
     _voiceConversationActive = false;
+    final omni = _activeOmniBackend;
+    _activeOmniBackend = null;
+    if (omni != null) {
+      await omni.stop();
+      omni.close();
+    }
     _liveSession?.dispose();
     _liveSession = null;
     liveAudioLevel.dispose();
     liveStatusText.dispose();
+    liveTranscriptHistory.dispose();
     final session = _voiceSessionCache;
     _voiceSessionCache = null;
     if (session != null) {

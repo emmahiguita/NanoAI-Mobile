@@ -14,13 +14,14 @@ import kotlinx.coroutines.launch
 internal class NotificationHistoryCapture(context: Context) {
     private val app = NanoApplication.from(context.applicationContext)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val media = NotificationHistoryMedia(context.applicationContext)
 
     /** Captura contenido que Android mostró y lo guarda localmente sin bloquear la UI. */
     fun capture(notification: StatusBarNotification) {
-        val events = NotificationHistoryExtractor.extract(notification)
-        if (events.isEmpty()) return
         ioScope.launch {
             try {
+                val events = NotificationHistoryExtractor.extract(notification, media)
+                if (events.isEmpty()) return@launch
                 app.automationStoreDb.appendNotificationHistory(events)
                 // El Centro relee SQLite cuando el commit termina, no antes.
                 NotificationHistoryBridge.notifyStored()

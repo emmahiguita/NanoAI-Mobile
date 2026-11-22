@@ -139,7 +139,9 @@ abstract final class VoiceAgentTools {
     final snap = await NanoRuntimeApi.instance.agentDumpAtomicSnapshot(
       includeScreenshot: true,
     );
-    final raw = snap?['screenshot'] ?? snap?['screenshotBase64'];
+    // Kotlin NanoAtomicSnapshotter devuelve 'screenshotPng'; se conservan fallbacks legacy.
+    final raw =
+        snap?['screenshotPng'] ?? snap?['screenshot'] ?? snap?['screenshotBase64'];
     Uint8List? bytes;
     if (raw is Uint8List) {
       bytes = raw;

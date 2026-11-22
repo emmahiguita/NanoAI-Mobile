@@ -2,7 +2,6 @@ package dev.nanoai.mobile.services
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.webkit.WebResourceRequest
@@ -10,162 +9,191 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONArray
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * NanoSnaptubeSniffer — Extractor real de streams multimedia mediante interceptación de red.
+ * Sniffer WebView headless multimodo (Video MP4, Audio M4A/MP3 y Galería de Fotos).
  *
- * QUÉ: Carga URLs de YouTube, X, Instagram, Facebook y TikTok en un WebView headless
- *      e intercepta las peticiones de red del reproductor para capturar el stream real.
- * CÓMO: WebViewClient.shouldInterceptRequest captura URLs de googlevideo.com, twimg, fbcdn, etc.
- * POR QUÉ: No depende de APIs de terceros que se caen o requieren suscripción; usa el reproductor
- *          oficial de la plataforma exactamente como lo hace Snaptube (SOLID-S).
- * ZOMBI: Timeout estricto de 12s y destroy() limpian el WebView y callbacks huérfanos.
+ * QUÉ HACE:
+ * Carga la URL objetivo en un WebView oculto con User-Agent móvil, intercepta
+ * flujos CDN reales en `shouldInterceptRequest` y ejecuta un extractor JS sobre
+ * `ytInitialPlayerResponse`, `hd_src`/`sd_src`, `<video>`, `<audio>` e imágenes HD.
  */
-@SuppressLint("SetJavaScriptEnabled")
-internal class NanoSnaptubeSniffer(private val context: Context) {
+class NanoSnaptubeSniffer(private val context: Context) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var webView: WebView? = null
-    private var isCapturing = false
-    private var timeoutRunnable: Runnable? = null
+    private var activeWebView: WebView? = null
 
-    data class SniffedStream(
-        val url: String,
-        val isAudioOnly: Boolean,
-        val mimeType: String,
-    )
-
-    private fun ensureWebView(): WebView {
-        if (webView == null) {
-            webView = WebView(context).apply {
-                settings.apply {
-                    javaScriptEnabled = true
-                    domStorageEnabled = true
-                    mediaPlaybackRequiresUserGesture = false
-                    mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                    userAgentString = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 " +
-                            "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
-                }
+    fun sniff(url: String, audioOnly: Boolean = false, onResult: (String?, String?) -> Unit) {
+        sniffFormats(url, "Web", audioOnly) { formats, err ->
+            val preferred = if (audioOnly) {
+                formats.firstOrNull { it.kind == "audio" } ?: formats.firstOrNull()
+            } else {
+                formats.firstOrNull { it.kind == "video" } ?: formats.firstOrNull()
             }
+            onResult(preferred?.url, if (preferred == null) err else null)
         }
-        return webView!!
     }
 
-    /**
-     * Intercepta el stream multimedia de la URL dada.
-     * @param targetUrl URL de YouTube, X, Instagram, Facebook o TikTok.
-     * @param audioOnly true si se prefiere solo audio; false para video completo.
-     * @param onFound Callback (SniffedStream?, errorMsg?) despachado en el main thread.
-     */
-    fun sniffStream(
-        targetUrl: String,
-        audioOnly: Boolean,
-        onFound: (SniffedStream?, String?) -> Unit
+    @SuppressLint("SetJavaScriptEnabled")
+    fun sniffFormats(
+        url: String,
+        serviceName: String,
+        audioOnly: Boolean = false,
+        onResult: (formats: List<ResolvedFormatItem>, error: String?) -> Unit,
     ) {
-        val wv = ensureWebView()
-        isCapturing = true
+        mainHandler.post {
+            cleanup()
+            val resolved = AtomicBoolean(false)
+            val collected = Collections.synchronizedList(mutableListOf<ResolvedFormatItem>())
+            val ts = System.currentTimeMillis().toString().takeLast(6)
+            val slug = serviceName.lowercase().replace(Regex("[^a-z0-9]"), "").ifEmpty { "web" }
 
-        timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
-        timeoutRunnable = Runnable {
-            if (isCapturing) {
-                isCapturing = false
-                wv.stopLoading()
-                onFound(null, "Tiempo de espera agotado al capturar el video.")
+            fun finishIfReady(force: Boolean = false) {
+                val snapshot = synchronized(collected) { collected.distinctBy { "${it.kind}:${it.url}" } }
+                if (!force && snapshot.isEmpty()) return
+                if (resolved.compareAndSet(false, true)) {
+                    cleanup()
+                    if (snapshot.isNotEmpty()) onResult(snapshot, null)
+                    else onResult(emptyList(), "No se detectó flujo multimedia en $serviceName")
+                }
             }
-        }
-        mainHandler.postDelayed(timeoutRunnable!!, 12000L)
 
-        wv.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                val reqUrl = request?.url?.toString().orEmpty()
-                if (isCapturing && isStreamUrl(reqUrl)) {
-                    val isAudio = reqUrl.contains("mime=audio") || reqUrl.contains(".mp3") || reqUrl.contains(".m4a")
-                    if (!audioOnly || isAudio || reqUrl.contains("googlevideo.com")) {
-                        isCapturing = false
-                        mainHandler.removeCallbacks(timeoutRunnable!!)
-                        mainHandler.post {
-                            wv.stopLoading()
-                            onFound(SniffedStream(reqUrl, isAudio, if (isAudio) "audio/mp4" else "video/mp4"), null)
+            val timeoutRunnable = Runnable { finishIfReady(force = true) }
+            mainHandler.postDelayed(timeoutRunnable, TIMEOUT_MS)
+
+            val wv = WebView(context.applicationContext).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                settings.userAgentString = MOBILE_UA
+
+                webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                        val reqUrl = request?.url?.toString() ?: return null
+                        classifyStreamUrl(reqUrl, slug, ts, serviceName)?.let { item ->
+                            collected.add(item)
+                            if (item.kind == "video" && !audioOnly && collected.size >= 2) {
+                                mainHandler.removeCallbacks(timeoutRunnable)
+                                mainHandler.post { finishIfReady(force = true) }
+                            }
+                        }
+                        return super.shouldInterceptRequest(view, request)
+                    }
+
+                    override fun onPageFinished(view: WebView?, pageUrl: String?) {
+                        super.onPageFinished(view, pageUrl)
+                        runDomScan(view, slug, ts, serviceName, collected) {
+                            if (collected.any { it.kind == "video" || it.kind == "audio" }) {
+                                mainHandler.removeCallbacks(timeoutRunnable)
+                                finishIfReady(force = true)
+                            } else {
+                                mainHandler.postDelayed({
+                                    runDomScan(view, slug, ts, serviceName, collected) {
+                                        if (collected.isNotEmpty()) {
+                                            mainHandler.removeCallbacks(timeoutRunnable)
+                                            finishIfReady(force = true)
+                                        }
+                                    }
+                                }, 1400L)
+                            }
                         }
                     }
                 }
-                return super.shouldInterceptRequest(view, request)
             }
+            activeWebView = wv
+            wv.loadUrl(normalizeTargetUrl(url))
+        }
+    }
 
-            override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
-                if (!isCapturing || view == null) return
-                // Forzar reproducción silenciosa en el DOM y extraer src/og:video directo si ya existe
-                val jsProbe = """
-                    (function() {
-                        try {
-                            var videos = document.querySelectorAll('video');
-                            for (var i = 0; i < videos.length; i++) {
-                                videos[i].muted = true;
-                                var p = videos[i].play();
-                                if (p && p.catch) p.catch(function(){});
-                                if (videos[i].currentSrc && videos[i].currentSrc.indexOf('http') === 0) return videos[i].currentSrc;
-                                if (videos[i].src && videos[i].src.indexOf('http') === 0) return videos[i].src;
-                            }
-                            var srcEl = document.querySelector('video source[src^="http"]');
-                            if (srcEl) return srcEl.src;
-                            var og = document.querySelector('meta[property="og:video:secure_url"], meta[property="og:video"]');
-                            if (og && og.content && og.content.indexOf('http') === 0) return og.content;
-                        } catch (e) {}
-                        return '';
-                    })();
-                """.trimIndent()
-                view.evaluateJavascript(jsProbe) { raw ->
-                    val cleaned = raw?.trim()?.removeSurrounding("\"")?.replace("\\/", "/").orEmpty()
-                    if (isCapturing && cleaned.startsWith("http") && !cleaned.startsWith("blob:")) {
-                        isCapturing = false
-                        mainHandler.removeCallbacks(timeoutRunnable!!)
-                        wv.stopLoading()
-                        onFound(SniffedStream(cleaned, audioOnly, if (audioOnly) "audio/mp4" else "video/mp4"), null)
+    private fun runDomScan(
+        view: WebView?, slug: String, ts: String, service: String,
+        sink: MutableList<ResolvedFormatItem>, afterScan: () -> Unit,
+    ) {
+        if (view == null) { afterScan(); return }
+        view.evaluateJavascript(DOM_EXTRACTOR_JS) { raw ->
+            parseDomJson(raw, slug, ts, service, sink)
+            afterScan()
+        }
+    }
+
+    private fun parseDomJson(raw: String?, slug: String, ts: String, service: String, sink: MutableList<ResolvedFormatItem>) {
+        val cleaned = raw?.trim()?.removeSurrounding("\"")?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: return
+        if (!cleaned.startsWith("[")) return
+        try {
+            val arr = JSONArray(cleaned)
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val u = obj.optString("url", "")
+                if (!u.startsWith("http") || u.startsWith("blob:")) continue
+                val kind = obj.optString("kind", "video")
+                val q = obj.optString("quality", if (kind == "audio") "Audio M4A/MP3" else "Video MP4")
+                val ext = when (kind) { "audio" -> "m4a"; "image" -> "jpg"; else -> "mp4" }
+                val mime = when (kind) { "audio" -> "audio/mp4"; "image" -> "image/jpeg"; else -> "video/mp4" }
+                sink.add(ResolvedFormatItem(u, "nano_${slug}_${i + 1}_$ts.$ext", mime, kind, q, null, service))
+            }
+        } catch (_: Exception) {}
+    }
+
+    fun cleanup() {
+        mainHandler.post {
+            activeWebView?.apply { stopLoading(); loadUrl("about:blank"); destroy() }
+            activeWebView = null
+        }
+    }
+
+    companion object {
+        private const val TIMEOUT_MS = 12_000L
+        private const val MOBILE_UA =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+
+        private fun normalizeTargetUrl(url: String): String =
+            url.replace("://www.youtube.com/", "://m.youtube.com/").replace("://youtube.com/", "://m.youtube.com/")
+
+        private fun classifyStreamUrl(url: String, slug: String, ts: String, service: String): ResolvedFormatItem? {
+            val l = url.lowercase()
+            if (l.startsWith("blob:") || l.startsWith("data:") || l.contains(".m3u8") || l.contains(".mpd")) return null
+            val isAudio = l.contains("mime=audio") || l.contains(".m4a") || l.contains(".mp3")
+            val isVideo = l.contains("googlevideo.com/videoplayback") || l.contains(".mp4?") ||
+                l.endsWith(".mp4") || l.contains("video.twimg.com") || l.contains("v.redd.it") ||
+                (l.contains("fbcdn.net") && l.contains(".mp4")) || (l.contains("cdninstagram.com") && l.contains(".mp4")) ||
+                l.contains("tiktokcdn.com") || l.contains("tiktokv.com")
+            if (!isAudio && !isVideo) return null
+            return ResolvedFormatItem(
+                url, "nano_${slug}_$ts.${if (isAudio) "m4a" else "mp4"}",
+                if (isAudio) "audio/mp4" else "video/mp4", if (isAudio) "audio" else "video",
+                if (isAudio) "Audio Original M4A" else "Video Directo MP4", null, service,
+            )
+        }
+
+        private const val DOM_EXTRACTOR_JS = """
+            (function() {
+                var out = [];
+                try {
+                    if (window.ytInitialPlayerResponse && window.ytInitialPlayerResponse.streamingData) {
+                        var sd = window.ytInitialPlayerResponse.streamingData;
+                        (sd.formats || []).forEach(function(f) {
+                            if (f.url) out.push({url: f.url, kind: 'video', quality: (f.qualityLabel || 'HD') + ' MP4'});
+                        });
+                        (sd.adaptiveFormats || []).forEach(function(f) {
+                            if (f.url && f.mimeType && f.mimeType.indexOf('audio/') === 0)
+                                out.push({url: f.url, kind: 'audio', quality: 'Audio YouTube M4A'});
+                        });
                     }
-                }
-            }
-        }
-
-        // Transformar URLs cortas/escritorio de YouTube y X a versión móvil para carga rápida
-        val effectiveUrl = when {
-            targetUrl.contains("youtu.be/") -> {
-                val id = targetUrl.substringAfter("youtu.be/").substringBefore("?")
-                "https://m.youtube.com/watch?v=$id"
-            }
-            targetUrl.contains("youtube.com/shorts/") -> {
-                val id = targetUrl.substringAfter("youtube.com/shorts/").substringBefore("?").substringBefore("/")
-                "https://m.youtube.com/watch?v=$id"
-            }
-            targetUrl.contains("youtube.com/watch") -> {
-                targetUrl.replace("www.youtube.com", "m.youtube.com")
-            }
-            else -> targetUrl
-        }
-        wv.loadUrl(effectiveUrl)
-    }
-
-    private fun isStreamUrl(url: String): Boolean {
-        val lower = url.lowercase()
-        return lower.contains("googlevideo.com/videoplayback") ||
-                lower.contains("video.twimg.com") ||
-                (lower.contains("fbcdn.net") && (lower.contains(".mp4") || lower.contains("bytestart"))) ||
-                (lower.contains("cdninstagram.com") && (lower.contains(".mp4") || lower.contains("bytestart"))) ||
-                lower.contains("tiktokcdn.com") ||
-                lower.contains("tiktokv.com") ||
-                lower.contains("v.redd.it") ||
-                lower.endsWith(".mp4") || lower.endsWith(".m4a") || lower.endsWith(".mp3")
-    }
-
-    fun destroy() {
-        isCapturing = false
-        timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
-        timeoutRunnable = null
-        webView?.apply {
-            stopLoading()
-            webViewClient = WebViewClient()
-            destroy()
-        }
-        webView = null
+                    document.querySelectorAll('video, video source').forEach(function(v) {
+                        var s = v.currentSrc || v.src;
+                        if (s && s.indexOf('http') === 0) out.push({url: s, kind: 'video', quality: 'Video MP4'});
+                    });
+                    var ogV = document.querySelector('meta[property="og:video:secure_url"], meta[property="og:video"]');
+                    if (ogV && ogV.content) out.push({url: ogV.content, kind: 'video', quality: 'Video Principal MP4'});
+                    var ogI = document.querySelector('meta[property="og:image"]');
+                    if (ogI && ogI.content) out.push({url: ogI.content, kind: 'image', quality: 'Foto / Portada HD'});
+                } catch(e) {}
+                return JSON.stringify(out.slice(0, 8));
+            })();
+        """
     }
 }

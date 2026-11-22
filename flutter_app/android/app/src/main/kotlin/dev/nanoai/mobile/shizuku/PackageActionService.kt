@@ -109,7 +109,7 @@ class PackageActionService : Service() {
         }
     }
 
-    override fun onBind(intent: Intent?): IBinder = binder
+    override fun onBind(intent: Intent?): IPackageAction.Stub = binder
 
     private fun isValidPackage(pkg: String): Boolean =
         pkg.isNotEmpty() &&

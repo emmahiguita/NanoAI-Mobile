@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Handler
 import android.util.Log
 import dev.nanoai.mobile.runtime.NanoModelRuntimeSupervisor
+import dev.nanoai.mobile.telemetry.HardwareCapabilityProbe
+import dev.nanoai.mobile.telemetry.LiteRtTelemetry
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -14,14 +16,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * LiteRtChannelHandler — Puente MethodChannel y EventChannel entre Dart y LiteRT.
- *
  * QUÉ: Recibe peticiones de Flutter ("initialize", "generate", "release", "cancel", "getMetrics").
- * CÓMO: Delega al supervisor singleton [runtimeSupervisor], sin crear motores JNI duplicados.
- * POR QUÉ: Evita OOM por modelos duplicados (UI vs Headless vs Búho Flotante).
- * SOLID: SRP (traducción de canal Flutter a llamadas del supervisor) + DIP (depende de supervisor inyectado).
+ * CÓMO: Delega al supervisor singleton [supervisor] y expone telemetría y perfiles de hardware.
  */
 class LiteRtChannelHandler(
-    context: Context,
+    private val context: Context,
     private val ioScope: CoroutineScope,
     private val mainHandler: Handler,
     private val supervisor: NanoModelRuntimeSupervisor,
@@ -49,8 +48,22 @@ class LiteRtChannelHandler(
             "cancel" -> cancelAsync(call.argument<String>("requestId"), result)
             "getMetrics" -> result.success(supervisor.getMetrics())
             "status" -> result.success(supervisor.status())
+            "getHardwareProfile" -> result.success(HardwareCapabilityProbe.probe(context))
+            "getTelemetrySummary" -> result.success(LiteRtTelemetry.getSummary())
+            "getTelemetryEvents" -> {
+                val limit = call.argument<Int>("limit") ?: 50
+                result.success(LiteRtTelemetry.getRecentEvents(limit))
+            }
+            "clearTelemetry" -> {
+                LiteRtTelemetry.clear()
+                result.success(true)
+            }
+            "enableTelemetry" -> {
+                val enable = call.argument<Boolean>("enabled") ?: true
+                LiteRtTelemetry.enabled = enable
+                result.success(LiteRtTelemetry.enabled)
+            }
             "initialize", "release", "generate" -> {
-                // Registra antes de despachar IO: cancelar también alcanza la espera inicial.
                 val requestId = if (call.method == "generate") call.argument<String>("requestId") else null
                 val cancelled = AtomicBoolean(false)
                 if (requestId != null && requests.putIfAbsent(requestId, cancelled) != null) {
@@ -67,8 +80,6 @@ class LiteRtChannelHandler(
                                 } ?: 4
                                 val modelPath = call.argument<String>("modelPath") ?: error("Falta modelPath")
                                 val backend = call.argument<String>("backend") ?: "cpu"
-                                
-                                // Devuelve la identidad cargada, no el alias recibido desde Flutter.
                                 val (owner, _) = supervisor.ensureReady(modelPath, backend, effectiveThreads)
                                 mapOf("success" to true, "backend" to owner.backend, "modelPath" to owner.modelPath)
                             }
@@ -118,7 +129,6 @@ class LiteRtChannelHandler(
         close()
     }
 
-    // Liberar el receptor cancela únicamente sus requests; conserva los pesos Application.
     fun close() {
         sink = null
         for ((id, cancelled) in requests) {

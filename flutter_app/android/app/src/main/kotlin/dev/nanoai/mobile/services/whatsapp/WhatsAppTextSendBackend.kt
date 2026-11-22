@@ -71,7 +71,11 @@ class WhatsAppTextSendBackend(private val context: Context) {
                 putExtra(Intent.EXTRA_TEXT, text)
                 putExtra("jid", cleanContact)
                 setPackage(requestedPackage)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
             }
         } else {
             val uri = Uri.parse(
@@ -120,6 +124,7 @@ class WhatsAppTextSendBackend(private val context: Context) {
             "Accesibilidad no está conectada o hay otra tarea en curso.")
         return try {
             context.startActivity(intent)
+            if (autoSend) OutboundEchoFilter.recordOutbound(text)
             WhatsAppOpenResult(ok = true)
         } catch (error: Exception) {
             if (autoSend) AgentAccessibilityBridge.disarmAutoSend("No se pudo abrir WhatsApp.")

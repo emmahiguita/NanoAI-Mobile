@@ -4,9 +4,13 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.google.ai.edge.litertlm.*
+import dev.nanoai.mobile.telemetry.LiteRtTelemetry
 import java.io.File
 
-// Dueño único de pesos JNI. Texto solamente: no carga visión/audio ni promete esas modalidades.
+/**
+ * Dueño único de pesos JNI. Texto solamente: no carga visión/audio ni promete esas modalidades.
+ * Registra telemetría estricta de tiempos de carga en nanosegundos monotónicos.
+ */
 @OptIn(ExperimentalApi::class)
 class LiteRtEngineOwner(private val context: Context) {
     var engine: Engine? = null
@@ -28,25 +32,38 @@ class LiteRtEngineOwner(private val context: Context) {
             return mapOf("success" to true, "backend" to requested, "modelPath" to file.path)
         }
         close()
+        LiteRtTelemetry.record(
+            type = LiteRtTelemetry.EventType.ENGINE_INITIALIZE_START,
+            backendRequested = requested,
+        )
         ExperimentalFlags.enableBenchmark = true
         ExperimentalFlags.enableSpeculativeDecoding = false
         val candidate = Engine(EngineConfig(
             modelPath = file.path,
             backend = if (requested == "gpu") Backend.GPU() else Backend.CPU(threadCount = threadCount.coerceIn(1, 8)),
-            // El paquete declara su capacidad KV; LiteRT usa ese límite sin reservar de más.
             cacheDir = File(context.cacheDir, "litert").apply { mkdirs() }.path,
         ))
         try {
-            val started = SystemClock.elapsedRealtime()
-            // Mide carga real sin registrar prompts ni datos privados.
-            Log.i("LiteRtChannel", "initialize backend=$requested file="+file.name)
+            val startNanos = SystemClock.elapsedRealtimeNanos()
+            Log.i("LiteRtChannel", "initialize backend=$requested file=" + file.name)
             candidate.initialize()
-            Log.i("LiteRtChannel", "initialized ms="+(SystemClock.elapsedRealtime()-started))
+            val elapsedNanos = SystemClock.elapsedRealtimeNanos() - startNanos
+            Log.i("LiteRtChannel", "initialized ms=" + (elapsedNanos / 1_000_000L))
+            LiteRtTelemetry.record(
+                type = LiteRtTelemetry.EventType.ENGINE_INITIALIZE_END,
+                backendConfirmed = requested,
+                durationNanos = elapsedNanos,
+            )
             engine = candidate
             modelPath = file.path
             backend = requested
             return mapOf("success" to true, "backend" to requested, "modelPath" to file.path)
         } catch (error: Throwable) {
+            LiteRtTelemetry.record(
+                type = LiteRtTelemetry.EventType.INFERENCE_ERROR,
+                backendRequested = requested,
+                reason = error.message,
+            )
             runCatching { candidate.close() }
             throw error
         }
@@ -58,6 +75,9 @@ class LiteRtEngineOwner(private val context: Context) {
         engine = null
         modelPath = null
         backend = null
-        previous?.close()
+        if (previous != null) {
+            LiteRtTelemetry.record(type = LiteRtTelemetry.EventType.ENGINE_CLOSE)
+            previous.close()
+        }
     }
 }

@@ -44,6 +44,8 @@ class OmniVoiceSynthesisBackend
     _speaking = true;
     var wroteAny = false;
     var openedAudio = false;
+    var totalPcmBytes = 0;
+    final playbackClock = Stopwatch();
     try {
       await for (final chunk in client.streamSpeak(
         text: cleanText,
@@ -53,15 +55,24 @@ class OmniVoiceSynthesisBackend
         if (!openedAudio) {
           openedAudio = await _audio.startDuplex(captureMic: false);
           if (!openedAudio) break;
+          playbackClock.start();
         }
         wroteAny = true;
+        totalPcmBytes += chunk.length;
         rmsOut?.value = LiveAudioChannel.normalizedPcmRms(chunk);
         await _audio.writePcm(chunk);
       }
       if (wroteAny && !_cancelled) {
-        // Breve margen para drenar los últimos ms del buffer de AudioTrack.
-        await Future<void>.delayed(const Duration(milliseconds: 120));
-        return true;
+        // Espera el drenado real del AudioTrack (PCM16 mono 24 kHz = 48,000 B/s)
+        // en cortes cancelables de 50 ms para no truncar respuestas largas.
+        final expectedMs = (totalPcmBytes * 1000) ~/ 48000;
+        final remainingMs = (expectedMs - playbackClock.elapsedMilliseconds + 150)
+            .clamp(120, 30000);
+        final deadline = DateTime.now().add(Duration(milliseconds: remainingMs));
+        while (!_cancelled && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        return !_cancelled;
       }
     } catch (e) {
       debugPrint('[omnivoice] stream fallback: $e');
@@ -97,4 +108,7 @@ class OmniVoiceSynthesisBackend
 
   @override
   Future<bool> isSpeaking() async => _speaking || await _fallback.isSpeaking();
+
+  /// Libera el cliente HTTP subyacente del backend OmniVoice.
+  void close() => client.close();
 }

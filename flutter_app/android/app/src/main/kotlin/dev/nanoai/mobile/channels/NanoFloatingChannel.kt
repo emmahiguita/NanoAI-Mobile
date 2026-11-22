@@ -104,6 +104,7 @@ class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMesse
                                     "filename" to media.filename,
                                     "isAudioOnly" to media.isAudioOnly,
                                     "sourceService" to media.sourceService,
+                                    "formats" to media.formats.map { it.toMap() },
                                 )
                             )
                         } else {
@@ -112,7 +113,7 @@ class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMesse
                     }
                 }
 
-                // Descarga mediante DownloadManager nativo de Android e indexa en Galería.
+                // El detector Flutter ya verificó el enlace directo antes de descargar.
                 "downloadMedia" -> {
                     val url = call.argument<String>("url")?.trim().orEmpty()
                     val audioOnly = call.argument<Boolean>("audioOnly") ?: false
@@ -120,7 +121,11 @@ class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMesse
                         result.success(mapOf("ok" to false, "error" to "URL vacía"))
                         return@setMethodCallHandler
                     }
-                    if (NanoMediaResolver.isSupportedSocialUrl(url) && !NanoMediaDownloader.isMediaUrl(url)) {
+                    val filename = call.argument<String>("filename")
+                    val category = call.argument<String>("category")
+                    val token = call.argument<String>("token")
+                    val resolved = call.argument<Boolean>("resolved") == true
+                    if (!resolved && NanoMediaResolver.isSupportedSocialUrl(url) && !NanoMediaDownloader.isMediaUrl(url)) {
                         mediaResolver.resolveMedia(url, audioOnly) { media, err ->
                             if (media != null) {
                                 mediaDownloader.download(media.downloadUrl) { ok, path ->
@@ -131,11 +136,15 @@ class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMesse
                             }
                         }
                     } else {
-                        mediaDownloader.download(url) { ok, path ->
+                        mediaDownloader.download(url, filename, category, token) { ok, path ->
                             result.success(mapOf("ok" to ok, "path" to path))
                         }
                     }
                 }
+
+                "cancelMediaDownload" -> result.success(
+                    mediaDownloader.cancel(call.argument<String>("token"))
+                )
 
                 else -> result.notImplemented()
             }

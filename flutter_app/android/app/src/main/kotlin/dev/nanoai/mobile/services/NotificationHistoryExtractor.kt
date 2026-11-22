@@ -17,7 +17,8 @@ internal object NotificationHistoryExtractor {
         "com.google.android.gm", "com.twitter.android", "com.linkedin.android",
     )
 
-    fun extract(source: StatusBarNotification): List<NotificationHistoryEvent> {
+    /** Conserva el texto y la referencia multimedia exacta en la misma fila. */
+    fun extract(source: StatusBarNotification, media: NotificationHistoryMedia): List<NotificationHistoryEvent> {
         val pkg = source.packageName
         if (pkg.lowercase(Locale.ROOT) !in supportedPackages) return emptyList()
         if (!WhatsAppConversationNotificationClassifier.allows(source)) return emptyList()
@@ -58,7 +59,9 @@ internal object NotificationHistoryExtractor {
         }
         val events = rawMessages.mapNotNull { message ->
             val body = message.text?.toString()?.trim().orEmpty()
-            if (body.isBlank()) return@mapNotNull null
+            val atMs = message.timestamp.takeIf { it > 0 } ?: source.postTime
+            val attachment = media.capture(pkg, message, atMs)
+            if (body.isBlank() && attachment == null) return@mapNotNull null
             val senderPerson = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 message.senderPerson
             } else null
@@ -70,12 +73,14 @@ internal object NotificationHistoryExtractor {
                 sender = message.sender?.toString()?.trim().orEmpty()
                     .ifBlank { senderPerson?.name?.toString().orEmpty().ifBlank { title } },
                 body = body,
-                atMs = message.timestamp.takeIf { it > 0 } ?: source.postTime,
+                atMs = atMs,
                 isGroup = group,
                 // Usa datos MessagingStyle del autor y el usuario que Android expone.
                 isSelf = isSelfSender(message.sender, senderPerson, userPerson),
                 verifiedMessage = true,
                 identityJson = identityJson,
+                attachmentId = attachment?.id.orEmpty(),
+                attachmentsJson = attachment?.json.orEmpty(),
             )
         }
         if (events.isNotEmpty()) return events
