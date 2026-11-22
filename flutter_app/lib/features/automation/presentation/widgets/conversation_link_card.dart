@@ -6,7 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 import '../automation_visual_theme.dart';
-import 'link_metadata_service.dart';
+import '../../data/link_metadata_service.dart';
 import 'conversation_media_viewer.dart';
 import 'conversation_link_footer.dart';
 

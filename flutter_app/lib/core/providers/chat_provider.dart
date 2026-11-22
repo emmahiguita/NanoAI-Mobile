@@ -16,6 +16,7 @@ import '../../features/chat/application/chat_send_use_case.dart';
 import '../../features/chat/application/chat_tool_coordinator.dart';
 import '../../features/chat/application/chat_voice_coordinator.dart';
 import '../../features/chat/domain/chat_vision_adapter.dart';
+import '../../features/chat/infrastructure/mlkit_chat_vision_adapter.dart';
 import '../models/catalog_models.dart';
 import '../models/chat_models.dart';
 import '../services/chat_history_store.dart';

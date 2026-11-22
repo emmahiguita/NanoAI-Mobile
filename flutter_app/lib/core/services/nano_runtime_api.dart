@@ -6,16 +6,19 @@ import 'runtime_engine_mixin.dart';
 import 'runtime_exec_mixin.dart';
 import 'runtime_notifications_mixin.dart';
 import 'runtime_permissions_mixin.dart';
+import 'runtime_ports.dart';
 import 'runtime_pty_metrics_mixin.dart';
 import 'runtime_speech_mixin.dart';
 
 export 'runtime_channels.dart' show NanoRuntimeChannels, RuntimeInfo;
+export 'runtime_ports.dart';
 
 /// Fachada única sobre el runtime nativo (worker, rootfs, desktop, PTY, agente,
 /// voz, permisos y notificaciones).
 ///
-/// Compone mixins especializados (< 200 líneas cada uno) sin alterar la API
-/// pública ni los contratos de [RuntimeChannelHandler.kt].
+/// Compone mixins especializados (< 200 líneas cada uno) e implementa los puertos
+/// segregados ISP ([SpeechRuntimePort], [PermissionsRuntimePort],
+/// [NotificationsRuntimePort], [AgentVisionRuntimePort]).
 class NanoRuntimeApi
     with
         RuntimeChannelSupport,
@@ -25,7 +28,12 @@ class NanoRuntimeApi
         RuntimeEngineMixin,
         RuntimePermissionsMixin,
         RuntimeSpeechMixin,
-        RuntimeNotificationsMixin {
+        RuntimeNotificationsMixin
+    implements
+        SpeechRuntimePort,
+        PermissionsRuntimePort,
+        NotificationsRuntimePort,
+        AgentVisionRuntimePort {
   /// Público SOLO para fakes de test. Producción usa [instance].
   @visibleForTesting
   NanoRuntimeApi();
