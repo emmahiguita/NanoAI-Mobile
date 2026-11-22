@@ -54,12 +54,15 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
             : orbSize;
         final keyboardInset =
             View.of(context).viewInsets.bottom / media.devicePixelRatio;
+        // NanoDockViewport ya descuenta el teclado de box.maxHeight; evita doble resta.
+        final viewportAlreadyInset =
+            keyboardInset > 0 && (window.height - h) >= (keyboardInset * 0.5);
         final safeTop = expanded
             ? media.padding.top + 12.0
             : media.padding.top + kToolbarHeight + 48.0;
         final safeBottom = expanded
             ? (keyboardInset > 0
-                  ? keyboardInset + 12.0
+                  ? (viewportAlreadyInset ? 12.0 : keyboardInset + 12.0)
                   : media.padding.bottom + 88.0)
             : media.padding.bottom + 92.0;
         final double height = expanded
@@ -104,8 +107,9 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
                   ),
                 ),
               ),
+            // Sin ValueKey(motionEnabled): evita desmontar el panel y perder la
+            // selección de herramienta cuando un popover pausa TickerMode.
             AnimatedPositioned(
-              key: ValueKey(motionEnabled),
               duration: reduce || _dragging || _snapAnimation != null
                   ? Duration.zero
                   : const Duration(milliseconds: 220),
