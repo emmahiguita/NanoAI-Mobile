@@ -83,4 +83,10 @@ extension _ChatInferenceContext on ChatInferenceCoordinator {
       status: MessageStatus.sent,
     );
   }
+
+  List<InferenceMediaInput> _extractMediaInputs(List<ChatAttachment> attachments) =>
+      attachments
+          .where((a) => a.kind == ChatAttachmentKind.photo && (a.mediaPath?.trim().isNotEmpty ?? false))
+          .map((a) => InferenceMediaInput(type: 'image', path: a.mediaPath!.trim()))
+          .toList(growable: false);
 }

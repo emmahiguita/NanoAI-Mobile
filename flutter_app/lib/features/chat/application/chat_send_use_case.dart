@@ -110,7 +110,7 @@ class ChatSendUseCase {
           !remoteCfg.isRemote && apiSettings.provider != ApiProviderKind.local;
       final attachmentError = ChatAttachmentEvidence.unavailableReason(
         attachments,
-        allowRemoteMultimodal: apiProviderSelected,
+        allowRemoteMultimodal: apiProviderSelected || remoteCfg.usesCloudApi,
       );
       if (attachmentError != null) {
         listener.onTurnError(attachmentError);
@@ -147,24 +147,16 @@ class ChatSendUseCase {
         }
       }
       if (apiProviderSelected) {
-        final imagePaths = attachments
-            .where(
-              (a) =>
-                  a.kind == ChatAttachmentKind.photo &&
-                  (a.mediaPath?.trim().isNotEmpty ?? false),
-            )
-            .map((a) => a.mediaPath!.trim())
-            .toList(growable: false);
+        final imagePaths = [
+          for (final a in attachments)
+            if (a.kind == ChatAttachmentKind.photo && (a.mediaPath?.trim().isNotEmpty ?? false))
+              a.mediaPath!.trim(),
+        ];
         await _apiHandler.execute(
-          ref: ref,
-          prompt: _promptWithAttachments(text, attachments),
-          imagePaths: imagePaths,
-          getMessages: getMessages,
-          apiSettings: apiSettings,
-          generationId: generationId,
-          isMounted: isMounted,
-          streamSession: streamSession,
-          listener: listener,
+          ref: ref, prompt: _promptWithAttachments(text, attachments),
+          imagePaths: imagePaths, getMessages: getMessages, apiSettings: apiSettings,
+          generationId: generationId, isMounted: isMounted,
+          streamSession: streamSession, listener: listener,
         );
         return;
       }

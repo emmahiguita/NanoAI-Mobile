@@ -11,6 +11,7 @@ import '../../automation/engine/language/runtime_personal_live_context.dart';
 import '../../automation/personal_agent/domain/personal_live_context.dart';
 import '../../../core/services/chat_system_prompt.dart';
 import '../../../core/services/device_info.dart';
+import '../../../core/services/inference_media_input.dart';
 import '../../../core/services/llm_engine_client.dart';
 import '../../../core/services/runtime_engine.dart';
 import '../domain/chat_context_builder.dart';
@@ -106,6 +107,7 @@ class ChatInferenceCoordinator {
         isMounted: isMounted,
         onPhaseChange: (_) {},
         onTextUpdated: onStreamingText,
+        mediaInputs: _extractMediaInputs(attachments),
       );
 
       if (!streamSession.isGenerationCurrent(generationId, isMounted())) return;
