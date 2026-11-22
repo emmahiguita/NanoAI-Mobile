@@ -22,7 +22,7 @@ class NanoCrystalStar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectivePrimary = primaryColor ??
-        (isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1));
+        (isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155));
 
     return SizedBox(
       width: size,

@@ -1,10 +1,13 @@
+// QUÉ: Contenido interactivo del menú desplegable de opciones del navegador Nano.
+// CÓMO: Agrupa identidad de cuenta, interruptores rápidos (modo oscuro, escritorio, ahorro) y catálogo.
+// POR QUÉ: Desacopla la vista de opciones del contenedor popover garantizando fluidez (< 170 líneas).
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_account_identity.dart';
 import 'browser_options_items.dart';
 
-/// Agrupa la cuenta, los accesos rápidos y las opciones reales de la pestaña.
 class BrowserOptionsContent extends StatelessWidget {
   const BrowserOptionsContent({
     super.key,
@@ -86,14 +89,13 @@ class BrowserOptionsContent extends StatelessWidget {
                     vertical: 6,
                     horizontal: 2,
                   ),
-                  foregroundColor: item.isHighlighted
-                      ? scheme.primary
-                      : scheme.onSurfaceVariant,
+                  // Iconos y textos monocromáticos legibles sin colores saturados.
+                  foregroundColor: scheme.onSurface,
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(item.icon, size: 20),
+                    Icon(item.icon, size: 20, color: scheme.onSurface),
                     const SizedBox(height: 3),
                     Text(
                       switch (item.action) {
@@ -101,13 +103,17 @@ class BrowserOptionsContent extends StatelessWidget {
                           isBookmarked ? 'Guardado' : 'Favorito',
                         'find_in_page' => 'Buscar',
                         'share' => 'Compartir',
-                        'copy_url' => 'Copiar',
-                        'show_ssl' => 'Seguridad',
                         'show_privacy_shield' => 'Escudos',
                         _ => item.title,
                       },
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 12),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: item.isHighlighted
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: scheme.onSurface,
+                      ),
                     ),
                   ],
                 ),
@@ -147,12 +153,21 @@ class BrowserOptionsContent extends StatelessWidget {
             leading: Icon(
               item.icon,
               size: 19,
-              color: item.isHighlighted
-                  ? scheme.primary
-                  : scheme.onSurfaceVariant,
+              color: scheme.onSurface,
             ),
-            title: Text(item.title),
-            subtitle: item.subtitle == null ? null : Text(item.subtitle!),
+            title: Text(
+              item.title,
+              style: TextStyle(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            subtitle: item.subtitle == null
+                ? null
+                : Text(
+                    item.subtitle!,
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
             onTap: () => _select(item.action),
           ),
           if (item != items.last) const Divider(height: 1, indent: 44),

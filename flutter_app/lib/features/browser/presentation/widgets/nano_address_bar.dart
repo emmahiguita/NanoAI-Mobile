@@ -133,7 +133,7 @@ class _NanoAddressBarState extends State<NanoAddressBar> {
             BrowserAddressLabel.buildIcon(
               isEditing: _isEditing,
               info: secInfo,
-              activeColor: theme.colorScheme.primary,
+              activeColor: theme.colorScheme.onSurfaceVariant,
               isDark: isDark,
             ),
             const SizedBox(width: 6),

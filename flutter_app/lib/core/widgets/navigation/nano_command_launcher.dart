@@ -63,6 +63,8 @@ class NanoCommandLauncher extends ConsumerWidget {
     final isDark = (brightness ?? theme.brightness) == Brightness.dark;
     final activeControls = controls;
 
+    final iconTone = scheme.onSurface.withValues(alpha: isDark ? 0.88 : 0.80);
+
     return SizedBox(
       height: 30,
       child: Row(
@@ -78,7 +80,7 @@ class NanoCommandLauncher extends ConsumerWidget {
                 icon: Icon(
                   CupertinoIcons.plus,
                   size: 16,
-                  color: scheme.primary,
+                  color: iconTone,
                 ),
               ),
             )
@@ -91,7 +93,7 @@ class NanoCommandLauncher extends ConsumerWidget {
               icon: Icon(
                 CupertinoIcons.plus,
                 size: 16,
-                color: scheme.primary,
+                color: iconTone,
               ),
             )
           else
@@ -100,7 +102,7 @@ class NanoCommandLauncher extends ConsumerWidget {
               child: Icon(
                 CupertinoIcons.sparkles,
                 size: 14.5,
-                color: scheme.primary.withValues(alpha: 0.9),
+                color: iconTone,
               ),
             ),
 
@@ -145,9 +147,7 @@ class NanoCommandLauncher extends ConsumerWidget {
             icon: Icon(
               isListening ? Icons.stop_rounded : CupertinoIcons.mic,
               size: 15.5,
-              color: isListening
-                  ? scheme.error
-                  : scheme.primary.withValues(alpha: 0.85),
+              color: isListening ? scheme.error : iconTone,
             ),
           ),
 
@@ -161,9 +161,7 @@ class NanoCommandLauncher extends ConsumerWidget {
                   ? Icons.stop_rounded
                   : Icons.graphic_eq_rounded,
               size: 16,
-              color: isVoiceConversationActive
-                  ? scheme.error
-                  : scheme.primary.withValues(alpha: 0.9),
+              color: isVoiceConversationActive ? scheme.error : iconTone,
             ),
           ),
 
@@ -175,7 +173,7 @@ class NanoCommandLauncher extends ConsumerWidget {
             icon: Icon(
               CupertinoIcons.search,
               size: 15.5,
-              color: scheme.primary.withValues(alpha: 0.85),
+              color: iconTone,
             ),
           ),
         ],

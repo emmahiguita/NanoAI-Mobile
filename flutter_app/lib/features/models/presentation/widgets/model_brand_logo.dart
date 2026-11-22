@@ -2,6 +2,8 @@
 // QUÉ HACE: usa logos originales de Qwen y Gemma; las demás familias usan avatares.
 // CÓMO FUNCIONA: Detecta la familia por prefijo del nombre y dibuja un contenedor óptico compacto.
 // POR QUÉ: Otorga identidad visual inmediata en el catálogo móvil respetando la cota de <200 líneas.
+library;
+
 import 'package:flutter/material.dart';
 import '../../../../core/widgets/qwen_brand_icon.dart';
 import '../../../../core/widgets/gemma_brand_icon.dart';
@@ -32,8 +34,12 @@ class ModelBrandLogo extends StatelessWidget {
       return GemmaBrandIcon(size: size);
     }
     final info = _resolveBrand(name, isDetected);
-    // Los demás avatares son identificadores visuales, no logotipos oficiales.
-    const foreground = Colors.white;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Avatares monocromáticos ejecutivos legibles, sin colores neón/morados saturados.
+    final bgColors = isDark
+        ? const [Color(0xFF1E293B), Color(0xFF334155)]
+        : const [Color(0xFFF1F5F9), Color(0xFFE2E8F0)];
+    final foreground = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B);
     return Container(
       width: size,
       height: size,
@@ -41,18 +47,11 @@ class ModelBrandLogo extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: info.gradient,
+          colors: bgColors,
         ),
         borderRadius: BorderRadius.circular(
           size * 0.28,
         ), // Proporción squircle iOS
-        boxShadow: [
-          BoxShadow(
-            color: info.gradient.first.withValues(alpha: 0.28),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Center(
         child: info.icon != null
@@ -80,6 +79,13 @@ class ModelBrandLogo extends StatelessWidget {
       );
     }
     final lower = rawName.toLowerCase();
+    if (lower.contains('needle') || lower.contains('cactus')) {
+      return const _BrandInfo(
+        gradient: [Color(0xFF059669), Color(0xFF10B981)],
+        icon: Icons.alt_route_rounded,
+        letter: 'N',
+      );
+    }
     if (lower.contains('deepseek')) {
       return const _BrandInfo(
         gradient: [Color(0xFF0284C7), Color(0xFF06B6D4)],
@@ -89,7 +95,7 @@ class ModelBrandLogo extends StatelessWidget {
     if (lower.contains('llama')) {
       return const _BrandInfo(
         gradient: [Color(0xFFEA580C), Color(0xFFF97316)],
-        letter: '🦙',
+        letter: 'LL',
       );
     }
     if (lower.contains('phi')) {
@@ -129,20 +135,20 @@ class ModelBrandLogo extends StatelessWidget {
     }
     if (lower.contains('agents-a1')) {
       return const _BrandInfo(
-        gradient: [Color(0xFF7C3AED), Color(0xFFEC4899)],
+        gradient: [Color(0xFF334155), Color(0xFF475569)],
         icon: Icons.smart_toy_rounded,
         letter: 'A1',
       );
     }
     if (lower.contains('spark')) {
       return const _BrandInfo(
-        gradient: [Color(0xFFD97706), Color(0xFFF59E0B)],
+        gradient: [Color(0xFF334155), Color(0xFF475569)],
         icon: Icons.bolt_rounded,
         letter: 'S',
       );
     }
     return const _BrandInfo(
-      gradient: [Color(0xFF3B82F6), Color(0xFF6366F1)],
+      gradient: [Color(0xFF334155), Color(0xFF475569)],
       icon: Icons.psychology_rounded,
       letter: 'AI',
     );

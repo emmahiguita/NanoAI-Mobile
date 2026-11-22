@@ -10,7 +10,9 @@ ThemeData _nanoThemeSurfaces(ThemeData base, NanoColors c, bool isDark) =>
         shape: RoundedRectangleBorder(
           borderRadius: NanoShapes.large,
           side: BorderSide(
-            color: isDark ? Colors.transparent : c.outline,
+            color: isDark
+                ? c.outlineVariant.withValues(alpha: 0.35)
+                : c.outline,
             width: 1,
           ),
         ),
@@ -51,33 +53,43 @@ ThemeData _nanoThemeSurfaces(ThemeData base, NanoColors c, bool isDark) =>
         iconColor: c.onSurfaceVariant,
         textColor: c.onSurface,
         tileColor: Colors.transparent,
-        selectedTileColor: c.primaryContainer.withValues(alpha: 0.3),
-        selectedColor: c.primary,
+        selectedTileColor: c.primaryContainer.withValues(alpha: 0.35),
+        selectedColor: c.onSurface,
+        titleTextStyle: _nanoTextTheme.titleSmall?.copyWith(color: c.onSurface),
+        subtitleTextStyle: _nanoTextTheme.bodySmall?.copyWith(
+          color: c.onSurfaceVariant,
+        ),
+        leadingAndTrailingTextStyle: _nanoTextTheme.labelMedium?.copyWith(
+          color: c.onSurfaceVariant,
+        ),
         shape: const RoundedRectangleBorder(borderRadius: NanoShapes.medium),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: isDark ? c.surfaceVariant : c.glassSurface,
         selectedColor: c.primaryContainer,
-        labelStyle: TextStyle(color: c.onSurface, fontWeight: FontWeight.w500),
+        labelStyle: _nanoTextTheme.labelMedium?.copyWith(
+          color: c.onSurface,
+          fontWeight: FontWeight.w600,
+        ),
         side: BorderSide(
-          color: c is NanoBlueDarkColors
-              ? c.glassBorder
-              : (isDark ? Colors.transparent : c.glassBorder),
+          color: isDark ? c.glassBorder : c.outline,
         ),
         shape: const StadiumBorder(),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: isDark ? c.surface : c.backgroundElevated,
-        contentTextStyle: TextStyle(
+        contentTextStyle: _nanoTextTheme.bodyMedium?.copyWith(
           color: c.onSurface,
           fontWeight: FontWeight.w500,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: NanoShapes.medium,
-          side: BorderSide(color: isDark ? Colors.transparent : c.outline),
+          borderRadius: NanoShapes.large,
+          side: BorderSide(color: isDark ? c.glassBorder : c.outline),
         ),
         behavior: SnackBarBehavior.floating,
-        elevation: 2,
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        dismissDirection: DismissDirection.horizontal,
+        elevation: 4,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: isDark ? c.surface : c.backgroundElevated,
@@ -87,12 +99,13 @@ ThemeData _nanoThemeSurfaces(ThemeData base, NanoColors c, bool isDark) =>
           side: BorderSide(color: isDark ? Colors.transparent : c.outline),
         ),
         elevation: 4,
-        titleTextStyle: TextStyle(
+        titleTextStyle: _nanoTextTheme.headlineSmall?.copyWith(
           color: c.onSurface,
-          fontWeight: FontWeight.bold,
-          fontSize: 24, // Expressive typography
+          fontWeight: FontWeight.w700,
         ),
-        contentTextStyle: TextStyle(color: c.onSurfaceVariant, fontSize: 16),
+        contentTextStyle: _nanoTextTheme.bodyMedium?.copyWith(
+          color: c.onSurfaceVariant,
+        ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: isDark ? c.surface : c.backgroundElevated,
@@ -104,5 +117,50 @@ ThemeData _nanoThemeSurfaces(ThemeData base, NanoColors c, bool isDark) =>
           side: BorderSide(color: isDark ? Colors.transparent : c.outline),
         ),
         elevation: 2,
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: c.primary,
+        unselectedLabelColor: c.onSurfaceVariant,
+        indicatorColor: c.primary,
+        dividerColor: c.outlineVariant.withValues(alpha: 0.4),
+        labelStyle: _nanoTextTheme.labelLarge,
+        unselectedLabelStyle: _nanoTextTheme.labelMedium,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: isDark ? c.surface : c.backgroundElevated,
+        surfaceTintColor: Colors.transparent,
+        textStyle: _nanoTextTheme.bodyMedium?.copyWith(color: c.onSurface),
+        shape: RoundedRectangleBorder(
+          borderRadius: NanoShapes.medium,
+          side: BorderSide(color: isDark ? c.glassBorder : c.outline),
+        ),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        textStyle: _nanoTextTheme.bodyMedium?.copyWith(color: c.onSurface),
+        menuStyle: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(
+            isDark ? c.surface : c.backgroundElevated,
+          ),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        ),
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: isDark ? c.surfaceVariant : c.onSurface,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        textStyle: _nanoTextTheme.labelMedium?.copyWith(
+          color: isDark ? c.onSurface : c.surface,
+        ),
+      ),
+      expansionTileTheme: ExpansionTileThemeData(
+        textColor: c.onSurface,
+        collapsedTextColor: c.onSurface,
+        iconColor: c.primary,
+        collapsedIconColor: c.onSurfaceVariant,
+      ),
+      drawerTheme: DrawerThemeData(
+        backgroundColor: isDark ? c.surface : c.backgroundElevated,
+        surfaceTintColor: Colors.transparent,
       ),
     );

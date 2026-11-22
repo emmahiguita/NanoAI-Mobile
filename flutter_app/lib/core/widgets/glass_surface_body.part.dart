@@ -14,7 +14,15 @@ class _GlassSurfaceBody extends StatelessWidget {
     final theme = Theme.of(context);
     final settings = NanoThemeExtension.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final glass = settings.glassEnabled;
+    // Respeta "Aumentar contraste" de iOS/Android (Apple HIG).
+    final reduceTransparency =
+        MediaQuery.highContrastOf(context) ||
+        WidgetsBinding
+            .instance
+            .platformDispatcher
+            .accessibilityFeatures
+            .highContrast;
+    final glass = settings.glassEnabled && !reduceTransparency;
     final radius =
         widget.customBorderRadius ?? BorderRadius.circular(widget.radius);
     final clarity = (settings.glassClarity * widget.clarity / .85).clamp(
@@ -24,13 +32,13 @@ class _GlassSurfaceBody extends StatelessWidget {
     final density =
         (settings.glassOpacity * widget.opacity / .70 * widget.opacityScale)
             .clamp(.05, 1.0);
-    // Sobre apps claras el negro necesita más absorción para conservar contraste.
-    // El modo oscuro mantiene transparencia y blur sin un velo blanco lavado;
-    // Claro conserva su óptica y desactivar cristal ofrece una superficie sólida.
+    final tier = NanoDevicePerformanceTier.instance;
+    final blurAllowed = glass && widget.hasBackdropBlur && tier.allowGlassBackdropBlur;
+    // Garantiza opacidad alta en modo claro y oscuro para que textos web no trasluzcan en menús.
     final alpha = glass
         ? (dark
-              ? (.82 + density * .14 - clarity * .02).clamp(.80, .96)
-              : (.30 + density * .38 - clarity * .10).clamp(.16, .78))
+              ? (.88 + density * .10 - clarity * .02).clamp(.86, .97)
+              : (.90 + density * .08 - clarity * .02).clamp(.88, .97))
         : 1.0;
     final blueGlass = settings.colors is NanoBlueDarkColors;
     final tint =
@@ -38,9 +46,11 @@ class _GlassSurfaceBody extends StatelessWidget {
         (blueGlass && widget.isActive
             ? settings.colors.primaryContainer
             : theme.colorScheme.surface);
-    final sigma = glass && widget.hasBackdropBlur
+    // Limita el radio del BackdropFilter según el perfil de RAM para evitar
+    // lecturas completas del framebuffer que bloquean la GPU Mali en Android.
+    final sigma = blurAllowed
         ? (settings.glassBlur * widget.blur / 18 * (1.20 - clarity * .22))
-              .clamp(0.0, 42.0)
+              .clamp(0.0, tier.maxGlassBlurSigma)
         : 0.0;
     final strength = widget.intensity.clamp(0.0, 1.5);
     Widget body = Stack(
@@ -55,7 +65,7 @@ class _GlassSurfaceBody extends StatelessWidget {
                 colors: [
                   tint.withValues(alpha: alpha),
                   tint.withValues(
-                    alpha: glass ? (alpha * .80).clamp(.10, .76) : 1,
+                    alpha: glass ? (alpha * .94).clamp(.84, .96) : 1,
                   ),
                 ],
               ),
@@ -120,12 +130,12 @@ class _GlassSurfaceBody extends StatelessWidget {
               ? null
               : Border.all(
                   width: widget.borderWidth.clamp(0.0, 3.0),
-                  color: widget.isActive
-                      ? theme.colorScheme.primary.withValues(alpha: .65)
-                      : blueGlass
-                      ? settings.colors.glassBorder
-                      : (dark ? Colors.white : theme.colorScheme.outline)
-                            .withValues(alpha: dark ? .16 : .26),
+                  color: (dark ? Colors.white : theme.colorScheme.outline)
+                      .withValues(
+                        alpha: widget.isActive
+                            ? (dark ? .26 : .38)
+                            : (dark ? .14 : .22),
+                      ),
                 ),
         ),
         child: body,

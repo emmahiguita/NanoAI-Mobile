@@ -14,84 +14,84 @@ part of 'design_tokens.dart';
 // POR QUÉ:
 // Satisface la solicitud de temas universales violeta/blanco y negro/violeta sin duplicar código (< 80 líneas).
 
-/// Identidad Modo Negro y Violeta: Fondo negro obsidiana con acentos violeta luminoso.
+/// Identidad Modo Negro y Violeta: Fondo negro obsidiana con acento grafito-pizarra sobrio.
 class NanoVioletDarkColors extends NanoDarkColors {
   const NanoVioletDarkColors();
 
   @override
-  Color get primary => const Color(0xFFA855F7); // Violeta luminoso 500
+  Color get primary => const Color(0xFFCBD5E1); // Pizarra clara sobria
 
   @override
-  Color get primaryContainer => const Color(0xFF2E1065); // Violeta profundo 950
+  Color get primaryContainer => const Color(0xFF1E293B); // Pizarra oscura 800
 
   @override
-  Color get onPrimaryContainer => const Color(0xFFF3E8FF); // Violeta claro 100
+  Color get onPrimaryContainer => const Color(0xFFF8FAFC); // Blanco nítido
 
   @override
-  Color get secondary => const Color(0xFFC084FC); // Violeta suave 400
+  Color get secondary => const Color(0xFF94A3B8); // Pizarra media 400
 
   @override
-  Color get secondaryContainer => const Color(0xFF3B0764); // Violeta oscuro 900
+  Color get secondaryContainer => const Color(0xFF0F172A); // Pizarra profunda 900
 
   @override
-  Color get tertiary => const Color(0xFFE879F9); // Lavanda vibrante
+  Color get tertiary => const Color(0xFFCBD5E1);
 
   @override
-  Color get accent => const Color(0xFFA855F7); // Violeta principal
+  Color get accent => const Color(0xFFCBD5E1);
 
   @override
-  Color get onAccent => const Color(0xFF0F0A1A); // Alto contraste
+  Color get onAccent => const Color(0xFF0F172A);
 
   @override
-  Color get nanoViolet => const Color(0xFFA855F7);
+  Color get nanoViolet => const Color(0xFF94A3B8);
 
   @override
-  Color get accentLavender => const Color(0xFFC084FC);
+  Color get accentLavender => const Color(0xFFCBD5E1);
 
   @override
-  Color get borderAccentColor => const Color(0x55A855F7);
+  Color get borderAccentColor => const Color(0x3394A3B8);
 
   @override
-  Color get glassPrimary => const Color(0x35A855F7);
+  Color get glassPrimary => const Color(0x2694A3B8);
 }
 
-/// Identidad Modo Violeta y Blanco: Fondo blanco puro con acentos violeta real.
+/// Identidad Modo Violeta y Blanco: Fondo blanco puro con acento grafito-pizarra ejecutivo (sin morado saturado).
 class NanoVioletLightColors extends NanoClassicLightColors {
   const NanoVioletLightColors();
 
   @override
-  Color get primary => const Color(0xFF7C3AED); // Violeta real 600 (contraste 6.8:1)
+  Color get primary => const Color(0xFF334155); // Grafito pizarra 700 (sobrio y legible)
 
   @override
-  Color get primaryContainer => const Color(0xFFEDE9FE); // Violeta tenue 100
+  Color get primaryContainer => const Color(0xFFF1F5F9); // Pizarra tenue 100
 
   @override
-  Color get onPrimaryContainer => const Color(0xFF4C1D95); // Violeta profundo 900
+  Color get onPrimaryContainer => const Color(0xFF0F172A); // Pizarra 900
 
   @override
-  Color get secondary => const Color(0xFF9333EA); // Púrpura 600
+  Color get secondary => const Color(0xFF475569); // Pizarra 600
 
   @override
-  Color get secondaryContainer => const Color(0xFFF5F3FF); // Fondo violeta 50
+  Color get secondaryContainer => const Color(0xFFF8FAFC); // Fondo pizarra 50
 
   @override
-  Color get tertiary => const Color(0xFF8B5CF6); // Violeta 500
+  Color get tertiary => const Color(0xFF475569);
 
   @override
-  Color get accent => const Color(0xFF7C3AED); // Violeta principal
+  Color get accent => const Color(0xFF334155);
 
   @override
-  Color get onAccent => const Color(0xFFFFFFFF); // Blanco sobre violeta
+  Color get onAccent => const Color(0xFFFFFFFF);
 
   @override
-  Color get nanoViolet => const Color(0xFF7C3AED);
+  Color get nanoViolet => const Color(0xFF475569);
 
   @override
-  Color get accentLavender => const Color(0xFF8B5CF6);
+  Color get accentLavender => const Color(0xFF64748B);
 
   @override
-  Color get borderAccentColor => const Color(0x407C3AED);
+  Color get borderAccentColor => const Color(0x26334155);
 
   @override
-  Color get glassPrimary => const Color(0x207C3AED);
+  Color get glassPrimary => const Color(0x14334155);
 }

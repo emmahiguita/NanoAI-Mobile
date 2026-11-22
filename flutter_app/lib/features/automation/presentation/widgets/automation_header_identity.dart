@@ -1,28 +1,24 @@
 // automation_header_identity.dart — Identidad ejecutiva de la cabecera de Automatización.
 //
 // QUÉ HACE:
-// Presenta la marca Nano AI ('AI' en azul) con el rostro del búho al lado (izquierdo o derecho)
-// cuando está activo el modo Drawer cerrado, y el selector de nivel de autonomía debajo.
+// Presenta la marca Nano AI ('AI' en azul) con tipografía limpia y el selector interactivo
+// de nivel de autonomía (Autónomo, Asistido, Manual) con micro-indicador LED de estado.
 //
 // CÓMO FUNCIONA:
-// - Muestra el búho únicamente al lado de 'Nano AI' cuando `isDrawerMode && !isDrawerOpen`,
-//   evitando que aparezca por encima del título o que se duplique con el Drawer abierto o el FAB inferior.
-// - Permite abrir el Drawer al pulsar el búho, arrastrarlo a la izquierda/derecha para cambiar de lado,
-//   o arrastrarlo hacia el FAB inferior para convertirlo en barra de navegación.
+// - Despliega el título 'Nano AI' sin duplicar el botón de búho del Drawer, el cual ya es
+//   administrado exclusivamente por el contenedor superior NanoDrawerHeader.
+// - Ofrece acceso táctil para seleccionar el nivel de autonomía y muestra el indicador LED.
 //
 // POR QUÉ:
-// Diseño iOS/Material Expressive limpio, sin solapamiento superior ni iconos repetidos (< 180 líneas).
+// Elimina la duplicación del icono del búho en la parte superior y mantiene el código < 130 líneas.
 library;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/widgets/navigation/nano_drawer_drop_button.dart';
-import '../../../../core/widgets/navigation/nano_nav_mode_provider.dart';
 import '../../domain/automation_policy.dart';
 import '../automation_visual_theme.dart';
 
-class AutomationHeaderIdentity extends ConsumerWidget {
+class AutomationHeaderIdentity extends StatelessWidget {
   const AutomationHeaderIdentity({
     super.key,
     required this.mode,
@@ -34,64 +30,34 @@ class AutomationHeaderIdentity extends ConsumerWidget {
   final VoidCallback onModeTap;
   final bool running;
 
-  /// Sitúa el búho al lado de Nano AI solo en modo Drawer con el panel cerrado.
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
-    final navState = ref.watch(nanoNavModeProvider);
-    final showInlineOwl = navState.isDrawerMode && !navState.isDrawerOpen;
-    final owlOnRight = navState.drawerOnRight;
-    final notifier = ref.read(nanoNavModeProvider.notifier);
 
     final statusColor = running
         ? const Color(0xFF10B981)
         : (mode == AgentAutomationMode.autonomous
-              ? const Color(0xFF6366F1)
+              ? visual.text
               : visual.textMuted);
 
-    final owlButton = NanoDrawerDropButton(
-      onOpen: notifier.toggleDrawerMenu,
-      onRestoreBar: notifier.convertToBottomBar,
-      onSideChange: (right) => notifier.setDrawerSide(onRight: right),
-    );
-
-    final identity = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: 10,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text.rich(
-                TextSpan(
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    height: 1.15,
-                    color: visual.text,
-                    letterSpacing: -0.45,
-                  ),
-                  children: const [
-                    TextSpan(text: 'Nano '),
-                    TextSpan(
-                      text: 'AI',
-                      style: TextStyle(color: Color(0xFF3B82F6)),
-                    ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (showInlineOwl && owlOnRight) ...[
-              const SizedBox(width: 10),
-              owlButton,
-            ],
-          ],
+        Text(
+          'Nano AI',
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            height: 1.15,
+            color: visual.text,
+            letterSpacing: -0.45,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: 4),
         Semantics(
           button: true,
           label: 'Nivel de autonomía: ${mode.label}. Cambiar nivel',
@@ -103,7 +69,7 @@ class AutomationHeaderIdentity extends ConsumerWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 9,
-                  vertical: 3.5,
+                  vertical: 4,
                 ),
                 decoration: BoxDecoration(
                   color: visual.isDark
@@ -144,10 +110,12 @@ class AutomationHeaderIdentity extends ConsumerWidget {
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w600,
                           height: 1.25,
                           color: visual.text,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 3.5),
@@ -162,16 +130,6 @@ class AutomationHeaderIdentity extends ConsumerWidget {
             ),
           ),
         ),
-      ],
-    );
-
-    return Row(
-      children: [
-        if (showInlineOwl && !owlOnRight) ...[
-          owlButton,
-          const SizedBox(width: 10),
-        ],
-        Expanded(child: identity),
       ],
     );
   }
