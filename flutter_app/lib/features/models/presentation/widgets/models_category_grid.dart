@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../../core/theme/design_tokens.dart';
-import '../../../../core/widgets/feather_core_icon.dart';
 import 'model_catalog_types.dart';
+import 'models_category_style.dart';
 
 // QUÉ: categorías completas, incluido OCR, con títulos que pueden ocupar dos líneas.
 // CÓMO: calcula columnas y altura según ancho local y escala de texto del sistema.
@@ -23,148 +25,140 @@ class ModelsCategoryGrid extends StatelessWidget {
     for (final item in items) {
       grouped.putIfAbsent(item.categoryKey, () => []).add(item);
     }
-    final categories = _categoryOrder
+    final categories = ModelsCategoryStyle.categoryOrder
         .where(grouped.containsKey)
         .map((key) => (key, grouped[key]!))
         .toList();
 
     if (categories.isEmpty) return const SizedBox.shrink();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final dividerThickness = 1.0 / (pixelRatio > 0 ? pixelRatio : 1.0);
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Explorar por función',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: colors.onSurface,
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 4),
+          child: Text(
+            'Explorar por función',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              height: 1.3,
+              color: colors.onSurface,
+            ),
           ),
         ),
-        const SizedBox(height: 8),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth < 280
-                ? 1
-                : (constraints.maxWidth / 220).floor().clamp(2, 4);
-            final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: categories.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
-                mainAxisExtent: 140 + (textScale - 1).clamp(0, 3) * 76,
-              ),
-              itemBuilder: (context, index) {
-                final key = categories[index].$1;
-                final models = categories[index].$2;
-                final representative = models.first;
-                final connected = models
-                    .where((item) => item.runtimeReady)
-                    .length;
-                final availability = connected == 0
-                    ? (key == 'local'
-                          ? 'Tarea por identificar'
-                          : 'Integración pendiente')
-                    : key == 'multimodal'
-                    ? '$connected con chat de texto'
-                    : '$connected con ruta conectada';
-                return Material(
-                  color: colors.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: colors.outlineVariant),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () =>
-                        onCategorySelected(representative.categoryLabel),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FeatherCoreIcon(
-                            type: _iconFor(key),
-                            size: 38,
-                            framed: false,
-                          ),
-                          const Spacer(),
-                          Text(
-                            '${models.length} ${models.length == 1 ? 'modelo' : 'modelos'}',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 10.5,
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: 36 * textScale,
-                            ),
-                            child: Text(
-                              representative.categoryLabel,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: colors.onSurface,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            availability,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            );
-          },
-        ),
+        for (var i = 0; i < categories.length; i++) ...[
+          _buildCategoryRow(context, colors, categories[i].$1, categories[i].$2),
+          if (i < categories.length - 1)
+            Divider(
+              height: dividerThickness,
+              thickness: dividerThickness,
+              indent: 44,
+              endIndent: 4,
+              color: dividerColor,
+            ),
+        ],
       ],
     );
   }
 
-  static const _categoryOrder = [
-    'multimodal',
-    'vision',
-    'ocr',
-    'voz',
-    'chat',
-    'razonamiento',
-    'codigo',
-    'agentes',
-    'rag',
-    'voz_generativa',
-    'voz_hablantes',
-    'local',
-  ];
+  Widget _buildCategoryRow(
+    BuildContext context,
+    NanoColors colors,
+    String key,
+    List<UnifiedModelItem> models,
+  ) {
+    final representative = models.first;
+    final connected = models.where((item) => item.runtimeReady).length;
+    final availability = connected == 0
+        ? (key == 'local' ? 'Archivos locales' : 'Por descargar')
+        : '$connected ${connected == 1 ? 'listo' : 'listos'}';
 
-  static FeatherCoreType _iconFor(String key) => switch (key) {
-    'multimodal' => FeatherCoreType.models,
-    'vision' => FeatherCoreType.vision,
-    'ocr' => FeatherCoreType.documents,
-    'voz' => FeatherCoreType.mic,
-    'voz_generativa' => FeatherCoreType.voice,
-    'voz_hablantes' => FeatherCoreType.audioSplit,
-    'codigo' => FeatherCoreType.code,
-    'razonamiento' => FeatherCoreType.assistant,
-    'agentes' => FeatherCoreType.automation,
-    'rag' => FeatherCoreType.system,
-    'local' => FeatherCoreType.files,
-    _ => FeatherCoreType.chat,
-  };
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onCategorySelected(representative.categoryLabel);
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
+          child: Row(
+            children: [
+              // Icono limpio sin caja de fondo, alineado con las filas de Inicio.
+              ExcludeSemantics(
+                child: SizedBox.square(
+                  dimension: 28,
+                  child: Center(
+                    child: Icon(
+                      ModelsCategoryStyle.iconFor(key),
+                      size: 20,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      representative.categoryLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w500,
+                        height: 1.25,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${models.length} ${models.length == 1 ? 'modelo' : 'modelos'} · $availability',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        height: 1.3,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${models.length}',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                CupertinoIcons.chevron_right,
+                size: 14,
+                color: colors.onSurfaceVariant.withValues(alpha: 0.60),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -9,17 +9,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../browser_ai/application/browser_oauth_helper.dart';
+import '../../application/browser_adblock_provider.dart';
 import '../../application/browser_privacy_shield_notifier.dart';
+import '../../application/browser_thermal_guard.dart';
 import '../../application/browser_webview_registry.dart';
-import '../../domain/browser_navigation_policy.dart';
-import '../../domain/browser_privacy_shield_rules.dart';
+import '../../domain/browser_scheme_origin_trust.dart';
 import '../../domain/browser_tab_model.dart';
+import '../../infrastructure/browser_navigation_privacy.dart';
+import '../../infrastructure/browser_shield_controller_sync.dart';
 import '../../infrastructure/browser_scripts.dart';
 import '../../infrastructure/browser_security_firewall.dart';
+import '../../infrastructure/browser_webkit_bridge.dart';
 import 'browser_gesture_arena.dart';
+import 'browser_adblock_status_view.dart';
 import 'browser_keep_alive_wrapper.dart';
 import 'browser_web_identity_coordinator.dart';
+import 'browser_webkit_response_policy.dart';
 import 'browser_webview_lifecycle_handler.dart';
+import 'browser_webview_request_handler.dart';
+import 'browser_webview_initial_scripts.dart';
+import 'browser_webview_creation_handler.dart';
+
+part 'browser_webview_surface_config.part.dart';
 
 class BrowserWebViewSurface extends ConsumerWidget {
   const BrowserWebViewSurface({
@@ -63,127 +75,73 @@ class BrowserWebViewSurface extends ConsumerWidget {
   /// Mantiene la sesión al cambiar de layout y recrea solo tras perder renderer.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final shieldState = ref.watch(
-      browserPrivacyShieldProvider.select(
-        (s) => (
-          effective: s.isEffectiveForUrl(tab.url),
-          block3pCookies: s.blockThirdPartyCookies,
-          antiFp: s.antiFingerprintingEnabled,
-          dataSaver: s.dataSaverEnabled,
-          blockImages: s.blockImagesOnCellular,
-        ),
-      ),
-    );
+    final filters = ref.watch(browserAdblockProvider);
+    if (!filters.ready) {
+      return BrowserAdblockStatusView(
+        error: filters.initializationError,
+        onRetry: () => unawaited(filters.initialize()),
+      );
+    }
+    if (ref.watch(browserPrivacyShieldReadyProvider).isLoading) {
+      return const Center(child: CircularProgressIndicator.adaptive());
+    }
     final initialized = registry.isInitialized(tab.id);
-    final desktop = identity.usesDesktop(tab.url);
-    final forceMobile = identity.requiresMobile(tab.url);
-    final adaptiveDesktop = identity.usesAdaptiveDesktop(tab.url);
-    final deviceWidth = identity.usesDeviceWidth(tab.url);
-    final prepareInitial = identity.mustPrepareInitial(
-      tab.url,
+    final prepareInitial =
+        identity.mustPrepareInitial(tab.url, initialized: initialized);
+    final cfg = _buildSurfaceConfig(
+      ref: ref,
+      tab: tab,
+      identity: identity,
       initialized: initialized,
+      prepareInitial: prepareInitial,
+      hasCreateWindow: onCreateWindow != null,
     );
-    final host = Uri.tryParse(tab.url)?.host.toLowerCase() ?? '';
-    final isFederatedAuthHost =
-        BrowserNavigationPolicy.isOAuthProviderHost(host) ||
-        host.endsWith('whatsapp.com') ||
-        host.endsWith('youtube.com');
 
     return BrowserKeepAliveWrapper(
       child: InAppWebView(
         key: ValueKey('wv_${tab.id}_$generation'),
         keepAlive: registry.keepAliveFor(tab.id),
-        // Una WebView conservada ya posee documento: reenviar la URL recargaría
-        // formularios, vídeo y posición al alternar entre pila, foco y carrusel.
-        initialUrlRequest: prepareInitial
-            ? null
-            : URLRequest(url: WebUri(tab.url)),
-        initialSettings:
-            BrowserSecurityFirewall.createWebViewSettings(
-                isDesktopMode: desktop,
-                forceMobileLayout: deviceWidth,
-                userAgent: desktop ? BrowserScripts.desktopUserAgent : null,
-                enableOAuthPopups: onCreateWindow != null,
-                enableAdBlock: shieldState.effective,
-                allowThirdPartyCookies:
-                    isFederatedAuthHost || !shieldState.block3pCookies,
-                dataSaver: shieldState.dataSaver,
-                blockImages: shieldState.blockImages,
-              )
-              // Android usa el mismo zoom CSS en el gesto y en el selector.
-              ..builtInZoomControls = !BrowserPinchZoomEngine.usesCssPinch,
-        initialUserScripts: UnmodifiableListView<UserScript>([
-          if (shieldState.effective) ...[
-            UserScript(
-              groupName: BrowserPrivacyShieldRules.shieldScriptGroup,
-              source: BrowserPrivacyShieldRules.buildShieldScript(
-                antiFingerprinting: shieldState.antiFp,
-                dataSaver: shieldState.dataSaver,
-              ),
-              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-            ),
-            // Interceptor + skipper se autolimitan a YouTube: van en toda carga para
-            // cubrir también la primera página y la navegación entre hosts.
-            UserScript(
-              groupName: BrowserPrivacyShieldRules.networkInterceptorScriptGroup,
-              source: BrowserPrivacyShieldRules.networkInterceptorScript,
-              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-            ),
-            UserScript(
-              groupName: BrowserPrivacyShieldRules.youtubeSkipperScriptGroup,
-              source: BrowserPrivacyShieldRules.buildYouTubeAdSkipperScript(
-                dataSaver: shieldState.dataSaver,
-              ),
-              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-            ),
-          ],
-          if (desktop && !adaptiveDesktop)
-            BrowserWebIdentityCoordinator.viewportScript,
-          if (adaptiveDesktop)
-            BrowserWebIdentityCoordinator.adaptiveDesktopViewportScript,
-          if (forceMobile) BrowserWebIdentityCoordinator.mobileViewportScript,
-          UserScript(
-            source: BrowserScripts.pinchZoomEngineScript,
-            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
-          ),
-          UserScript(
-            source: BrowserScripts.credentialManagerScript,
-            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
-          ),
-          UserScript(
-            source: BrowserScripts.audioServiceSyncScript,
-            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-          ),
-        ]),
+        initialUrlRequest: cfg.initialRequest,
+        initialSettings: cfg.initialSettings,
+        initialUserScripts: cfg.initialScripts,
         gestureRecognizers: BrowserGestureArena.buildGestureRecognizers(
           isMaximized: isFull,
           isInteractive: true,
         ),
-        onWebViewCreated: (controller) {
-          handler.onWebViewCreated(controller);
-          shouldPause ? registry.pauseTab(tab.id) : registry.resumeTab(tab.id);
-          if (prepareInitial) {
-            unawaited(identity.loadInitial(controller, tab.url));
-          } else {
-            controller.getUrl().then((u) {
-              if (u == null || u.toString().isEmpty || u.toString() == 'about:blank') {
-                controller.loadUrl(urlRequest: URLRequest(url: WebUri(tab.url)));
-              }
-            }).catchError((_) {});
-          }
-        },
+        onWebViewCreated: (controller) => BrowserWebViewCreationHandler.attach(
+          controller,
+          handler: handler,
+          registry: registry,
+          initialized: initialized,
+          prepareInitial: prepareInitial,
+          pause: shouldPause,
+        ),
         onZoomScaleChanged: BrowserPinchZoomEngine.usesCssPinch
             ? null
-            : (_, _, scale) => onZoomChanged(scale),
-        onLoadStart: handler.onLoadStart,
+            : (controller, _, scale) {
+                if (handler.owns(controller)) onZoomChanged(scale);
+              },
+        onLoadStart: (controller, url) { unawaited(filters.refresh()); handler.onLoadStart(controller, url); },
         onLoadStop: handler.onLoadStop,
-        onProgressChanged: (_, progress) => onProgress(progress),
-        onTitleChanged: (_, title) => onTitle(title),
+        onProgressChanged: (controller, progress) { if (handler.owns(controller)) onProgress(progress); },
+        onTitleChanged: (controller, title) { if (handler.owns(controller)) onTitle(title); },
         shouldOverrideUrlLoading: handler.navigation.shouldOverrideUrlLoading,
-        onDownloadStartRequest: handler.navigation.onDownloadStartRequest,
-        onReceivedServerTrustAuthRequest: handler.navigation.requestServerTrust,
+        shouldInterceptRequest: (controller, request) =>
+            BrowserWebViewRequestHandler.intercept(handler, controller, request),
+        onDownloadStartRequest: (controller, request) async {
+          if (!handler.owns(controller)) return;
+          await handler.navigation.onDownloadStartRequest(controller, request);
+        },
+        onNavigationResponse: BrowserWebkitBridge.required
+            ? BrowserWebkitResponsePolicy.decide
+            : null,
+        // WebKit valida la cadena con el almacén de confianza del sistema.
+        onReceivedServerTrustAuthRequest: BrowserWebkitBridge.required
+            ? null
+            : handler.navigation.requestServerTrust,
         onReceivedHttpAuthRequest: handler.navigation.requestHttpAuth,
         onPermissionRequest: handler.navigation.requestPermission,
+        onGeolocationPermissionsShowPrompt: handler.navigation.requestGeolocationPermission,
         onJsAlert: handler.navigation.requestJsAlert,
         onJsConfirm: handler.navigation.requestJsConfirm,
         onJsPrompt: handler.navigation.requestJsPrompt,
@@ -191,6 +149,7 @@ class BrowserWebViewSurface extends ConsumerWidget {
         onReceivedHttpError: handler.onReceivedHttpError,
         onUpdateVisitedHistory: handler.onUpdateVisitedHistory,
         onRenderProcessGone: handler.onRenderProcessGone,
+        onWebContentProcessDidTerminate: handler.onWebContentProcessDidTerminate,
         onCreateWindow: onCreateWindow,
         onCloseWindow: (controller) => onCloseWindow?.call(),
       ),

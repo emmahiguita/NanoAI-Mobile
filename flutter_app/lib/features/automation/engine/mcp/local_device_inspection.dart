@@ -101,6 +101,56 @@ extension _LocalDeviceInspection on LocalDeviceMcpClient {
       );
     }
 
+    // Reutiliza BrowserDomToolHandler sin duplicar lógica ni Firewall.
+    if (tool == 'browser_inspect_dom' || tool == 'browser.inspect_dom') {
+      final handler = _browserDomHandler;
+      if (handler == null) return null;
+      final out = await handler.inspectDom();
+      return McpToolCallResult(
+        status: McpOperationStatus.success,
+        content: [McpContentItem(type: 'text', text: out)],
+      );
+    }
+    if (tool == 'browser_list_tabs' || tool == 'browser.list_tabs') {
+      final handler = _browserDomHandler;
+      if (handler == null) return null;
+      final out = await handler.listTabs();
+      return McpToolCallResult(
+        status: McpOperationStatus.success,
+        content: [McpContentItem(type: 'text', text: out)],
+      );
+    }
+    if (tool == 'browser_inspect_services' ||
+        tool == 'browser.inspect_services') {
+      final ctrl = await _browserDomHandler?.activeController();
+      if (ctrl == null) {
+        return const McpToolCallResult(
+          status: McpOperationStatus.success,
+          content: [
+            McpContentItem(
+              type: 'text',
+              text: '[browser.inspect_services] No hay pestaña activa.',
+            ),
+          ],
+        );
+      }
+      final snap = await BrowserServiceInspector.capture(ctrl);
+      final apis = (snap?.resources ?? const [])
+          .where((r) => r.isApi)
+          .take(25)
+          .map((r) => '${r.method.isEmpty ? r.initiator : r.method} '
+              '${r.status > 0 ? '[${r.status}] ' : ''}${r.host}${r.path} (${r.durationMs}ms)')
+          .toList();
+      final report = 'Host: ${snap?.pageHost ?? ''}\n'
+          'APIs/Microservicios (${apis.length}):\n${apis.join('\n')}\n'
+          'Consola JS (${snap?.consoleLogs.length ?? 0}):\n${(snap?.consoleLogs ?? const []).join('\n')}\n'
+          'Workers (${snap?.serviceWorkers.length ?? 0}):\n${(snap?.serviceWorkers ?? const []).join('\n')}';
+      return McpToolCallResult(
+        status: McpOperationStatus.success,
+        content: [McpContentItem(type: 'text', text: report)],
+      );
+    }
+
     return null;
   }
 }

@@ -9,8 +9,10 @@ import 'dart:convert';
 
 import '../../../../core/services/device_metrics.dart';
 import '../../../../core/services/nano_runtime_api.dart';
+import '../../../browser/domain/browser_service_inspector_script.dart';
 import '../execution/agent_executor.dart';
 import '../execution/agent_result.dart';
+import '../execution/handlers/browser_dom_tool_handler.dart';
 import '../perception/nano_selector.dart';
 import '../perception/nano_snapshot.dart';
 import '../system/installed_app_catalog.dart';
@@ -32,12 +34,14 @@ class LocalDeviceMcpClient implements McpClientPort {
   LocalDeviceMcpClient({
     InstalledAppCatalog? appCatalog,
     AgentExecutor? agentExecutor,
+    BrowserDomToolHandler? browserDomHandler,
     MobileAtomicSnapshotSource? atomicSnapshotSource,
     MobileStatusSource? statusSource,
     MobileGlobalActionSource? globalActionSource,
     MobileLaunchPackageSource? launchPackageSource,
   }) : _appCatalog = appCatalog,
        _agentExecutor = agentExecutor,
+       _browserDomHandler = browserDomHandler,
        _atomicSnapshotSource =
            atomicSnapshotSource ??
            ((includeScreenshot) => NanoRuntimeApi.instance
@@ -50,6 +54,7 @@ class LocalDeviceMcpClient implements McpClientPort {
 
   final InstalledAppCatalog? _appCatalog;
   final AgentExecutor? _agentExecutor;
+  final BrowserDomToolHandler? _browserDomHandler;
   final MobileAtomicSnapshotSource _atomicSnapshotSource;
   final MobileStatusSource _statusSource;
   final MobileGlobalActionSource _globalActionSource;

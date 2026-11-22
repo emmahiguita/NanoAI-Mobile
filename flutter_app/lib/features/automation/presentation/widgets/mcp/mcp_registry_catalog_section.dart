@@ -4,17 +4,18 @@ import '../../../engine/mcp/mcp_registry_catalog_source.dart';
 import '../../../engine/mcp/mcp_store_catalog.dart';
 import '../../automation_visual_theme.dart';
 import 'mcp_registry_entry_card.dart';
-import 'mcp_hub_search_field.dart';
 
 /// Directorio de metadatos públicos; los registros no se tratan como paquetes instalados.
 class McpRegistryCatalogSection extends StatefulWidget {
   const McpRegistryCatalogSection({
     super.key,
     required this.visual,
+    this.query = '',
     required this.onConnect,
   });
 
   final AutomationVisualPalette visual;
+  final String query;
   final ValueChanged<McpStoreItem> onConnect;
 
   @override
@@ -24,7 +25,6 @@ class McpRegistryCatalogSection extends StatefulWidget {
 
 class _McpRegistryCatalogSectionState extends State<McpRegistryCatalogSection> {
   late final McpRegistryCatalogSource _source;
-  final TextEditingController _search = TextEditingController();
   List<McpRegistryEntry> _entries = const [];
   String? _cursor;
   String? _error;
@@ -38,9 +38,16 @@ class _McpRegistryCatalogSectionState extends State<McpRegistryCatalogSection> {
   }
 
   @override
+  void didUpdateWidget(covariant McpRegistryCatalogSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.query.trim() != widget.query.trim()) {
+      _load();
+    }
+  }
+
+  @override
   void dispose() {
     _source.dispose();
-    _search.dispose();
     super.dispose();
   }
 
@@ -53,7 +60,7 @@ class _McpRegistryCatalogSectionState extends State<McpRegistryCatalogSection> {
     });
     try {
       final page = await _source.search(
-        query: _search.text,
+        query: widget.query.trim(),
         cursor: next ? _cursor : null,
       );
       if (!mounted) return;
@@ -85,33 +92,16 @@ class _McpRegistryCatalogSectionState extends State<McpRegistryCatalogSection> {
           'Directorio público MCP',
           style: TextStyle(
             color: visual.text,
-            fontSize: 16,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         Text(
-          'Metadatos oficiales en vista previa. La ficha no verifica ni instala el servidor.',
-          style: TextStyle(color: visual.textMuted, fontSize: 13, height: 1.35),
+          'Metadatos oficiales en vista previa.',
+          style: TextStyle(color: visual.textMuted, fontSize: 11, height: 1.25),
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: McpHubSearchField(
-                controller: _search,
-                hint: 'Buscar por nombre MCP',
-                onSubmitted: (_) => _load(),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              tooltip: 'Buscar en el registro público',
-              onPressed: _loading ? null : () => _load(),
-              icon: const Icon(Icons.search_rounded),
-            ),
-          ],
-        ),
+        const SizedBox(height: 6),
         if (_loading) const LinearProgressIndicator(minHeight: 2),
         if (_error != null)
           _message(

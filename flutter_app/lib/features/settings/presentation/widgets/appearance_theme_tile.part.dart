@@ -38,7 +38,7 @@ class _ThemeTile extends StatelessWidget {
   /// Construye la fila accesible del tema con realce sutil cuando está seleccionada.
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = NanoPaletteBrightness.isDark(colors);
     final rowBg = isSelected
         ? colors.primary.withValues(alpha: isDark ? 0.10 : 0.06)
         : Colors.transparent;
@@ -71,7 +71,9 @@ class _ThemeTile extends StatelessWidget {
                     child: Icon(
                       icon,
                       size: 15,
-                      color: isSelected ? colors.primary : colors.onSurfaceVariant,
+                      color: isSelected
+                          ? colors.primary
+                          : colors.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -80,17 +82,17 @@ class _ThemeTile extends StatelessWidget {
                       id,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: isSelected ? colors.primary : colors.onSurface,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                        fontSize: 13,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
                         decoration: TextDecoration.none,
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _buildThemeChip(isDark),
+                  _buildThemeChip(context, isDark),
                   const SizedBox(width: 10),
                   _buildRadio(isDark),
                 ],
@@ -103,7 +105,7 @@ class _ThemeTile extends StatelessWidget {
   }
 
   /// Construye el chip compacto que agrupa la muestra cromática dual y el descriptor [sublabel].
-  Widget _buildThemeChip(bool isDark) => Container(
+  Widget _buildThemeChip(BuildContext context, bool isDark) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
       color: isSelected
@@ -127,9 +129,7 @@ class _ThemeTile extends StatelessWidget {
             color: bgSample,
             shape: BoxShape.circle,
             border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.28)
-                  : Colors.black.withValues(alpha: 0.18),
+              color: colors.outlineVariant.withValues(alpha: 0.45),
               width: 0.8,
             ),
           ),
@@ -148,11 +148,9 @@ class _ThemeTile extends StatelessWidget {
         Text(
           sublabel,
           maxLines: 1,
-          style: TextStyle(
-            fontFamily: 'Inter',
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
             color: isSelected ? colors.primary : colors.onSurfaceVariant,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-            fontSize: 11,
             decoration: TextDecoration.none,
           ),
         ),

@@ -17,6 +17,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/catalog_models.dart';
+import 'cactus_inference_adapter.dart';
 import 'generative_inference_port.dart';
 import 'litert_inference_adapter.dart';
 import 'mnn_inference_adapter.dart';
@@ -24,7 +25,7 @@ import 'runtime_engine.dart';
 import 'inference_benchmark_runner.dart';
 export 'inference_benchmark_runner.dart';
 
-enum LocalEngineType { llamaCpp, liteRt, mnn }
+enum LocalEngineType { llamaCpp, liteRt, mnn, cactus }
 
 class NanoInferenceCoordinator extends ChangeNotifier {
   final RuntimeEngineNotifier _runtime;
@@ -39,18 +40,21 @@ class NanoInferenceCoordinator extends ChangeNotifier {
   LocalEngineType get activeType => switch (_runtime.currentBackendType) {
     ModelBackendType.litertlm => LocalEngineType.liteRt,
     ModelBackendType.mnn => LocalEngineType.mnn,
+    ModelBackendType.cactus => LocalEngineType.cactus,
     ModelBackendType.gguf => LocalEngineType.llamaCpp,
   };
 
   bool get isSwitching => _switching;
   LiteRtInferenceAdapter get liteRt => _runtime.liteRt;
   MnnInferenceAdapter get mnn => _runtime.mnn;
+  CactusInferenceAdapter get cactus => _runtime.cactus;
   RuntimeEngineNotifier get llama => _runtime;
 
   // QUÉ HACE: Expone el puerto polimórfico de inferencia del motor activo.
   GenerativeInferencePort get activePort => switch (activeType) {
     LocalEngineType.liteRt => liteRt,
     LocalEngineType.mnn => mnn,
+    LocalEngineType.cactus => cactus,
     LocalEngineType.llamaCpp => LocalLlamaInferenceAdapter(client: _runtime.client),
   };
 
@@ -64,6 +68,7 @@ class NanoInferenceCoordinator extends ChangeNotifier {
     final expectedBackend = switch (target) {
       LocalEngineType.liteRt => ModelBackendType.litertlm,
       LocalEngineType.mnn => ModelBackendType.mnn,
+      LocalEngineType.cactus => ModelBackendType.cactus,
       LocalEngineType.llamaCpp => ModelBackendType.gguf,
     };
     final resolvedBackend = NeuralCatalog.backendForPath(modelPath);

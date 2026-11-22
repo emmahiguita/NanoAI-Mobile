@@ -31,16 +31,14 @@ import 'messaging_partial_sources_sliver.dart';
 class MessagingConversationsView extends ConsumerWidget {
   const MessagingConversationsView({super.key});
 
+  /// Mantiene la lista en un sliver y reserva los fallos de archivo para la tarjeta de reintento.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filteredAsync = ref.watch(filteredConversationsProvider);
     final allHubAsync = ref.watch(allHubConversationsProvider);
     final liveAsync = ref.watch(liveNotificationsProvider);
-    final archivedIds =
-        ref.watch(archivedConversationIdsProvider).value ?? const {};
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = NanoThemeExtension.of(context).colors;
-    final accentColor = isDark ? const Color(0xFF00FF88) : colors.primary;
+    final accentColor = colors.accent;
 
     // 1. Carga inicial
     // Durante un refresco conserva la última lista visible. Mostrar un spinner
@@ -103,6 +101,8 @@ class MessagingConversationsView extends ConsumerWidget {
       );
     }
 
+    final archivedIds =
+        ref.watch(archivedConversationIdsProvider).valueOrNull ?? const {};
     final liveKeys = <String>{
       for (final liveItem
           in liveAsync.valueOrNull ?? const <ConversationSummaryItem>[])

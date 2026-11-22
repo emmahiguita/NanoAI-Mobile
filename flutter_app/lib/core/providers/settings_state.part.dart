@@ -63,6 +63,9 @@ class SettingsState {
   final double glassClarity;
   final double glassBlur;
 
+  /// Habilita el Modo Desarrollador y todas sus herramientas en builds release.
+  final bool developerMode;
+
   const SettingsState({
     this.themeMode = 'Negro y Azul',
     this.temperature = 0.7,
@@ -86,6 +89,7 @@ class SettingsState {
     this.glassOpacity = 0.70,
     this.glassClarity = 0.85,
     this.glassBlur = 18.0,
+    this.developerMode = false,
   });
 
   /// QUÉ HACE: Crea una copia del estado modificando solo los parámetros provistos.
@@ -114,6 +118,7 @@ class SettingsState {
     double? glassOpacity,
     double? glassClarity,
     double? glassBlur,
+    bool? developerMode,
   }) => SettingsState(
     themeMode: themeMode ?? this.themeMode,
     temperature: temperature ?? this.temperature,
@@ -137,5 +142,6 @@ class SettingsState {
     glassOpacity: glassOpacity ?? this.glassOpacity,
     glassClarity: glassClarity ?? this.glassClarity,
     glassBlur: glassBlur ?? this.glassBlur,
+    developerMode: developerMode ?? this.developerMode,
   );
 }

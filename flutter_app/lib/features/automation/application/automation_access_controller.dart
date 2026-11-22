@@ -54,6 +54,11 @@ class AutomationAccessController extends ChangeNotifier
     }));
   }
 
+  static final RegExp _whatsappCommandPattern = RegExp(
+    r'^@(whatsapp|wpp)\s+(.+)$',
+    caseSensitive: false,
+  );
+
   /// Las respuestas en el chat visible también requieren el servicio conectado.
   /// Abrir un chat sin escribir mantiene la ruta existente.
   static bool requiresAccessibility(String command) {
@@ -67,10 +72,7 @@ class AutomationAccessController extends ChangeNotifier
       // valida mensajes. El preparador publicará la aclaración en modo Auto.
       return true;
     }
-    final match = RegExp(
-      r'^@(whatsapp|wpp)\s+(.+)$',
-      caseSensitive: false,
-    ).firstMatch(command.trim());
+    final match = _whatsappCommandPattern.firstMatch(command.trim());
     if (match == null || match[2] == '--estado') return false;
     return WhatsAppCommandInput.parse(match[2]!)?.message.isNotEmpty ?? false;
   }

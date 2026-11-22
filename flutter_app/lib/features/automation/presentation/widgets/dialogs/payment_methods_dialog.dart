@@ -12,6 +12,7 @@
 import 'package:flutter/material.dart';
 import 'package:nanoai/features/automation/presentation/automation_visual_theme.dart';
 import 'dialog_container_shell.dart';
+import 'guided_fact_dialog_header.dart';
 import 'payment_methods_guided_view.dart';
 import 'payment_methods_models.dart';
 
@@ -29,11 +30,13 @@ class _PaymentMethodsDialogState extends State<PaymentMethodsDialog> {
   late final TextEditingController _rawController;
   bool _isRawMode = false;
 
+  /// Abre instrucciones existentes literalmente, incluidas cuentas y enlaces.
   @override
   void initState() {
     super.initState();
     _data = PaymentMethodsData.fromText(widget.initial);
     _rawController = TextEditingController(text: widget.initial);
+    _isRawMode = widget.initial.trim().isNotEmpty;
   }
 
   @override
@@ -73,82 +76,63 @@ class _PaymentMethodsDialogState extends State<PaymentMethodsDialog> {
     final result = _isRawMode
         ? _rawController.text.trim()
         : _data.toConsolidatedText().trim();
-    Navigator.of(context).pop(result.isNotEmpty ? result : null);
+    Navigator.of(context).pop(result);
   }
 
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
-
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.zero,
+      borderSide: BorderSide(color: visual.outline.withValues(alpha: 0.55)),
+    );
     return DialogContainerShell(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
-            child: Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: visual.accentSoft,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.account_balance_wallet_rounded,
-                    color: visual.accent,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Métodos de Pago',
-                    style: TextStyle(
-                      color: visual.text,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                Semantics(
-                  label: _isRawMode
-                      ? 'Cambiar a modo guiado'
-                      : 'Editar como texto libre',
-                  button: true,
-                  child: IconButton(
-                    icon: Icon(
-                      _isRawMode
-                          ? Icons.view_list_rounded
-                          : Icons.edit_note_rounded,
-                      color: visual.accent,
-                      size: 22,
-                    ),
-                    onPressed: _toggleMode,
-                  ),
-                ),
-              ],
-            ),
+          GuidedFactDialogHeader(
+            title: 'Métodos de pago',
+            icon: Icons.account_balance_wallet_rounded,
+            isRawMode: _isRawMode,
+            onToggleMode: _toggleMode,
           ),
           const Divider(height: 1),
-          Expanded(
+          Flexible(
             child: _isRawMode
                 ? Padding(
                     padding: const EdgeInsets.all(16),
                     child: TextField(
                       controller: _rawController,
+                      minLines: 4,
                       maxLines: 8,
-                      style: TextStyle(color: visual.text, fontSize: 13),
+                      cursorColor: visual.accent,
+                      style: TextStyle(
+                        color: visual.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        height: 1.4,
+                      ),
                       decoration: InputDecoration(
                         hintText:
-                            'Describe aquí cómo tus clientes pueden pagarte (Nequi, Daviplata, Bancolombia, efectivo)...',
+                            'Describe cómo tus clientes pueden pagarte (Nequi, Daviplata, Bancolombia)...',
+                        hintStyle: TextStyle(
+                          color: visual.textMuted.withValues(alpha: 0.6),
+                          fontSize: 13,
+                        ),
                         filled: true,
-                        fillColor: visual.inputFill,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
+                        fillColor: visual.isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF8FAFC),
+                        contentPadding: const EdgeInsets.all(14),
+                        border: border,
+                        enabledBorder: border,
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.zero,
+                          borderSide: BorderSide(
+                            color: visual.accent,
+                            width: 1.5,
+                          ),
                         ),
                       ),
                     ),

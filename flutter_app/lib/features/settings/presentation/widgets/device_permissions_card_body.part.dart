@@ -1,22 +1,21 @@
 part of 'device_permissions_section.dart';
 
-/// Cuerpo visual de la tarjeta de permisos del dispositivo con filas separadas y altura uniforme.
-///
-/// 1. Qué hace: Renderiza el encabezado con contador de permisos activos, la lista vertical
-///    de permisos con separadores y el botón de acción global.
-/// 2. Para qué sirve: Separa la vista declarativa de la lógica de ciclo de vida Android (SRP).
-/// 3. Cómo funciona: Recorre [labels] generando filas de al menos 44 px de alto con chips de
-///    estado ("Activo" / "Pendiente") y divisores sutiles.
-/// 4. Entradas y salidas: Recibe [colors], [labels], [status], [busy], [message] y callbacks
-///    [onOpenSingle] y [onGrantAll].
-/// 5. Dependencias: [AutomationSectionLabel], [AutomationSurfaceCard] y tokens [NanoColors].
-/// 6. Estado modificado: Inmutable; delega eventos táctiles al estado padre.
-/// 7. Errores controlados: Deshabilita interacciones mientras [busy] es `true`.
-/// 8. Responsabilidad arquitectónica: Subcomponente de presentación de `DevicePermissionsSection`.
+/// Etiquetas de los permisos que iOS expone mediante sus APIs públicas.
+const _iosDevicePermissionLabels = <String, (String, IconData)>{
+  'microphone': ('Micrófono para dictado', CupertinoIcons.mic),
+  'speech': ('Reconocimiento de voz', CupertinoIcons.waveform),
+  'camera': ('Cámara', CupertinoIcons.camera),
+  'photos': ('Fototeca', CupertinoIcons.photo_on_rectangle),
+  'contacts': ('Contactos para mensajería', CupertinoIcons.person_2),
+  'location': ('Ubicación para el clima', CupertinoIcons.location),
+};
+
+/// Presenta permisos con filas táctiles de al menos 44 puntos y bloquea las acciones durante una solicitud.
 class _DevicePermissionsCardBody extends StatelessWidget {
   final NanoColors colors;
   final Map<String, (String, IconData)> labels;
   final Map<String, bool> status;
+  final Set<String> limited;
   final bool busy;
   final String? message;
   final ValueChanged<String> onOpenSingle;
@@ -26,6 +25,7 @@ class _DevicePermissionsCardBody extends StatelessWidget {
     required this.colors,
     required this.labels,
     required this.status,
+    required this.limited,
     required this.busy,
     required this.message,
     required this.onOpenSingle,
@@ -38,44 +38,39 @@ class _DevicePermissionsCardBody extends StatelessWidget {
     final granted = status.values.where((v) => v).length;
     final entries = labels.entries.toList(growable: false);
 
+    final textTheme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const AutomationSectionLabel('Permisos del dispositivo'),
-        AutomationSurfaceCard(
-          padding: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildHeader(granted),
-                const SizedBox(height: 8),
-                for (var i = 0; i < entries.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      thickness: 0.6,
-                      color: colors.outlineVariant.withValues(alpha: 0.18),
-                    ),
-                  _buildPermissionRow(entries[i]),
-                ],
-                const SizedBox(height: 8),
-                _buildFooterAction(granted),
-                if (message != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    message!,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      color: colors.onSurfaceVariant,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                    ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeader(granted),
+              const SizedBox(height: 8),
+              for (var i = 0; i < entries.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    thickness: 0.6,
+                    color: colors.outlineVariant.withValues(alpha: 0.22),
                   ),
-                ],
+                _buildPermissionRow(entries[i]),
               ],
-            ),
+              const SizedBox(height: 8),
+              _buildFooterAction(granted),
+              if (message != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  message!,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ],
@@ -100,15 +95,20 @@ class _DevicePermissionsCardBody extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.surfaceVariant.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.3), width: 0.6),
+          border: Border.all(
+            color: colors.outlineVariant.withValues(alpha: 0.3),
+            width: 0.6,
+          ),
         ),
         child: Text(
           '$granted/${labels.length} activos',
           style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 10.5,
-            fontWeight: FontWeight.w700,
-            color: granted == labels.length ? colors.primary : colors.onSurfaceVariant,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: granted == labels.length
+                ? colors.primary
+                : colors.onSurfaceVariant,
           ),
         ),
       ),
@@ -118,6 +118,9 @@ class _DevicePermissionsCardBody extends StatelessWidget {
   /// Renderiza una fila individual de permiso con altura mínima uniforme de 44 px.
   Widget _buildPermissionRow(MapEntry<String, (String, IconData)> entry) {
     final isGranted = status[entry.key] == true;
+    final stateLabel = limited.contains(entry.key)
+        ? 'Limitado'
+        : (isGranted ? 'Activo' : 'Pendiente');
     final stateColor = isGranted ? colors.primary : colors.onSurfaceVariant;
     return InkWell(
       onTap: busy ? null : () => onOpenSingle(entry.key),
@@ -136,24 +139,26 @@ class _DevicePermissionsCardBody extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: 'Inter',
                     color: colors.onSurface,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: colors.surfaceVariant.withValues(alpha: 0.40),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  isGranted ? 'Activo' : 'Pendiente',
-                  style: TextStyle(fontFamily: 'Inter', fontSize: 11, fontWeight: FontWeight.w600, color: stateColor),
+              Text(
+                stateLabel,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: stateColor,
                 ),
               ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right_rounded, size: 14, color: colors.onSurfaceVariant.withValues(alpha: 0.6)),
+              const SizedBox(width: 6),
+              Icon(
+                CupertinoIcons.chevron_right,
+                size: 16,
+                color: colors.onSurfaceVariant,
+              ),
             ],
           ),
         ),
@@ -162,33 +167,12 @@ class _DevicePermissionsCardBody extends StatelessWidget {
   }
 
   /// Construye el botón de concesión masiva o el indicador de completitud.
-  Widget _buildFooterAction(int granted) => granted < labels.length
-      ? SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: busy ? null : onGrantAll,
-            icon: const Icon(Icons.verified_user_rounded, size: 15),
-            label: Text(
-              busy ? 'Verificando…' : 'Conceder permisos pendientes',
-              style: const TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-          ),
-        )
-      : Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.check_circle_rounded, size: 14, color: colors.primary),
-            const SizedBox(width: 6),
-            Text(
-              'Todos los accesos concedidos',
-              style: TextStyle(fontFamily: 'Inter', fontSize: 11.5, fontWeight: FontWeight.w500, color: colors.onSurfaceVariant),
-            ),
-          ],
-        );
+  Widget _buildFooterAction(int granted) => _DevicePermissionsFooter(
+    granted: granted,
+    total: labels.length,
+    busy: busy,
+    hasLimited: limited.isEmpty,
+    colors: colors,
+    onGrantAll: onGrantAll,
+  );
 }

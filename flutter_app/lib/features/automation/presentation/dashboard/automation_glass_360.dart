@@ -138,38 +138,28 @@ class _GlassBorder360Painter extends CustomPainter {
     final rrect = RRect.fromRectAndRadius(rect, Radius.circular(borderRadius));
     final angle = phase * 2 * math.pi;
 
-    // Gradiente angular rotativo 360° para el haz de luz perimetral
+    // Borde neutro sutil sin gradientes cian/púrpura fluorescentes.
     final sweep = SweepGradient(
       center: Alignment.center,
       startAngle: 0.0,
       endAngle: math.pi * 2,
       transform: GradientRotation(angle),
       colors: [
-        accent.withValues(alpha: isActionable ? 0.85 : 0.45),
-        const Color(0xFF22D3EE).withValues(alpha: 0.50), // Cian
-        const Color(0xFFA855F7).withValues(alpha: 0.20), // Púrpura
-        Colors.white.withValues(alpha: 0.08),
-        accent.withValues(alpha: isActionable ? 0.85 : 0.45),
+        Colors.white.withValues(alpha: isActionable ? 0.28 : 0.16),
+        Colors.white.withValues(alpha: 0.06),
+        Colors.white.withValues(alpha: isActionable ? 0.22 : 0.12),
+        Colors.white.withValues(alpha: 0.06),
+        Colors.white.withValues(alpha: isActionable ? 0.28 : 0.16),
       ],
       stops: const [0.0, 0.25, 0.55, 0.85, 1.0],
     );
 
     final borderPaint = Paint()
       ..shader = sweep.createShader(rect)
-      ..strokeWidth = isActionable ? 1.8 : 1.3
+      ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
 
     canvas.drawRRect(rrect, borderPaint);
-
-    // Resplandor exterior difuso si hay elementos accionables
-    if (isActionable) {
-      final glowPaint = Paint()
-        ..color = accent.withValues(alpha: 0.25)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10.0)
-        ..strokeWidth = 3.0
-        ..style = PaintingStyle.stroke;
-      canvas.drawRRect(rrect, glowPaint);
-    }
   }
 
   @override

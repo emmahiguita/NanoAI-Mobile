@@ -1,4 +1,3 @@
-// QUÉ HACE:
 // Escucha eventos de notificaciones en tiempo real desde el EventChannel nativo
 // (`com.nanoai/notification_events`) y los enruta de forma controlada hacia el `RulePipeline`.
 // Conserva concurrencia, ráfagas, recuperación durable y cierre por generación.
@@ -42,8 +41,9 @@ class NotificationEventRouter {
 
   Timer? _periodicDrainTimer;
 
+  /// Conecta solo plataformas con el listener nativo de notificaciones externas.
   void start() {
-    if (_sub != null) return;
+    if (_sub != null || defaultTargetPlatform == TargetPlatform.iOS) return;
     final generation = ++_generation;
     NotificationEventTrace.stage(
       'stream',
@@ -83,7 +83,9 @@ class NotificationEventRouter {
   }) async {
     if (_sub == null || generation != _generation) return;
     // Para backlog en disco exige UI activa o headless; en live stream procesa directo.
-    if (source != 'event_channel' && !await canRecoverNotificationBacklog()) return;
+    if (source != 'event_channel' && !await canRecoverNotificationBacklog()) {
+      return;
+    }
     if (_sub == null || generation != _generation) return;
     if (!await _canAdmitThermally(source)) return;
     if (_sub == null || generation != _generation) return;

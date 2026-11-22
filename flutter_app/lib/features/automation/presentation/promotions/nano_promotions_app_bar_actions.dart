@@ -75,7 +75,7 @@ class NanoPromotionsAppBarActions extends StatelessWidget {
       title: 'Nano Negocio • IA',
       benefit: 'Nuevo paquete disponible: Automatización + WhatsApp',
       details: 'Automatiza respuestas inteligentes 24/7 con tu catálogo.',
-      imagePath: 'assets/promo/banner_hero_cosmic.png',
+      imagePath: 'assets/promo/banner_hero_cosmic.webp',
       actionLabel: 'Ver oferta',
       route: '/promotions',
     );

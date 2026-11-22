@@ -50,14 +50,12 @@ class WhatsAppWebFeedSwitch extends ConsumerWidget {
       _ => 'Restaurando sesión vinculada…',
     };
 
-    // Color y decorado del icono según estado de sesión
+    // Color semántico sobrio según estado de sesión (sin bordes ni tonos neón).
     final statusColor = connected
-        ? const Color(0xFF22C55E)
+        ? colors.primary
         : (isSyncing
-            ? const Color(0xFF38BDF8)
-            : (enabled
-                ? const Color(0xFFF59E0B)
-                : (isDark ? Colors.white54 : const Color(0xFF64748B))));
+            ? colors.secondary
+            : (enabled ? colors.tertiary : colors.onSurfaceVariant));
 
     final chatCount = conversations?.length ?? 0;
     final labelText = connected && chatCount > 0
@@ -97,13 +95,14 @@ class WhatsAppWebFeedSwitch extends ConsumerWidget {
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         side: BorderSide(
           color: connected && enabled
-              ? const Color(0xFF22C55E).withValues(alpha: 0.45)
-              : (isDark ? Colors.white12 : const Color(0xFFCBD5E1)),
+              ? colors.primary.withValues(alpha: 0.35)
+              : colors.outlineVariant.withValues(alpha: isDark ? 0.45 : 0.70),
+          width: 0.8,
         ),
         backgroundColor: isDark
             ? Colors.white.withValues(alpha: 0.04)
             : Colors.white.withValues(alpha: 0.6),
-        selectedColor: const Color(0xFF22C55E).withValues(alpha: 0.16),
+        selectedColor: colors.primary.withValues(alpha: 0.14),
         deleteIcon: Icon(
           Icons.open_in_new_rounded,
           size: 13,

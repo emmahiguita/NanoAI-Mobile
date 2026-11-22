@@ -34,15 +34,11 @@ class _NanoContactPickerTile extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 18,
-            backgroundColor: contact.isWhatsAppVerified
-                ? const Color(0xFF25D366).withValues(alpha: 0.18)
-                : (isDark ? Colors.white12 : Colors.black12),
+            backgroundColor: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
             child: Icon(
               contact.isBusiness ? Icons.storefront_rounded : Icons.person_rounded,
-              size: 19,
-              color: contact.isWhatsAppVerified
-                  ? const Color(0xFF25D366)
-                  : (isDark ? Colors.white70 : colors.onSurface),
+              size: 18,
+              color: isDark ? Colors.white70 : colors.onSurface,
             ),
           ),
           if (isSelected)
@@ -79,44 +75,27 @@ class _NanoContactPickerTile extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _buildStatusBadge(),
-          const SizedBox(width: 8),
+          if (contact.isBusiness) ...[
+            Text(
+              'Business',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: isDark ? Colors.white54 : colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
           Icon(
             isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-            size: 21,
-            color: isSelected ? const Color(0xFF22C55E) : (isDark ? Colors.white30 : Colors.black26),
+            size: 20,
+            color: isSelected
+                ? (isDark ? Colors.white : colors.primary)
+                : (isDark ? Colors.white30 : Colors.black26),
           ),
         ],
       ),
       onTap: () => onContactSelected(contact),
-    );
-  }
-
-  Widget _buildStatusBadge() {
-    if (contact.isWhatsAppVerified) {
-      final label = contact.isBusiness ? 'WA Business' : 'En agenda';
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-        decoration: BoxDecoration(
-          color: const Color(0xFF25D366).withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
-        ),
-      );
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white10 : const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        'Chat directo',
-        style: TextStyle(fontSize: 10, color: isDark ? Colors.white60 : Colors.black54),
-      ),
     );
   }
 }

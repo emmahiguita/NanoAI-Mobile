@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart' show IconData, Icons;
 import '../messaging/tone_profile.dart';
+import 'business_default_preset.dart';
 import 'business_dialogue.dart';
 import 'business_profile.dart';
 import 'business_rule.dart';
@@ -36,6 +37,7 @@ final class BusinessPreset {
 
 abstract final class BusinessPresetsCatalog {
   static const presets = <BusinessPreset>[
+    softwareEngineeringPreset,
     barberPreset,
     retailPreset,
     restaurantPreset,

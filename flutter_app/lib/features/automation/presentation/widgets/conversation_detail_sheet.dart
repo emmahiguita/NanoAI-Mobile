@@ -6,12 +6,16 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/performance/nano_device_performance_tier.dart';
 import '../../../../core/providers/settings_provider.dart'
     show settingsProvider;
 import '../../../../core/services/execution_budget.dart';
 import '../../../../core/services/nano_runtime_api.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
+import 'package:nanoai/core/theme/nano_motion.dart';
+import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import '../../application/automation_coordinator_provider.dart';
+import '../../domain/notification_attachment_codec.dart';
 import '../../application/whatsapp_contacts_provider.dart'
     show allWhatsAppContactsProvider;
 import '../../engine/agent_dependencies.dart'
@@ -29,6 +33,7 @@ import '../../engine/messaging/conversation_key.dart'
 import '../../engine/messaging/conversation_memory.dart';
 import '../../engine/messaging/whatsapp_capability_resolver.dart';
 import '../../engine/notifications/notification_object.dart';
+import '../../engine/platform/ios_shortcuts_bridge.dart';
 import '../../engine/platform/whatsapp_media_share.dart';
 import '../../engine/platform/whatsapp_send_monitor.dart';
 import '../../executors/notification_executor.dart' show DeviceNotification;
@@ -39,6 +44,9 @@ import '../../personal_agent/application/personal_reply_learning_service.dart';
 import '../../personal_agent/domain/conversation_owner.dart';
 import '../automation_visual_theme.dart';
 import '../business/business_document_library_dialog.dart';
+import '../messaging_center/messaging_chat_composer_controls.dart';
+import '../messaging_center/messaging_chat_scaffold.dart';
+import '../messaging_center/messaging_chat_zoom.dart';
 import '../messaging_center/messaging_center_providers.dart'
     show allHubConversationsProvider, liveNotificationStreamProvider;
 import '../messaging_center/whatsapp_web_history_view.dart';
@@ -46,15 +54,22 @@ import '../messaging_center/conversation_hub_action_controller.dart';
 import '../messaging_center/notification_history_view.dart';
 import '../messaging_center/outbound_history_reconciliation.dart';
 import '../messaging_center/local_attachment_history.dart';
+import '../../engine/web_bridge/whatsapp_web_bridge_controller.dart';
+import '../whatsapp_web/whatsapp_web_screen.dart';
 import '../whatsapp_web/whatsapp_web_session_ownership.dart';
 import 'conversation_history_resolver.dart';
 import '../messaging_center/messaging_conversation_identity.dart';
 import '../../engine/messaging/canonical_message_store.dart';
+import '../../engine/messaging/canonical_message.dart';
 import '../../engine/messaging/canonical_prompt_memory.dart';
+import '../../engine/messaging/notification_canonical_mapper.dart';
 import 'conversation_media_bubble.dart';
 import 'conversation_phone_resolver.dart';
 import 'message_event_time.dart';
+import 'conversation_detail_bubble_motion.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
+import 'package:nanoai/core/widgets/navigation/nano_owl_vector_icon.dart';
+import 'nano_floating_suggestion_text.dart';
 import 'package:nanoai/core/widgets/nano_glass_window_tracker.dart'
     show NanoNavigationCoverPageRoute;
 import '../../engine/execution/agent_executor.dart';
@@ -83,10 +98,12 @@ part 'conversation_detail_live_history.dart';
 part 'conversation_detail_notification_factory.dart';
 part 'conversation_detail_controller.dart';
 part 'conversation_detail_sender.dart';
+part 'conversation_detail_web_sender.part.dart';
 part 'conversation_detail_group_sender.dart';
 part 'conversation_detail_direct_sender.dart';
 part 'conversation_detail_style_learning.dart';
 part 'conversation_detail_responsive_body.dart';
+part 'conversation_detail_typewriter.dart';
 
 class ConversationDetailSheet extends ConsumerStatefulWidget {
   final ConversationSummaryItem item;

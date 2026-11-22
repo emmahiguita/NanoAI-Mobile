@@ -30,6 +30,7 @@ extension _NanoFloatingWrapperEntry on _NanoFloatingWrapperState {
       }
       controller.selectMode(switch (entry['mode']) {
         'action' => NanoMode.action,
+        'media' => NanoMode.media,
         _ => NanoMode.quick,
       });
       if (entry['open'] == true) {

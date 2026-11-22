@@ -77,6 +77,27 @@ extension _RoutedNativeGeneration on RoutedLlmEngineClient {
       throw LLMEngineException('MNN excedió el tiempo de respuesta');
     }
   }
+
+  Future<LLMResult> _generateCactus({
+    required String prompt,
+    required double temperature,
+    required int maxTokens,
+    Duration? requestTimeout,
+  }) async {
+    try {
+      final text = await cactus.generate(
+        prompt: prompt,
+        temperature: temperature,
+        maxTokens: maxTokens,
+      ).timeout(requestTimeout ?? timeout);
+      return LLMResult(
+        text: text ?? '',
+        tps: cactus.lastTps,
+      );
+    } on TimeoutException {
+      throw LLMEngineException('Cactus excedió el tiempo de respuesta');
+    }
+  }
 }
 
 // Compatibilidad con StreamLease: cerrar este recurso cancela JNI, no crea una conexión HTTP ficticia.

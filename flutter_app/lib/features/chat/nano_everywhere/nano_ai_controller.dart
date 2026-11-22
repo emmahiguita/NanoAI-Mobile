@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../domain/chat_suggestion_engine.dart';
 import 'nano_ai_models.dart';
+import 'nano_clock_query.dart';
 import 'nano_turn_receipt.dart';
 import 'nano_prepared_attachment.dart';
 import 'nano_media_detector.dart';
@@ -67,6 +68,7 @@ class NanoAiController extends ChangeNotifier {
   bool _disposed = false;
   bool get isDisposed => _disposed;
   bool _turnActive = false;
+  Object? _voiceTurnOwner;
   bool _preparingFile = false;
   NanoProvider? _activeProvider;
 

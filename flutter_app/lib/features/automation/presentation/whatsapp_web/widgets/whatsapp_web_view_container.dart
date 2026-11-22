@@ -15,6 +15,7 @@
 // principal, manteniendo el archivo estrictamente por debajo de 200 líneas.
 
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +30,7 @@ class WhatsAppWebViewContainer extends StatelessWidget {
   final void Function(InAppWebViewController) onWebViewCreated;
   final void Function(InAppWebViewController, WebUri?) onLoadStop;
   final void Function(int) onProgressChanged;
+  final VoidCallback? onRendererLost;
 
   const WhatsAppWebViewContainer({
     super.key,
@@ -37,6 +39,7 @@ class WhatsAppWebViewContainer extends StatelessWidget {
     required this.onWebViewCreated,
     required this.onLoadStop,
     required this.onProgressChanged,
+    this.onRendererLost,
   });
 
   @override
@@ -44,9 +47,15 @@ class WhatsAppWebViewContainer extends StatelessWidget {
     return ClipRect(
       child: InAppWebView(
         keepAlive: keepAlive,
-        gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-          Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
-        },
+        // En iOS WKWebView gestiona toques, foco y teclado de forma nativa;
+        // EagerGestureRecognizer bloqueaba el foco del composer y competía con el Drawer.
+        gestureRecognizers: Platform.isIOS
+            ? const <Factory<OneSequenceGestureRecognizer>>{}
+            : <Factory<OneSequenceGestureRecognizer>>{
+                Factory<OneSequenceGestureRecognizer>(
+                  () => EagerGestureRecognizer(),
+                ),
+              },
         initialUrlRequest: hasCreatedPersistentWebView
             ? null
             : URLRequest(url: WebUri(WhatsAppWebAdapter.entryUrl)),
@@ -60,8 +69,10 @@ class WhatsAppWebViewContainer extends StatelessWidget {
           useHybridComposition: true,
           hardwareAcceleration: true,
           thirdPartyCookiesEnabled: false,
-          allowFileAccess: false,
-          allowContentAccess: false,
+          // Permite seleccionar fotos, videos y documentos desde el clip nativo de WhatsApp Web
+          // manteniendo bloqueado el acceso cruzado desde URLs file://.
+          allowFileAccess: true,
+          allowContentAccess: true,
           allowFileAccessFromFileURLs: false,
           allowUniversalAccessFromFileURLs: false,
           supportZoom: true,
@@ -97,10 +108,15 @@ class WhatsAppWebViewContainer extends StatelessWidget {
         },
         onProgressChanged: (_, progress) => onProgressChanged(progress),
         onPermissionRequest: WhatsAppWebRtcHelper.handlePermissionRequest,
-        onReceivedServerTrustAuthRequest: (_, _) async =>
-            ServerTrustAuthResponse(
-              action: ServerTrustAuthResponseAction.CANCEL,
-            ),
+        onRenderProcessGone: (_, _) => onRendererLost?.call(),
+        onWebContentProcessDidTerminate: (_) => onRendererLost?.call(),
+        // En iOS WKWebView invoca este callback en cada handshake TLS válido;
+        // dejarlo en null delega la validación al almacén de confianza de Apple.
+        onReceivedServerTrustAuthRequest: Platform.isIOS
+            ? null
+            : (_, _) async => ServerTrustAuthResponse(
+                action: ServerTrustAuthResponseAction.CANCEL,
+              ),
         shouldOverrideUrlLoading: (ctrl, action) async {
           final navUrl = action.request.url?.toString() ?? '';
           if (WhatsAppWebAdapter.isAllowedUrl(navUrl)) {

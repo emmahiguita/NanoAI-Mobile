@@ -26,12 +26,6 @@ class BrowserOptionsButton extends ConsumerWidget {
         (session.isAuthenticated && session.user.email.isNotEmpty);
 
     final email = google.email.isNotEmpty ? google.email : session.user.email;
-    final name = google.displayName.isNotEmpty
-        ? google.displayName
-        : session.user.displayName;
-    final initial = name.trim().isNotEmpty
-        ? name.trim()[0].toUpperCase()
-        : (email.trim().isNotEmpty ? email.trim()[0].toUpperCase() : 'G');
 
     return IconButton(
       tooltip: hasSession
@@ -50,23 +44,30 @@ class BrowserOptionsButton extends ConsumerWidget {
         borderWidth: hasSession ? 0.8 : 0,
         radius: 16,
         child: SizedBox.square(
-          dimension: compact ? 26 : 32,
-          child: hasSession
-              ? Center(
-                  child: Text(
-                    initial,
-                    style: TextStyle(
-                      fontSize: compact ? 12 : 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.primary,
+          dimension: compact ? 28 : 34,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(
+                Icons.more_horiz_rounded,
+                size: compact ? 18 : 20,
+                color: theme.colorScheme.onSurface,
+              ),
+              if (hasSession)
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF34D399),
+                      shape: BoxShape.circle,
                     ),
                   ),
-                )
-              : Icon(
-                  Icons.more_horiz_rounded,
-                  size: compact ? 17 : 19,
-                  color: theme.colorScheme.onSurface,
                 ),
+            ],
+          ),
         ),
       ),
     );

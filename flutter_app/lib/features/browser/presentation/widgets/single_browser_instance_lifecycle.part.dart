@@ -1,6 +1,6 @@
 part of 'single_browser_instance_widget.dart';
 
-/// Gestiona únicamente controlador, orientación y recuperación del renderer.
+/// Gestiona controlador, montaje perezoso, recuperación tras expulsión LRU/renderer y orientación.
 mixin _BrowserInstanceLifecycle
     on ConsumerState<SingleBrowserInstanceWidget>, _BrowserInstancePromptState {
   Orientation? _lastOrientation;
@@ -8,43 +8,69 @@ mixin _BrowserInstanceLifecycle
   late BrowserWebIdentityCoordinator _identity;
   int _webViewGeneration = 0;
   bool _recoveringRenderer = false;
+  bool _hasBeenActivated = false;
+  bool _evictedSuspended = false;
 
   BrowserWebViewRegistry get _registry =>
       ref.read(browserWebViewRegistryProvider);
+  BrowserTabNotifier get _tabs => ref.read(browserTabProvider.notifier);
 
-  /// Una pestaña oculta o minimizada no ejecuta trabajo salvo media activa.
-  bool get _shouldPause => widget.isMinimized || !widget.isCurrentActive;
+  /// Monta el WebView solo cuando la pestaña se activa o es visible (evita vistas muertas).
+  bool get _shouldMountWebView =>
+      !_evictedSuspended &&
+      (_hasBeenActivated ||
+          widget.isCurrentActive ||
+          (widget.showCardHeader && !widget.isMinimized));
+
+  /// Pausa si la pestaña está oculta sin audio activo.
+  bool get _shouldPause =>
+      (widget.isMinimized || !widget.isCurrentActive) &&
+      !(_registry.isTabMediaActive?.call(widget.tab.id) ?? false);
 
   bool _wasPaused(SingleBrowserInstanceWidget oldWidget) =>
-      oldWidget.isMinimized || !oldWidget.isCurrentActive;
+      (oldWidget.isMinimized || !oldWidget.isCurrentActive) &&
+      !(_registry.isTabMediaActive?.call(oldWidget.tab.id) ?? false);
 
-  /// Crea una sola coordinación de callbacks por instancia Flutter.
+  /// Crea coordinación de callbacks y suscribe monitores de renderer y expulsión LRU.
   @override
   void initState() {
     super.initState();
     final registry = _registry;
     final tabId = widget.tab.id;
+    _hasBeenActivated =
+        widget.isCurrentActive ||
+        registry.isInitialized(tabId) ||
+        (widget.showCardHeader && !widget.isMinimized);
+    _evictedSuspended = !widget.isCurrentActive && registry.isEvicted(tabId);
+    registry.registerEvictionListener(tabId, _onTabEvicted);
     _identity = BrowserWebIdentityCoordinator(
-      isAlive: () => mounted,
-      userDesktopMode: () => widget.isDesktopMode,
+      isAlive: () => mounted, userDesktopMode: () => widget.isDesktopMode,
     );
     _handler = BrowserWebViewLifecycleHandler(
-      getContext: () => context,
-      ref: ref,
-      tab: widget.tab,
-      identity: _identity,
-      isDarkModeWeb: widget.isDarkModeWeb,
-      currentZoom: widget.currentZoom,
-      onPageZoomChanged: _triggerZoomBadge,
-      isAlive: () => mounted,
+      getContext: () => context, ref: ref, tab: widget.tab, identity: _identity,
+      isDarkModeWeb: widget.isDarkModeWeb, currentZoom: widget.currentZoom,
+      onPageZoomChanged: _triggerZoomBadge, isAlive: () => mounted,
       onPromptSaveCredential: _showCredentialPrompt,
       onRenderProcessLost: () => unawaited(_recoverRenderer(registry, tabId)),
       onControllerCreated: widget.onControllerCreated,
       onExternalPrompt: widget.onExternalPrompt,
     );
+    BrowserRendererMonitor.instance.registerTabListener(tabId, (event) {
+      if (!mounted || widget.tab.id != event.tabId) return;
+      _tabs.updateTabById(event.tabId, isRendererUnresponsive: event.isUnresponsive);
+    });
   }
 
-  /// Notifica el nuevo viewport sin destruir la sesión ni el canvas nativo.
+  /// Desmonta limpiamente el PlatformView cuando LRU expulsa la pestaña en segundo plano.
+  void _onTabEvicted() {
+    if (!mounted) return;
+    _handler.cancelThumbnail();
+    setState(() { _evictedSuspended = true; _webViewGeneration++; });
+  }
+
+  void _unregisterEviction() =>
+      _registry.unregisterEvictionListener(widget.tab.id, _onTabEvicted);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -61,134 +87,112 @@ mixin _BrowserInstanceLifecycle
     _lastOrientation = orientation;
   }
 
-  static bool _areUrlsEquivalent(String? a, String? b) {
-    if (a == null || b == null) return a == b;
-    final s1 = a.trim().replaceAll(RegExp(r'/+$'), '');
-    final s2 = b.trim().replaceAll(RegExp(r'/+$'), '');
-    if (s1 == s2) return true;
-    try {
-      final u1 = Uri.parse(s1);
-      final u2 = Uri.parse(s2);
-      return u1.scheme == u2.scheme &&
-          u1.host == u2.host &&
-          u1.path == u2.path &&
-          u1.query == u2.query;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// Sincroniza cambios externos de pestaña con el WebView ya existente.
+  /// Reactiva pestañas perezosas/expulsadas al volver a foco y sincroniza cambios de URL/modo.
   @override
   void didUpdateWidget(covariant SingleBrowserInstanceWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final wantsVisible =
+        widget.isCurrentActive || (widget.showCardHeader && !widget.isMinimized);
+    final selected = widget.isCurrentActive && !oldWidget.isCurrentActive;
+    if ((wantsVisible && !_hasBeenActivated) ||
+        (selected && _evictedSuspended)) {
+      _hasBeenActivated = true;
+      if (_evictedSuspended) {
+        _evictedSuspended = false;
+        _webViewGeneration++;
+      }
+    }
     final controller = _registry.controllerFor(widget.tab.id);
     if (_wasPaused(oldWidget) != _shouldPause) {
-      _shouldPause
-          ? _registry.pauseTab(widget.tab.id)
-          : _registry.resumeTab(widget.tab.id);
+      _shouldPause ? _registry.pauseTab(widget.tab.id) : _registry.resumeTab(widget.tab.id);
     }
     _handler
       ..tab = widget.tab
       ..isDarkModeWeb = widget.isDarkModeWeb
       ..currentZoom = widget.currentZoom;
-    final urlChanged = !_areUrlsEquivalent(widget.tab.url, oldWidget.tab.url);
-    final notReported = !_areUrlsEquivalent(
-      widget.tab.url,
-      _handler.reportedUrl,
-    );
+    final urlChanged =
+        !_BrowserInstanceNavigation.areUrlsEquivalent(widget.tab.url, oldWidget.tab.url);
+    final notReported =
+        !_BrowserInstanceNavigation.areUrlsEquivalent(widget.tab.url, _handler.reportedUrl);
     if (urlChanged && notReported) {
-      controller?.loadUrl(urlRequest: URLRequest(url: WebUri(widget.tab.url)));
+      if (controller == null && wantsVisible && !_recoveringRenderer) {
+        _evictedSuspended = false;
+        _hasBeenActivated = true;
+        _webViewGeneration++;
+      } else {
+        final address = BrowserNavigationPrivacy.prepareAddress(
+          widget.tab.url,
+          ref.read(browserPrivacyShieldProvider),
+        );
+        final target = widget.tab.hasIsolatedProfile ? address :
+            GoogleSessionCookieBridge.prepareGoogleUrl(
+              address, activeEmail: ref.read(googleAccountProvider).email.trim(),
+            );
+        controller?.loadUrl(urlRequest: URLRequest(url: WebUri(target)));
+      }
     }
     if (widget.tab.zoomLevel != oldWidget.tab.zoomLevel) {
-      controller?.evaluateJavascript(
-        source: BrowserScripts.setZoomLevelScript(widget.tab.zoomLevel),
-      );
+      controller?.evaluateJavascript(source: BrowserScripts.setZoomLevelScript(widget.tab.zoomLevel));
     }
     if (widget.isDarkModeWeb != oldWidget.isDarkModeWeb) {
-      controller?.evaluateJavascript(
-        source: BrowserScripts.toggleDarkModeWebScript,
-      );
+      controller?.evaluateJavascript(source: BrowserScripts.setDarkModeWebScript(widget.isDarkModeWeb));
     }
     final oldDesktop = BrowserSiteProfile.usesDesktop(
-      url: oldWidget.tab.url,
-      userDesktopMode: oldWidget.isDesktopMode,
+      url: oldWidget.tab.url, userDesktopMode: oldWidget.isDesktopMode,
     );
-    final newDesktop = _identity.usesDesktop(widget.tab.url);
-    if (oldDesktop != newDesktop && controller != null) {
+    if (oldDesktop != _identity.usesDesktop(widget.tab.url) && controller != null) {
       unawaited(_identity.applyPreference(controller, widget.tab.url));
     }
   }
 
-  /// Reemplaza la vista nativa muerta; Android prohíbe reutilizar su renderer.
-  Future<void> _recoverRenderer(
-    BrowserWebViewRegistry registry,
-    String tabId,
-  ) async {
+  void _restartUnresponsiveRenderer() {
+    final tabId = widget.tab.id;
+    _tabs.updateTabById(tabId, isRendererUnresponsive: false, clearError: true);
+    unawaited(
+      BrowserRendererMonitor.instance.terminateRenderer(tabId).whenComplete(() {
+        if (mounted) unawaited(_recoverRenderer(_registry, tabId));
+      }),
+    );
+  }
+
+  Future<void> _recoverRenderer(BrowserWebViewRegistry registry, String tabId) async {
     if (_recoveringRenderer) return;
     _recoveringRenderer = true;
-    await registry.removeTab(tabId);
-    if (!mounted || widget.tab.id != tabId) return;
-    setState(() {
-      _webViewGeneration++;
+    _handler.cancelThumbnail();
+    try {
+      await registry.removeTab(tabId);
+      if (!mounted || widget.tab.id != tabId) return;
+      _tabs.updateTabById(tabId, isRendererUnresponsive: false);
+      setState(() {
+        _evictedSuspended = false;
+        _hasBeenActivated = true;
+        _webViewGeneration++;
+      });
+    } finally {
       _recoveringRenderer = false;
-    });
+    }
   }
 
-  /// Publica avance real de carga para barra y botón detener.
   void _updateProgress(int progress) {
     if (!mounted) return;
-    ref
-        .read(browserTabProvider.notifier)
-        .updateTabById(
-          widget.tab.id,
-          progress: progress / 100,
-          isLoading: progress < 100,
-        );
-  }
-
-  /// Conserva el título entregado por el documento activo.
-  void _updateTitle(String? title) {
-    if (!mounted || title?.isNotEmpty != true) return;
-    ref
-        .read(browserTabProvider.notifier)
-        .updateTabById(widget.tab.id, title: title);
-  }
-
-  /// Reintenta sobre el controlador real o navega si todavía no existe.
-  void _retryPage() {
-    final controller = _registry.controllerFor(widget.tab.id);
-    if (controller == null) {
-      widget.onNavigate?.call(widget.tab.url);
+    // Evita reconstruir toda la barra y el IndexedStack de pestañas en cada 1% de carga.
+    final prevPct = (widget.tab.progress * 100).round();
+    final nextLoading = progress < 100;
+    if (nextLoading == widget.tab.isLoading &&
+        progress != 0 &&
+        progress != 100 &&
+        (progress - prevPct).abs() < 8) {
       return;
     }
-    ref
-        .read(browserTabProvider.notifier)
-        .updateTabById(
-          widget.tab.id,
-          clearError: true,
-          isLoading: true,
-          progress: 0.1,
-        );
-    controller.reload();
+    _tabs.updateTabById(
+      widget.tab.id,
+      progress: progress / 100,
+      isLoading: nextLoading,
+    );
   }
 
-  /// Recarga la pestaña activa sin crear una segunda sesión.
-  void _reload() => _registry.controllerFor(widget.tab.id)?.reload();
-
-  /// Retrocede solo cuando el historial nativo tiene un destino.
-  Future<void> _goBack() async {
-    final controller = _registry.controllerFor(widget.tab.id);
-    if (controller != null && await controller.canGoBack()) {
-      await controller.goBack();
-    }
-  }
-
-  /// Avanza solo cuando el historial nativo tiene un destino.
-  Future<void> _goForward() async {
-    final controller = _registry.controllerFor(widget.tab.id);
-    if (controller != null && await controller.canGoForward()) {
-      await controller.goForward();
-    }
+  void _updateTitle(String? title) {
+    if (!mounted || title?.isNotEmpty != true) return;
+    _tabs.updateTabById(widget.tab.id, title: title);
   }
 }

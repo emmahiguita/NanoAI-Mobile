@@ -18,6 +18,15 @@ extension _ConversationBusinessReply on RuntimeConversationReplyComposer {
           facts: facts,
           tone: _toneSource?.call() ?? const ToneProfile(),
         );
+    // Si la notificación trae evidencia multimedia (PDF/documento/imagen) o la
+    // consulta no encajó en ningún hecho directo ni acción de carrito, permite
+    // que el motor contextual redacte y conserva el resolver comercial como fallback.
+    final hasMultimediaEvidence = notification.interpretableText.contains(
+      '<EVIDENCIA MULTIMEDIA',
+    );
+    if (hasMultimediaEvidence) {
+      return (handled: false, draft: null);
+    }
     final runtime = _businessRuntime ?? NanoBusinessRuntime(facts: facts);
     final result = await runtime.processTurn(
       eventId: eventId,

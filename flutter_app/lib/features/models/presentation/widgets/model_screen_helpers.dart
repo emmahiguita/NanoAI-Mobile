@@ -4,7 +4,7 @@
 // POR QUÉ: Permite mantener componentes enfocados, reutilizables y bajo 200 líneas de código.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import '../../../../core/theme/design_tokens.dart';
 import 'model_action_components.dart';
 export 'model_catalog_types.dart';
@@ -23,10 +23,10 @@ class IosPermissionBanner extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: NanoSpacing.sm),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF6366F1).withValues(alpha: 0.10),
+        color: colors.primary.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(NanoRadius.medium),
         border: Border.all(
-          color: const Color(0xFF6366F1).withValues(alpha: 0.30),
+          color: colors.primary.withValues(alpha: 0.30),
           width: 0.8,
         ),
       ),
@@ -38,8 +38,8 @@ class IosPermissionBanner extends StatelessWidget {
           final message = _PermissionMessage(colors: colors);
           final action = IosActionButton(
             label: 'Permitir',
-            icon: Icons.check_circle_outline_rounded,
-            color: const Color(0xFF6366F1),
+            icon: CupertinoIcons.checkmark_circle,
+            color: colors.primary,
             filled: true,
             onTap: onRequestAccess,
           );
@@ -77,7 +77,7 @@ class _PermissionMessage extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Icon(Icons.sd_storage_rounded, size: 22, color: Color(0xFF6366F1)),
+      Icon(CupertinoIcons.folder, size: 20, color: colors.primary),
       const SizedBox(width: 10),
       Expanded(
         child: Column(
@@ -88,16 +88,16 @@ class _PermissionMessage extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 13,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: colors.onSurface,
               ),
             ),
             const SizedBox(height: 2),
             Text(
-              'Detecta modelos GGUF en la tarjeta SD sin copiarlos al teléfono.',
+              'Detecta archivos .gguf locales sin duplicar espacio.',
               style: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11,
+                fontSize: 11.5,
                 height: 1.25,
                 color: colors.onSurfaceVariant,
               ),
@@ -164,7 +164,8 @@ class IosEmptyState extends StatelessWidget {
               const SizedBox(height: 12),
               IosActionButton(
                 label: actionLabel!,
-                icon: Icons.refresh_rounded,
+                icon: CupertinoIcons.arrow_clockwise,
+                color: colors.onSurface,
                 onTap: onAction,
               ),
             ],

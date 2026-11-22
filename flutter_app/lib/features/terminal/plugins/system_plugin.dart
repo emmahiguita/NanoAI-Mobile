@@ -1,124 +1,18 @@
 import '../terminal_types.dart';
 import '../terminalservices.dart';
 
-/// System commands: help, clear, date, whoami, uname, hostname, uptime,
-/// id, env, export, alias, source, which/type, true, false, sleep.
-class SystemPlugin {
-  void register(void Function(String, CmdFn) r, TerminalServices s) {
-    r('help', (a, c, o, af) {
-      o('Comandos disponibles:', Ln.header);
-      final groups = <String, List<String>>{
-        'Sistema': [
-          'help',
-          'clear',
-          'status',
-          'dashboard',
-          'date',
-          'whoami',
-          'uname',
-          'hostname',
-          'uptime',
-          'id',
-          'env',
-          'export',
-          'alias',
-          'source',
-          'which',
-          'true',
-          'false',
-          'sleep',
-          'desktop',
-        ],
-        'Archivos': [
-          'ls',
-          'cat',
-          'cd',
-          'pwd',
-          'cp',
-          'mv',
-          'rm',
-          'mkdir',
-          'touch',
-          'chmod',
-          'chown',
-          'ln',
-          'echo',
-          'wc',
-          'grep',
-          'find',
-          'head',
-          'tail',
-          'sort',
-          'uniq',
-          'cut',
-          'tr',
-          'du',
-          'stat',
-          'basename',
-          'dirname',
-          'nl',
-          'tree',
-          'diff',
-        ],
-        'Procesos': ['ps', 'kill', 'htop', 'pstree', 'jobs', 'sudo', '!'],
-        'Red': [
-          'ssh',
-          'git',
-          'curl',
-          'wget',
-          'scp',
-          'rsync',
-          'sshd',
-          'wifi',
-          'share',
-          'host',
-          'battery',
-        ],
-        'Paquetes': ['pkg', 'apt', 'pip', 'npm', 'cargo', 'gem'],
-        'Monitor': [
-          'free',
-          'df',
-          'top',
-          'netstat',
-          'ss',
-          'lsof',
-          'vmstat',
-          'iotop',
-          'dmesg',
-          'battery',
-        ],
-        'IA': ['ai', 'infer', 'tune', 'gpu', 'nvtop'],
-        'DevOps': [
-          'docker',
-          'kali',
-          'bootstrap',
-          'script',
-          'crontab',
-          'watch',
-          'plugin',
-        ],
-        'Terminal': [
-          'pty',
-          'bash',
-          'toybox',
-          'vim',
-          'nano',
-          'python',
-          'htop',
-          'man',
-          'clear',
-        ],
-        'Extras': ['weather', 'code'],
-      };
-      for (final g in groups.entries) {
-        o('  ${g.key}:', Ln.info);
-        o('    ${g.value.join(", ")}', Ln.stdout);
-      }
-      o('', Ln.stdout);
-      o('Prefijo !: ash -c con BusyBox real (Nanoshell FFI)', Ln.info);
-      o('bootstrap: instala rootfs Termux', Ln.info);
-    });
+part 'system_help_catalog.part.dart';
 
+/// Plugin de comandos de sistema de la terminal (help, clear, identidad, entorno).
+///
+/// QUÉ HACE: registra comandos básicos de inspección del dispositivo, entorno
+/// y utilidades POSIX ligeras sobre el mapa de comandos de la sesión.
+/// CÓMO FUNCIONA: consulta identidad real del dispositivo en [TerminalServices]
+/// sin inventar arquitectura ni uptime si faltan datos del kernel.
+class SystemPlugin {
+  /// Registra los comandos de sistema en el mapa activo de la terminal.
+  void register(void Function(String, CmdFn) r, TerminalServices s) {
+    r('help', (a, c, o, af) => _printSystemHelp(o));
     r('clear', (a, c, o, af) => s.onClear());
     r('desktop', (a, c, o, af) {
       if (s.mounted) s.onNavigate('/desktop');
@@ -141,8 +35,6 @@ class SystemPlugin {
 
     r('uname', (a, c, o, af) {
       final d = s.deviceId;
-      // Sin identity real del device: error honesto, nunca "Linux aarch64"
-      // inventado (falso en desktop o en hardware distinto).
       if (d == null) {
         o('uname: identidad del dispositivo no disponible', Ln.stderr);
         return;
@@ -209,34 +101,28 @@ class SystemPlugin {
     );
 
     r('export', (a, c, o, af) {
-      if (a.isNotEmpty) {
-        final kv = a.join(' ').split('=');
-        if (kv.length == 2) {
-          c.env[kv[0]] = kv[1];
-          o('${kv[0]}=${kv[1]}', Ln.success);
-        }
+      if (a.isEmpty) return;
+      final kv = a.join(' ').split('=');
+      if (kv.length == 2) {
+        c.env[kv[0]] = kv[1];
+        o('${kv[0]}=${kv[1]}', Ln.success);
       }
     });
 
     r('alias', (a, c, o, af) {
       if (a.isEmpty) {
         c.aliases.forEach((k, v) => o('$k=$v', Ln.stdout));
-      } else {
-        final kv = a.join(' ').split('=');
-        if (kv.length == 2) {
-          c.aliases[kv[0]] = kv[1];
-          o('$kv[0]=$kv[1]', Ln.success);
-        }
+        return;
+      }
+      final kv = a.join(' ').split('=');
+      if (kv.length == 2) {
+        c.aliases[kv[0]] = kv[1];
+        o('${kv[0]}=${kv[1]}', Ln.success);
       }
     });
 
-    // 'source' is handled directly in terminal_core._buildRegistry()
-    // because it needs _execCmd to dispatch each script line.
+    r('which', (a, c, o, af) {}); // delegado a realCommands (BusyBox/rootfs)
 
-    r('which', (a, c, o, af) {}); // delegated to realCommands (BusyBox)
-
-    // P2: `type` NO está en realCommands (solo `which` lo está), así que el
-    // handler vacío era el único registro y el comando moría en silencio.
     r('type', (a, c, o, af) {
       if (a.isEmpty) {
         o('type: uso: type <comando>', Ln.stderr);

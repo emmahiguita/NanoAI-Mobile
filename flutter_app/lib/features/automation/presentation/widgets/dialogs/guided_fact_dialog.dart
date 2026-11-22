@@ -9,6 +9,12 @@ import 'package:nanoai/features/automation/presentation/automation_visual_theme.
 import 'dialog_container_shell.dart';
 import 'guided_fact_dialog_header.dart';
 
+OutlineInputBorder _factInputBorder(Color color, [double width = 1.0]) =>
+    OutlineInputBorder(
+      borderRadius: BorderRadius.zero,
+      borderSide: BorderSide(color: color, width: width),
+    );
+
 /// Marco Material compacto que mantiene el formulario usable en ambas orientaciones.
 class GuidedFactDialog extends StatelessWidget {
   const GuidedFactDialog({
@@ -35,6 +41,10 @@ class GuidedFactDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
+    final fill = visual.isDark
+        ? const Color(0xFF1E293B)
+        : const Color(0xFFF8FAFC);
+    final idleBorder = _factInputBorder(visual.outline.withValues(alpha: 0.55));
     return DialogContainerShell(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -47,26 +57,38 @@ class GuidedFactDialog extends StatelessWidget {
             onToggleMode: onToggleMode,
           ),
           const Divider(height: 1),
-          Expanded(
+          Flexible(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: isRawMode
                   ? TextField(
                       controller: rawController,
-                      maxLines: 6,
-                      style: TextStyle(color: visual.text, fontSize: 13),
+                      minLines: 4,
+                      maxLines: 7,
+                      cursorColor: visual.accent,
+                      style: TextStyle(
+                        color: visual.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        height: 1.4,
+                      ),
                       decoration: InputDecoration(
                         hintText: rawHint,
-                        filled: true,
-                        fillColor: visual.inputFill,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
+                        hintStyle: TextStyle(
+                          color: visual.textMuted.withValues(alpha: 0.6),
+                          fontSize: 13,
                         ),
+                        filled: true,
+                        fillColor: fill,
+                        contentPadding: const EdgeInsets.all(14),
+                        border: idleBorder,
+                        enabledBorder: idleBorder,
+                        focusedBorder: _factInputBorder(visual.accent, 1.6),
                       ),
                     )
                   : Column(
                       mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: guidedFields,
                     ),
             ),
@@ -74,34 +96,16 @@ class GuidedFactDialog extends StatelessWidget {
           const Divider(height: 1),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    'Cancelar',
-                    style: TextStyle(color: visual.textMuted, fontSize: 12),
-                  ),
+                  child: const Text('Cancelar'),
                 ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: onSave,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: visual.accent,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 8,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: const Text(
-                    'Guardar',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                ),
+                FilledButton(onPressed: onSave, child: const Text('Guardar')),
               ],
             ),
           ),
@@ -111,7 +115,7 @@ class GuidedFactDialog extends StatelessWidget {
   }
 }
 
-/// Campo común con tipografía y densidad coherentes con Material Expressive.
+/// Campo guiado con etiqueta externa superior y caja de alto contraste 100% legible.
 class GuidedFactField extends StatelessWidget {
   const GuidedFactField({
     super.key,
@@ -121,32 +125,58 @@ class GuidedFactField extends StatelessWidget {
   });
 
   final TextEditingController controller;
-  final String label;
-  final String hint;
+  final String label, hint;
 
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
-    return TextField(
-      controller: controller,
-      style: TextStyle(color: visual.text, fontSize: 12.5),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: TextStyle(fontSize: 11, color: visual.textMuted),
-        hintText: hint,
-        hintStyle: TextStyle(
-          fontSize: 10,
-          color: visual.textMuted.withValues(alpha: 0.5),
+    final fill = visual.isDark
+        ? const Color(0xFF1E293B)
+        : const Color(0xFFF8FAFC);
+    final idleBorder = _factInputBorder(visual.outline.withValues(alpha: 0.55));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: visual.text,
+          ),
         ),
-        filled: true,
-        fillColor: visual.inputFill,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide.none,
+        const SizedBox(height: 5),
+        TextField(
+          controller: controller,
+          minLines: 1,
+          maxLines: 2,
+          cursorColor: visual.accent,
+          style: TextStyle(
+            color: visual.text,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            height: 1.35,
+          ),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: TextStyle(
+              fontSize: 13,
+              color: visual.textMuted.withValues(alpha: 0.58),
+            ),
+            filled: true,
+            fillColor: fill,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 11,
+            ),
+            border: idleBorder,
+            enabledBorder: idleBorder,
+            focusedBorder: _factInputBorder(visual.accent, 1.5),
+          ),
         ),
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      ),
+      ],
     );
   }
 }

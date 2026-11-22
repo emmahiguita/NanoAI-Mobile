@@ -66,28 +66,34 @@ class _ReadingModeState extends State<_ReadingMode> {
         ),
         // Contenido centrado legible (foco en el texto, no en las burbujas)
         Positioned.fill(
-          child: Center(
-            child: ConstrainedBox(
-              // 680 dp mantiene 65—œ75 caracteres por línea en texto de 18dp,
-              // rango editorial que reduce los saltos oculares en lectura.
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: ListView.builder(
-                controller: _scroll,
-                physics: const BouncingScrollPhysics(),
-                // NAV-FLOAT-01 — reserva propia bajo la barra flotante.
-                padding: const EdgeInsets.fromLTRB(
-                  28,
-                  56,
-                  28,
-                  kNanoBarScrollReserve,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final sidePad = constraints.maxWidth < NanoBreakpoints.compactMax
+                  ? 16.0
+                  : 28.0;
+              return Center(
+                child: ConstrainedBox(
+                  // 680 dp mantiene 65–75 caracteres por línea en texto de 18dp,
+                  // rango editorial que reduce los saltos oculares en lectura.
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: ListView.builder(
+                    controller: _scroll,
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(
+                      sidePad,
+                      56,
+                      sidePad,
+                      MediaQuery.paddingOf(context).bottom + NanoSpacing.lg,
+                    ),
+                    itemCount: widget.messages.length,
+                    itemBuilder: (context, i) => _ReadingParagraph(
+                      message: widget.messages[i],
+                      model: widget.model,
+                    ),
+                  ),
                 ),
-                itemCount: widget.messages.length,
-                itemBuilder: (context, i) => _ReadingParagraph(
-                  message: widget.messages[i],
-                  model: widget.model,
-                ),
-              ),
-            ),
+              );
+            },
           ),
         ),
         // Barra de progreso de lectura (delgada, superior)

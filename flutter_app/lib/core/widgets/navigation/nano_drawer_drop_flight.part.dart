@@ -1,100 +1,82 @@
 part of 'nano_drawer_drop_button.dart';
 
-/// Gestiona la inserción y cálculo de la trayectoria de vuelo hacia el FAB o esquinas superiores.
+/// Conserva las decisiones del drawer y comparte el movimiento del personaje.
 extension _NanoDrawerDropFlight on _NanoDrawerDropButtonState {
-  /// Ofrece la misma conversión del gesto desde el menú de acciones accesibles.
-  Map<CustomSemanticsAction, VoidCallback>? get _restoreBarActions {
+  /// Empieza el gesto desde la posición renderizada del acceso o la cabecera.
+  void _startPan(DragStartDetails details) {
+    if (_flight != null) return;
+    _flight = ref
+        .read(nanoOwlFlightProvider)
+        .begin(context, _faceKey, Theme.of(context).brightness, details);
+    if (_flight == null) return;
+    _thresholdReached = false;
+  }
+
+  /// Sigue el dedo y conserva la respuesta háptica del umbral de navegación.
+  void _updatePan(DragUpdateDetails details) {
+    final flight = _flight;
+    if (flight == null) return;
+    final delta = flight.move(details);
+    final reached =
+        delta.dy >= _NanoDrawerDropButtonState._triggerDy ||
+        delta.dx.abs() >= _NanoDrawerDropButtonState._triggerDx;
+    if (reached && !_thresholdReached) HapticFeedback.selectionClick();
+    _thresholdReached = reached;
+  }
+
+  /// Mantiene la prioridad vertical y los umbrales originales al soltar.
+  void _endPan(DragEndDetails details) {
+    final flight = _flight;
+    if (flight == null) return;
+    final overlayCtx =
+        Overlay.maybeOf(context, rootOverlay: true)?.context ?? context;
+    final screen = MediaQuery.sizeOf(overlayCtx);
+    final delta = flight.release(details);
+    final current = flight.origin.center + delta;
+    final velocity = details.velocity.pixelsPerSecond;
     final restore = widget.onRestoreBar;
-    if (restore == null) return null;
-    return {
-      const CustomSemanticsAction(label: 'Convertir en barra inferior'):
-          restore,
-    };
-  }
-
-  /// Confirma la conversión solo al aterrizar. Desmontar el botón cancela el vuelo.
-  void _flyTo({
-    required Offset start,
-    required Offset end,
-    VoidCallback? onDone,
-  }) {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _resetDragState();
-      onDone?.call();
-      return;
+    final crossedMiddle =
+        flight.origin.center.dy <= screen.height * .52 &&
+        current.dy > screen.height * .52;
+    final shouldRestore =
+        restore != null &&
+        (delta.dy >= _NanoDrawerDropButtonState._triggerDy ||
+            velocity.dy > 200 ||
+            crossedMiddle);
+    final changeSide = widget.onSideChange;
+    final shouldSwap =
+        changeSide != null &&
+        (delta.dx.abs() >= _NanoDrawerDropButtonState._triggerDx ||
+            velocity.dx.abs() > 220);
+    final reduced = NanoMotion.reduceMotion(context);
+    _flight = null;
+    _setPressed(false);
+    if (shouldRestore) {
+      HapticFeedback.mediumImpact();
+      flight.land(NanoOwlAnchorRole.dock, reduced: reduced, commit: restore);
+    } else if (shouldSwap) {
+      final onRight = velocity.dx.abs() > 220
+          ? velocity.dx > 0
+          : current.dx >= screen.width / 2;
+      HapticFeedback.selectionClick();
+      flight.land(
+        widget.role,
+        reduced: reduced,
+        commit: () => changeSide(onRight),
+      );
+    } else {
+      flight.land(widget.role, reduced: reduced);
     }
-    _flightStart = start;
-    _flightEnd = end;
-    _dragging = false;
-    _flying = true;
-    _flight.forward(from: 0.0).whenCompleteOrCancel(() {
-      if (!mounted || !_flight.isCompleted) return;
-      _resetDragState();
-      onDone?.call();
-    });
   }
 
-  /// Inserta la superficie en el Overlay raíz para mover el búho libremente por la pantalla.
-  void _insertFlightOverlay(OverlayState overlay) {
-    _removeFlightOverlay();
-    final owlSize = widget.size - 2;
-    _flightEntry = OverlayEntry(
-      builder: (_) {
-        final t = Curves.easeOutCubic.transform(_flight.value);
-        final center = _flying
-            ? Offset.lerp(_flightStart, _flightEnd, t)!
-            : (_originCenter + _dragDelta);
-        return Positioned(
-          left: center.dx - owlSize / 2,
-          top: center.dy - owlSize / 2,
-          width: owlSize,
-          height: owlSize,
-          child: IgnorePointer(
-            child: NanoNavigationOwlFace(
-              size: owlSize,
-              brightness: _brightness,
-              active: _thresholdReached || _flying,
-              pressed: true,
-            ),
-          ),
-        );
-      },
+  /// Restaura la cara de origen y termina su reacción si el gesto se interrumpe.
+  void _cancelPan() {
+    _flight?.land(
+      widget.role,
+      reduced: NanoMotion.reduceMotion(context),
+      cancelled: true,
     );
-    overlay.insert(_flightEntry!);
-  }
-
-  /// Retira y libera la entrada del Overlay al cancelar o concluir el vuelo.
-  void _removeFlightOverlay() {
-    final entry = _flightEntry;
-    _flightEntry = null;
-    entry?.remove();
-    entry?.dispose();
-  }
-
-  /// Calcula la posición final donde reside el FAB de la barra inferior.
-  Offset _calculateFabDestination(Size screen, MediaQueryData media) {
-    final dockW = (screen.width - 36.0).clamp(310.0, 396.0);
-    final landscape = screen.width > screen.height;
-    final bottomGap =
-        media.padding.bottom +
-        (landscape ? kNanoDockGapLandscape : kNanoDockGapPortrait);
-    return Offset(
-      (screen.width + dockW) / 2 - 26.0,
-      screen.height - bottomGap - 28.0,
-    );
-  }
-
-  /// Calcula la coordenada superior izquierda o derecha al cambiar el lado del botón.
-  Offset _calculateTopSideDestination(
-    Size screen,
-    MediaQueryData media, {
-    required bool onRight,
-    required double originY,
-  }) {
-    final half = widget.size / 2;
-    final dx = onRight
-        ? screen.width - media.padding.right - 20.0 - half
-        : media.padding.left + 20.0 + half;
-    return Offset(dx, originY);
+    _flight = null;
+    _setPressed(false);
   }
 }

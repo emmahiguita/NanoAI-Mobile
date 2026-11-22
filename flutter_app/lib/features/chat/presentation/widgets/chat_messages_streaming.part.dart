@@ -1,153 +1,79 @@
 part of 'chat_messages.dart';
 
-/// Burbuja de streaming durante la generación de respuestas de IA.
+/// Parsea negritas inline (`**...**`) en fragmentos asentados durante el streaming.
+List<InlineSpan> _parseSettledBoldSpans(String input, Color baseColor) {
+  final spans = <InlineSpan>[];
+  final regex = RegExp(r'\*\*(.*?)\*\*');
+  var lastIndex = 0;
+  for (final match in regex.allMatches(input)) {
+    if (match.start > lastIndex) {
+      spans.add(
+        TextSpan(
+          text: input.substring(lastIndex, match.start),
+          style: TextStyle(color: baseColor),
+        ),
+      );
+    }
+    spans.add(
+      TextSpan(
+        text: match.group(1),
+        style: TextStyle(color: baseColor, fontWeight: FontWeight.w700),
+      ),
+    );
+    lastIndex = match.end;
+  }
+  if (lastIndex < input.length) {
+    spans.add(
+      TextSpan(
+        text: input.substring(lastIndex),
+        style: TextStyle(color: baseColor),
+      ),
+    );
+  }
+  return spans;
+}
+
+/// Burbuja activa de generación streaming con ancho estable y estado vivo.
 ///
-/// **QUÉ HACE:**
-/// Renderiza la respuesta activa dentro de la misma tarjeta Frosted Acrylic Glass
-/// de [MessageBubble], con avatar oficial de Nano y estado de generación vivo.
-///
-/// **CÓMO FUNCIONA:**
-/// Integra [ModelReasoningBlock] para pensamientos (`<thought>`), [ThinkingIndicator]
-/// si aún no hay tokens, y [NanoAnimatedStreamingText] con estela cromática dinámica.
-///
-/// **POR QUÉ:**
-/// Elimina el parpadeo de layout al terminar la inferencia y traslada la experiencia
-/// fluida de `expo-animated-streaming-text` en coherencia con el diseño de Nano Mobile.
+/// Separa el razonamiento (`<think>`/`<thought>`) de la respuesta principal y
+/// conserva el indicador visual incluso mientras el modelo razona antes de emitir
+/// el primer carácter de respuesta.
 class StreamingBubble extends StatelessWidget {
-  const StreamingBubble({super.key, required this.text, required this.model});
+  const StreamingBubble({super.key, required this.text});
 
   final String text;
-  final String model;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     final parsed = parseThought(text);
     final thought = parsed.thought;
     final response = parsed.response;
-    final displayModel = model.isEmpty ? 'Nano AI' : model;
-
-    final Widget bodyContent;
-    if (text.isEmpty) {
-      bodyContent = const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: ThinkingIndicator(),
-        ),
-      );
-    } else {
-      bodyContent = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (thought != null && thought.trim().isNotEmpty) ...[
-            ModelReasoningBlock(thought: thought, initiallyExpanded: true),
-            const SizedBox(height: 8),
-          ],
-          if (response.trim().isNotEmpty)
-            NanoAnimatedStreamingText(text: response)
-          else if (thought != null && response.isEmpty)
-            const SizedBox.shrink()
-          else
-            NanoAnimatedStreamingText(text: text),
-        ],
-      );
-    }
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12, right: 8, left: 2),
+      padding: const EdgeInsets.only(bottom: NanoSpacing.xl),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. Avatar oficial de Nano AI sobre cristal
-              const Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: NanoBrandAvatar(
-                  size: 28,
-                  isError: false,
-                ),
-              ),
-              const SizedBox(width: 8),
-
-              // 2. Tarjeta Flotante Frosted Acrylic Glass (idéntica a MessageBubble)
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(13, 9, 13, 11),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            colors.surface.withValues(
-                              alpha: isDark ? 0.82 : 0.94,
-                            ),
-                            colors.backgroundElevated.withValues(
-                              alpha: isDark ? 0.78 : 0.96,
-                            ),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: colors.outlineVariant.withValues(alpha: 0.72),
-                          width: 0.8,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: colors.background.withValues(
-                              alpha: isDark ? 0.18 : 0.05,
-                            ),
-                            blurRadius: 18,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Encabezado de generación con badge semántico
-                          Row(
-                            children: [
-                              Flexible(
-                                child: NanoStatusBadge(
-                                  label: displayModel,
-                                  indicatorColor: colors.primary,
-                                  compact: true,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Generando...',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  color: colors.onSurfaceVariant,
-                                  fontSize: 11,
-                                  fontStyle: FontStyle.italic,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          bodyContent,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+          if (text.isEmpty)
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: ThinkingIndicator(),
+            )
+          else ...[
+            if (thought != null && thought.trim().isNotEmpty) ...[
+              ModelReasoningBlock(thought: thought, initiallyExpanded: true),
+              const SizedBox(height: NanoSpacing.sm),
             ],
-          ),
+            if (response.trim().isNotEmpty)
+              NanoAnimatedStreamingText(text: response)
+            else if (thought != null)
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: ThinkingIndicator(),
+              )
+            else
+              NanoAnimatedStreamingText(text: text),
+          ],
         ],
       ),
     );

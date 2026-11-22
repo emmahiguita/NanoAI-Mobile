@@ -1,12 +1,14 @@
 // QUÉ: ficha real del catálogo con narrativa y progreso reactivo.
 // CÓMO: observa el modelo por ID; separa cabecera, hechos y acciones.
 // POR QUÉ: cancelar, cargar o descargar actualiza también la ventana abierta.
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/core/widgets/glass_surface.dart';
 import '../../../../core/providers/chat_provider.dart';
 import '../../../../core/services/whisper_stt_service.dart';
 import '../../../../core/services/runtime_engine.dart';
+import '../../../../core/theme/design_tokens.dart';
 import '../../application/models_provider.dart';
 import 'model_catalog_types.dart';
 import 'model_download_progress.dart';
@@ -56,8 +58,10 @@ class ModelFloatingWindow extends ConsumerWidget {
         shown.runtimeReady &&
         (shown.catalog?.isVoiceStt == true
             ? WhisperSttService.instance.activeModelFile == shown.fileName
-            : engine.phase == EnginePhase.ready && activeName == shown.name);
+            : engine.phase == EnginePhase.ready &&
+                  activeName.toLowerCase() == shown.name.toLowerCase());
     final theme = Theme.of(context);
+    final colors = NanoThemeExtension.of(context).colors;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -69,14 +73,14 @@ class ModelFloatingWindow extends ConsumerWidget {
           child: GlassSurface(
             radius: 22,
             blur: 24,
-            opacity: .68,
-            clarity: .88,
-            intensity: .72,
-            depth: 1.3,
+            opacity: .94,
+            clarity: .96,
+            intensity: .65,
+            depth: 1.0,
             interactive: false,
             padding: EdgeInsets.zero,
             child: Material(
-              type: MaterialType.transparency,
+              color: colors.surface.withValues(alpha: 0.92),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(18),
                 child: Column(
@@ -94,12 +98,17 @@ class ModelFloatingWindow extends ConsumerWidget {
                             children: [
                               Text(
                                 shown.company,
-                                style: theme.textTheme.labelMedium,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
                               ),
                               const SizedBox(height: 3),
                               Text(
                                 shown.name,
-                                style: theme.textTheme.titleMedium,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: colors.onSurface,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ],
                           ),
@@ -108,7 +117,11 @@ class ModelFloatingWindow extends ConsumerWidget {
                           label: 'Cerrar ficha',
                           button: true,
                           child: IconButton(
-                            icon: const Icon(Icons.close_rounded),
+                            icon: Icon(
+                              CupertinoIcons.xmark,
+                              size: 18,
+                              color: colors.onSurfaceVariant,
+                            ),
                             onPressed: () => Navigator.of(context).pop(),
                           ),
                         ),

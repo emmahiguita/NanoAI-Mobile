@@ -75,6 +75,8 @@ const kTaskSemanticActionNames = <String>{
   'writeQuery',
   'submitSearch',
   'selectResult',
+  'readScreen',
+  'shareContent',
   // GAP-06: pasos linux en planes multi-paso.
   'linux_list_files',
   'linux_read_file',

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 /// Indicador flotante temporal con el porcentaje de zoom activo de la página web.
@@ -19,47 +20,51 @@ class BrowserZoomBadgeOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!visible) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final dur = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
 
+    // Mantiene el nodo en árbol para que AnimatedOpacity y AnimatedScale
+    // ejecuten su transición real de entrada/salida (antes se desmontaba de golpe).
     return Positioned(
       top: 12,
       right: 12,
       child: IgnorePointer(
         child: AnimatedOpacity(
           opacity: visible ? 1.0 : 0.0,
-          duration: const Duration(milliseconds: 180),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xEB091424),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: accentColor.withValues(alpha: 0.6),
-                width: 1.2,
+          duration: dur,
+          curve: Curves.easeOutCubic,
+          child: AnimatedScale(
+            scale: visible ? 1.0 : 0.90,
+            duration: dur,
+            curve: Curves.easeOutCubic,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh.withValues(alpha: 0.92),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: accentColor.withValues(alpha: 0.40),
+                  width: 0.9,
+                ),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.4),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.zoom_in_rounded, size: 14, color: accentColor),
-                const SizedBox(width: 5),
-                Text(
-                  '${(scale * 100).round()}%',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.3,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(CupertinoIcons.zoom_in, size: 14, color: accentColor),
+                  const SizedBox(width: 5),
+                  Text(
+                    '${(scale * 100).round()}%',
+                    style: TextStyle(
+                      color: scheme.onSurface,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.3,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

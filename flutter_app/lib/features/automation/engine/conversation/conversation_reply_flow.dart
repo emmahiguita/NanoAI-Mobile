@@ -36,26 +36,17 @@ extension _ConversationReplyFlow on RuntimeConversationReplyComposer {
     );
     ExecutionBudget.current?.check();
     final effectiveNotification = enrichment.notification;
+    // La política analiza la petición hablada o el pie original, nunca el OCR.
+    final spokenOrCaption =
+        enrichment.transcribedText ?? ConversationMediaEnricher.caption(notification);
     final analysis = _turnRouter.analyze(
-      // Clasificar la voz del contacto, no instrucciones halladas en un PDF.
-      notification: notification.withText(
-        enrichment.transcribedText ??
-            ConversationMediaEnricher.caption(notification),
-      ),
+      notification: notification.withText(spokenOrCaption),
       memory: memory,
       isBusinessChannel: isBusiness,
       dialogueState: dialogueState,
     );
-
-    // La política analiza la petición hablada o el pie original, nunca el OCR.
     if (!isBusiness &&
-        _personalPolicyBlocks(
-          notification.withText(
-            enrichment.transcribedText ??
-                ConversationMediaEnricher.caption(notification),
-          ),
-          dialogueState,
-        )) {
+        _personalPolicyBlocks(notification.withText(spokenOrCaption), dialogueState)) {
       return null;
     }
 
@@ -134,5 +125,70 @@ extension _ConversationReplyFlow on RuntimeConversationReplyComposer {
       );
     }
     return fallback;
+  }
+
+  /// Genera sugerencias contextuales con enriquecimiento documental/PDF y respaldo factual.
+  Future<List<String>> _composePreviewSuggestions(
+    NotificationObject notif, {
+    required int maxSuggestions,
+    ConversationDecisionContext? decisionContext,
+  }) async {
+    if (maxSuggestions <= 0) return const [];
+    ExecutionBudget.current?.check();
+    final thermal = await _thermalStatus?.call();
+    if (thermal != null && thermal >= 4) return const [];
+    final conversationId = resolveConversationIdentity(notif).key.id;
+    final initialContext =
+        decisionContext ?? _decisionContext?.call(notif) ?? const ConversationDecisionContext();
+    final memory = await ConversationDurableContext.resolve(
+      store: _memoryStore,
+      conversationId: conversationId,
+      notification: notif,
+    );
+    _syncDialogueEvidence(conversationId, memory);
+    final enrichment = await ConversationMediaEnricher.enrich(
+      notif,
+      allowCloudMedia: initialContext.allowCloudMedia,
+    );
+    final notification = enrichment.notification;
+    final context =
+        decisionContext ?? _decisionContext?.call(notification) ?? const ConversationDecisionContext();
+    final draft = await _draftSource(notification);
+    if (draft != null && draft.hasReply) {
+      final result = _packReply(
+        draft.reply,
+        draft.understanding,
+        draft.understanding.options,
+        context,
+        conversationId,
+        false,
+        userText: notification.interpretableText,
+        recordTurn: false,
+      );
+      if (result.hasReply && result.suggestions.isNotEmpty) {
+        return result.suggestions.take(maxSuggestions).toList();
+      }
+    }
+    final isBusiness =
+        notification.packageName == MessagingPackage.whatsappBusiness ||
+        context.agentId == ConversationAgentId.business ||
+        context.agentRole == ConversationAgentRole.sales;
+    final analysis = _turnRouter.analyze(
+      notification: notification,
+      memory: memory,
+      isBusinessChannel: isBusiness,
+      dialogueState: _dialogueStateTracker.getState(conversationId),
+    );
+    final fallback = await _fallbackReply(
+      analysis: analysis,
+      memory: memory,
+      context: context,
+      conversationId: conversationId,
+      isBusiness: isBusiness,
+      businessFacts: _factsSource?.call() ?? _businessRuntime?.facts,
+    );
+    return (fallback?.hasReply ?? false)
+        ? fallback!.suggestions.take(maxSuggestions).toList()
+        : const [];
   }
 }

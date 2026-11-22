@@ -98,8 +98,12 @@ class NanoBusinessRuntime {
         : turnResolver.resolveHeuristicAction(incomingText, facts, state);
     if (!injection && action == null && factualReply == null) return null;
 
-    var reply = factualReply?.text ?? '';
-    var suggestions = factualReply?.suggestions ?? const <String>[];
+    var reply = factualReply?.isUnknownFallback == true
+        ? ''
+        : (factualReply?.text ?? '');
+    var suggestions = factualReply?.isUnknownFallback == true
+        ? const <String>[]
+        : (factualReply?.suggestions ?? const <String>[]);
     var human = factualReply?.needsHuman == true;
     var confirmation = false;
     String? reason;

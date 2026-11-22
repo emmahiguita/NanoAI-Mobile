@@ -35,10 +35,10 @@ class BrowserGestureArena {
       return const <Factory<OneSequenceGestureRecognizer>>{};
     }
 
-    // En modo interactivo o maximizado, el WebView reclama los gestos de puntero y de pellizco multitáctil.
+    // En modo interactivo o maximizado, EagerGestureRecognizer reclama todos los punteros
+    // (toques, scroll y pellizco nativo) para la vista WebView sin competencia en el arena.
     return <Factory<OneSequenceGestureRecognizer>>{
       Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
-      Factory<ScaleGestureRecognizer>(() => ScaleGestureRecognizer()),
     };
   }
 }

@@ -9,6 +9,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../performance/nano_device_performance_tier.dart';
+import '../../theme/nano_motion.dart';
 import 'nano_bottom_dock_layer.dart';
 import 'nano_destination.dart';
 import 'nano_dock_viewport.dart';
@@ -16,6 +18,7 @@ import '../nano_glass_window_tracker.dart';
 import 'nano_nav_constants.dart';
 import 'nano_nav_dock_mode.dart';
 import 'nano_nav_mode_provider.dart';
+import 'nano_owl_living_controller.dart';
 import 'nano_universal_input.dart';
 
 export 'nano_nav_constants.dart'
@@ -69,6 +72,20 @@ class _NanoFloatingNavigationFrameState
     );
     _idleTimer?.cancel();
     super.dispose();
+  }
+
+  /// Una ruta nueva recibe sus propios controles sin abrir el teclado heredado.
+  @override
+  void didUpdateWidget(covariant NanoFloatingNavigationFrame oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectedIndex == oldWidget.selectedIndex &&
+        widget.slotId == oldWidget.slotId &&
+        widget.writingVisible == oldWidget.writingVisible) {
+      return;
+    }
+    _idleTimer?.cancel();
+    _panelMode = _NanoPanelMode.navigation;
+    _toolWasRunning = false;
   }
 
   void _onModalStateChanged() {

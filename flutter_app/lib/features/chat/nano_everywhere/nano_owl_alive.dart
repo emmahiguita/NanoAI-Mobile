@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../core/performance/nano_device_performance_tier.dart';
 import '../../../core/widgets/nano_owl_state.dart';
 import 'nano_ai_models.dart';
 import 'nano_animation_policy.dart';

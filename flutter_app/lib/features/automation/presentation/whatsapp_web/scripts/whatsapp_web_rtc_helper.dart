@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:nanoai/core/platform/browser_web_compatibility_bridge.dart';
 
 class WhatsAppWebRtcHelper {
   const WhatsAppWebRtcHelper._();
@@ -38,17 +39,10 @@ class WhatsAppWebRtcHelper {
   static Future<bool> requestWhatsAppCallPermissions({
     bool microphone = true,
     bool camera = true,
-  }) async {
-    try {
-      final granted = await _browserChannel.invokeMethod<bool>(
-        'requestMediaPermissions',
-        {'camera': camera, 'microphone': microphone},
-      );
-      return granted ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
+  }) => const BrowserWebCompatibilityBridge().requestMediaPermissions(
+    camera: camera,
+    microphone: microphone,
+  );
 
   static Future<PermissionResponse> handlePermissionRequest(
     InAppWebViewController controller,

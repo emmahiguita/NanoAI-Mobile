@@ -4,7 +4,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../router/app_router.dart';
-import '../../theme/nano_motion.dart';
 import '../nano_glass_window_tracker.dart';
 import 'nano_destination.dart';
 import 'nano_drawer_router.dart';
@@ -15,11 +14,11 @@ import 'nano_navigation_back_handler.dart';
 import 'nano_drawer_drop_button.dart';
 import 'nano_drawer_layout.dart';
 import 'nano_drawer_content_inset.dart';
+import 'nano_contextual_drawer_registry.dart';
 export 'nano_drawer_content_inset.dart';
 
 part 'nano_universal_drawer_lifecycle.dart';
 part 'nano_universal_drawer_surface.dart';
-part 'nano_drawer_motion.part.dart';
 
 /// Overlay global que coordina el drawer flotante y el dock en pantallas autónomas.
 ///
@@ -36,7 +35,16 @@ part 'nano_drawer_motion.part.dart';
 /// 7. Errores controlados: Captura excepciones al leer `currentConfiguration` devolviendo `/dashboard`.
 /// 8. Responsabilidad arquitectónica: Capa Core/Presentation (orquestador global de navegación).
 class NanoUniversalDrawerOverlay extends ConsumerStatefulWidget {
-  const NanoUniversalDrawerOverlay({super.key});
+  const NanoUniversalDrawerOverlay({
+    super.key,
+    required this.layout,
+    required this.drawerVisible,
+    required this.hasInlineHeader,
+  });
+
+  final NanoDrawerLayout layout;
+  final bool drawerVisible;
+  final bool hasInlineHeader;
   @override
   ConsumerState<NanoUniversalDrawerOverlay> createState() =>
       _NanoUniversalDrawerOverlayState();
@@ -52,10 +60,12 @@ class _NanoUniversalDrawerOverlayState
   void initState() {
     super.initState();
     _initNavigationLifecycle();
+    NanoContextualDrawerRegistry.instance.addListener(_routeChanged);
   }
 
   @override
   void dispose() {
+    NanoContextualDrawerRegistry.instance.removeListener(_routeChanged);
     _disposeNavigationLifecycle();
     super.dispose();
   }
@@ -75,8 +85,7 @@ class _NanoUniversalDrawerOverlayState
       NanoDestination.automation,
     final loc when loc.startsWith('/models') => NanoDestination.models,
     final loc when loc.startsWith('/terminal') => NanoDestination.terminal,
-    final loc when loc.startsWith('/linux') || loc.startsWith('/database') =>
-      NanoDestination.terminal,
+    final loc when loc.startsWith('/database') => NanoDestination.terminal,
     final loc when loc.startsWith('/settings') => NanoDestination.settings,
     _ => null,
   };
@@ -87,13 +96,15 @@ class _NanoUniversalDrawerOverlayState
 
   /// Determina si la ruta ya está alojada dentro de `ScaffoldShell` (que posee su propio dock).
   bool _isInsideScaffoldShell(String loc) {
-    if (loc == '/dashboard' || loc == '/automation') return true;
+    if (loc == '/dashboard' || loc == '/automation' || loc == '/store') {
+      return true;
+    }
     return const [
       '/models',
       '/terminal',
-      '/linux',
       '/database',
       '/settings',
+      '/browser',
     ].any(loc.startsWith);
   }
 
@@ -110,10 +121,14 @@ class _NanoUniversalDrawerOverlayState
     if (NanoGlassWindowTracker.hasActiveModal) return const SizedBox.shrink();
 
     final loc = _currentRoute();
-    if (_isAuthScreen(loc)) return const SizedBox.shrink();
+    if (_isAuthScreen(loc) || loc.startsWith('/chat')) {
+      return const SizedBox.shrink();
+    }
 
     final navState = ref.watch(nanoNavModeProvider);
-    if (navState.isDrawerMode) return _buildDrawerSurface(navState);
+    if (navState.isDrawerMode || widget.drawerVisible) {
+      return _buildDrawerSurface(navState, widget.layout, widget.drawerVisible);
+    }
 
     if (!_isStandaloneScreen()) return const SizedBox.shrink();
 

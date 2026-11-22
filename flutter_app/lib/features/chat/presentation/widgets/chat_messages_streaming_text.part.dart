@@ -1,58 +1,142 @@
 part of 'chat_messages.dart';
 
-/// Componente visual de texto en streaming con estela cromática activa (Color Trail).
+/// Renderizador de escritura en vivo con interpolación suave por cuadro.
 ///
-/// **QUÉ HACE:**
-/// Renderiza el texto en generación aplicando un degradado dinámico en los últimos
-/// caracteres emitidos (estela cromática de `accent` / `primary` a `onSurface`).
+/// QUÉ HACE:
+/// Suaviza la aparición de tokens nuevos avanzando el cursor de texto mediante
+/// un `Ticker` vsync con estela monocromática en los caracteres recién revelados.
 ///
-/// **CÓMO FUNCIONA:**
-/// Divide el texto entre el cuerpo asentado y la cola activa (~28 caracteres). La cola
-/// interpola progresivamente color y resplandor hacia la vanguardia, rematando con el cursor.
-/// Si detecta bloques de código complejos (```), conmuta a [MarkdownBody] para no romper la sintaxis.
-///
-/// **POR QUÉ:**
-/// Traslada el patrón visual de `expo-animated-streaming-text` con rendimiento óptimo
-/// en Flutter (60/120fps en Skia/Impeller) y respeto estricto a accesibilidad.
-class NanoAnimatedStreamingText extends StatelessWidget {
+/// CÓMO FUNCIONA:
+/// - Cuando llegan bloques grandes de golpe, acelera proporcionalmente para no
+///   quedarse atrás respecto al stream real.
+/// - Si detecta Markdown estructurado (código, tablas, títulos, listas o citas),
+///   renderiza con [AdaptiveMarkdownRenderer] para evitar saltos de layout al cerrar.
+/// - Con `MediaQuery.disableAnimationsOf(context)` muestra el texto sin demora.
+class NanoAnimatedStreamingText extends StatefulWidget {
   const NanoAnimatedStreamingText({
     super.key,
     required this.text,
-    this.trailLength = 28,
+    this.trailLength = 18,
   });
 
   final String text;
   final int trailLength;
 
   @override
+  State<NanoAnimatedStreamingText> createState() =>
+      _NanoAnimatedStreamingTextState();
+}
+
+class _NanoAnimatedStreamingTextState extends State<NanoAnimatedStreamingText>
+    with SingleTickerProviderStateMixin {
+  static final _structuredMdRegex = RegExp(
+    r'(^|\n)(#{1,6}\s|[-*+]\s|\d+\.\s|>\s|```)|\[[^\]]+\]\([^)]+\)',
+  );
+
+  Ticker? _ticker;
+  int _revealedLength = 0;
+  bool _reduceMotion = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _revealedLength = widget.text.length <= 12 ? widget.text.length : 0;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _syncReveal();
+  }
+
+  @override
+  void didUpdateWidget(covariant NanoAnimatedStreamingText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.text.length < _revealedLength) {
+      _revealedLength = widget.text.length;
+    }
+    _syncReveal();
+  }
+
+  void _syncReveal() {
+    final target = widget.text.length;
+    if (_reduceMotion || !TickerMode.of(context)) {
+      _ticker?.stop();
+      if (_revealedLength != target) _revealedLength = target;
+      return;
+    }
+    if (_revealedLength < target) {
+      _ticker ??= createTicker(_onTick);
+      if (!_ticker!.isActive) _ticker!.start();
+    } else {
+      _ticker?.stop();
+    }
+  }
+
+  void _onTick(Duration _) {
+    final target = widget.text.length;
+    if (!mounted || _revealedLength >= target) {
+      _ticker?.stop();
+      return;
+    }
+    final remaining = target - _revealedLength;
+    // Avance adaptativo: suave en tokens lentos, rápido en ráfagas largas.
+    final step = remaining > 60
+        ? (remaining / 8).ceil()
+        : (remaining > 18 ? 4 : 2);
+    setState(() {
+      _revealedLength = (_revealedLength + step).clamp(0, target);
+    });
+    if (_revealedLength >= target) _ticker?.stop();
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final visible = _reduceMotion
+        ? widget.text
+        : widget.text.substring(
+            0,
+            _revealedLength.clamp(0, widget.text.length),
+          );
 
-    // Conmuta a Markdown completo si hay bloques de código o sintaxis compleja
-    if (text.contains('```')) {
+    if (visible.isEmpty) {
+      return const Align(
+        alignment: Alignment.centerLeft,
+        child: StreamingCursor(),
+      );
+    }
+
+    if (visible.contains('```') ||
+        MarkdownBlockParser.containsTable(visible) ||
+        _structuredMdRegex.hasMatch(visible)) {
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          MarkdownBody(
-            data: text,
-            styleSheet: _buildChatMarkdownStyleSheet(context, isUser: false),
+          AdaptiveMarkdownRenderer(data: visible, selectable: false),
+          const SizedBox(height: 4),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: StreamingCursor(),
           ),
-          const SizedBox(height: 6),
-          const StreamingCursor(),
         ],
       );
     }
 
-    final spans = _buildTrailSpans(context, colors, reduceMotion);
-
     return Text.rich(
-      TextSpan(children: spans),
+      TextSpan(children: _buildTrailSpans(visible, colors)),
       style: TextStyle(
         fontFamily: 'Inter',
         fontSize: 15,
-        height: 1.45,
+        height: 1.46,
         letterSpacing: -0.1,
         color: colors.onSurface,
         fontWeight: FontWeight.w400,
@@ -60,25 +144,11 @@ class NanoAnimatedStreamingText extends StatelessWidget {
     );
   }
 
-  /// Construye los spans dividiendo entre texto asentado y estela cromática dinámica.
-  List<InlineSpan> _buildTrailSpans(
-    BuildContext context,
-    NanoColors colors,
-    bool reduceMotion,
-  ) {
-    if (text.isEmpty) {
-      return const [
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: StreamingCursor(),
-        ),
-      ];
-    }
-
-    // Modo accesible o sin animación: texto plano sin degradados ni sobrecarga
-    if (reduceMotion || text.length <= 2) {
+  /// Construye la estela monocromática decreciente en los caracteres recién emitidos.
+  List<InlineSpan> _buildTrailSpans(String visible, NanoColors colors) {
+    if (_reduceMotion || visible.length < 4) {
       return [
-        TextSpan(text: text),
+        TextSpan(text: visible),
         const WidgetSpan(
           alignment: PlaceholderAlignment.middle,
           child: Padding(
@@ -89,63 +159,31 @@ class NanoAnimatedStreamingText extends StatelessWidget {
       ];
     }
 
-    final effectiveTrail = trailLength.clamp(4, text.length);
-    final settledLength = text.length - effectiveTrail;
-    final settledPart = text.substring(0, settledLength);
-    final trailPart = text.substring(settledLength);
+    final effectiveTrail = widget.trailLength.clamp(4, visible.length);
+    final settledLen = visible.length - effectiveTrail;
+    final settledPart = visible.substring(0, settledLen);
+    final trailPart = visible.substring(settledLen);
+    final result = <InlineSpan>[];
 
-    final List<InlineSpan> result = [];
-
-    // Texto asentado: parseo ligero de negritas inline (**texto**)
     if (settledPart.isNotEmpty) {
-      result.addAll(_parseSettledSpans(settledPart, colors.onSurface));
+      result.addAll(_parseSettledBoldSpans(settledPart, colors.onSurface));
     }
 
-    // Estela cromática dinámica sobre los caracteres en generación activa
     final trailLen = trailPart.length;
-    for (int i = 0; i < trailLen; i++) {
-      final char = trailPart[i];
-      final t = (i + 1) / trailLen; // Progresión 0.0 -> 1.0 hacia el cursor
-
-      // Interpolación: onSurface (asentado) -> primary -> accent (vanguardia)
-      final Color charColor;
-      if (t < 0.45) {
-        charColor = Color.lerp(colors.onSurface, colors.primary, t / 0.45)!;
-      } else {
-        charColor = Color.lerp(
-          colors.primary,
-          colors.accent,
-          (t - 0.45) / 0.55,
-        )!;
-      }
-
-      // Halo óptico sutil en los últimos caracteres generados
-      final List<Shadow> shadows;
-      if (t > 0.65) {
-        final glowFactor = (t - 0.65) / 0.35;
-        shadows = [
-          Shadow(
-            color: colors.accent.withValues(alpha: glowFactor * 0.55),
-            blurRadius: 6 * glowFactor,
-          ),
-        ];
-      } else {
-        shadows = const [];
-      }
-
+    for (var i = 0; i < trailLen; i++) {
+      final t = (i + 1) / trailLen;
+      final alpha = (1.0 - (t * 0.38)).clamp(0.54, 1.0);
       result.add(
         TextSpan(
-          text: char,
+          text: trailPart[i],
           style: TextStyle(
-            color: charColor,
-            fontWeight: t > 0.75 ? FontWeight.w600 : FontWeight.w400,
-            shadows: shadows,
+            color: colors.onSurface.withValues(alpha: alpha),
+            fontWeight: FontWeight.w400,
           ),
         ),
       );
     }
 
-    // Cursor fluido colocado exactamente al final del último caracter generado
     result.add(
       const WidgetSpan(
         alignment: PlaceholderAlignment.middle,
@@ -155,36 +193,6 @@ class NanoAnimatedStreamingText extends StatelessWidget {
         ),
       ),
     );
-
     return result;
-  }
-
-  /// Parsea negritas inline (sintaxis `**`) para preservar formato en texto asentado.
-  List<InlineSpan> _parseSettledSpans(String text, Color baseColor) {
-    final List<InlineSpan> spans = [];
-    final regex = RegExp(r'\*\*(.*?)\*\*');
-    int lastIndex = 0;
-
-    for (final match in regex.allMatches(text)) {
-      if (match.start > lastIndex) {
-        spans.add(TextSpan(
-          text: text.substring(lastIndex, match.start),
-          style: TextStyle(color: baseColor),
-        ));
-      }
-      spans.add(TextSpan(
-        text: match.group(1),
-        style: TextStyle(color: baseColor, fontWeight: FontWeight.w700),
-      ));
-      lastIndex = match.end;
-    }
-
-    if (lastIndex < text.length) {
-      spans.add(TextSpan(
-        text: text.substring(lastIndex),
-        style: TextStyle(color: baseColor),
-      ));
-    }
-    return spans;
   }
 }

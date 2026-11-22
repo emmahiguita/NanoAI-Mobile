@@ -1,98 +1,168 @@
-/// NANO-BUSINESS-CHANNELS-TAB — Pestaña "Canales" del Agente Comercial.
-///
-/// QUÉ HACE:
-/// Configura WhatsApp Business y explica la asignación explícita por chat.
-///
-/// CÓMO FUNCIONA:
-/// - Lee y modifica [ruleRegistryProvider] para encender o apagar las reglas de atención.
-/// - En WhatsApp Personal, cada conversación se transfiere desde Mensajería;
-///   las palabras del mensaje nunca cambian el agente por sí solas.
-/// - Adapta sus márgenes de desplazamiento en orientación horizontal (landscape).
-///
-/// POR QUÉ:
-/// Ofrece control granular real sobre dónde atiende el negocio, cumpliendo con SOLID
-/// y manteniendo un código limpio inferior a 150 líneas.
-library;
+import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/widgets/feather_core_icon.dart';
+import 'package:go_router/go_router.dart';
+
 import '../../application/automation_coordinator_provider.dart'
     show ruleRegistryProvider;
 import '../../engine/messaging/messaging_package.dart';
-import '../automation_visual_theme.dart';
-import '../widgets/settings_tile_components.dart';
+import '../../engine/scheduling/rule_registry.dart';
+import '../messaging_center/messaging_center_providers.dart';
+import '../widgets/settings_row.dart';
 import 'meta_business_lines_screen.dart';
+import 'nano_business_sections.dart';
 
-class NanoBusinessChannelsTab extends ConsumerWidget {
+/// Muestra las conexiones por canal separando la regla del acceso al teléfono.
+class NanoBusinessChannelsTab extends ConsumerStatefulWidget {
   const NanoBusinessChannelsTab({super.key});
 
   @override
-  /// Conserva datos y acciones; el scope comun reserva el espacio de navegacion.
-  Widget build(BuildContext context, WidgetRef ref) {
-    final visual = AutomationVisual.of(context);
-    final ruleRegistry = ref.watch(ruleRegistryProvider);
+  ConsumerState<NanoBusinessChannelsTab> createState() => _ChannelsState();
+}
 
-    final isW4bActive = ruleRegistry.isWhatsAppRuleActive(
-      MessagingPackage.whatsappBusiness,
+class _ChannelsState extends ConsumerState<NanoBusinessChannelsTab> {
+  static const _package = MessagingPackage.whatsappBusiness;
+  bool _changingRule = false;
+  bool _ruleReady = false;
+  late final AppLifecycleListener _lifecycle;
+
+  /// Relee la conexión al volver de la configuración de Android.
+  @override
+  void initState() {
+    super.initState();
+    _loadRules();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted && Platform.isAndroid) {
+          ref.invalidate(notificationAccessProvider);
+        }
+      },
     );
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+  }
+
+  /// Espera el registro para evitar mostrar una regla guardada como pausada.
+  Future<void> _loadRules() async {
+    try {
+      await ref.read(ruleRegistryProvider).load();
+      if (mounted) setState(() => _ruleReady = true);
+    } catch (_) {
+      if (mounted) {
+        showBusinessNotice(
+          context,
+          'No se pudieron leer las reglas de mensajería.',
+        );
+      }
+    }
+  }
+
+  /// Suelta el observador al cerrar la pantalla.
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Conserva la regla existente al pausarla y espera el guardado del registro.
+  Future<void> _changeRule(bool enabled) async {
+    if (_changingRule) return;
+    final registry = ref.read(ruleRegistryProvider);
+    setState(() => _changingRule = true);
+    try {
+      await registry.load();
+      if (!mounted) return;
+      const id = RuleRegistry.universalWhatsAppBusinessRuleId;
+      if (registry.rules.any((rule) => rule.id == id)) {
+        registry.setEnabled(id, enabled);
+      } else if (enabled) {
+        registry.seedWhatsAppRule(_package);
+      }
+      await registry.flush();
+    } catch (_) {
+      if (mounted) {
+        showBusinessNotice(
+          context,
+          'No se pudo guardar la regla de WhatsApp Business.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _changingRule = false);
+    }
+  }
+
+  /// Enlaza con Mensajería y Meta desde el mismo lugar en cualquier pantalla.
+  @override
+  Widget build(BuildContext context) {
+    final registry = ref.watch(ruleRegistryProvider);
+    final active = registry.isWhatsAppRuleActive(_package);
+    final access = Platform.isAndroid
+        ? ref.watch(notificationAccessProvider)
+        : null;
+    final connection = access?.valueOrNull;
+    final status = switch (connection) {
+      _ when !Platform.isAndroid =>
+        'El canal por notificaciones está disponible en Android.',
+      _ when access?.isLoading == true =>
+        'Comprobando el permiso de notificaciones…',
+      null => 'No se pudo comprobar el acceso a las notificaciones.',
+      _ when !connection.accessGranted =>
+        'Falta el permiso de acceso a las notificaciones.',
+      _ when !connection.connected =>
+        'Permiso concedido. El servicio está desconectado.',
+      _ => 'Servicio de notificaciones conectado.',
+    };
+    return NanoBusinessList(
       children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: visual.surface.withValues(alpha: 0.50),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: visual.outline.withValues(alpha: 0.18)),
-          ),
-          child: Text(
-            'El catálogo y las políticas se usan solo en conversaciones asignadas a Negocios. Personal y Negocios conservan memorias separadas.',
-            style: TextStyle(color: visual.textMuted, fontSize: 12),
-          ),
-        ),
-        const SizedBox(height: 14),
-        const AutomationSectionLabel('Canales de Atención Comercial'),
-        SettingsCard(
+        NanoBusinessSection(
+          'Mensajería en el dispositivo',
           children: [
-            // 1. WhatsApp Business — Canal empresarial exclusivo
             SettingsRow(
-              featherType: FeatherCoreType.whatsappBusiness,
+              icon: CupertinoIcons.briefcase,
               title: 'WhatsApp Business',
-              subtitle: isW4bActive
-                  ? 'Activo · Atiende ventas y catálogo completo'
-                  : 'Inactivo · Toca para activar atención en W4B',
-              trailing: Switch(
-                value: isW4bActive,
-                onChanged: (v) {
-                  if (v) {
-                    ref
-                        .read(ruleRegistryProvider)
-                        .seedWhatsAppRule(MessagingPackage.whatsappBusiness);
-                  } else {
-                    ref
-                        .read(ruleRegistryProvider)
-                        .removeWhatsAppRule(MessagingPackage.whatsappBusiness);
-                  }
-                },
-              ),
+              subtitle: [
+                if (Platform.isAndroid && _ruleReady)
+                  active ? 'Regla activada.' : 'Regla pausada.',
+                status,
+                if (!registry.persistenceHealthy)
+                  'El registro no confirmó el guardado de las reglas.',
+              ].join(' '),
               showChevron: false,
+              trailing: Semantics(
+                label: 'Regla comercial de WhatsApp Business',
+                child: Switch.adaptive(
+                  value: active,
+                  onChanged: !Platform.isAndroid || _changingRule || !_ruleReady
+                      ? null
+                      : _changeRule,
+                ),
+              ),
             ),
-            // 2. WhatsApp Personal exige asignación explícita para no mezclar memorias.
-            const SettingsRow(
-              featherType: FeatherCoreType.personalAgent,
+            if (Platform.isAndroid && connection?.connected != true)
+              SettingsRow(
+                icon: CupertinoIcons.bell,
+                title: 'Administrar permisos',
+                subtitle:
+                    'Abre Mensajería para revisar el acceso del dispositivo.',
+                onTap: () => context.push('/automation/messages'),
+              ),
+            SettingsRow(
+              icon: CupertinoIcons.chat_bubble_2,
               title: 'WhatsApp Personal',
               subtitle:
-                  'Asigna el chat a Negocios desde el Centro de Mensajería',
-              trailing: ValueBadge(label: 'POR CHAT'),
-              showChevron: false,
+                  'Asigna cada conversación al agente comercial desde Mensajería.',
+              onTap: () => context.push('/automation/messages'),
             ),
+          ],
+        ),
+        NanoBusinessSection(
+          'Plataforma de Meta',
+          children: [
             SettingsRow(
-              icon: Icons.cloud_done_outlined,
-              title: 'WhatsApp Business Platform',
+              icon: CupertinoIcons.cloud,
+              title: 'Líneas y plantillas de WhatsApp',
               subtitle:
-                  'Gateway seguro, bandeja oficial y plantillas aprobadas por Meta',
-              trailing: const ValueBadge(label: 'OFICIAL'),
+                  'Administra la conexión, la bandeja y las plantillas de cada línea.',
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => const MetaBusinessLinesScreen(),

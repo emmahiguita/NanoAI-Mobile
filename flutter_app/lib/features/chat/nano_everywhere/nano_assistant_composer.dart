@@ -86,14 +86,37 @@ class NanoAssistantComposer extends StatelessWidget {
                     ),
             ),
             if (onVoice != null && !screenReaderMode)
-              IconButton(
-                tooltip: isListening ? 'Detener dictado' : 'Dictar por voz',
-                onPressed: busy ? null : onVoice,
-                icon: Icon(
-                  isListening ? Icons.mic_rounded : Icons.mic_none_rounded,
-                  size: 22,
-                  color: colors.onSurfaceVariant,
-                ),
+              ValueListenableBuilder<double>(
+                valueListenable: audioLevel,
+                builder: (context, level, _) {
+                  final pulse = isListening
+                      ? 1.0 + (level.clamp(0.0, 1.0) * 0.14)
+                      : 1.0;
+                  return Transform.scale(
+                    scale: pulse,
+                    child: IconButton(
+                      tooltip: isListening ? 'Detener dictado' : 'Dictar por voz',
+                      onPressed: busy ? null : onVoice,
+                      style: isListening
+                          ? IconButton.styleFrom(
+                              backgroundColor: colors.primary.withValues(
+                                alpha: 0.14,
+                              ),
+                              foregroundColor: colors.primary,
+                            )
+                          : null,
+                      icon: Icon(
+                        isListening
+                            ? Icons.mic_rounded
+                            : Icons.mic_none_rounded,
+                        size: 22,
+                        color: isListening
+                            ? colors.primary
+                            : colors.onSurfaceVariant,
+                      ),
+                    ),
+                  );
+                },
               ),
             ValueListenableBuilder<TextEditingValue>(
               valueListenable: input,

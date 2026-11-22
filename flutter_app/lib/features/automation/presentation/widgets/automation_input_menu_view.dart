@@ -81,7 +81,7 @@ class _AutomationInputMenuView extends StatelessWidget {
       label: 'WhatsApp',
       selected: whatsAppSelected,
       leading: const NanoInputToolLogo(
-        asset: 'assets/automation/whatsapp_personal_icon.png',
+        asset: 'assets/automation/whatsapp_personal_icon.webp',
         size: 20,
       ),
       trailing: whatsAppSelected ? const Icon(Icons.check, size: 18) : null,

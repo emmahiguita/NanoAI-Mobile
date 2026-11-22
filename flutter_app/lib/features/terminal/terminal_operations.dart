@@ -27,9 +27,10 @@ abstract interface class _TerminalOperations {
 
   void _useCommand(String cmd);
 
+  void submitEditorLine(String line);
+  void sendInterrupt();
   Future<void> executeCommand(String cmd);
-
-  CmdExecCtx _execCtx();
+  Future<bool> _ensureAgyBridgeReady();
 
   void _applyPtySize(double w, double h);
 
@@ -45,5 +46,7 @@ abstract interface class _TerminalOperations {
   Future<void> _loadHistory();
   Future<void> _saveHistory();
   void openCommandLibrary();
+  void openAgyControlPanel();
+  void syncContextualCliDrawer();
   Widget build(BuildContext context);
 }

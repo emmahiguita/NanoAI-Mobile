@@ -90,9 +90,9 @@ class _HaloPainter extends CustomPainter {
       transform: GradientRotation(progress * math.pi * 2),
       colors: [
         Colors.transparent,
-        color.withValues(alpha: 0.08),
-        color.withValues(alpha: 0.92),
-        Colors.white.withValues(alpha: 0.70),
+        Colors.white.withValues(alpha: 0.06),
+        Colors.white.withValues(alpha: 0.22),
+        Colors.white.withValues(alpha: 0.14),
         Colors.transparent,
       ],
       stops: const [0.0, 0.60, 0.76, 0.80, 1.0],

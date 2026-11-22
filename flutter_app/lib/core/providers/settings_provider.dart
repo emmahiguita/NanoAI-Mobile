@@ -129,6 +129,9 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
       _persist(state.copyWith(glassClarity: v.clamp(0.0, 1.0)));
   void setGlassBlur(double v) =>
       _persist(state.copyWith(glassBlur: v.clamp(0.0, 40.0)));
+
+  /// Activa o desactiva el Modo Desarrollador de forma persistente.
+  void setDeveloperMode(bool v) => _persist(state.copyWith(developerMode: v));
 }
 
 /// Proveedor global reactivo de [SettingsNotifier].
@@ -153,7 +156,10 @@ final themeModeProvider = Provider<ThemeMode>((ref) {
       m == 'Opaco') {
     return ThemeMode.dark;
   }
-  if (m == 'Azul y Blanco' || m == 'Claro' || m == 'Violeta y Blanco') {
+  if (m == 'Azul y Blanco' ||
+      m == 'Claro' ||
+      m == 'Violeta y Blanco' ||
+      m == 'Esmeralda y Blanco') {
     return ThemeMode.light;
   }
   return ThemeMode.system;

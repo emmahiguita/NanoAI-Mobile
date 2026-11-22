@@ -10,22 +10,8 @@ extension _NanoMultimediaComposerView on _NanoMultimediaComposerState {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 0. Selector de destinatarios sincronizados
-        NanoMultimediaRecipientBar(
-          recipients: _draft.recipients,
-          compact: widget.compact,
-          onRecipientsChanged: (list) =>
-              _updateDraft(_draft.copyWith(recipients: list)),
-        ),
-
-        // 1. Tarjeta de vista previa si hay un archivo seleccionado
-        if (_draft.hasAttachment)
-          NanoMultimediaPreviewCard(
-            draft: _draft,
-            compact: widget.compact,
-            onRemove: () =>
-                _updateDraft(_draft.copyWith(clearAttachment: true)),
-          ),
+        _buildRecipientBar(),
+        if (_draft.hasAttachment) _buildAttachmentPreview(),
 
         // 2. Campo de texto adaptativo
         TextField(
@@ -58,20 +44,7 @@ extension _NanoMultimediaComposerView on _NanoMultimediaComposerState {
 
         const SizedBox(height: 6),
 
-        // 3. Barra de acciones multimedia y botón de envío
-        NanoMultimediaActionBar(
-          compact: widget.compact,
-          busy: _busy,
-          canSend: _draft.canDispatch,
-          onCamera: () =>
-              _handleMediaSelection(widget.pickerGateway.capturePhoto),
-          onPhotos: () => _handleMediaSelection(widget.pickerGateway.pickImage),
-          onVideo: () => _handleMediaSelection(widget.pickerGateway.pickVideo),
-          onAudio: () => _handleMediaSelection(widget.pickerGateway.pickAudio),
-          onDocument: () =>
-              _handleMediaSelection(widget.pickerGateway.pickDocument),
-          onSend: _handleSend,
-        ),
+        _buildActions(),
       ],
     );
     if (widget.embedded) return content;
@@ -82,4 +55,39 @@ extension _NanoMultimediaComposerView on _NanoMultimediaComposerState {
       child: content,
     );
   }
+
+  /// Mantiene una sola selección de destinatarios en las dos presentaciones.
+  Widget _buildRecipientBar() => NanoMultimediaRecipientBar(
+    recipients: _draft.recipients,
+    compact: widget.compact,
+    enabled: !_busy || widget.chatTitle == null,
+    onRecipientsChanged: (list) =>
+        _updateDraft(_draft.copyWith(recipients: list)),
+  );
+
+  /// Muestra el adjunto preparado y permite quitarlo mientras se edita.
+  Widget _buildAttachmentPreview() => NanoMultimediaPreviewCard(
+    draft: _draft,
+    compact: widget.compact,
+    onRemove: _busy && widget.chatTitle != null
+        ? null
+        : () => _updateDraft(_draft.copyWith(clearAttachment: true)),
+  );
+
+  /// Conecta ambos diseños a los mismos selectores y al mismo despachador.
+  Widget _buildActions({Widget? editor}) => NanoMultimediaActionBar(
+    compact: widget.compact,
+    editor: editor,
+    onCatalogItem: editor == null ? null : _pickCatalogItem,
+    busy: _busy,
+    canSend:
+        _draft.canDispatch &&
+        (widget.chatTitle == null || _draft.recipients.isNotEmpty),
+    onCamera: () => _handleMediaSelection(widget.pickerGateway.capturePhoto),
+    onPhotos: () => _handleMediaSelection(widget.pickerGateway.pickImage),
+    onVideo: () => _handleMediaSelection(widget.pickerGateway.pickVideo),
+    onAudio: () => _handleMediaSelection(widget.pickerGateway.pickAudio),
+    onDocument: () => _handleMediaSelection(widget.pickerGateway.pickDocument),
+    onSend: _handleSend,
+  );
 }

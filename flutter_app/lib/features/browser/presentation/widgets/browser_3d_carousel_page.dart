@@ -32,12 +32,13 @@ class Browser3DCarouselPage extends StatelessWidget {
           index;
       final scale = (1.0 - (distance.abs() * 0.10)).clamp(0.88, 1.0);
       final translateY = (distance.abs() * 12.0).clamp(0.0, 20.0);
-      final opacity = (1.0 - (distance.abs() * 0.18)).clamp(0.78, 1.0);
+      final rotateY = (distance * 0.08).clamp(-0.14, 0.14);
       final isCurrent = index == currentPage;
 
+      // Evita Opacity() durante el scroll para no forzar saveLayer() en cada cuadro.
       Widget card = IgnorePointer(
         ignoring: !isCurrent,
-        child: Opacity(opacity: opacity, child: pageChild),
+        child: RepaintBoundary(child: pageChild),
       );
 
       if (!isCurrent) {
@@ -51,7 +52,9 @@ class Browser3DCarouselPage extends StatelessWidget {
       return Transform(
         alignment: Alignment.center,
         transform: Matrix4.identity()
+          ..setEntry(3, 2, 0.001)
           ..translateByDouble(0.0, translateY, 0.0, 1.0)
+          ..rotateY(rotateY)
           ..scaleByDouble(scale, scale, 1.0, 1.0),
         child: card,
       );
@@ -76,6 +79,7 @@ class Browser3DCarouselDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.only(
         top: isLandscape ? 2 : 4,
@@ -84,9 +88,7 @@ class Browser3DCarouselDots extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.05),
+          color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -99,11 +101,7 @@ class Browser3DCarouselDots extends StatelessWidget {
               width: isSel ? 18 : 6,
               height: 4,
               decoration: BoxDecoration(
-                color: isSel
-                    ? (isDark
-                          ? const Color(0xFF38BDF8)
-                          : const Color(0xFF007AFF))
-                    : (isDark ? Colors.white24 : Colors.black12),
+                color: isSel ? scheme.primary : scheme.outlineVariant,
                 borderRadius: BorderRadius.circular(2),
               ),
             );

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/theme/design_tokens.dart';
 import '../../../engine/business/business_product.dart';
 import 'business_store_product_card.dart';
 
@@ -16,41 +17,44 @@ class BusinessStoreProductGrid extends StatelessWidget {
   final List<BusinessProduct> products;
   final ValueChanged<BusinessProduct> onTap, onEdit, onShare;
 
+  /// Usa las mismas alturas que la tarjeta, incluso con texto ampliado.
   @override
   Widget build(BuildContext context) => SliverLayoutBuilder(
     builder: (context, constraints) {
       final scale = MediaQuery.textScalerOf(context);
-      final width = math.max(1.0, constraints.crossAxisExtent - 32);
-      final minimum = 148 * math.max(1.0, scale.scale(14) / 14);
-      final columns = ((width + 12) / (minimum + 12))
+      const gutter = NanoSpacing.md;
+      final width = math.max(1.0, constraints.crossAxisExtent - 2 * NanoSpacing.lg);
+      final minimum = 152 * math.max(1.0, scale.scale(14) / 14);
+      final columns = ((width + gutter) / (minimum + gutter))
           .floor()
-          .clamp(1, 3)
-          .clamp(1, math.max(1, products.length));
-      final cardWidth = (width - 12 * (columns - 1)) / columns;
+          .clamp(1, 4);
+      final cardWidth = (width - gutter * (columns - 1)) / columns;
       final mediaHeight = (cardWidth * .75).clamp(110.0, 240.0);
-      // Reserva espacio para la descripcion si la cuadricula contiene fichas con texto.
       final descriptionHeight = products.any((p) => p.details.trim().isNotEmpty)
-          ? scale.scale(12) * 1.25 * 2 + 4
+          ? scale.scale(12) * 1.3 * 2 + NanoSpacing.xs
           : 0.0;
       final textHeight =
           descriptionHeight +
-          scale.scale(11) * 1.25 +
+          scale.scale(11) * 1.3 +
           scale.scale(14) * 1.3 * 2 +
-          scale.scale(17) * 1.2 +
-          scale.scale(11) * 1.25 * 2;
+          scale.scale(16) * 1.25 +
+          scale.scale(11) * 1.3 * 2;
       return SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+        padding: const EdgeInsets.fromLTRB(
+          NanoSpacing.lg, NanoSpacing.xs, NanoSpacing.lg, NanoSpacing.xs,
+        ),
         sliver: SliverGrid(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns.toInt(),
-            mainAxisExtent: mediaHeight + textHeight + 64,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
+            mainAxisExtent: mediaHeight + textHeight + NanoSpacing.xxxl,
+            crossAxisSpacing: gutter,
+            mainAxisSpacing: gutter,
           ),
           delegate: SliverChildBuilderDelegate(
             (context, index) => BusinessStoreProductCard(
               key: ValueKey(products[index].id),
               product: products[index],
+              mediaHeight: mediaHeight,
               onTap: onTap,
               onEdit: onEdit,
               onShare: onShare,

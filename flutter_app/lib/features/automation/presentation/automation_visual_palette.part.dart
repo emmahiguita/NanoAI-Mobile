@@ -22,54 +22,73 @@ ThemeData _buildAutomationTheme(
       ...base.extensions.values.where(
         (extension) =>
             extension is! AutomationVisualTheme &&
-            // UI-REV-02: la extensión global se sustituye por la familia
-            // resuelta — fuera la mezcla claro/oscuro de las secciones
-            // que leen NanoThemeExtension.of(context).
             extension is! NanoThemeExtension,
       ),
-      // Conserva los ajustes globales de cristal; no crea otra configuración.
       NanoThemeExtension.of(context).copyWith(colors: visual.resolvedColors),
       AutomationVisualTheme(palette: visual),
     ],
-    textTheme: base.textTheme.apply(
-      bodyColor: visual.text,
-      displayColor: visual.text,
-      fontFamily: 'Inter',
+    textTheme: base.textTheme.copyWith(
+      displayLarge: base.textTheme.displayLarge?.copyWith(color: visual.text),
+      displayMedium: base.textTheme.displayMedium?.copyWith(color: visual.text),
+      displaySmall: base.textTheme.displaySmall?.copyWith(color: visual.text),
+      headlineLarge: base.textTheme.headlineLarge?.copyWith(color: visual.text),
+      headlineMedium: base.textTheme.headlineMedium?.copyWith(color: visual.text),
+      headlineSmall: base.textTheme.headlineSmall?.copyWith(color: visual.text),
+      titleLarge: base.textTheme.titleLarge?.copyWith(color: visual.text),
+      titleMedium: base.textTheme.titleMedium?.copyWith(color: visual.text),
+      titleSmall: base.textTheme.titleSmall?.copyWith(color: visual.text),
+      bodyLarge: base.textTheme.bodyLarge?.copyWith(color: visual.text),
+      bodyMedium: base.textTheme.bodyMedium?.copyWith(color: visual.text),
+      bodySmall: base.textTheme.bodySmall?.copyWith(color: visual.textMuted),
+      labelLarge: base.textTheme.labelLarge?.copyWith(color: visual.text),
+      labelMedium: base.textTheme.labelMedium?.copyWith(color: visual.textMuted),
+      labelSmall: base.textTheme.labelSmall?.copyWith(color: visual.textMuted),
     ),
     dividerColor: visual.line,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: visual.inputFill,
-      hintStyle: TextStyle(color: visual.textMuted),
+      labelStyle: base.textTheme.bodyMedium?.copyWith(color: visual.textMuted),
+      floatingLabelStyle: base.textTheme.labelMedium?.copyWith(color: visual.accent),
+      hintStyle: base.textTheme.bodyMedium?.copyWith(color: visual.textMuted.withValues(alpha: 0.75)),
+      helperStyle: base.textTheme.bodySmall?.copyWith(color: visual.textMuted),
+      errorStyle: base.textTheme.bodySmall?.copyWith(color: visual.resolvedColors.error),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.zero,
         borderSide: BorderSide(color: visual.line),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.zero,
         borderSide: BorderSide(color: visual.line),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(22),
-        borderSide: BorderSide(color: visual.accent, width: 1.6),
+        borderRadius: BorderRadius.zero,
+        borderSide: BorderSide(
+          color: visual.outline.withValues(alpha: 0.55),
+          width: 1.0,
+        ),
       ),
     ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: visual.accent,
-        foregroundColor: visual.onAccent,
-      ),
+    listTileTheme: base.listTileTheme.copyWith(
+      titleTextStyle: base.textTheme.titleSmall?.copyWith(color: visual.text),
+      subtitleTextStyle: base.textTheme.bodySmall?.copyWith(color: visual.textMuted),
     ),
+    filledButtonTheme: _automationFilledButtonTheme(base, visual),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? Colors.white
-            : const Color(0xFFF4F4F5),
+            ? NanoPaletteBrightness.foreground(visual.accent)
+            : (visual.isDark ? Colors.white70 : visual.textMuted),
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (states) =>
             states.contains(WidgetState.selected) ? visual.accent : visual.line,
+      ),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? Colors.transparent
+            : visual.outline,
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
@@ -169,23 +188,4 @@ class AutomationVisualPalette {
         shadowSoft: Color.lerp(shadowSoft, other.shadowSoft, t)!,
         success: Color.lerp(success, other.success, t)!,
       );
-}
-
-@immutable
-class AutomationVisualTheme extends ThemeExtension<AutomationVisualTheme> {
-  const AutomationVisualTheme({required this.palette});
-
-  final AutomationVisualPalette palette;
-
-  @override
-  AutomationVisualTheme copyWith({AutomationVisualPalette? palette}) =>
-      AutomationVisualTheme(palette: palette ?? this.palette);
-
-  @override
-  AutomationVisualTheme lerp(
-    covariant ThemeExtension<AutomationVisualTheme>? other,
-    double t,
-  ) => other is AutomationVisualTheme
-      ? AutomationVisualTheme(palette: palette.lerp(other.palette, t))
-      : this;
 }

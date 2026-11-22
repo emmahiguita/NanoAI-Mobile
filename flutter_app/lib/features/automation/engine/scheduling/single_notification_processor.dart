@@ -1,7 +1,5 @@
 /// Procesador de notificaciones individuales para despacho determinista de reglas.
 ///
-/// Principio SOLID: Responsabilidad Unica (SRP).
-/// Extrae el procesamiento detallado de una notificacion aislada ([onNotification]):
 library;
 
 import 'package:flutter/foundation.dart' show debugPrint;
@@ -9,6 +7,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import '../messaging/conversation_assignment_store.dart';
 import '../messaging/conversation_key.dart';
 import '../messaging/incoming_message.dart';
+import '../messaging/messaging_package.dart';
 import '../notifications/notification_object.dart';
 import 'event_dedupe_store.dart';
 import 'notification_admission_filter.dart';
@@ -49,7 +48,7 @@ class SingleNotificationProcessor {
   final PipelineMemoryRecorder memoryRecorder;
   final Future<void> Function() waitReady;
 
-  /// Procesa una notificacion individual validando deduplicacion y ejecutando reglas.
+  /// Procesa la notificación respetando las reglas vigentes de WhatsApp Business.
   Future<List<RuleDispatchResult>> process(
     NotificationObject notif, {
     bool preAdmitted = false,
@@ -58,7 +57,8 @@ class SingleNotificationProcessor {
         ? supersedeGuard?.versionOf(resolveConversationIdentity(notif).key.id)
         : null;
     await waitReady();
-    if (registry.rules.isEmpty && notif.packageName.toLowerCase().contains('whatsapp')) {
+    final personalWhatsApp = notif.packageName == MessagingPackage.whatsapp;
+    if (personalWhatsApp && registry.rules.isEmpty) {
       registry.seedWhatsAppRule(notif.packageName);
     }
     if (filter.shouldDropAsNoise(notif)) {
@@ -79,7 +79,7 @@ class SingleNotificationProcessor {
 
     final event = const NotificationEventAdapter().fromNotification(notif);
     var matched = engine.match(registry.rules, event);
-    if (matched.isEmpty && notif.packageName.toLowerCase().contains('whatsapp')) {
+    if (matched.isEmpty && personalWhatsApp) {
       registry.seedWhatsAppRule(notif.packageName);
       matched = engine.match(registry.rules, event);
     }
@@ -156,12 +156,13 @@ class SingleNotificationProcessor {
         conversationVersion: admittedVersion,
       );
       results.add(r);
-      replyAttempted = replyAttempted ||
-          r.isReplyAttempt ||
-          rule.action == RuleAction.reply;
+      replyAttempted =
+          replyAttempted || r.isReplyAttempt || rule.action == RuleAction.reply;
 
       if (r.isReplyAttempt) {
-        final sent = r.dispatchedText.isNotEmpty ? r.dispatchedText : rule.message;
+        final sent = r.dispatchedText.isNotEmpty
+            ? r.dispatchedText
+            : rule.message;
         dedupe.recordVerifiedOutbound(convId, sent, atMs: nowMs);
         replyText = sent;
         replyRuleId = rule.id;

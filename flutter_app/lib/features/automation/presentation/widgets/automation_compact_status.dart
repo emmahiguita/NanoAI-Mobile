@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/nano_anchored_popover.dart';
+import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/theme/nano_type.dart';
 import '../../domain/automation_result.dart';
+import 'automation_history_panel.dart';
 
-/// Resumen compacto de WhatsApp. El resultado del motor se muestra sin cambiar
-/// su veredicto: ejecutar un clic no se convierte en confirmación de entrega.
+/// Actividad compacta y universal de Nano.
+///
+/// La pantalla principal solo presenta el resultado humano. La evidencia del
+/// motor permanece disponible bajo demanda para no convertir Inicio en un log.
 class AutomationCompactStatus extends StatelessWidget {
   const AutomationCompactStatus({
     super.key,
@@ -19,9 +23,9 @@ class AutomationCompactStatus extends StatelessWidget {
   final VoidCallback? onConfirm;
 
   String get _label => running
-      ? 'Ejecutando en WhatsApp…'
+      ? 'Trabajando en el dispositivo…'
       : switch (status) {
-          AutomationResultStatus.completed => 'Acción completada',
+          AutomationResultStatus.completed => 'Completado',
           AutomationResultStatus.completedUnverified => 'Entrega sin confirmar',
           AutomationResultStatus.paused => 'Requiere confirmación',
           AutomationResultStatus.cancelled => 'Cancelado',
@@ -30,60 +34,141 @@ class AutomationCompactStatus extends StatelessWidget {
           _ => 'No completado',
         };
 
+  String get _title {
+    if (running) return goal;
+    if (status == AutomationResultStatus.completed) {
+      final openMatch = RegExp(
+        r'^abre\s+(.+?)[.!]?$',
+        caseSensitive: false,
+      ).firstMatch(goal.trim());
+      if (openMatch != null) {
+        final target = openMatch.group(1)!.trim();
+        return '$target abierto';
+      }
+      return 'Tarea completada';
+    }
+    return switch (status) {
+      AutomationResultStatus.completedUnverified => 'Revisa el resultado',
+      AutomationResultStatus.paused => 'Nano necesita tu confirmación',
+      AutomationResultStatus.denied => 'Acción no autorizada',
+      AutomationResultStatus.noPlan => 'Nano necesita más información',
+      AutomationResultStatus.failed => 'No se pudo completar',
+      AutomationResultStatus.outcomeUnknown => 'Revisa la aplicación',
+      AutomationResultStatus.cancelled => 'Tarea cancelada',
+      _ => goal,
+    };
+  }
+
+  ({IconData icon, Color color}) _presentation(NanoColors colors) {
+    if (running) {
+      return (icon: Icons.auto_awesome_rounded, color: colors.accent);
+    }
+    return switch (status) {
+      AutomationResultStatus.completed => (
+        icon: Icons.check_rounded,
+        color: colors.success,
+      ),
+      AutomationResultStatus.completedUnverified ||
+      AutomationResultStatus.paused ||
+      AutomationResultStatus.denied ||
+      AutomationResultStatus.noPlan ||
+      AutomationResultStatus.outcomeUnknown => (
+        icon: Icons.info_outline_rounded,
+        color: colors.warning,
+      ),
+      AutomationResultStatus.failed => (
+        icon: Icons.close_rounded,
+        color: colors.error,
+      ),
+      AutomationResultStatus.cancelled ||
+      null => (icon: Icons.remove_rounded, color: colors.onSurfaceVariant),
+    };
+  }
+
   @override
-  Widget build(BuildContext context) => Material(
-    type: MaterialType.transparency,
-    child: ListTile(
-      dense: true,
-      minTileHeight: 48,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      leading: running && !MediaQuery.disableAnimationsOf(context)
-          ? const RepaintBoundary(
-              child: SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          : Icon(
-              running
-                  ? Icons.hourglass_top_rounded
-                  : Icons.info_outline_rounded,
-              size: 20,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-      title: Text(_label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: running
-          ? null
-          : const Icon(Icons.chevron_right_rounded, size: 18),
-      // Durante la ejecución no se abre una copia estática de un estado cambiante.
-      onTap: running
-          ? null
-          : () => showNanoAnchoredPopover<void>(
-              anchorContext: context,
-              label: 'Resultado de WhatsApp',
-              builder: (menu) => SingleChildScrollView(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_label, style: Theme.of(menu).textTheme.titleSmall),
-                    const SizedBox(height: 8),
-                    Text(reason.isEmpty ? goal : reason),
-                    if (status == AutomationResultStatus.paused &&
-                        onConfirm != null)
-                      TextButton(
-                        onPressed: () {
-                          Navigator.of(menu).pop();
-                          onConfirm!();
-                        },
-                        child: const Text('Confirmar'),
-                      ),
-                  ],
+  Widget build(BuildContext context) {
+    final colors = NanoThemeExtension.of(context).colors;
+    final visual = _presentation(colors);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: '$_title. $_label',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: 32,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: visual.color.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: running && !disableAnimations
+                      ? SizedBox.square(
+                          dimension: 17,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: visual.color,
+                          ),
+                        )
+                      : Icon(visual.icon, size: 18, color: visual.color),
                 ),
               ),
             ),
-    ),
-  );
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: NanoType.label(
+                      colors.textPrimary,
+                    ).copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: NanoType.caption(visual.color),
+                  ),
+                ],
+              ),
+            ),
+            if (!running) ...[
+              const SizedBox(width: 6),
+              if (status == AutomationResultStatus.paused && onConfirm != null)
+                TextButton(
+                  onPressed: onConfirm,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('Confirmar'),
+                ),
+              // Reutiliza el mismo panel limpio de "Historial de acciones" para evitar
+              // vistas duplicadas o popovers redondeados separados.
+              TextButton(
+                onPressed: () => showAutomationHistory(context),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('Ver actividad'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

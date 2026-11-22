@@ -1,24 +1,17 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:nanoai/core/services/nano_runtime_api.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
-import 'package:nanoai/features/automation/presentation/automation_visual_theme.dart';
 
 part 'device_permissions_card_body.part.dart';
+part 'device_permissions_footer.part.dart';
+part 'device_permissions_ios.part.dart';
 
-/// Coordinador de estado y ciclo de vida para los permisos del dispositivo Android.
-///
-/// 1. Qué hace: Consulta, solicita y sincroniza el estado de los 5 permisos clave del
-///    dispositivo (micrófono, multimedia, accesibilidad, notificaciones y archivos GGUF).
-/// 2. Para qué sirve: Mantiene actualizados los indicadores de permisos al volver de los
-///    paneles del sistema operativo y guía la concesión secuencial de permisos especiales.
-/// 3. Cómo funciona: Implementa [WidgetsBindingObserver] para detectar `AppLifecycleState.resumed`
-///    y delega el renderizado visual a `_DevicePermissionsCardBody`.
-/// 4. Entradas y salidas: No recibe parámetros; invoca métodos asíncronos de [NanoRuntimeApi].
-/// 5. Dependencias: [NanoRuntimeApi], [WidgetsBindingObserver], [NanoThemeExtension].
-/// 6. Estado modificado: Gestiona `_status`, `_busy`, `_grantFlow`, `_specialPanelOpen` y `_message`.
-/// 7. Errores controlados: Verifica `mounted` tras cada llamada nativa y captura aperturas fallidas.
-/// 8. Responsabilidad arquitectónica: Capa Presentation (Stateful coordinator de permisos).
+/// Consulta los permisos nativos de cada plataforma y los refresca al volver
+/// de Ajustes. Solo Android encadena paneles de permisos especiales.
 class DevicePermissionsSection extends StatefulWidget {
   const DevicePermissionsSection({super.key});
 
@@ -30,23 +23,27 @@ class DevicePermissionsSection extends StatefulWidget {
 class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
     with WidgetsBindingObserver {
   final _runtime = NanoRuntimeApi.instance;
-  final Set<String> _attemptedSpecial = {};
+  final _attemptedSpecial = <String>{};
   Map<String, bool> _status = const {};
+  Set<String> _limited = const {};
   bool _busy = false;
   bool _grantFlow = false;
   bool _specialPanelOpen = false;
   String? _message;
-
-  static const _labels = <String, (String, IconData)>{
-    'microphone': ('Micrófono para dictado', Icons.mic_rounded),
-    'media': ('Fotos, vídeo y audio', Icons.perm_media_rounded),
-    'accessibility': ('Control asistido de UI', Icons.touch_app_rounded),
+  static const _androidLabels = <String, (String, IconData)>{
+    'microphone': ('Micrófono para dictado', CupertinoIcons.mic),
+    'media': ('Fotos, vídeo y audio', CupertinoIcons.photo_on_rectangle),
+    'accessibility': ('Control asistido de UI', CupertinoIcons.hand_draw),
     'notificationAccess': (
       'Lectura de notificaciones',
-      Icons.notifications_active_rounded,
+      CupertinoIcons.bell,
     ),
-    'allFiles': ('Acceso a modelos GGUF', Icons.folder_open_rounded),
+    'allFiles': ('Acceso a modelos GGUF', CupertinoIcons.folder),
   };
+
+  bool get _isIos => defaultTargetPlatform == TargetPlatform.iOS;
+  Map<String, (String, IconData)> get _labels =>
+      _isIos ? _iosDevicePermissionLabels : _androidLabels;
 
   @override
   void initState() {
@@ -64,7 +61,7 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
   /// Al regresar del ajuste del sistema, actualiza estados y continúa el flujo secuencial.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed && !(_isIos && _busy)) {
       _specialPanelOpen = false;
       _refresh().then((_) {
         if (_grantFlow && mounted) _openNextSpecialPermission();
@@ -72,13 +69,20 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
     }
   }
 
-  /// Sincroniza el mapa de permisos concedidos desde el canal nativo Android.
+  /// Sincroniza solo los permisos disponibles en la plataforma activa.
   Future<void> _refresh() async {
     final raw = await _runtime.devicePermissionStatus();
+    final location = _isIos && await _IosDevicePermissions.hasLocation();
     if (!mounted) return;
     setState(() {
-      _status = {for (final key in _labels.keys) key: raw[key] == true};
-      _busy = false;
+      _status = {
+        for (final key in _labels.keys)
+          key: key == 'location' ? location : raw[key] == true,
+      };
+      _limited = _isIos
+          ? _IosDevicePermissions.limitedFrom(raw['details'])
+          : {};
+      if (!_isIos) _busy = false;
     });
   }
 
@@ -88,11 +92,29 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
     HapticFeedback.selectionClick();
     setState(() {
       _busy = true;
-      _grantFlow = true;
+      _grantFlow = !_isIos;
       _attemptedSpecial.clear();
-      _message = 'Android solicitará los accesos pendientes.';
+      _message = _isIos
+          ? 'iOS solicitará los accesos pendientes.'
+          : 'Android solicitará los accesos pendientes.';
     });
 
+    if (_isIos) {
+      for (final key in _iosDevicePermissionLabels.keys) {
+        if (!mounted) return;
+        if (_status[key] != true) await _IosDevicePermissions.request(key);
+      }
+      await _refresh();
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _message = _status.values.every((value) => value)
+              ? 'Los permisos necesarios están disponibles.'
+              : 'Puedes completar los permisos pendientes en Ajustes.';
+        });
+      }
+      return;
+    }
     if (_status['microphone'] != true || _status['media'] != true) {
       await _runtime.requestRuntimePermissions();
       await _refresh();
@@ -138,13 +160,18 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
   /// Solicita un permiso individual o abre su pantalla de configuración específica.
   Future<void> _openSingle(String key) async {
     HapticFeedback.selectionClick();
-    final opened = switch (key) {
-      'microphone' || 'media' => await _runtime.requestRuntimePermissions(),
-      'accessibility' => await _runtime.openAccessibilitySettings(),
-      'notificationAccess' => await _runtime.openNotificationAccessSettings(),
-      'allFiles' => await _runtime.openAllFilesAccessSettings(),
-      _ => await _runtime.openAppPermissionSettings(),
-    };
+    if (_isIos) {
+      if (_busy) return;
+      setState(() => _busy = true);
+      final openSettings =
+          _limited.contains(key) || !await _IosDevicePermissions.request(key);
+      if (!mounted) return;
+      if (openSettings) await _runtime.openAppPermissionSettings();
+      await _refresh();
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
+    final opened = await _openAndroidPermission(_runtime, key);
     if (!opened && mounted) {
       setState(() => _message = 'Android no pudo abrir la solicitud.');
     }
@@ -158,6 +185,7 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
       colors: colors,
       labels: _labels,
       status: _status,
+      limited: _limited,
       busy: _busy,
       message: _message,
       onOpenSingle: _openSingle,

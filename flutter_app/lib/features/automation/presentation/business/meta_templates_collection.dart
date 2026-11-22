@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../engine/business/meta_template_models.dart';
 import '../../../../core/widgets/navigation/nano_nav_constants.dart'
     show kNanoBarScrollReserve;
+import '../widgets/nano_corner_menu.dart';
 
 /// Dibuja estados y lista sin asumir que borradores son recursos aprobados.
 class MetaTemplatesCollection extends StatelessWidget {
@@ -39,25 +40,17 @@ class MetaTemplatesCollection extends StatelessWidget {
     _ => value.isEmpty ? 'Sin estado' : value,
   };
 
+  /// Muestra carga y errores antes de pedir configurar una cuenta.
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.of(context).size.width >= 720;
     final bottomInset = wide
         ? 24.0
-        : math.max(kNanoBarScrollReserve, MediaQuery.paddingOf(context).bottom + 20.0);
+        : math.max(
+            kNanoBarScrollReserve,
+            MediaQuery.paddingOf(context).bottom + 20.0,
+          );
 
-    if (!configured) {
-      return _empty(
-        context,
-        Icons.cloud_off_rounded,
-        'Configura credenciales Meta Cloud para sincronizar plantillas oficiales.',
-        FilledButton.icon(
-          onPressed: onConfigure,
-          icon: const Icon(Icons.settings),
-          label: const Text('Configurar Meta'),
-        ),
-      );
-    }
     if (loading) {
       return const Center(
         child: Padding(
@@ -78,6 +71,18 @@ class MetaTemplatesCollection extends StatelessWidget {
         ),
       );
     }
+    if (!configured) {
+      return _empty(
+        context,
+        Icons.cloud_off_rounded,
+        'Configura la conexión con Meta para consultar las plantillas de esta línea.',
+        FilledButton.icon(
+          onPressed: onConfigure,
+          icon: const Icon(Icons.settings),
+          label: const Text('Configurar conexión'),
+        ),
+      );
+    }
     if (templates.isEmpty) {
       return _empty(
         context,
@@ -93,33 +98,41 @@ class MetaTemplatesCollection extends StatelessWidget {
     return ListView.separated(
       padding: EdgeInsets.fromLTRB(16, 12, 16, bottomInset),
       itemCount: templates.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (context, index) => _templateCard(templates[index]),
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (context, index) => _templateRow(context, templates[index]),
     );
   }
 
-  /// Presenta identidad y estado oficial con acciones remotas explícitas.
-  Widget _templateCard(MetaMessageTemplate item) => Card(
-    child: ListTile(
-      isThreeLine: true,
-      title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        '${_status(item.status)} · ${item.category} · ${item.language}\n${item.components.length} componentes',
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
+  /// Presenta el estado oficial a todo ancho y ubica las acciones en la esquina.
+  Widget _templateRow(BuildContext context, MetaMessageTemplate item) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 16, bottom: 12),
+      child: NanoCornerMenuContent(
+        title: Text(item.name, style: theme.textTheme.titleMedium),
+        menu: NanoCornerMenu<String>(
+          tooltip: 'Acciones de ${item.name}',
+          onSelected: (action) {
+            if (action == 'edit') onEdit(item);
+            if (action == 'delete') onDelete(item);
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'edit', child: Text('Editar')),
+            PopupMenuItem(value: 'delete', child: Text('Eliminar')),
+          ],
+        ),
+        body: Padding(
+          padding: const EdgeInsetsDirectional.only(end: 16),
+          child: Text(
+            '${_status(item.status)} · ${item.category} · ${item.language}\n${item.components.length} componentes',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
       ),
-      trailing: PopupMenuButton<String>(
-        onSelected: (action) {
-          if (action == 'edit') onEdit(item);
-          if (action == 'delete') onDelete(item);
-        },
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: 'edit', child: Text('Editar')),
-          PopupMenuItem(value: 'delete', child: Text('Eliminar')),
-        ],
-      ),
-    ),
-  );
+    );
+  }
 
   Widget _empty(
     BuildContext context,
@@ -127,7 +140,7 @@ class MetaTemplatesCollection extends StatelessWidget {
     String message,
     Widget action,
   ) => Center(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,

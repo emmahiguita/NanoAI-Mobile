@@ -2,55 +2,109 @@ part of 'terminal_screen.dart';
 
 /// Editor y salida comparten dueño; el teclado descuenta espacio una sola vez.
 extension _TerminalLayout on _TerminalTabScreenState {
+  NanoTerminalState? get _activeTerminalState => _sessions.isEmpty
+      ? null
+      : _sessions[_active].key.currentState as NanoTerminalState?;
+
+  /// El viewport compartido ya descuenta el teclado y publica la reserva
+  /// del dock. Inyecta `runtimeEngineProvider.notifier.client` (`RoutedLlmEngineClient`)
+  /// para que `ai` e `infer` consulten el motor local/remoto activo sin duplicar RAM.
   Widget _buildTerminalLayout(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final keyboardOpen = View.of(context).viewInsets.bottom > 0;
-        final ownInset = MediaQuery.viewInsetsOf(context).bottom;
-        final compact = constraints.maxHeight < 500;
-        final box = TerminalViewBox(
-          sessions: _sessions,
-          activeIndex: _active,
-          isSquareMode: _isSquareMode,
-          fgColor: scheme.onSurface,
-          isDark: scheme.brightness == Brightness.dark,
-          engine: _engine,
-          commandFocusNode: _commandFocusNode,
-          commandController: _commandController,
-          initialCommand: widget.initialCommand,
-          directInput: _directInput,
-          onTitleChanged: (index, title) {
-            if (title != _sessions[index].name) {
-              _update(() => _sessions[index].name = title);
-            }
-          },
+    // Escucha cambios de cuenta Google sin ejecutar I/O en cada frame de build().
+    ref.listen(googleAccountProvider, (prev, next) {
+      if (next.isConnected &&
+          next.email.trim().isNotEmpty &&
+          (prev?.email != next.email || prev?.isConnected != next.isConnected)) {
+        AgySessionHelper.syncGoogleAccountSession(
+          email: next.email,
+          displayName: next.displayName,
         );
-        return ColoredBox(
-          color: scheme.surface,
-          // El shell ya protege el borde superior; no duplicar su margen.
-          child: SafeArea(
-            top: false,
-            bottom: false,
-            child: Padding(
-              padding: EdgeInsets.only(
-                bottom: ownInset + (keyboardOpen ? 0 : 64),
+      }
+    });
+    final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [colors.backgroundPrimary, colors.backgroundSecondary],
               ),
-              child: Column(
+            ),
+          ),
+        ),
+        Positioned(
+          top: -80,
+          right: -40,
+          child: Container(
+            width: 320,
+            height: 320,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  colors.accentSky.withValues(alpha: isDark ? 0.12 : 0.07),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+        SafeArea(
+          top: false,
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Modo compacto/horizontal: prioriza filas útiles de consola sobre chrome vertical.
+              final compact = constraints.maxHeight < 420;
+              final hideTabs = constraints.maxHeight < 160;
+              final bottomReserve = MediaQuery.paddingOf(context).bottom;
+              final toolDispatcher = ref.watch(agentDispatcherProvider);
+              final routedEngine = ref
+                  .watch(runtimeEngineProvider.notifier)
+                  .client;
+              final chatState = ref.watch(chatProvider);
+              final box = TerminalViewBox(
+                sessions: _sessions,
+                activeIndex: _active,
+                engine: routedEngine,
+                ensureEngineReady: () {
+                  final selected = ref.read(chatProvider);
+                  return ref
+                      .read(runtimeEngineProvider.notifier)
+                      .ensureReady(modelPath: selected.activeModelPath);
+                },
+                engineModelLabel: chatState.activeModel,
+                commandFocusNode: _commandFocusNode,
+                commandController: _commandController,
+                initialCommand: widget.initialCommand,
+                initialSessionId: _initialSessionId,
+                directInput: _directInput,
+                toolDispatcher: toolDispatcher,
+                ensureMcpReady: () => ref
+                    .read(mcpConnectionRegistryProvider)
+                    .ensureToolsDiscovered(),
+                skillContextSource: (query) =>
+                    ref.read(promptSkillStoreProvider).contextFor(query),
+                onTitleChanged: _renameSession,
+              );
+              return Column(
                 children: [
-                  TerminalTopBar(
-                    sessions: _sessions,
-                    activeIndex: _active,
-                    isSquareMode: _isSquareMode,
-                    chromeColor: scheme.surface,
-                    fgColor: scheme.onSurface,
-                    isDark: scheme.brightness == Brightness.dark,
-                    onSelectTab: (index) => _update(() => _active = index),
-                    onCloseTab: _closeTab,
-                    onAddTab: _addNewTab,
-                    onToggleSquare: () =>
-                        _update(() => _isSquareMode = !_isSquareMode),
-                  ),
+                  if (!hideTabs)
+                    TerminalTopBar(
+                      sessions: _sessions,
+                      activeIndex: _active,
+                      compact: compact,
+                      onSelectTab: (index) => _update(() => _active = index),
+                      onCloseTab: _closeTab,
+                      onAddTab: _addNewTab,
+                      onOpenAgyControl: () =>
+                          _activeTerminalState?.openAgyControlPanel(),
+                    ),
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, area) {
@@ -66,42 +120,44 @@ extension _TerminalLayout on _TerminalTabScreenState {
                       },
                     ),
                   ),
-                  TerminalCommandBar(
-                    controller: _commandController,
-                    focusNode: _commandFocusNode,
-                    onSubmit: _submitTerminalCommand,
-                    onInstallPackages: () => showTerminalPackageDialog(context),
-                    directInput: _directInput,
-                    onToggleDirect: () =>
-                        _update(() => _directInput = !_directInput),
-                    onOpenLibrary: () {
-                      if (_sessions.isNotEmpty) {
-                        (_sessions[_active].key.currentState
-                                as NanoTerminalState?)
-                            ?.openCommandLibrary();
-                      }
-                    },
+                  Padding(
+                    padding: EdgeInsets.only(bottom: bottomReserve),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: constraints.maxHeight * (hideTabs ? 1 : .5),
+                      ),
+                      child: SingleChildScrollView(
+                        reverse: true,
+                        child: TerminalCommandBar(
+                          controller: _commandController,
+                          focusNode: _commandFocusNode,
+                          compact: compact,
+                          onSubmit: _submitTerminalCommand,
+                          onHistoryPrev: _navigateHistoryPrev,
+                          onHistoryNext: _navigateHistoryNext,
+                          onDeleteChar: _deleteChar,
+                          onMoveCursor: _moveCursor,
+                          onInterrupt: _interruptCommand,
+                          onInsertSnippet: _insertSnippet,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
-              ),
-            ),
+              );
+            },
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 
-  /// Conserva bytes del comando. Enter y botón usan el mismo camino de ejecución.
-  void _submitTerminalCommand(String text) {
-    if (text.trim().isEmpty ||
-        _sessions.isEmpty ||
-        _active >= _sessions.length) {
-      return;
+  /// OSC 0 puede llegar tras un cambio de pestañas. El ID identifica el
+  /// emisor aunque su posición cambie o se haya cerrado.
+  void _renameSession(int id, String title) {
+    final index = _sessions.indexWhere((session) => session.id == id);
+    if (index >= 0 && _sessions[index].name != title) {
+      _update(() => _sessions[index].name = title);
     }
-    final state = _sessions[_active].key.currentState as NanoTerminalState?;
-    if (state == null) return;
-    state.executeCommand(text);
-    _commandController.clear();
-    _commandFocusNode.requestFocus();
   }
 }

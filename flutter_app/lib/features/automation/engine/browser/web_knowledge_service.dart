@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'chrome_content_extractor.dart';
 import 'structured_search_client.dart';
+import 'web_knowledge_cache.dart';
 import '../perception/nano_snapshot.dart';
 
 /// Cita de una fuente web consultada.
@@ -82,14 +83,20 @@ class WebKnowledgeResult {
 /// Cumple SRP: consulta APIs de conocimiento público, extrae resúmenes limpios
 /// y contrasta múltiples fuentes sin requerir API keys de pago.
 class WebKnowledgeService {
-  final HttpClient Function()? _clientFactory;
+  static final WebKnowledgeCache _sharedCache = WebKnowledgeCache();
 
-  const WebKnowledgeService({HttpClient Function()? clientFactory})
-    : _clientFactory = clientFactory;
+  final HttpClient Function()? _clientFactory;
+  final WebKnowledgeCache? _cache;
+
+  const WebKnowledgeService({
+    HttpClient Function()? clientFactory,
+    WebKnowledgeCache? cache,
+  }) : _clientFactory = clientFactory,
+       _cache = cache;
 
   HttpClient _createClient() => _clientFactory?.call() ?? HttpClient();
 
-  /// Realiza una búsqueda web multifuente y devuelve una respuesta estructurada completa.
+  /// Realiza una búsqueda web multifuente con caché TTL y devuelve una respuesta estructurada.
   Future<WebKnowledgeResult> search(String query) async {
     final cleanQuery = query.trim();
     if (cleanQuery.isEmpty) {
@@ -100,6 +107,17 @@ class WebKnowledgeService {
         found: false,
       );
     }
+
+    final activeCache = _cache ?? _sharedCache;
+    final cached = activeCache.get(cleanQuery);
+    if (cached != null) return cached;
+
+    final result = await _searchUncached(cleanQuery);
+    activeCache.put(cleanQuery, result);
+    return result;
+  }
+
+  Future<WebKnowledgeResult> _searchUncached(String cleanQuery) async {
 
     final structuredClient = StructuredSearchClient(
       clientFactory: _clientFactory,

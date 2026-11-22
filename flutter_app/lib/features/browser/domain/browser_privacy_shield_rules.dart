@@ -2,6 +2,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'browser_adblock_catalog.dart';
 import 'browser_adblock_network_interceptor.dart';
 import 'browser_adblock_scripts.dart';
+import 'browser_webkit_filter_rules.dart';
 
 /// Motor de reglas de privacidad, bloqueo de anuncios/rastreadores y protección
 /// anti-fingerprinting para Nano Browser (inspirado en Brave Shields / EasyList).
@@ -16,6 +17,7 @@ import 'browser_adblock_scripts.dart';
 abstract final class BrowserPrivacyShieldRules {
   static const String shieldScriptGroup = 'nano_privacy_shield';
   static const String youtubeSkipperScriptGroup = 'nano_yt_ad_skipper';
+
   /// Nombre de grupo del interceptor de red de anuncios (inyectado antes del skipper).
   static const String networkInterceptorScriptGroup = 'nano_ad_net_interceptor';
 
@@ -46,11 +48,17 @@ abstract final class BrowserPrivacyShieldRules {
   }
 
   /// Verifica si el host de la página actual está en la lista de excepciones del usuario.
-  static bool isSiteAllowlisted(String? pageHost, Set<String> allowlistedHosts) {
+  static bool isSiteAllowlisted(
+    String? pageHost,
+    Set<String> allowlistedHosts,
+  ) {
     if (pageHost == null || pageHost.isEmpty || allowlistedHosts.isEmpty) {
       return false;
     }
-    final clean = pageHost.trim().toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
+    final clean = pageHost.trim().toLowerCase().replaceFirst(
+      RegExp(r'^www\.'),
+      '',
+    );
     return allowlistedHosts.contains(clean);
   }
 
@@ -67,28 +75,45 @@ abstract final class BrowserPrivacyShieldRules {
     return BrowserAdblockCatalog.adPathRegex.hasMatch(uri.path);
   }
 
-  /// Elimina parámetros conocidos de rastreo conservando el resto de la query intacta.
+  /// Retira rastreo sin recodificar parámetros de reproducción, firmas o fragmentos.
   static Uri stripTrackingParameters(Uri uri) {
     if (!uri.hasQuery) return uri;
-    final params = uri.queryParametersAll;
-    var modified = false;
-    final cleaned = <String, List<String>>{};
-    for (final entry in params.entries) {
-      if (trackingQueryParams.contains(entry.key.toLowerCase())) {
-        modified = true;
-      } else {
-        cleaned[entry.key] = entry.value;
-      }
-    }
-    if (!modified) return uri;
-    return uri.replace(
-      queryParameters: cleaned.isEmpty ? null : cleaned,
-      query: cleaned.isEmpty ? null : uri.query,
+    final parameters = uri.query.split('&');
+    final kept = parameters
+        .where((part) => !_isTrackingParameter(part))
+        .toList();
+    if (kept.length == parameters.length) return uri;
+    if (kept.isNotEmpty) return uri.replace(query: kept.join('&'));
+    final original = uri.toString();
+    final fragment = uri.hasFragment ? '#${uri.fragment}' : '';
+    return Uri.parse(
+      '${original.substring(0, original.indexOf('?'))}$fragment',
     );
   }
 
+  /// Decodifica únicamente el nombre y conserva campos con codificación desconocida.
+  static bool _isTrackingParameter(String parameter) {
+    final separator = parameter.indexOf('=');
+    final name = separator < 0 ? parameter : parameter.substring(0, separator);
+    try {
+      return trackingQueryParams.contains(
+        Uri.decodeQueryComponent(name).toLowerCase(),
+      );
+    } on FormatException {
+      return false;
+    } on ArgumentError {
+      return false;
+    }
+  }
+
   /// Construye la lista nativa de `ContentBlocker` para `InAppWebViewSettings`.
-  static final List<ContentBlocker> nativeContentBlockers = _buildBlockers();
+  static final List<ContentBlocker> _fallbackBlockers = _buildBlockers();
+
+  /// WebKit recibe la traducción Brave completa, con sus excepciones ordenadas.
+  static List<ContentBlocker> get nativeContentBlockers =>
+      BrowserWebkitFilterRules.current.isEmpty
+      ? _fallbackBlockers
+      : BrowserWebkitFilterRules.current;
 
   /// Arma la lista de reglas de bloqueo (rutas de anuncios de YouTube + dominios).
   /// En Android el plugin evalúa cada regla con `Matcher.matches()` en
@@ -136,6 +161,11 @@ abstract final class BrowserPrivacyShieldRules {
   );
 
   /// Construye el script auto-skipper para anuncios de YouTube con ahorro de datos en música.
-  static String buildYouTubeAdSkipperScript({bool dataSaver = false}) =>
-      BrowserAdblockScripts.buildYouTubeAdSkipperScript(dataSaver: dataSaver);
+  static String buildYouTubeAdSkipperScript({
+    bool dataSaver = false,
+    bool rewritePlayerData = true,
+  }) => BrowserAdblockScripts.buildYouTubeAdSkipperScript(
+    dataSaver: dataSaver,
+    rewritePlayerData: rewritePlayerData,
+  );
 }

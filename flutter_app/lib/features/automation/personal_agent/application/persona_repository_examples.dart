@@ -29,6 +29,14 @@ extension PersonaRepositoryExamples on PersonaRepository {
     }
   }
 
+  /// Lee variantes de los ámbitos autorizados sin consumir su cupo en otros contactos.
+  Future<List<PersonaExample>> listScopedVariants(Set<String> scopes) async {
+    final pages = await Future.wait(
+      scopes.map((scope) => listExamples(scopeKey: scope)),
+    );
+    return [for (final page in pages) ...page];
+  }
+
   /// Lee ejemplos más recientes con paginación opcional por scope.
   Future<List<PersonaExample>> listExamples({
     int limit = 200,
@@ -93,15 +101,14 @@ extension PersonaRepositoryExamples on PersonaRepository {
     String roleKey = 'role:personal',
   }) async {
     try {
-      final rows = await PersonaRepository._channel.invokeListMethod<dynamic>(
-        'exampleSearch',
-        {
-          'query': query,
-          'limit': limit,
-          'scopeKey': scopeKey,
-          'roleKey': roleKey,
-        },
-      );
+      final rows = await PersonaRepository._channel
+          .invokeListMethod<dynamic>('exampleSearch', {
+            'query': query,
+            'limit': limit,
+            'scopeKey': scopeKey,
+            'roleKey': roleKey,
+          })
+          .timeout(const Duration(seconds: 10));
       return [
         for (final row in rows ?? const [])
           if (row is Map) PersonaExample.fromRow(row.cast<dynamic, dynamic>()),

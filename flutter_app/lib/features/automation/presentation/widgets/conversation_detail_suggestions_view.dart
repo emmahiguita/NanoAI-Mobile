@@ -39,7 +39,7 @@ extension ConversationDetailSuggestionsView on _ConversationDetailSheetState {
     );
   }
 
-  /// Construye un chip Material 3 Expressive con vista previa de la opción.
+  /// Construye un texto flotante 3D azul animado sin borde con el mensaje completo de la opción.
   Widget _buildSuggestionChip(
     AutomationVisualPalette visual,
     int index, {
@@ -47,55 +47,17 @@ extension ConversationDetailSuggestionsView on _ConversationDetailSheetState {
   }) {
     final text = _suggestions[index].trim();
     final selected = _inputController.text.trim() == text;
-    final maxPreviewChars = isLandscape ? 28 : 36;
-    final singleLine = text.replaceAll(RegExp(r'\s+'), ' ');
-    final preview = singleLine.length <= maxPreviewChars
-        ? singleLine
-        : '${singleLine.substring(0, maxPreviewChars - 1)}…';
+    final fullText = text.replaceAll(RegExp(r'\s+'), ' ');
 
-    return ActionChip(
-      visualDensity: isLandscape
-          ? VisualDensity.compact
-          : VisualDensity.standard,
-      avatar: Icon(
-        selected ? Icons.check_circle_rounded : CupertinoIcons.sparkles,
-        size: 14,
-        color: selected ? const Color(0xFF38BDF8) : visual.textMuted,
-      ),
-      label: Text(
-        'Opción ${index + 1} · $preview',
-        semanticsLabel: 'Opción ${index + 1}: $text',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontFamily: 'Inter',
-          fontFamilyFallback: ConversationDetailSheet._sfFallback,
-          fontSize: isLandscape ? 12 : 12.5,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected
-              ? (visual.isDark ? Colors.white : const Color(0xFF0F172A))
-              : visual.text,
-        ),
-      ),
-      backgroundColor: selected
-          ? (visual.isDark
-                ? const Color(0xFF334155).withValues(alpha: 0.90)
-                : const Color(0xFFE0F2FE))
-          : (visual.isDark
-                ? const Color(0xFF1E293B).withValues(alpha: 0.58)
-                : Colors.white.withValues(alpha: 0.85)),
-      side: BorderSide(
-        color: selected
-            ? const Color(0xFF38BDF8).withValues(alpha: 0.75)
-            : (visual.isDark
-                  ? Colors.white.withValues(alpha: 0.14)
-                  : const Color(0xFFCBD5E1)),
-        width: selected ? 1.2 : 0.9,
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    return NanoFloatingSuggestionText(
+      label: 'Opción ${index + 1} · $fullText',
+      semanticsLabel: 'Opción ${index + 1}: $text',
+      selected: selected,
+      isDark: visual.isDark,
+      isLandscape: isLandscape,
       onPressed: () {
         HapticFeedback.selectionClick();
-        _safeSetState(() => _inputController.text = text);
+        _typewriterInjectText(text);
       },
     );
   }

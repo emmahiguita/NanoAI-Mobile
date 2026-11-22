@@ -73,4 +73,25 @@ const _toolDefinitions1 = <ToolDefinition>[
     promptSyntax:
         '{"tool":"messenger.send_message","contact":"<contacto_o_usuario>","text":"<texto>"}',
   ),
+  ToolDefinition(
+    name: 'instagram.open_chat',
+    timeout: Duration(seconds: 15),
+    description: 'Abrir un chat de Instagram Direct con un usuario',
+    promptSyntax:
+        '{"tool":"instagram.open_chat","contact":"<usuario>","text":"<texto_opcional>"}',
+  ),
+  ToolDefinition(
+    name: 'instagram.send_message',
+    timeout: Duration(seconds: 20),
+    description: 'Enviar un mensaje directo por Instagram a un usuario',
+    promptSyntax:
+        '{"tool":"instagram.send_message","contact":"<usuario>","text":"<texto>"}',
+  ),
+  ToolDefinition(
+    name: 'instagram.share_file',
+    timeout: Duration(seconds: 25),
+    description: 'Compartir una foto, video o documento por Instagram Direct',
+    promptSyntax:
+        '{"tool":"instagram.share_file","contact":"<usuario>","path":"<ruta_archivo>","caption":"<texto_opcional>"}',
+  ),
 ];

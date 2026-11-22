@@ -2,8 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../engine/messaging/conversation_memory.dart';
+import 'notification_history_attachment_rows.dart';
 import 'notification_history_provider.dart';
-import 'outbound_history_reconciliation.dart';
 
 /// Vista estilizada de mensajes de historial de notificaciones Android estilo iOS (< 160 líneas).
 class NotificationHistoryView extends ConsumerStatefulWidget {
@@ -123,32 +123,9 @@ class _NotificationHistoryViewState
       return time != 0 ? time : '${b['eventId']}'.compareTo('${a['eventId']}');
     });
 
-  ConversationMemoryEntry _entry(Map<String, dynamic> row) =>
-      ConversationMemoryEntry(
-        eventId: '${row['eventId']}',
-        text: '${row['body']}',
-        sender: '${row['sender']}',
-        atMs: (row['atMs'] as num).toInt(),
-        kind: row['isSelf'] == true
-            ? ConversationMemoryEntryKind.outboundObservedManual
-            : ConversationMemoryEntryKind.inbound,
-      );
-
-  /// Fusiona la evidencia local con SQLite sin equiparar despacho a entrega.
-  List<ConversationMemoryEntry> _entries() {
-    final captured = _ordered().map(_entry).toList();
-    final entries = OutboundHistoryReconciliation.collapse([
-      ...captured,
-      for (final entry in widget.fallback)
-        if (captured.isEmpty ||
-            OutboundHistoryReconciliation.isProvisional(entry.kind))
-          entry,
-    ]);
-    return entries..sort((a, b) {
-      final time = b.atMs.compareTo(a.atMs);
-      return time != 0 ? time : b.eventId.compareTo(a.eventId);
-    });
-  }
+  /// Combina la página archivada y los despachos locales para este chat.
+  List<ConversationMemoryEntry> _entries() =>
+      notificationHistoryAttachmentRows(_ordered(), widget.fallback);
 
   /// Etiqueta los estados que todavía requieren confirmación del proveedor.
   Widget _bubble(ConversationMemoryEntry entry) {

@@ -1,8 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../engine/business/business_facts_providers.dart';
 import '../business/business_document_library_dialog.dart';
 import '../business/business_library_section_tabs.dart';
+import 'automation_row_item.dart';
 
 /// Acceso único al catálogo y a los documentos de Nano Negocio.
 class NanoWorkspaceResources extends ConsumerStatefulWidget {
@@ -38,17 +40,15 @@ class _ResourcesState extends ConsumerState<NanoWorkspaceResources> {
     }
   }
 
-  /// Presenta una fila discreta con una única acción para las dos secciones.
+  /// Presenta una fila consistente con el sistema de filas de Inicio.
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        leading: const Icon(Icons.storefront_outlined),
-        title: const Text('Tienda y Biblioteca'),
-        trailing: const Icon(Icons.chevron_right_rounded),
+      AutomationRowItem(
+        icon: CupertinoIcons.bag,
+        title: 'Tienda y Biblioteca',
+        subtitle: 'Catálogo de productos y documentos',
         onTap: _opening ? null : _open,
       ),
       if (_opening) const LinearProgressIndicator(minHeight: 2),

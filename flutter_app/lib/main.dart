@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,21 +9,25 @@ import 'core/widgets/error/nano_error_widget_builder.dart';
 import 'core/linux/linux_init.dart';
 import 'core/providers/app_providers.dart';
 import 'core/router/app_router.dart';
+import 'core/performance/nano_device_performance_tier.dart';
 import 'core/services/boot_orchestrator.dart';
+import 'core/services/firebase_service_initializer.dart';
+import 'core/services/ios_resource_optimizer.dart';
 import 'core/services/nano_runtime_api.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/nano_motion.dart';
 import 'core/theme/design_tokens.dart';
+import 'core/theme/nano_universal_typography.dart';
 import 'core/widgets/navigation/nano_universal_drawer_overlay.dart';
 import 'features/automation/headless/automation_headless_runner.dart';
 import 'features/automation/application/automation_coordinator_provider.dart'
     show notificationEventRouterProvider, timeTickSchedulerProvider;
 import 'features/automation/engine/scheduling/notification_event_router.dart';
-import 'features/browser/presentation/widgets/browser_pip_overlay.dart';
 import 'features/chat/nano_everywhere/nano_floating_wrapper.dart';
 import 'features/chat/nano_everywhere/nano_external_surface.dart';
 import 'features/browser/application/browser_audio_service_initializer.dart';
 import 'features/browser/application/browser_audio_handler.dart';
+import 'features/browser/application/browser_webview_registry.dart';
 import 'features/automation/presentation/multimedia_composer/multimedia_composer.dart';
 
 part 'nano_platform_app.dart';
@@ -38,6 +43,9 @@ late final BrowserAudioHandler audioHandler;
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
   ErrorWidget.builder = buildNanoErrorWidget;
+  await NanoDevicePerformanceTier.instance.init();
+  IosResourceOptimizer.instance.attach();
+  unawaited(FirebaseServiceInitializer.initialize());
 
   // WA-PROD-01: el MISMO entrypoint sirve a los dos engines. El engine
   // headless del AutomationRuntimeService no tiene Activity: en vez de
@@ -104,4 +112,5 @@ void _listenSystemNavigation() {
       }
     }
   });
+  unawaited(_kNavChannel.invokeMethod<void>('ready').catchError((_) {}));
 }

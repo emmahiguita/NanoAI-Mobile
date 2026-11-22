@@ -20,7 +20,8 @@ class BrowserWebViewJsHandlers {
       callback: (args) {
         if (!isAlive()) return null;
         final raw = args.isNotEmpty ? args.first : 1;
-        final count = raw is num ? raw.toInt().clamp(1, 50) : 1;
+        if (raw is! num || !raw.isFinite || raw <= 0) return null;
+        final count = raw.toInt().clamp(1, 50);
         onBlocked(count);
         return null;
       },

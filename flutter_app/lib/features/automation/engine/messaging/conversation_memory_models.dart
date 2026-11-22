@@ -15,6 +15,7 @@
 
 library;
 
+import '../../domain/incoming_attachment.dart';
 import 'conversation_agent.dart';
 
 /// Tipo factual de una entrada de memoria conversacional.
@@ -44,6 +45,9 @@ final class ConversationMemoryEntry {
   final String eventId;
   final String ruleId;
 
+  /// Evidencia de la vista del chat. La fila canónica conserva su persistencia.
+  final List<IncomingAttachment> attachments;
+
   const ConversationMemoryEntry({
     required this.kind,
     required this.text,
@@ -51,6 +55,7 @@ final class ConversationMemoryEntry {
     required this.atMs,
     this.eventId = '',
     this.ruleId = '',
+    this.attachments = const [],
   });
 
   Map<String, Object?> toJson() => {

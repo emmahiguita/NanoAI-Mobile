@@ -22,79 +22,37 @@ class BusinessLibraryToolbar extends StatelessWidget {
     required this.onFileTypeChange,
   });
 
-  /// En móvil apila selección y filtros; en ancho grande conserva una fila.
+  /// Mantiene una sola fila compacta adaptable sin apilar cajas redundantes.
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final compact = constraints.maxWidth < 430;
-      return Container(
-        margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-        padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: isDark ? .25 : .35),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+    decoration: BoxDecoration(
+      color: Theme.of(context)
+          .colorScheme
+          .surfaceContainerHighest
+          .withValues(alpha: isDark ? .14 : .28),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        _viewControls(context),
+        const SizedBox(width: 6),
+        _selectionButton(context),
+        const Spacer(),
+        BusinessLibraryToolbarMenu(
+          kind: BusinessLibraryMenuKind.sort,
+          value: sortBy,
+          onChanged: onSortChange,
         ),
-        child: compact ? _compactLayout(context) : _wideLayout(context),
-      );
-    },
-  );
-
-  /// Dos filas dejan áreas táctiles completas sin abreviar etiquetas.
-  Widget _compactLayout(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Row(
-        children: [
-          _viewControls(context),
-          const SizedBox(width: 8),
-          Expanded(child: _selectionButton(context)),
-        ],
-      ),
-      const SizedBox(height: 5),
-      Row(
-        children: [
-          Expanded(
-            child: BusinessLibraryToolbarMenu(
-              kind: BusinessLibraryMenuKind.sort,
-              value: sortBy,
-              onChanged: onSortChange,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: BusinessLibraryToolbarMenu(
-              kind: BusinessLibraryMenuKind.filter,
-              value: fileType,
-              onChanged: onFileTypeChange,
-            ),
-          ),
-        ],
-      ),
-    ],
-  );
-
-  /// Una sola fila se reserva para tablets y orientación horizontal holgada.
-  Widget _wideLayout(BuildContext context) => Row(
-    children: [
-      _viewControls(context),
-      const SizedBox(width: 8),
-      Flexible(child: _selectionButton(context)),
-      const Spacer(),
-      SizedBox(
-        width: 92,
-        child: BusinessLibraryToolbarMenu(kind: BusinessLibraryMenuKind.sort, value: sortBy, onChanged: onSortChange),
-      ),
-      const SizedBox(width: 6),
-      SizedBox(
-        width: 86,
-        child: BusinessLibraryToolbarMenu(
+        const SizedBox(width: 6),
+        BusinessLibraryToolbarMenu(
           kind: BusinessLibraryMenuKind.filter,
           value: fileType,
           onChanged: onFileTypeChange,
         ),
-      ),
-    ],
+      ],
+    ),
   );
 
   /// Selector visual lista/cuadrícula con apariencia de segmented control.
@@ -113,73 +71,62 @@ class BusinessLibraryToolbar extends StatelessWidget {
     ),
   );
 
-  Widget _viewButton(BuildContext context, IconData icon, bool selected) => CupertinoButton(
-    onPressed: selected ? null : onToggleGridView,
-    minimumSize: const Size.square(32),
-    padding: EdgeInsets.zero,
-    child: AnimatedContainer(
-      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
-      width: 34,
-      height: 32,
-      decoration: BoxDecoration(
-        color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Icon(
-        icon,
-        size: 16,
-        color: selected ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-    ),
-  );
-
-  /// Activa selección explícitamente; las filas no esconden selección implícita.
-  Widget _selectionButton(BuildContext context) => CupertinoButton(
-    onPressed: onToggleSelectionMode,
-    minimumSize: const Size.square(36),
-    padding: EdgeInsets.zero,
-    child: _labelSurface(
-      context,
-      isSelectionMode ? CupertinoIcons.check_mark_circled_solid : CupertinoIcons.check_mark_circled,
-      isSelectionMode ? 'Cancelar selección' : 'Seleccionar archivos',
-      active: isSelectionMode,
-    ),
-  );
-
-  /// Superficie común mantiene tipografía, alineación y altura coherentes.
-  Widget _labelSurface(BuildContext context, IconData icon, String text, {bool active = false}) => Container(
-    height: 36,
-    padding: const EdgeInsets.symmetric(horizontal: 9),
-    decoration: BoxDecoration(
-      color: active ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: .5) : Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(
-          icon,
-          size: 15,
-          color: active
-              ? Theme.of(context).colorScheme.onPrimaryContainer
-              : Theme.of(context).colorScheme.onSurfaceVariant,
+  Widget _viewButton(BuildContext context, IconData icon, bool selected) {
+    final colors = Theme.of(context).colorScheme;
+    return CupertinoButton(
+      onPressed: selected ? null : onToggleGridView,
+      minimumSize: const Size.square(26),
+      padding: EdgeInsets.zero,
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+        width: 28,
+        height: 26,
+        decoration: BoxDecoration(
+          color: selected
+              ? colors.primaryContainer.withValues(alpha: isDark ? .85 : .95)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
         ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: active
-                  ? Theme.of(context).colorScheme.onPrimaryContainer
-                  : Theme.of(context).colorScheme.onSurface,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
+        child: Icon(
+          icon,
+          size: 13,
+          color: selected ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
+  /// Activa selección explícitamente con icono compacto para evitar desbordes.
+  Widget _selectionButton(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: isSelectionMode ? 'Cancelar selección' : 'Seleccionar archivos',
+      child: CupertinoButton(
+        onPressed: onToggleSelectionMode,
+        minimumSize: const Size.square(32),
+        padding: EdgeInsets.zero,
+        child: Container(
+          width: 32,
+          height: 30,
+          decoration: BoxDecoration(
+            color: isSelectionMode
+                ? colors.primaryContainer.withValues(alpha: .75)
+                : colors.surface.withValues(alpha: .35),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(
+            isSelectionMode
+                ? CupertinoIcons.check_mark_circled_solid
+                : CupertinoIcons.check_mark_circled,
+            size: 16,
+            color: isSelectionMode
+                ? colors.onPrimaryContainer
+                : colors.onSurfaceVariant,
           ),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }

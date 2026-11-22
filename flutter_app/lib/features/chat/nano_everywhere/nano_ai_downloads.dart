@@ -10,14 +10,21 @@ extension NanoAiDownloads on NanoAiController {
     status = 'Descargando ${items.length} archivos…';
     _emit();
     try {
-      final downloaded = await _mediaDownloader.downloadBatch(items);
+      final downloaded = await _mediaDownloader.downloadBatch(
+        items,
+        onProgressItem: (current, total) {
+          if (!_current(token)) return;
+          status = 'Descargando archivo $current de $total…';
+          _emit();
+        },
+      );
       if (!_current(token)) return 0;
       activity = downloaded.isNotEmpty
           ? NanoActivity.success
           : NanoActivity.error;
       status = downloaded.isNotEmpty
-          ? 'Guardados ${downloaded.length}/${items.length} en Download/NanoAI/'
-          : 'No se confirmó ninguna descarga.';
+          ? 'Guardados ${downloaded.length}/${items.length} en Descargas/NanoAI.'
+          : 'No se guardó el archivo. El enlace puede haber vencido o dejar de ofrecer la descarga.';
       return downloaded.length;
     } on Object {
       if (_current(token)) {

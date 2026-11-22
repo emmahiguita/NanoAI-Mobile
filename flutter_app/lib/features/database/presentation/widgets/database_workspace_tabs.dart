@@ -6,6 +6,7 @@
 // sobre widget ya desmontado. Ahora usa token (_rev) para descartar resultados obsoletos.
 
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
 import '../../application/data_statistics_service.dart';
 import '../../domain/data_models.dart' as dm;
@@ -17,7 +18,8 @@ import 'database_statistics_panel.dart';
 class DatabaseWorkspaceTabs extends StatefulWidget {
   final dm.DataTable? table;
   final NanoColors colors;
-  final void Function(int rowIndex, int columnIndex, dynamic newValue)? onCellEdit;
+  final void Function(int rowIndex, int columnIndex, dynamic newValue)?
+  onCellEdit;
 
   const DatabaseWorkspaceTabs({
     super.key,
@@ -30,7 +32,9 @@ class DatabaseWorkspaceTabs extends StatefulWidget {
   State<DatabaseWorkspaceTabs> createState() => _DatabaseWorkspaceTabsState();
 }
 
-class _DatabaseWorkspaceTabsState extends State<DatabaseWorkspaceTabs> {
+class _DatabaseWorkspaceTabsState extends State<DatabaseWorkspaceTabs>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
   // Resultado del análisis estadístico; null mientras carga o sin tabla.
   DataStatisticsSnapshot? _snapshot;
   Object? _analysisError;
@@ -41,17 +45,42 @@ class _DatabaseWorkspaceTabsState extends State<DatabaseWorkspaceTabs> {
   // descarta el resultado (evita setState sobre widget desmontado o datos viejos).
   int _rev = 0;
 
+  /// Observa tanto los toques como el desplazamiento entre pestañas.
   @override
   void initState() {
     super.initState();
-    _refresh(); // Primer análisis al montar el widget
+    _tabs = TabController(length: 3, vsync: this)..addListener(_openAnalysis);
   }
 
+  /// Invalida cifras previas y refresca solo mientras se consulta el análisis.
   @override
   void didUpdateWidget(covariant DatabaseWorkspaceTabs oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Solo re-analiza si la referencia de tabla cambió (evita trabajo duplicado)
-    if (!identical(oldWidget.table, widget.table)) _refresh();
+    if (!identical(oldWidget.table, widget.table)) {
+      _rev++;
+      _snapshot = null;
+      _analysisError = null;
+      _loading = false;
+      if (_tabs.index != 0) _refresh();
+    }
+  }
+
+  /// Libera la señal de selección al cerrar la vista.
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  /// Comparte el cálculo de Estadísticas y Perfil y lo inicia cuando se abre.
+  void _openAnalysis() {
+    if (_tabs.index == 0 ||
+        _snapshot != null ||
+        _loading ||
+        _analysisError != null) {
+      return;
+    }
+    setState(_refresh);
   }
 
   /// Lanza el análisis estadístico de forma segura:
@@ -93,57 +122,41 @@ class _DatabaseWorkspaceTabsState extends State<DatabaseWorkspaceTabs> {
         );
   }
 
+  /// Mantiene las pestañas alcanzables cuando el editor reduce el espacio.
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-    length: 3,
-    child: Column(
+  Widget build(BuildContext context) => NanoViewportColumn(
+    header: Material(
+      color: widget.colors.surface,
+      child: TabBar(
+        controller: _tabs,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        labelColor: widget.colors.primary,
+        unselectedLabelColor: widget.colors.onSurfaceVariant,
+        indicatorColor: widget.colors.primary,
+        tabs: const [
+          Tab(icon: Icon(Icons.table_rows_rounded, size: 17), text: 'Datos'),
+          Tab(
+            icon: Icon(Icons.analytics_rounded, size: 17),
+            text: 'Estadísticas',
+          ),
+          Tab(icon: Icon(Icons.fact_check_outlined, size: 17), text: 'Perfil'),
+        ],
+      ),
+    ),
+    body: TabBarView(
+      controller: _tabs,
       children: [
-        // Barra de pestañas: Datos / Estadísticas / Perfil
-        Material(
-          color: widget.colors.surface,
-          child: TabBar(
-            labelColor: widget.colors.primary,
-            unselectedLabelColor: widget.colors.onSurfaceVariant,
-            indicatorColor: widget.colors.primary,
-            tabs: const [
-              Tab(
-                icon: Icon(Icons.table_rows_rounded, size: 17),
-                text: 'Datos',
-              ),
-              Tab(
-                icon: Icon(Icons.analytics_rounded, size: 17),
-                text: 'Estadísticas',
-              ),
-              Tab(
-                icon: Icon(Icons.fact_check_outlined, size: 17),
-                text: 'Perfil',
-              ),
-            ],
-          ),
+        DatabaseDataGrid(
+          table: widget.table,
+          colors: widget.colors,
+          onCellEdit: widget.onCellEdit,
         ),
-        // Contenido de cada pestaña — snapshot se pasa cuando ya está disponible
-        Expanded(
-          child: TabBarView(
-            children: [
-              DatabaseDataGrid(
-                table: widget.table,
-                colors: widget.colors,
-                onCellEdit: widget.onCellEdit,
-              ),
-              _analysisBody(
-                DatabaseStatisticsPanel(
-                  snapshot: _snapshot,
-                  colors: widget.colors,
-                ),
-              ),
-              _analysisBody(
-                DatabaseProfilePanel(
-                  snapshot: _snapshot,
-                  colors: widget.colors,
-                ),
-              ),
-            ],
-          ),
+        _analysisBody(
+          DatabaseStatisticsPanel(snapshot: _snapshot, colors: widget.colors),
+        ),
+        _analysisBody(
+          DatabaseProfilePanel(snapshot: _snapshot, colors: widget.colors),
         ),
       ],
     ),

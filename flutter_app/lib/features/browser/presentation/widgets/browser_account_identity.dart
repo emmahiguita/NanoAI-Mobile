@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../account/application/account_providers.dart';
@@ -35,8 +36,8 @@ class BrowserAccountIdentity extends ConsumerWidget {
               children: [
                 Icon(
                   session.isAuthenticated
-                      ? Icons.account_circle
-                      : Icons.person_outline,
+                      ? CupertinoIcons.person_crop_circle
+                      : CupertinoIcons.person,
                   color: scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 12),
@@ -71,7 +72,11 @@ class BrowserAccountIdentity extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(Icons.chevron_right, size: 18),
+                Icon(
+                  CupertinoIcons.chevron_forward,
+                  size: 16,
+                  color: scheme.onSurfaceVariant,
+                ),
               ],
             ),
           ),

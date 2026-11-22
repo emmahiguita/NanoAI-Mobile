@@ -12,6 +12,7 @@
 // POR QUÉ:
 // Mantiene el código desacoplado (SRP / SOLID), sin simulaciones y bajo el límite de 150 líneas.
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../application/nano_share_coordinator.dart';
@@ -65,8 +66,7 @@ final class BusinessDocumentActions {
       context: context,
       title: 'Renombrar archivo',
       subtitle: 'Ingresa el nuevo nombre para este archivo',
-      icon: Icons.edit_note_rounded,
-      iconColor: const Color(0xFF2563EB),
+      icon: CupertinoIcons.pencil,
       content: _buildTextField(controller, 'Nombre del archivo', isDark),
       actions: [
         NanoMetallicButton(
@@ -106,7 +106,7 @@ final class BusinessDocumentActions {
     final confirmed = await NanoGlassDialog.show<bool>(
       context: context,
       title: 'Eliminar archivo',
-      icon: Icons.delete_outline_rounded,
+      icon: CupertinoIcons.trash,
       iconColor: const Color(0xFFEF4444),
       content: Text(
         '¿Deseas eliminar «${document.name}» de forma permanente?',
@@ -124,7 +124,7 @@ final class BusinessDocumentActions {
         ),
         NanoMetallicButton(
           label: 'Eliminar',
-          icon: Icons.delete_outline_rounded,
+          icon: CupertinoIcons.trash,
           style: NanoMetallicButtonStyle.danger,
           onPressed: () => Navigator.pop(context, true),
         ),
@@ -139,46 +139,32 @@ final class BusinessDocumentActions {
     }
   }
 
-  static Widget _buildTextField(TextEditingController controller, String hint, bool isDark) {
-    return TextField(
-      controller: controller,
-      autofocus: true,
-      style: TextStyle(
-        fontSize: 14,
-        color: isDark ? Colors.white : const Color(0xFF0F172A),
-      ),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(
-          fontSize: 13,
-          color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
-        ),
-        filled: true,
-        fillColor: isDark
-            ? const Color(0xFF1E293B).withValues(alpha: 0.60)
-            : const Color(0xFFF1F5F9),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1),
-            width: 1,
+  static Widget _buildTextField(TextEditingController controller, String hint, bool isDark) => Builder(
+    builder: (context) {
+      final border = OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1), width: 1),
+      );
+      return TextField(
+        controller: controller,
+        autofocus: true,
+        style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: TextStyle(fontFamily: 'Inter', fontSize: 14, color: isDark ? Colors.white38 : const Color(0xFF94A3B8)),
+          filled: true,
+          fillColor: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.60) : const Color(0xFFF1F5F9),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          border: border,
+          enabledBorder: border,
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
           ),
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1),
-            width: 1,
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
-        ),
-      ),
-    );
-  }
+      );
+    },
+  );
 
   static void _showError(ScaffoldMessengerState messenger, String message) {
     messenger.showSnackBar(

@@ -1,9 +1,10 @@
 import 'package:flutter/cupertino.dart';
+import 'business_document_preview_viewer.dart';
 import 'business_library_style.dart';
 import 'business_library_action_menu.dart';
 import '../../engine/business/business_document_library.dart';
 
-/// Acciones de una fila: primarias visibles y secundarias agrupadas sin solapar.
+/// Menú compacto unificado de archivo (lista y cuadrícula) con acciones en hoja modal.
 class BusinessLibraryFileActions extends StatelessWidget {
   final BusinessDocument document;
   final ValueChanged<BusinessDocument> onOpen, onShare;
@@ -21,45 +22,65 @@ class BusinessLibraryFileActions extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      _icon(context, CupertinoIcons.book, 'Abrir', () => onOpen(document), color: context.libraryColors.primary),
-      _icon(context, CupertinoIcons.share, 'Compartir', () => onShare(document)),
-      CupertinoButton(
-        onPressed: () => _showMore(context),
-        minimumSize: const Size.square(44),
-        padding: const EdgeInsets.symmetric(horizontal: 7),
-        child: Icon(CupertinoIcons.ellipsis, size: 18, color: context.libraryColors.onSurfaceVariant),
-      ),
-    ],
-  );
-
-  Widget _icon(BuildContext context, IconData icon, String tooltip, VoidCallback tap, {Color? color}) => Semantics(
-    label: tooltip,
+  Widget build(BuildContext context) => Semantics(
+    label: 'Acciones de ${document.name}',
     button: true,
     child: CupertinoButton(
-      onPressed: tap,
-      minimumSize: const Size.square(44),
-      padding: const EdgeInsets.symmetric(horizontal: 7),
-      child: Icon(icon, size: 17, color: color ?? context.libraryColors.onSurfaceVariant),
+      onPressed: () => showMenu(
+        context,
+        document: document,
+        onOpen: onOpen,
+        onShare: onShare,
+        onRename: onRename,
+        onDelete: onDelete,
+        onAnalyze: onAnalyze,
+      ),
+      minimumSize: const Size.square(32),
+      padding: EdgeInsets.zero,
+      child: Icon(CupertinoIcons.ellipsis, size: 17, color: context.libraryColors.onSurfaceVariant),
     ),
   );
 
-  /// Devuelve la elección desde un menú flotante; cerrar no ejecuta acciones.
-  Future<void> _showMore(BuildContext context) async {
+  /// Devuelve la elección desde un menú flotante; reutilizable desde 3 puntos o long press.
+  static Future<void> showMenu(
+    BuildContext context, {
+    required BusinessDocument document,
+    required ValueChanged<BusinessDocument> onOpen,
+    required ValueChanged<BusinessDocument> onShare,
+    required ValueChanged<BusinessDocument> onRename,
+    required ValueChanged<BusinessDocument> onDelete,
+    required ValueChanged<BusinessDocument> onAnalyze,
+    ValueChanged<BusinessDocument>? onInspect3d,
+  }) async {
     final action = await showBusinessLibraryMenu(
       context,
       title: document.name,
       options: [
-        if (document.isPdf) const BusinessLibraryOption('analyze', 'Analizar productos para Nano'),
+        const BusinessLibraryOption('open', 'Abrir'),
+        const BusinessLibraryOption('book3d', 'Vista Libro 3D (360°)'),
+        const BusinessLibraryOption('share', 'Compartir'),
+        if (document.isPdf)
+          const BusinessLibraryOption('analyze', 'Analizar documento con IA'),
         const BusinessLibraryOption('rename', 'Renombrar'),
         const BusinessLibraryOption('delete', 'Eliminar', destructive: true),
       ],
     );
     if (!context.mounted) return;
-    if (action == 'rename') onRename(document);
+    if (action == 'open') onOpen(document);
+    if (action == 'book3d') {
+      if (onInspect3d != null) {
+        onInspect3d(document);
+      } else {
+        await BusinessDocumentPreviewViewer.show(
+          context,
+          document: document,
+          startIn3d: true,
+        );
+      }
+    }
+    if (action == 'share') onShare(document);
     if (action == 'analyze') onAnalyze(document);
+    if (action == 'rename') onRename(document);
     if (action == 'delete') onDelete(document);
   }
 }

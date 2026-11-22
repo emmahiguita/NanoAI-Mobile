@@ -20,10 +20,11 @@ import '../application/persona_training_dataset_exporter.dart';
 import '../domain/persona_example.dart';
 import '../domain/persona_profile.dart';
 import '../domain/personal_memory.dart';
+import 'package:nanoai/core/theme/design_tokens.dart';
+import 'package:nanoai/core/widgets/nano_glass_window.dart';
 import 'package:nanoai/features/automation/presentation/widgets/whatsapp_reply_delay_card.dart';
 import '../../presentation/widgets/conversation_semantic_badge.dart';
 import '../application/personal_style_seed.dart';
-import 'package:nanoai/core/widgets/nano_glass_window.dart';
 
 part 'personalization_studio_actions.dart';
 part 'personalization_studio_actions_dialogs.dart';
@@ -34,6 +35,7 @@ part 'personalization_studio_tabs.dart';
 part 'personalization_studio_loader.dart';
 part 'personalization_studio_dialog_models.dart';
 part 'personalization_studio_style_dialog.dart';
+part 'personalization_studio_style_fields.part.dart';
 part 'personalization_studio_example_dialog.dart';
 part 'personalization_studio_example_dialog_fields.dart';
 part 'personalization_studio_diagram.dart';
@@ -41,6 +43,7 @@ part 'personalization_studio_diagram_view.part.dart';
 part 'personalization_studio_example_card.dart';
 part 'personalization_studio_example_view.part.dart';
 part 'personalization_studio_header.dart';
+part 'personalization_studio_header_fields.part.dart';
 part 'personalization_studio_examples_tab.dart';
 part 'personalization_studio_contacts_tab.dart';
 part 'personalization_studio_memories_tab.dart';
@@ -49,6 +52,7 @@ part 'personalization_studio_memory_dialog.dart';
 part 'personalization_studio_import_review.dart';
 part 'personalization_studio_single_input_dialog.dart';
 part 'personalization_studio_whatsapp_picker.dart';
+part 'personalization_studio_whatsapp_picker_body.part.dart';
 
 /// PERSONALIZATION-STUDIO-SCREEN — Orquestador del Agente Personal EMMA.
 ///

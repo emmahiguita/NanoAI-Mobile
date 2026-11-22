@@ -1,13 +1,23 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/providers/settings_provider.dart';
+import '../../../core/services/api_provider_models.dart';
+import '../../../core/services/api_provider_settings_store.dart';
 import '../../../core/services/nano_runtime_api.dart';
+import '../../../core/services/voice/live_voice_factory.dart';
+import '../../../core/services/voice/live_voice_session.dart';
+import '../../../core/services/voice/omnivoice_client.dart';
 import '../../automation/application/automation_feedback_presenter.dart';
 import '../../automation/engine/voice/conversation/conversational_world_state.dart';
 import '../../automation/engine/voice/conversation/grounding_resolver.dart';
+import '../../automation/engine/voice/omnivoice_synthesis_backend.dart';
 import '../../automation/engine/voice/voice_backends.dart';
 import '../../automation/engine/voice/voice_runtime.dart';
+
+part 'chat_voice_live.part.dart';
 
 /// Coordina la sesión de voz, grounding de conversación y TTS/STT.
 class ChatVoiceCoordinator {
@@ -15,7 +25,12 @@ class ChatVoiceCoordinator {
   final SpeechRecognitionBackend _recognition;
   final SpeechSynthesisBackend _synthesis;
   VoiceSessionManager? _voiceSessionCache;
+  LiveVoiceSession? _liveSession;
+  final ValueNotifier<double> liveAudioLevel = ValueNotifier<double>(0.0);
+  final ValueNotifier<String> liveStatusText = ValueNotifier<String>('');
   bool _voiceConversationActive = false;
+  bool _voiceConversationRunning = false;
+  final _conversationOwner = Object();
 
   ChatVoiceCoordinator(
     Ref ref, {
@@ -107,48 +122,34 @@ class ChatVoiceCoordinator {
     }
   }
 
-  /// Inicia el modo de conversación continua.
+  /// Inicia conversación continua: intenta Gemini Live full-duplex y cae a turnos.
   Future<bool> startVoiceConversation({
-    required Future<void> Function(String transcript) onTranscriptReady,
-    required String? Function() getLastAiText,
+    required Future<String?> Function(String transcript) onTranscriptReady,
     required bool Function() isMounted,
   }) async {
-    if (_voiceConversationActive) return false;
+    if (_voiceConversationRunning) return false;
+    _voiceConversationRunning = true;
     _voiceConversationActive = true;
-    var turnsCompleted = 0;
-    try {
-      await voiceSession.respond('Hola, soy Nano. ¿En qué puedo ayudarte?');
-      await voiceSession.waitForSpeechEnd();
-
-      while (_voiceConversationActive && isMounted()) {
-        final turn = await voiceSession.pushToTalk();
-        if (!_voiceConversationActive) break;
-        final transcript = turn?.transcript.trim() ?? '';
-        if (transcript.isEmpty) break;
-
-        await onTranscriptReady(transcript);
-        turnsCompleted++;
-        if (!_voiceConversationActive) break;
-
-        final aiText = getLastAiText();
-        if (aiText == null || aiText.isEmpty) break;
-        await voiceSession.respondAndListen(automationSpokenReason(aiText));
-      }
-    } finally {
-      _voiceConversationActive = false;
-    }
-    return turnsCompleted > 0;
+    return _runCoordinatorConversation(
+      onTranscriptReady: onTranscriptReady,
+      isMounted: isMounted,
+    );
   }
 
   /// Detiene el modo conversación continua.
   void stopVoiceConversation() {
+    unawaited(_liveSession?.stop());
     if (!_voiceConversationActive) return;
     _voiceConversationActive = false;
-    unawaited(voiceSession.stop());
+    unawaited(voiceSession.stop(owner: _conversationOwner));
   }
 
   Future<void> dispose() async {
     _voiceConversationActive = false;
+    _liveSession?.dispose();
+    _liveSession = null;
+    liveAudioLevel.dispose();
+    liveStatusText.dispose();
     final session = _voiceSessionCache;
     _voiceSessionCache = null;
     if (session != null) {

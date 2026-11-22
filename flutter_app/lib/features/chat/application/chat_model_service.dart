@@ -6,6 +6,7 @@ import '../../../core/models/catalog_models.dart';
 import '../../../core/models/chat_models.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/runtime_engine.dart';
+import '../domain/chat_session_key.dart';
 import 'chat_model_storage.dart';
 
 /// Servicio responsable del ciclo de vida del modelo LLM, debounce de selección,
@@ -32,16 +33,19 @@ class ChatModelService {
 
   static int _sessionSeq = 0;
 
-  static String newSessionId() =>
-      'chat-${DateTime.now().microsecondsSinceEpoch}-${++_sessionSeq}';
+  static String newSessionId({String modelId = 'default'}) =>
+      ChatSessionKey.personal(
+        conversationId: 'chat-${DateTime.now().microsecondsSinceEpoch}-${++_sessionSeq}',
+        modelId: modelId,
+      ).canonicalKey;
 
   ChatModelService(this._ref, [this._storage = const ChatModelStorage()]);
 
   String get sessionId => _sessionId;
   int get modelSelectionRevision => _modelSelectionRevision;
 
-  void rotateSession() {
-    _sessionId = newSessionId();
+  void rotateSession({String modelId = 'default'}) {
+    _sessionId = newSessionId(modelId: modelId);
   }
 
   /// Restaura la última selección de modelo para que sobreviva al reinicio de la app.

@@ -4,6 +4,7 @@ library;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../performance/nano_device_performance_tier.dart';
 import 'nano_destination.dart';
 import 'nano_dock_geometry.dart';
 import 'nano_drawer_router.dart';
@@ -15,20 +16,30 @@ import 'nano_nav_destinations_dock.dart';
 import 'nano_nav_mini_pill.dart';
 import 'nano_nav_mode_provider.dart';
 
-/// Capa de dock inferior flotante Liquid Glass para pantallas fuera de `ScaffoldShell`.
-///
-/// 1. Qué hace: Despliega la cápsula de navegación sin bordes o la píldora minimizada
-///    en pantallas autónomas (`/browser`, `/chat`, `/desktop`, `/business`).
-/// 2. Para qué sirve: Mantiene la continuidad del sistema de navegación universal sin
-///    duplicar `ScaffoldShell` ni introducir bordes oscuros.
-/// 3. Cómo funciona: Observa [nanoNavModeProvider], oculta el dock cuando aparece el
-///    teclado y envuelve [NanoNavDestinationsDock] en un [NanoNavBarContainer] con radio `999`.
-/// 4. Entradas y salidas: Recibe el destino [selected] y despacha rutas vía [navigateFromNanoDrawer].
-/// 5. Dependencias: Riverpod, [NanoNavBarContainer], [NanoNavDestinationsDock], [NanoNavMiniPill].
-/// 6. Estado modificado: Acumula `_dragDelta` para detectar el gesto de conversión a drawer.
-/// 7. Errores controlados: Respeta `media.disableAnimations` y bloquea toques con teclado activo.
-/// 8. Responsabilidad arquitectónica: Capa Core/Presentation (dock para rutas standalone).
+/// Capa de dock inferior flotante Liquid Glass para pantallas autónomas (`/browser`, `/chat`, `/desktop`).
+/// Observa [nanoNavModeProvider], se oculta con teclado y soporta gesto de conversión a drawer.
 class NanoStandaloneDockLayer extends ConsumerStatefulWidget {
+  /// Altura adicional al área segura para páginas con controles junto al borde.
+  static double contentReserve(
+    BuildContext context,
+    NanoNavPresentationState state,
+  ) {
+    if (!state.isBottomBarMode) return 0;
+    final media = MediaQuery.of(context);
+    if (media.viewInsets.bottom > 0) return 0;
+    final gap = media.orientation == Orientation.landscape
+        ? kNanoDockGapLandscape
+        : kNanoDockGapPortrait;
+    const capsule =
+        NanoNavDestinationsDock.rowHeight +
+        2 * NanoNavBarContainer.verticalPadding;
+    final label = Theme.of(context).textTheme.labelMedium;
+    final labelHeight =
+        media.textScaler.scale(label?.fontSize ?? 12) * (label?.height ?? 1.3);
+    final pill = NanoNavMiniPill.heightForLabel(labelHeight);
+    return (state.isMinimizedPill ? pill : capsule) + gap;
+  }
+
   const NanoStandaloneDockLayer({super.key, this.selected});
 
   final NanoDestination? selected;
@@ -73,23 +84,34 @@ class _NanoStandaloneDockLayerState
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: notifier.closeFabMenu,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                child: ColoredBox(
-                  color:
-                      (theme.brightness == Brightness.dark
-                              ? Colors.black
-                              : const Color(0xFF0F172A))
-                          .withValues(alpha: 0.58),
-                ),
-              ),
+              child: NanoDevicePerformanceTier.instance.allowDockBackdropBlur
+                  ? ClipRect(
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 5.5, sigmaY: 5.5),
+                        child: ColoredBox(
+                          color:
+                              (theme.brightness == Brightness.dark
+                                      ? Colors.black
+                                      : const Color(0xFF0F172A))
+                                  .withValues(alpha: 0.22),
+                        ),
+                      ),
+                    )
+                  : ColoredBox(
+                      color:
+                          (theme.brightness == Brightness.dark
+                                  ? Colors.black
+                                  : const Color(0xFF0F172A))
+                              .withValues(alpha: 0.30),
+                    ),
             ),
           ),
         Positioned(
-          left: 16,
-          right: 16,
+          // El dock vive fuera del Scaffold; consume él mismo el área segura.
+          left: media.viewPadding.left + 16,
+          right: media.viewPadding.right + 16,
           bottom:
-              media.padding.bottom +
+              media.viewPadding.bottom +
               (media.orientation == Orientation.landscape
                   ? kNanoDockGapLandscape
                   : kNanoDockGapPortrait),
@@ -134,10 +156,13 @@ class _NanoStandaloneDockLayerState
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  if (navState.isFabMenuOpen) ...[
-                                    NanoFabMenu(brightness: theme.brightness),
-                                    const SizedBox(height: 10),
-                                  ],
+                                  NanoFabMenu(
+                                    brightness: theme.brightness,
+                                    isOpen:
+                                        navState.isFabMenuOpen &&
+                                        !keyboardVisible,
+                                    bottomGap: 10,
+                                  ),
                                   GestureDetector(
                                     behavior: HitTestBehavior.translucent,
                                     onPanStart: (_) => _dragDelta = Offset.zero,

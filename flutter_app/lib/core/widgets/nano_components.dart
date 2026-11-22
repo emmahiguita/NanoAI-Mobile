@@ -249,7 +249,7 @@ class NanoActionButton extends StatelessWidget {
                     Icon(
                       icon,
                       size: NanoIcons.small,
-                      color: isDark ? colors.onSurface : colors.primary,
+                      color: colors.onSurface,
                     ),
                     const SizedBox(width: 8),
                   ],
@@ -260,7 +260,7 @@ class NanoActionButton extends StatelessWidget {
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       letterSpacing: -0.2,
-                      color: isDark ? colors.onSurface : colors.primary,
+                      color: colors.onSurface,
                     ),
                   ),
                 ],

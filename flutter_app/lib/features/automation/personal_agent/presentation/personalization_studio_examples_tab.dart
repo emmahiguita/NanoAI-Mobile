@@ -38,6 +38,8 @@ class _PersonalizationStudioExamplesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = NanoThemeExtension.of(context).colors;
     final groups = <String, List<PersonaExample>>{};
     for (final example in examples) {
       groups.putIfAbsent(example.category, () => []).add(example);
@@ -59,8 +61,6 @@ class _PersonalizationStudioExamplesTab extends StatelessWidget {
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                 ),
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF00E676),
-                  foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(
                     vertical: 8,
                     horizontal: 10,
@@ -77,7 +77,9 @@ class _PersonalizationStudioExamplesTab extends StatelessWidget {
               icon: const Icon(Icons.view_quilt_outlined, size: 14),
               label: const Text('Plantilla', style: TextStyle(fontSize: 11)),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0x33FFFFFF)),
+                side: BorderSide(
+                  color: isDark ? const Color(0x33FFFFFF) : colors.outline,
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
@@ -88,13 +90,13 @@ class _PersonalizationStudioExamplesTab extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         if (examples.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(16),
+          Padding(
+            padding: const EdgeInsets.all(16),
             child: Center(
               child: Text(
                 'Sin frases aprendidas. Pulsa "+ Agregar frase" para definir tu primera intención con múltiples respuestas.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, color: Colors.grey),
+                style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
               ),
             ),
           ),
@@ -137,6 +139,8 @@ class _DialogueCategoryHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = NanoThemeExtension.of(context).colors;
     final first = examples.first;
     final stored = ConversationSemanticTag.fromStorageKey(first.intent);
     final tag = stored == ConversationSemanticTag.conversation
@@ -151,8 +155,8 @@ class _DialogueCategoryHeader extends StatelessWidget {
           Expanded(
             child: Text(
               category,
-              style: const TextStyle(
-                color: Colors.white70,
+              style: TextStyle(
+                color: isDark ? Colors.white70 : colors.onSurface,
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
               ),
@@ -160,7 +164,10 @@ class _DialogueCategoryHeader extends StatelessWidget {
           ),
           Text(
             '${examples.length}',
-            style: const TextStyle(color: Colors.white38, fontSize: 9),
+            style: TextStyle(
+              color: isDark ? Colors.white38 : colors.onSurfaceVariant,
+              fontSize: 9,
+            ),
           ),
         ],
       ),

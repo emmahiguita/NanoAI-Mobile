@@ -11,6 +11,18 @@ import 'nano_destination_icon.dart';
 import 'nano_glyph.dart';
 
 class NanoNavMiniPill extends StatelessWidget {
+  static const double _touchPadding = 6;
+  static const double _labelPadding = 5;
+  static const double _surfaceMinHeight = 36;
+  static const double minHeight = _surfaceMinHeight + 2 * _touchPadding;
+
+  /// La etiqueta ampliada puede ocupar más que la altura mínima de la píldora.
+  static double heightForLabel(double labelHeight) =>
+      (labelHeight + 2 * (_touchPadding + _labelPadding)).clamp(
+        minHeight,
+        double.infinity,
+      );
+
   const NanoNavMiniPill({
     super.key,
     required this.onExpand,
@@ -50,7 +62,7 @@ class NanoNavMiniPill extends StatelessWidget {
           // QUÉ: Franja táctil con píldora translúcida reducida.
           // CÓMO: Usa GlassSurface con intensity baja (0.05) y sin borde.
           // POR QUÉ: Elimina el halo blanco grueso al colapsar la barra de navegación.
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: _touchPadding),
           child: GlassSurface(
             interactive: false,
             radius: 999,
@@ -59,11 +71,11 @@ class NanoNavMiniPill extends StatelessWidget {
             borderWidth: 0,
             padding: EdgeInsets.zero,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 36),
+              constraints: const BoxConstraints(minHeight: _surfaceMinHeight),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 11,
-                  vertical: 5,
+                  vertical: _labelPadding,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

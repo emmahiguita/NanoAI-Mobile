@@ -1,61 +1,63 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
 import '../../../../core/widgets/nano_business_icon.dart';
 import '../automation_visual_theme.dart';
-import 'nano_business_status_badge.dart';
 
+/// Cabecera única para teléfono, tableta, modo horizontal y texto ampliado.
 class NanoBusinessHeader extends StatelessWidget {
+  const NanoBusinessHeader({super.key, required this.businessName});
+
   final String businessName;
-  final bool isActive;
-  final List<String> activeChannels;
-  final ValueChanged<bool>? onToggleActive;
 
-  const NanoBusinessHeader({
-    super.key,
-    required this.businessName,
-    this.isActive = true,
-    this.activeChannels = const ['WhatsApp Business'],
-    this.onToggleActive,
-  });
-
-  /// Da espacio al nombre completo y separa la accion de estado de la identidad.
+  /// Mantiene la navegación y la identidad sin duplicar controles de Canales.
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
+    final name = businessName.trim();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Row(
         children: [
-          Row(
-            children: [
-              const NanoBusinessIcon(size: 36, isTile: true),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  businessName.isEmpty ? 'Nano Negocio' : businessName,
-                  style: TextStyle(
+          BackButton(
+            onPressed: () async {
+              final popped = await Navigator.of(context).maybePop();
+              if (!popped && context.mounted) context.go('/automation');
+            },
+          ),
+          const NanoBusinessIcon(size: 34, isTile: true),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Nano Negocio',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: visual.text,
-                    fontSize: 22,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-            ],
+                if (name.isNotEmpty)
+                  Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: visual.textMuted),
+                  ),
+              ],
+            ),
           ),
-          Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              NanoBusinessStatusBadge(
-                isActive: isActive,
-                onChanged: onToggleActive,
-              ),
-              if (activeChannels.isNotEmpty)
-                Text(
-                  activeChannels.join(' · '),
-                  style: TextStyle(color: visual.textMuted, fontSize: 12),
-                ),
-            ],
+          IconButton(
+            tooltip: 'Campañas y promociones',
+            onPressed: () => context.push('/promotions'),
+            icon: Icon(
+              Icons.campaign_outlined,
+              color: visual.text,
+              size: 21,
+            ),
           ),
         ],
       ),

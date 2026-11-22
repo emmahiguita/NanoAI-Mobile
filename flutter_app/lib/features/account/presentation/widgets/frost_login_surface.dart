@@ -1,31 +1,43 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/design_tokens.dart';
 
-/// Superficie de acceso estilo iOS Glass sobria y profesional.
-/// Respeta el tema visual de la aplicación sin sobreescribir colores con tonos estridentes.
+/// Superficie ambiental Liquid Glass para la pantalla de inicio de sesión de Nano AI.
+///
+/// Qué hace: Configura el lienzo atmosférico luminoso en blanco hielo (`#F6F9FF`),
+/// plata azulado (`#DDE8FA`) y resplandores galácticos en azul Nano (`#1765F5`),
+/// además de inyectar el `ThemeData` semántico para todos los controles hijos.
+/// Cómo se conecta: Envuelve el `Scaffold` de `LoginScreen` como nodo raíz visual.
+/// Por qué toma estas decisiones: Garantiza contraste tipográfico en azul marino
+/// profundo (`#091B4A`) sobre superficies esmeriladas sin depender de capturas
+/// estáticas ni filtros desenfocados costosos en cada frame.
 class FrostLoginSurface extends StatelessWidget {
   const FrostLoginSurface({super.key, required this.child});
+
   final Widget child;
+
+  static const Color nanoBlue = Color(0xFF1765F5);
+  static const Color intenseBlue = Color(0xFF0754E8);
+  static const Color deepNavy = Color(0xFF091B4A);
+  static const Color iceWhite = Color(0xFFF6F9FF);
+  static const Color silverBlue = Color(0xFFDDE8FA);
+  static const Color slateBlueGrey = Color(0xFF526890);
+  static const Color errorRed = Color(0xFFD92D20);
 
   @override
   Widget build(BuildContext context) {
-    final themeExt = NanoThemeExtension.maybeOf(context);
-    final colors = themeExt?.colors ?? const NanoDarkColors();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: colors.primary,
-      brightness: isDark ? Brightness.dark : Brightness.light,
+      seedColor: nanoBlue,
+      brightness: Brightness.light,
     ).copyWith(
-      surface: colors.background,
-      onSurface: colors.onSurface,
-      onSurfaceVariant: colors.onSurfaceVariant,
-      primary: colors.primary,
+      primary: nanoBlue,
       onPrimary: Colors.white,
-      surfaceContainerLow: isDark
-          ? colors.surface.withValues(alpha: 0.65)
-          : colors.backgroundElevated.withValues(alpha: 0.85),
-      outlineVariant: colors.outlineVariant.withValues(alpha: isDark ? 0.35 : 0.45),
+      secondary: intenseBlue,
+      surface: iceWhite,
+      onSurface: deepNavy,
+      onSurfaceVariant: slateBlueGrey,
+      surfaceContainerLow: Colors.white.withValues(alpha: 0.78),
+      outline: const Color(0xFFC4D7F5),
+      outlineVariant: silverBlue,
+      error: errorRed,
     );
 
     return Theme(
@@ -36,7 +48,7 @@ class FrostLoginSurface extends StatelessWidget {
         scaffoldBackgroundColor: Colors.transparent,
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
-            foregroundColor: colors.primary,
+            foregroundColor: nanoBlue,
             textStyle: const TextStyle(
               fontFamily: 'Inter',
               fontWeight: FontWeight.w600,
@@ -49,31 +61,77 @@ class FrostLoginSurface extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.background,
+          decoration: const BoxDecoration(
+            color: iceWhite,
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: isDark
-                  ? [
-                      colors.background,
-                      colors.surface.withValues(alpha: 0.95),
-                      colors.background,
-                    ]
-                  : [
-                      colors.background,
-                      colors.backgroundElevated,
-                      colors.background,
-                    ],
+              colors: [
+                Color(0xFFEAF2FF),
+                iceWhite,
+                Color(0xFFE3EDFC),
+                iceWhite,
+              ],
+              stops: [0.0, 0.34, 0.72, 1.0],
             ),
           ),
-          child: DefaultTextStyle(
-            style: TextStyle(
-              fontFamily: 'Inter',
-              color: colors.onSurface,
-              decoration: TextDecoration.none,
-            ),
-            child: child,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Resplandor galáctico superior detrás del área de Nano Owl
+              const Positioned(
+                top: -70,
+                left: -40,
+                right: -40,
+                height: 360,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: Alignment(0, -0.15),
+                        radius: 0.78,
+                        colors: [
+                          Color(0x381765F5),
+                          Color(0x180754E8),
+                          Color(0x00F6F9FF),
+                        ],
+                        stops: [0.0, 0.52, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // Reflejo frío inferior de cristal líquido
+              const Positioned(
+                bottom: -90,
+                left: -30,
+                right: -30,
+                height: 280,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: Alignment(0, 0.4),
+                        radius: 0.85,
+                        colors: [
+                          Color(0x241765F5),
+                          Color(0x14DDE8FA),
+                          Color(0x00F6F9FF),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              DefaultTextStyle(
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  color: deepNavy,
+                  decoration: TextDecoration.none,
+                ),
+                child: child,
+              ),
+            ],
           ),
         ),
       ),

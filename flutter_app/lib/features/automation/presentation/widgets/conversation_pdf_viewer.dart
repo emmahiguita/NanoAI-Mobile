@@ -12,12 +12,14 @@
 // POR QUÉ:
 // Elimina las restricciones de escala fijas ofreciendo una experiencia QuickLook nativa de Apple (< 200 líneas).
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
 import 'package:printing/printing.dart';
 import 'conversation_media_source.dart';
+import 'conversation_pdf_analysis_sheet.dart';
 import 'nano_glass_dialog.dart';
 import 'nano_metallic_button.dart';
 
@@ -128,7 +130,10 @@ class _ConversationPdfPreviewState extends State<_ConversationPdfPreview> {
                                 transformationController: _transformController,
                                 minScale: 0.5,
                                 maxScale: 8.0,
-                                boundaryMargin: const EdgeInsets.all(250),
+                                // Permite reducción real también en horizontal.
+                                boundaryMargin: EdgeInsets.all(
+                                  MediaQuery.sizeOf(context).longestSide / 2,
+                                ),
                                 child: PdfPreview(
                                   build: (_) async => bytes,
                                   pdfFileName:

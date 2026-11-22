@@ -14,6 +14,8 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Aplica presupuesto de caché de imágenes adaptado a la RAM real (16/24/40 MB).
+    NanoDevicePerformanceTier.instance.applyImageCacheBudget();
     _onExternalPromptReceived = (prompt) {
       AppRouter.router.go('/chat');
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -22,26 +24,23 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
         ref.read(chatProvider.notifier).send(prompt);
       });
     };
-    // Habilitar inmersión total sticky: oculta la barra de estado (wifi, hora,
-    // batería) para aprovechar al 100% la pantalla sin barras del sistema.
-    _applyImmersiveMode();
-    // Cargar settings persistidos (tema, password VNC, límites del motor)
-    // ANTES del primer frame. Sin esto, un arranque en frío ignora el
-    // password VNC guardado y el visor/launcher arrancan Xvnc sin auth.
+    _applyAndroidImmersiveMode();
     unawaited(ref.read(settingsProvider.notifier).init());
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // No usa Ref ni inicia servicios de una pantalla ya desmontada.
       if (!mounted) return;
-      _applyImmersiveMode();
-      unawaited(BootOrchestrator().run());
-      // Pide los permisos runtime que falten (micrófono, medios y, en Android
-      // 13+, POST_NOTIFICATIONS) tras el primer frame. Solo muestra diálogos de
-      // los que faltan; los ya concedidos no molestan.
-      unawaited(NanoRuntimeApi.instance.requestRuntimePermissions());
-      // WA-UI-LIFECYCLE-01 — bootstrap del router de eventos y scheduler
-      // mientras Nano esté abierta en foreground (UI path).
-      ref.read(notificationEventRouterProvider);
-      ref.read(timeTickSchedulerProvider);
+      _applyAndroidImmersiveMode();
+      // Escalona tareas de arranque no visuales para no saturar eMMC ni hilo UI al abrir.
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 450), () {
+          if (!mounted) return;
+          unawaited(BootOrchestrator().run());
+          if (defaultTargetPlatform == TargetPlatform.android) {
+            unawaited(NanoRuntimeApi.instance.requestRuntimePermissions());
+            ref.read(notificationEventRouterProvider);
+          }
+          ref.read(timeTickSchedulerProvider);
+        }),
+      );
     });
   }
 
@@ -53,16 +52,36 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
   }
 
   @override
+  void didHaveMemoryPressure() {
+    super.didHaveMemoryPressure();
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
+    // En equipos de 4 GB libera también las miniaturas JPEG del navegador ante presión del SO.
+    ref.read(browserWebViewRegistryProvider).trimMemory();
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _applyImmersiveMode();
+    if (state == AppLifecycleState.paused &&
+        NanoDevicePerformanceTier.instance.isLowRam) {
+      // En equipos de ≤ 4 GB libera cachés de UI y miniaturas al minimizar la app.
+      PaintingBinding.instance.imageCache.clear();
+      ref.read(browserWebViewRegistryProvider).trimMemory();
+    } else if (state == AppLifecycleState.resumed &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      _applyAndroidImmersiveMode();
       // Recupera mensajes durables al volver a la app sin esperar el ticker de 20 s.
       ref.read(notificationEventRouterProvider).drainPendingEvents();
     }
   }
 
-  void _applyImmersiveMode() {
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  /// Conserva el modo inmersivo de Android y los controles de sistema de iOS.
+  void _applyAndroidImmersiveMode() {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      );
+    }
   }
 
   /// Aplica la paleta global y conserva las preferencias de cristal.
@@ -79,6 +98,7 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
 
     final lightColors = switch (settings.themeMode) {
       'Violeta y Blanco' => const NanoVioletLightColors(),
+      'Esmeralda y Blanco' => const NanoLightColors(),
       'Sistema' => const NanoSystemLightColors(),
       _ => const NanoClassicLightColors(),
     };
@@ -110,12 +130,7 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
       darkTheme: darkTheme,
       // TEMA REACTIVO: Sincronizado reactivamente con las preferencias del usuario (Claro / Oscuro / Sistema).
       themeMode: ref.watch(themeModeProvider),
-      themeAnimationDuration:
-          WidgetsBinding
-              .instance
-              .platformDispatcher
-              .accessibilityFeatures
-              .disableAnimations
+      themeAnimationDuration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : NanoMotionDurations.standard,
       themeAnimationCurve: NanoMotionCurves.standardDecel,
@@ -124,21 +139,35 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
         // Las vistas flotantes están fuera del Navigator: necesitan su Overlay.
         // wrap actualiza el hijo y libera la entrada al desmontar; initialEntries
         // solo se lee al crear el estado y dejaba contenido obsoleto al reconstruir.
-        return Material(
-          type: MaterialType.transparency,
-          child: Overlay.wrap(
-            child: NanoExternalSurface(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  NanoDrawerContentInset(
-                    child: child ?? const SizedBox.shrink(),
-                  ),
-                  const BrowserPipOverlay(),
-                  const NanoUniversalDrawerOverlay(),
-                ],
+        final content = NanoUniversalTextScope(
+          child: Material(
+            type: MaterialType.transparency,
+            child: Overlay.wrap(
+              child: NanoExternalSurface(
+                child: NanoDrawerContentInset(
+                  floatingLayer: const SizedBox.shrink(),
+                  navigationLayer: (layout, drawerVisible, hasInlineHeader) =>
+                      NanoUniversalDrawerOverlay(
+                        layout: layout,
+                        drawerVisible: drawerVisible,
+                        hasInlineHeader: hasInlineHeader,
+                      ),
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
+          ),
+        );
+        if (defaultTargetPlatform != TargetPlatform.iOS) return content;
+        final scheme = Theme.of(context).colorScheme;
+        // Protege el contraste de la barra de estado en pantallas sin AppBar.
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: scheme.brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          child: ColoredBox(
+            color: NanoThemeExtension.of(context).colors.backgroundPrimary,
+            child: content,
           ),
         );
       },

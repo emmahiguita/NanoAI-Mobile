@@ -100,7 +100,7 @@ class _BotEditorDialogState extends State<BotEditorDialog> {
                 labelText: 'Nombre del Bot',
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
+                border: OutlineInputBorder(borderRadius: BorderRadius.zero),
               ),
             ),
             const SizedBox(height: 10),
@@ -111,7 +111,7 @@ class _BotEditorDialogState extends State<BotEditorDialog> {
                 labelText: 'Descripción / Propósito',
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
+                border: OutlineInputBorder(borderRadius: BorderRadius.zero),
               ),
               maxLines: 2,
             ),
@@ -128,7 +128,7 @@ class _BotEditorDialogState extends State<BotEditorDialog> {
               decoration: const InputDecoration(
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
+                border: OutlineInputBorder(borderRadius: BorderRadius.zero),
               ),
               items: BotRole.values.map((r) {
                 return DropdownMenuItem(

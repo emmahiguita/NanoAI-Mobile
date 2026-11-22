@@ -7,9 +7,7 @@ class DatabaseSecurityException implements Exception {
   String toString() => 'DatabaseSecurityException: $message';
 }
 
-/// Guardia de seguridad para el módulo de bases de datos, hojas de cálculo y Shell.
-/// Protege contra Path Traversal, Inyección SQL en nombres de tablas/columnas y
-/// ejecución indebida de comandos arbitrarios en el CLI de SQLite.
+/// Valida rutas del diálogo de importación antes de abrir un archivo local.
 class DatabaseSecurityGuard {
   /// Directorios del sistema expresamente prohibidos
   static const List<String> _forbiddenPathPrefixes = [
@@ -30,7 +28,6 @@ class DatabaseSecurityGuard {
     'tsv',
     'txt',
     'xlsx',
-    'sql',
     'sqlite',
     'sqlite3',
     'db',
@@ -86,61 +83,5 @@ class DatabaseSecurityGuard {
     }
 
     return normalized;
-  }
-
-  /// Valida que el nombre de una tabla o columna sea un identificador SQL seguro:
-  /// Solo letras, dígitos y guión bajo. Evita inyecciones de escape en cláusulas FROM / WHERE.
-  static String validateIdentifier(String identifier) {
-    final clean = identifier.trim();
-    if (clean.isEmpty) {
-      throw const DatabaseSecurityException(
-        'El identificador no puede estar vacío.',
-      );
-    }
-
-    final validPattern = RegExp(r'^[a-zA-Z0-9_]+$');
-    if (!validPattern.hasMatch(clean)) {
-      throw DatabaseSecurityException(
-        'Identificador no seguro "$clean": solo se permiten letras, números y guiones bajos.',
-      );
-    }
-
-    // Limitar longitud para evitar abusos de memoria
-    if (clean.length > 64) {
-      throw const DatabaseSecurityException(
-        'El identificador supera el límite seguro de 64 caracteres.',
-      );
-    }
-
-    return clean;
-  }
-
-  /// Sanitiza una consulta SQL antes de enviarla a SQLite CLI para prevenir inyecciones de comandos shell
-  static String sanitizeSqlForShellExecution(String query) {
-    final clean = query.trim();
-    if (clean.isEmpty) {
-      throw const DatabaseSecurityException('La consulta SQL está vacía.');
-    }
-
-    // Prohibir secuencias de concatenación de comandos de Shell (;, &&, ||, |, `, $(), etc.)
-    // que podrían escapar el argumento si se ejecutara en bash
-    final dangerousShellPatterns = [
-      RegExp(r'`'),
-      RegExp(r'\$\('),
-      RegExp(
-        r';\s*(?:rm|cat|sh|bash|chmod|chown|kill|reboot|su)\b',
-        caseSensitive: false,
-      ),
-    ];
-
-    for (final pattern in dangerousShellPatterns) {
-      if (pattern.hasMatch(clean)) {
-        throw const DatabaseSecurityException(
-          'Consulta bloqueada por contener secuencias potencialmente peligrosas para el shell.',
-        );
-      }
-    }
-
-    return clean;
   }
 }

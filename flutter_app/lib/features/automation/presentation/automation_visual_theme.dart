@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
 import 'package:nanoai/core/widgets/glass_surface.dart';
+import 'package:nanoai/core/widgets/nano_liquid_button_surface.dart';
 import 'package:nanoai/features/home/buho_wallpaper.dart';
 
 part 'automation_visual_palette.part.dart';
@@ -20,6 +21,7 @@ abstract final class AutomationVisual {
         'Azul y Blanco' ||
         'Claro' ||
         'Violeta y Blanco' ||
+        'Esmeralda y Blanco' ||
         'Clásico' => AutomationVisualMode.lightGlass,
         'Negro y Azul' ||
         'Oscuro' ||
@@ -85,14 +87,13 @@ abstract final class AutomationVisual {
             0.98,
           );
 
-    final blackMode = NanoPaletteBrightness.isBlack(colors);
-    final accentColor = blackMode ? const Color(0xFFE5E5EA) : colors.accent;
+    final accentColor = colors.accent;
 
     return AutomationVisualPalette(
       resolvedColors: colors,
       isDark: isDark,
       accent: accentColor,
-      onAccent: blackMode ? const Color(0xFF171719) : colors.onAccent,
+      onAccent: colors.onAccent,
       accentSoft: isDark
           ? accentColor.withValues(alpha: 0.16)
           : colors.primaryContainer,
@@ -124,4 +125,49 @@ abstract final class AutomationVisual {
     BuildContext context, {
     AutomationVisualMode mode = AutomationVisualMode.system,
   }) => _buildAutomationTheme(context, mode: mode);
+}
+
+/// Conserva la superficie Liquid Glass universal sobre el acento del módulo.
+FilledButtonThemeData _automationFilledButtonTheme(
+  ThemeData base,
+  AutomationVisualPalette visual,
+) => FilledButtonThemeData(
+  style: FilledButton.styleFrom(
+    backgroundColor: visual.accent,
+    foregroundColor: visual.onAccent,
+    elevation: 0,
+    shadowColor: Colors.transparent,
+    side: BorderSide.none,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    textStyle: base.textTheme.labelLarge,
+  ).copyWith(
+    backgroundBuilder: (_, states, child) => NanoLiquidButtonSurface(
+      colors: visual.resolvedColors,
+      isDark: visual.isDark,
+      radius: 16,
+      accentOverride: visual.accent,
+      disabled: states.contains(WidgetState.disabled),
+      child: child ?? const SizedBox.shrink(),
+    ),
+  ),
+);
+
+/// Extensión de tema que expone [AutomationVisualPalette] a los widgets de automatización.
+@immutable
+class AutomationVisualTheme extends ThemeExtension<AutomationVisualTheme> {
+  const AutomationVisualTheme({required this.palette});
+
+  final AutomationVisualPalette palette;
+
+  @override
+  AutomationVisualTheme copyWith({AutomationVisualPalette? palette}) =>
+      AutomationVisualTheme(palette: palette ?? this.palette);
+
+  @override
+  AutomationVisualTheme lerp(
+    covariant ThemeExtension<AutomationVisualTheme>? other,
+    double t,
+  ) => other is AutomationVisualTheme
+      ? AutomationVisualTheme(palette: palette.lerp(other.palette, t))
+      : this;
 }

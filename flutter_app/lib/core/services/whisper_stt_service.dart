@@ -117,6 +117,11 @@ class WhisperSttService {
         return 'Error: Archivo de audio vacío o inexistente.';
       }
 
+      if (Platform.isIOS) {
+        debugPrint('[WhisperSttService] iOS delega transcripción a SFSpeech nativo.');
+        return null;
+      }
+
       // Decodificación a WAV PCM requerida para formatos como .opus, .m4a, .aac
       if (!audioFile.path.toLowerCase().endsWith('.wav')) {
         final wavPath = await NanoRuntimeApi.instance.convertAudioToWav(

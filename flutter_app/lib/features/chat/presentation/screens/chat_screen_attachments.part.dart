@@ -1,18 +1,17 @@
 part of 'chat_screen.dart';
 
 extension _ChatScreenAttachments on _ChatScreenState {
-  /// NAV-BAR-FIX-05 — el botón adjuntar abre la hoja flotante de la barra
-  /// (Cámara / Video / Documento). La foto pasa por OCR y clasificación local;
-  /// video conserva una referencia honesta.
-  /// Binarios o archivos ilegibles se reportan, no se inventa texto.
-  Future<void> _attachFile() async {
-    final selection = await NanoAttachSheet.show(context);
+  /// Añade archivos o prepara una herramienta en el borrador para que el usuario la envíe.
+  Future<void> _attachFile([BuildContext? anchorContext]) async {
+    final selection = await NanoAttachSheet.show(anchorContext ?? context);
     if (selection == null || !mounted) return;
-
     if (selection.type == NanoAttachSelectionType.command &&
         selection.command != null) {
-      final cmd = selection.command!;
-      setState(() => _dictatedText = cmd);
+      if (selection.command == '@mapa') {
+        await NanoSiataRadarSheet.show(context);
+        return;
+      }
+      _insertToolCommand(selection.command!);
       return;
     }
 
@@ -21,21 +20,20 @@ extension _ChatScreenAttachments on _ChatScreenState {
     final notifier = ref.read(chatProvider.notifier);
     switch (picked.kind) {
       case NanoAttachKind.photo:
+      case NanoAttachKind.gallery:
         final analyzed = await notifier.addPhotoAttachment(
           name: picked.name,
           path: picked.path,
           sizeBytes: picked.sizeBytes,
         );
-        // La observación ya está en memoria; borrar la captura temporal evita
-        // que el cache crezca con cada uso de cámara.
-        try {
-          await File(picked.path).delete();
-        } catch (_) {
-          // El sistema también puede limpiar cache; ausencia no es un error.
+        if (picked.kind == NanoAttachKind.photo) {
+          try {
+            await File(picked.path).delete();
+          } catch (_) {}
         }
         if (!analyzed && mounted) {
           _showHonestError(
-            'No se pudo extraer texto ni etiquetas locales de la foto.',
+            'Foto adjuntada; el OCR local no encontró texto ni etiquetas.',
           );
         }
       case NanoAttachKind.video:
@@ -43,11 +41,8 @@ extension _ChatScreenAttachments on _ChatScreenState {
           ChatAttachment(
             name: picked.name,
             content:
-                '[Archivo de video adjuntado: ${picked.name} '
-                '(${_formatBytes(picked.sizeBytes)})]\n'
-                'El modelo local actual no puede procesar video todavía; '
-                'este adjunto se envía como referencia de que el usuario lo '
-                'incluyó en el mensaje.',
+                '[Archivo de video adjuntado: ${picked.name} (${_formatBytes(picked.sizeBytes)})]\n'
+                'El modelo local actual no puede procesar video todavía; se envía como referencia.',
             kind: ChatAttachmentKind.video,
             sizeBytes: picked.sizeBytes,
           ),
@@ -63,8 +58,27 @@ extension _ChatScreenAttachments on _ChatScreenState {
     }
   }
 
-  /// Documento → texto real. Ruta cacheada del SAF, límites de peso y
-  /// heurística binaria: si no es texto imprimible no se inventa contenido.
+  /// Adjunta un documento recortando su contenido a `_maxAttachChars`.
+  void _commitDocumentAttachment(
+    NanoAttachResult picked,
+    ChatNotifier notifier,
+    String rawContent, {
+    String suffix = '…[truncado]',
+  }) {
+    final clipped = rawContent.length > _ChatScreenState._maxAttachChars
+        ? '${rawContent.substring(0, _ChatScreenState._maxAttachChars)}\n$suffix'
+        : rawContent;
+    notifier.addAttachment(
+      ChatAttachment(
+        name: picked.name,
+        content: clipped,
+        kind: ChatAttachmentKind.document,
+        sizeBytes: picked.sizeBytes,
+      ),
+    );
+  }
+
+  /// Documento → texto real y análisis estructurado (PDF, Office OOXML, CSV o texto).
   Future<void> _attachTextDocument(
     NanoAttachResult picked,
     ChatNotifier notifier,
@@ -73,6 +87,10 @@ extension _ChatScreenAttachments on _ChatScreenState {
       final selected = File(picked.path);
       if (picked.name.toLowerCase().endsWith('.pdf')) {
         await _attachPdfDocument(selected, picked, notifier);
+        return;
+      }
+      if (OoxmlDocumentReader.isOoxmlPath(picked.path)) {
+        await _attachOfficeDocument(picked, notifier);
         return;
       }
       if (picked.sizeBytes > _ChatScreenState._maxAttachBytes) {
@@ -84,115 +102,96 @@ extension _ChatScreenAttachments on _ChatScreenState {
       }
       final bytes = await selected.readAsBytes();
       final text = utf8.decode(bytes, allowMalformed: true);
-
-      // Heurística honesta: si el contenido no es texto imprimible, no sirve.
-      if (text.trim().isEmpty ||
-          text.contains('\u0000') ||
-          _looksBinary(text)) {
-        _showHonestError(
-          'El archivo no parece texto legible; adjunta '
-          'archivos .txt/.md/.log.',
-        );
+      if (text.trim().isEmpty || text.contains('\u0000') || _looksBinary(text)) {
+        _showHonestError('El archivo no parece texto legible (.pdf, .docx, .xlsx, .csv, .txt).');
         return;
       }
-
-      final clipped = text.length > _ChatScreenState._maxAttachChars
-          ? '${text.substring(0, _ChatScreenState._maxAttachChars)}\n…[truncado]'
-          : text;
-      notifier.addAttachment(
-        ChatAttachment(
-          name: picked.name,
-          content: clipped,
-          kind: ChatAttachmentKind.document,
-          sizeBytes: picked.sizeBytes,
-        ),
-      );
+      final analysis = DocumentDataAnalyzer.analyze(text, documentName: picked.name);
+      final structured = analysis.hasStructuredInsights
+          ? '${analysis.toPromptSummary(documentName: picked.name)}\n\n'
+          : '';
+      _commitDocumentAttachment(picked, notifier, '$structured$text');
     } catch (e) {
-      if (!mounted) return;
-      _showHonestError('No se pudo leer el archivo: $e');
+      if (mounted) _showHonestError('No se pudo leer el archivo: $e');
     }
   }
 
+  /// Extrae texto y métricas estructuradas de documentos Office (.docx, .xlsx, .pptx).
+  Future<void> _attachOfficeDocument(
+    NanoAttachResult picked,
+    ChatNotifier notifier,
+  ) async {
+    try {
+      final extracted = (await const OoxmlDocumentReader().extractText(picked.path)).trim();
+      if (extracted.isEmpty) {
+        _showHonestError('El documento Office no contiene texto extraíble.');
+        return;
+      }
+      final summary = DocumentDataAnalyzer.analyze(
+        extracted,
+        documentName: picked.name,
+      ).toPromptSummary(documentName: picked.name);
+      _commitDocumentAttachment(
+        picked, notifier, 'Documento Office (${picked.name}):\n$summary\n\n$extracted',
+      );
+    } catch (e) {
+      if (mounted) _showHonestError('No se pudo leer el documento Office: $e');
+    }
+  }
+
+  /// Extrae texto nativo + OCR de PDF y adjunta el resumen analítico de datos.
   Future<void> _attachPdfDocument(
     File selected,
     NanoAttachResult picked,
     ChatNotifier notifier,
   ) async {
-    const maxPdfBytes = 50 * 1024 * 1024;
-    if (picked.sizeBytes > maxPdfBytes) {
+    if (picked.sizeBytes > 50 * 1024 * 1024) {
       _showHonestError('El PDF supera el límite de 50 MB.');
       return;
     }
-
     File? privateCopy;
     try {
       final cache = await getTemporaryDirectory();
-      privateCopy = File(
-        '${cache.path}/nano_chat_${DateTime.now().microsecondsSinceEpoch}.pdf',
-      );
+      privateCopy = File('${cache.path}/nano_chat_${DateTime.now().microsecondsSinceEpoch}.pdf');
       await selected.copy(privateCopy.path);
-      final document = await const PdfTextExtractionService().readMessagePdf(
-        privateCopy.path,
-      );
-      final readablePages = document.pages
-          .where((page) => page.text.trim().isNotEmpty)
-          .toList(growable: false);
+      final document = await const PdfTextExtractionService().readMessagePdf(privateCopy.path);
+      final readablePages = document.pages.where((p) => p.text.trim().isNotEmpty).toList();
       if (readablePages.isEmpty) {
-        _showHonestError(
-          'No se pudo extraer texto del PDF. Puede estar protegido o sus '
-          'páginas no pudieron leerse con OCR.',
-        );
+        _showHonestError('No se pudo extraer texto del PDF.');
         return;
       }
-
       final coverage = document.partial
-          ? 'Se leyeron ${readablePages.length} páginas con contenido de '
-                '${document.totalPages}; el análisis es parcial.'
+          ? 'Se leyeron ${readablePages.length} de ${document.totalPages} páginas (parcial).'
           : 'Se leyeron ${readablePages.length} páginas con contenido.';
       final extracted = readablePages
-          .map(
-            (page) =>
-                'Página ${page.page}${page.ocr ? ' (OCR)' : ''}:\n${page.text}',
-          )
+          .map((p) => 'Página ${p.page}${p.ocr ? ' (OCR)' : ''}:\n${p.text}')
           .join('\n\n');
-      final content = 'PDF leído localmente. $coverage\n\n$extracted';
-      final clipped = content.length > _ChatScreenState._maxAttachChars
-          ? '${content.substring(0, _ChatScreenState._maxAttachChars)}\n…[texto recortado]'
-          : content;
-      notifier.addAttachment(
-        ChatAttachment(
-          name: picked.name,
-          content: clipped,
-          kind: ChatAttachmentKind.document,
-          sizeBytes: picked.sizeBytes,
-        ),
+      final analysis = DocumentDataAnalyzer.analyze(extracted, documentName: picked.name);
+      final structured = analysis.hasStructuredInsights
+          ? '\n${analysis.toPromptSummary(documentName: picked.name)}'
+          : '';
+      _commitDocumentAttachment(
+        picked, notifier, 'PDF leído localmente. $coverage$structured\n\n$extracted',
+        suffix: '…[texto recortado]',
       );
     } catch (e) {
       if (mounted) _showHonestError('No se pudo leer el PDF: $e');
     } finally {
       try {
-        if (privateCopy != null && await privateCopy.exists()) {
-          await privateCopy.delete();
-        }
-      } catch (_) {
-        // La copia temporal puede ser limpiada por el sistema.
-      }
+        if (privateCopy != null && await privateCopy.exists()) await privateCopy.delete();
+      } catch (_) {}
     }
   }
 
-  static String _formatBytes(int bytes) => bytes < 1024
-      ? '$bytes B'
-      : bytes < 1024 * 1024
-      ? '${(bytes / 1024).toStringAsFixed(1)} KB'
-      : '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  static String _formatBytes(int b) => b < 1024
+      ? '$b B'
+      : b < 1048576
+      ? '${(b / 1024).toStringAsFixed(1)} KB'
+      : '${(b / 1048576).toStringAsFixed(1)} MB';
 
   bool _looksBinary(String text) {
-    const window = 512;
-    final sample = text.length > window ? text.substring(0, window) : text;
-    var controlChars = 0;
-    for (final c in sample.codeUnits) {
-      if (c < 9 || (c > 13 && c < 32)) controlChars++;
-    }
-    return controlChars > sample.length / 100; // >1% de control chars
+    final sample = text.length > 512 ? text.substring(0, 512) : text;
+    final ctrl = sample.codeUnits.where((c) => c < 9 || (c > 13 && c < 32)).length;
+    return ctrl > sample.length / 100;
   }
 }

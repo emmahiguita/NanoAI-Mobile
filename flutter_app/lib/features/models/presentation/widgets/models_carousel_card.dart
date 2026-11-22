@@ -4,6 +4,7 @@
 // flexibles (Flexible + TextOverflow.ellipsis) y adapta la paleta tanto a modo oscuro como claro.
 library;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'models_carousel_data.dart';
 export 'models_carousel_data.dart';
@@ -65,7 +66,7 @@ class ModelsCarouselCard extends StatelessWidget {
                           '${model.params} • ${model.quantization} • ${model.downloadSize}',
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 10.5,
+                            fontSize: 12,
                             color: colors.onSurfaceVariant,
                           ),
                           maxLines: 1,
@@ -84,7 +85,7 @@ class ModelsCarouselCard extends StatelessWidget {
                 children: [
                   _TierBadge(isDefault: model.isDefault, colors: colors),
                   _MetaLabel(
-                    icon: Icons.memory_rounded,
+                    icon: CupertinoIcons.layers,
                     label: model.memoryReference,
                     colors: colors,
                   ),
@@ -95,7 +96,7 @@ class ModelsCarouselCard extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    Icons.phone_android_rounded,
+                    CupertinoIcons.device_phone_portrait,
                     size: 12.5,
                     color: colors.onSurfaceVariant,
                   ),
@@ -107,7 +108,7 @@ class ModelsCarouselCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 9.8,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: colors.onSurfaceVariant,
                       ),
@@ -148,7 +149,7 @@ class _MetaLabel extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
               color: colors.onSurfaceVariant,
             ),
@@ -177,10 +178,10 @@ class _TierBadge extends StatelessWidget {
         border: Border.all(color: colors.outlineVariant, width: 0.8),
       ),
       child: Text(
-        isDefault ? 'PRED. 1 PRUEBA' : 'AVANZADO',
+        isDefault ? 'RECOMENDADO' : 'AVANZADO',
         style: TextStyle(
           fontFamily: 'Inter',
-          fontSize: 8.5,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           color: colors.onSurfaceVariant,
           letterSpacing: 0.3,

@@ -49,8 +49,12 @@ abstract final class ConversationPhotoViewer {
               ),
               Center(
                 child: InteractiveViewer(
-                  minScale: 0.7,
-                  maxScale: 4.5,
+                  // El margen permite reducir la foto por debajo de su ajuste inicial.
+                  minScale: 0.5,
+                  maxScale: 5,
+                  boundaryMargin: EdgeInsets.all(
+                    MediaQuery.sizeOf(dialogCtx).longestSide / 2,
+                  ),
                   child: Hero(
                     tag: tag,
                     child: source.isLocal

@@ -1,50 +1,25 @@
 part of 'conversation_detail_sheet.dart';
 
-/// Distribución responsiva del panel de conversación para vertical y horizontal.
-///
-/// - **QUÉ HACE:** Organiza cabecera, controles, historial de mensajes y barra
-///   de composición adaptándose al ancho/alto real y al teclado en pantalla.
-/// - **CÓMO FUNCIONA:** En modo horizontal usa un panel lateral desplazable
-///   (`SingleChildScrollView`) de ancho acotado y cede el área principal al chat.
-/// - **POR QUÉ:** Evita desbordamientos verticales (`RenderFlex overflow`) en
-///   pantallas apaisadas y mantiene todos los controles accesibles y usables.
+/// Distribuye la cabecera y el historial según el ancho y el espacio del teclado.
 extension ConversationDetailResponsiveBody on _ConversationDetailSheetState {
   /// Construye el cuerpo adaptable según orientación y espacio disponible.
   Widget _buildResponsiveBody(
     AutomationVisualPalette visual,
     List<ConversationMemoryEntry> entries,
   ) {
-    final webConversation = _hasWhatsAppWebConversation();
     return LayoutBuilder(
       builder: (context, constraints) {
-        // El teclado reduce el alto disponible, pero no cambia la orientación.
-        final landscape =
-            MediaQuery.orientationOf(context) == Orientation.landscape;
-        final keyboardCompact =
-            landscape && MediaQuery.viewInsetsOf(context).bottom > 0;
+        final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+        final width = constraints.maxWidth;
+        final height = constraints.maxHeight;
+        final useRail = width >= 620 * scale && width > height && height >= 180;
+        final header = _conversationHeader(visual);
 
-        if (keyboardCompact) {
-          return Column(
-            children: [
-              Expanded(child: _buildMessageList(visual, entries)),
-              if (!webConversation) _buildBottomActionBar(visual),
-            ],
-          );
-        }
-        if (!landscape || constraints.maxWidth < 620) {
-          return Column(
-            children: [
-              _buildHeader(visual),
-              _buildControlBar(visual),
-              _buildCapabilityBadge(visual),
-              _buildStatus(visual),
-              Expanded(child: _buildMessageList(visual, entries)),
-              if (!webConversation) _buildBottomActionBar(visual),
-            ],
-          );
+        if (!useRail) {
+          return _buildChatColumn(visual, entries, header: header);
         }
 
-        final railWidth = (constraints.maxWidth * 0.34).clamp(240.0, 300.0);
+        final railWidth = (width * 0.34).clamp(240.0, 300.0);
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -63,31 +38,41 @@ extension ConversationDetailResponsiveBody on _ConversationDetailSheetState {
                 ),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildHeader(visual),
-                      _buildControlBar(visual),
-                      _buildCapabilityBadge(visual),
-                      _buildStatus(visual),
-                    ],
-                  ),
+                  child: header,
                 ),
               ),
             ),
-            Expanded(
-              child: Column(
-                children: [
-                  Expanded(child: _buildMessageList(visual, entries)),
-                  if (!webConversation) _buildBottomActionBar(visual),
-                ],
-              ),
-            ),
+            Expanded(child: _buildChatColumn(visual, entries)),
           ],
         );
       },
     );
   }
+
+  /// Conserva Atrás y los controles tanto en columna como en el panel lateral.
+  Widget _conversationHeader(AutomationVisualPalette visual) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _buildHeader(visual),
+      _buildControlBar(visual),
+      _buildCapabilityBadge(visual),
+      _buildStatus(visual),
+    ],
+  );
+
+  /// El historial conserva espacio. Cabecera y compositor pueden desplazarse
+  /// dentro de sus propios límites cuando el teclado o el texto los agrandan.
+  Widget _buildChatColumn(
+    AutomationVisualPalette visual,
+    List<ConversationMemoryEntry> entries, {
+    Widget? header,
+  }) => NanoViewportColumn(
+    header: header,
+    body: _buildMessageList(visual, entries),
+    footer: _hasWhatsAppWebConversation()
+        ? null
+        : _buildBottomActionBar(visual),
+  );
 
   bool _hasWhatsAppWebConversation() => _preferWebHistory && _hasWebSource;
 
@@ -121,11 +106,9 @@ extension ConversationDetailResponsiveBody on _ConversationDetailSheetState {
         title: widget.item.displayName,
         alias: webAlias,
         bubble: (entry) => _buildChatBubble(
-          entry.text,
+          entry,
           entry.kind == ConversationMemoryEntryKind.inbound,
           visual,
-          sender: entry.sender,
-          timestampMs: entry.atMs,
         ),
       );
     }
@@ -136,11 +119,9 @@ extension ConversationDetailResponsiveBody on _ConversationDetailSheetState {
         historyId: historyId,
         fallback: entries,
         bubble: (entry) => _buildChatBubble(
-          entry.text,
+          entry,
           entry.kind == ConversationMemoryEntryKind.inbound,
           visual,
-          sender: entry.sender,
-          timestampMs: entry.atMs,
         ),
       );
     }
@@ -159,13 +140,7 @@ extension ConversationDetailResponsiveBody on _ConversationDetailSheetState {
             entry.kind == ConversationMemoryEntryKind.outboundDispatched ||
             entry.kind == ConversationMemoryEntryKind.outboundObservedManual ||
             entry.kind == ConversationMemoryEntryKind.effectUnknown;
-        return _buildChatBubble(
-          entry.text,
-          !isSelf,
-          visual,
-          sender: entry.sender,
-          timestampMs: entry.atMs,
-        );
+        return _buildChatBubble(entry, !isSelf, visual);
       },
     );
   }

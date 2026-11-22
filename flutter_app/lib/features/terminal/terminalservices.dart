@@ -1,4 +1,5 @@
 import 'i_bin_executor.dart';
+import '../automation/engine/execution/agent_tool_dispatcher.dart';
 import '../../core/services/rootfs_manager.dart';
 import '../../core/services/docker_manager.dart';
 import '../../core/services/kali_manager.dart';
@@ -46,6 +47,12 @@ class TerminalServices {
 
   LinuxDistribution? get ubuntu => _getUbuntu?.call() ?? _ubuntu;
 
+  // Agent tool dispatcher (for bot and system automation)
+  final AgentToolDispatcher? Function()? _getToolDispatcher;
+  final AgentToolDispatcher? _toolDispatcher;
+  AgentToolDispatcher? get toolDispatcher =>
+      _getToolDispatcher?.call() ?? _toolDispatcher;
+
   // UI callbacks (thin: plugins shouldn't know about setState)
   final void Function() onClear;
   final void Function(String route) onNavigate;
@@ -67,6 +74,8 @@ class TerminalServices {
   final Map<String, String> helpTexts;
 
   final bool mounted;
+  final Future<void> Function()? ensureMcpReady;
+  final Future<String> Function(String query)? skillContextSource;
 
   /// Abre una sesión interactiva PTY con los argumentos dados.
   final Future<void> Function(
@@ -96,10 +105,14 @@ class TerminalServices {
     KaliManager? Function()? getKali,
     ProotManager? Function()? getProot,
     LinuxDistribution? Function()? getUbuntu,
+    AgentToolDispatcher? toolDispatcher,
+    AgentToolDispatcher? Function()? getToolDispatcher,
     this.openPty,
     void Function()? onClear,
     void Function(String)? onNavigate,
     this.mounted = true,
+    this.ensureMcpReady,
+    this.skillContextSource,
     Map<String, String>? helpTexts,
   }) : _shell = shell,
        _rootfs = rootfs,
@@ -113,6 +126,8 @@ class TerminalServices {
        _getKali = getKali,
        _getProot = getProot,
        _getUbuntu = getUbuntu,
+       _toolDispatcher = toolDispatcher,
+       _getToolDispatcher = getToolDispatcher,
        onClear = onClear ?? _noop,
        onNavigate = onNavigate ?? _noopStr,
        helpTexts = helpTexts ?? {};

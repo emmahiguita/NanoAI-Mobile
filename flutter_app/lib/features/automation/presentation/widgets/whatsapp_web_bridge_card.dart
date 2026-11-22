@@ -17,8 +17,8 @@ import 'package:flutter/material.dart';
 import '../../domain/whatsapp_media_payload.dart';
 import '../../engine/web_bridge/whatsapp_web_bridge_controller.dart';
 import '../automation_visual_theme.dart';
+import '../whatsapp_web/whatsapp_web_screen.dart';
 import 'settings_tile_components.dart';
-import 'whatsapp_web_link_view.dart';
 
 class WhatsAppWebBridgeCard extends StatelessWidget {
   const WhatsAppWebBridgeCard({super.key});
@@ -74,7 +74,7 @@ class WhatsAppWebBridgeCard extends StatelessWidget {
                     : visual.accent.withValues(alpha: 0.15),
                 visualDensity: VisualDensity.compact,
               ),
-              onTap: () => WhatsAppWebLinkView.show(context),
+              onTap: () => WhatsAppWebScreen.navigateTo(context),
             ),
           ],
         );

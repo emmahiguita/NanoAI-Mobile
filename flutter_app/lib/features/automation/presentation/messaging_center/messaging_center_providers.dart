@@ -89,8 +89,11 @@ final filteredConversationsProvider =
               return false;
             }
             if (platform != null) {
-              final itemPlatform = MessagingPlatform.fromPackageName(
+              // Usa la misma resolución (paquete + agente) que MessagingConversationCard
+              // para no ocultar chats Web o Cloud al filtrar por Personal/Negocio.
+              final itemPlatform = MessagingPlatform.fromPackageAndAgent(
                 item.packageName,
+                item.agentId,
               );
               if (itemPlatform != platform) return false;
             }

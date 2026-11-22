@@ -38,26 +38,36 @@ class _PersonalizationStudioDiagramState
   Widget build(BuildContext context) => _buildDiagram(context);
 
   Widget _node(String s, String t, String d, IconData i, Color c) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = NanoThemeExtension.of(context).colors;
+    final accent = NanoTextColors.forText(c, colors);
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
         decoration: BoxDecoration(
-          color: c.withValues(alpha: 0.08),
+          color: c.withValues(alpha: isDark ? 0.08 : 0.12),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: c.withValues(alpha: 0.35), width: 0.7),
         ),
         child: Column(
           children: [
-            Icon(i, size: 11, color: c),
+            Icon(i, size: 11, color: accent),
             const SizedBox(height: 2),
             Text(
               t,
-              style: TextStyle(fontSize: 7.5, fontWeight: FontWeight.bold, color: c),
+              style: TextStyle(
+                fontSize: 7.5,
+                fontWeight: FontWeight.bold,
+                color: accent,
+              ),
               maxLines: 1,
             ),
             Text(
               d,
-              style: const TextStyle(fontSize: 6.5, color: Colors.white54),
+              style: TextStyle(
+                fontSize: 6.5,
+                color: isDark ? Colors.white54 : colors.onSurfaceVariant,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -67,12 +77,16 @@ class _PersonalizationStudioDiagramState
     );
   }
 
-  Widget _arrow() => const Padding(
-    padding: EdgeInsets.symmetric(horizontal: 1.5),
-    child: Icon(
-      Icons.arrow_forward_ios_rounded,
-      size: 7,
-      color: Color(0x66FFFFFF),
-    ),
-  );
+  Widget _arrow() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = NanoThemeExtension.of(context).colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 1.5),
+      child: Icon(
+        Icons.arrow_forward_ios_rounded,
+        size: 7,
+        color: isDark ? const Color(0x66FFFFFF) : colors.onSurfaceVariant,
+      ),
+    );
+  }
 }

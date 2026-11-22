@@ -36,21 +36,18 @@ abstract final class DatabaseHtmlViewer {
               ),
             ),
             Expanded(
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(24),
+              child: InAppWebView(
+                initialData: InAppWebViewInitialData(
+                  data: html,
+                  baseUrl: WebUri('file:///'),
                 ),
-                child: InAppWebView(
-                  initialData: InAppWebViewInitialData(
-                    data: html,
-                    baseUrl: WebUri('file:///'),
-                  ),
-                  initialSettings: InAppWebViewSettings(
-                    javaScriptEnabled: false,
-                    allowFileAccess: false,
-                    allowContentAccess: false,
-                    supportZoom: true,
-                  ),
+                initialSettings: InAppWebViewSettings(
+                  javaScriptEnabled: false,
+                  allowFileAccess: false,
+                  allowContentAccess: false,
+                  supportZoom: true,
+                  builtInZoomControls: true,
+                  displayZoomControls: false,
                 ),
               ),
             ),

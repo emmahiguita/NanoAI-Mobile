@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../application/browser_external_app_behavior.dart';
 import '../../application/browser_history_notifier.dart';
 import '../../application/browser_privacy_shield_notifier.dart';
+import '../../application/browser_tab_notifier.dart';
 import '../../application/browser_webview_registry.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_menu_action_handler.dart';
@@ -23,30 +24,11 @@ abstract final class BrowserOptionsLauncher {
     required bool isDesktopMode,
     required bool isDarkModeWeb,
     required ValueChanged<String> onNavigate,
-    required VoidCallback onToggleCarousel,
     required ValueChanged<double> onZoomChanged,
     required VoidCallback onToggleDesktopMode,
     required VoidCallback onToggleDarkModeWeb,
     required VoidCallback onFindInPage,
   }) async {
-    final controller = ref
-        .read(browserWebViewRegistryProvider)
-        .controllerFor(tab.id);
-    final handler = BrowserMenuActionHandler(
-      context: context,
-      ref: ref,
-      tab: tab,
-      controller: controller,
-      currentZoom: tab.zoomLevel,
-      isDesktopMode: isDesktopMode,
-      isDarkModeWeb: isDarkModeWeb,
-      onNavigate: onNavigate,
-      onToggleCarousel: onToggleCarousel,
-      onZoomChanged: onZoomChanged,
-      onToggleDesktopMode: onToggleDesktopMode,
-      onToggleDarkModeWeb: onToggleDarkModeWeb,
-      onFindInPage: onFindInPage,
-    );
     final isDataSaver = ref.read(browserPrivacyShieldProvider).dataSaverEnabled;
     final action = await BrowserOptionsSheet.show(
       anchor: anchor,
@@ -62,6 +44,29 @@ abstract final class BrowserOptionsLauncher {
       context.push('/account');
       return;
     }
+    // Relee la pestaña y su controlador tras cerrar el menú para evitar datos obsoletos.
+    final latestTab = ref
+        .read(browserTabProvider)
+        .tabs
+        .where((item) => item.id == tab.id)
+        .firstOrNull ?? tab;
+    final latestController = ref
+        .read(browserWebViewRegistryProvider)
+        .controllerFor(latestTab.id);
+    final handler = BrowserMenuActionHandler(
+      context: context,
+      ref: ref,
+      tab: latestTab,
+      controller: latestController,
+      currentZoom: latestTab.zoomLevel,
+      isDesktopMode: isDesktopMode,
+      isDarkModeWeb: isDarkModeWeb,
+      onNavigate: onNavigate,
+      onZoomChanged: onZoomChanged,
+      onToggleDesktopMode: onToggleDesktopMode,
+      onToggleDarkModeWeb: onToggleDarkModeWeb,
+      onFindInPage: onFindInPage,
+    );
     await handler.handleAction(action);
   }
 }

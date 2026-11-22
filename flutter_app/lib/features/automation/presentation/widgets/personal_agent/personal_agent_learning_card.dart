@@ -21,7 +21,7 @@ class PersonalAgentLearningCard extends StatelessWidget {
     return SettingsCard(
       children: [
         SettingsRow(
-          imageAsset: 'assets/automation/icons/icon_respuestas_wpp.png',
+          imageAsset: 'assets/automation/icons/icon_respuestas_wpp.webp',
           title: 'Mis frases y respuestas aprendidas',
           subtitle:
               'Intenciones con múltiples respuestas: qué te dicen y qué responder.',
@@ -47,7 +47,7 @@ class PersonalAgentLearningCard extends StatelessWidget {
           ),
         ),
         SettingsRow(
-          imageAsset: 'assets/automation/icons/icon_reglas.png',
+          imageAsset: 'assets/automation/icons/icon_reglas.webp',
           title: 'Importar chat de WhatsApp',
           subtitle:
               'Carga un chat exportado (.txt) para extraer vocabulario y expresiones reales.',

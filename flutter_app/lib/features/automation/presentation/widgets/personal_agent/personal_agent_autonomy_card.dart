@@ -36,7 +36,7 @@ class PersonalAgentAutonomyCard extends ConsumerWidget {
     return SettingsCard(
       children: [
         SettingsRow(
-          imageAsset: 'assets/automation/whatsapp_personal_icon.png',
+          imageAsset: 'assets/automation/whatsapp_personal_icon.webp',
           title: 'WhatsApp Personal',
           subtitle: isWaActive
               ? 'Activo — Nano procesa y responde mensajes'

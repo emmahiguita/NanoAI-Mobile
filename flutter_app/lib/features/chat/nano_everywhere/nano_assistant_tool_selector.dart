@@ -128,7 +128,7 @@ class _ToolIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => tool.key == 'WhatsApp'
       ? const NanoInputToolLogo(
-          asset: 'assets/automation/whatsapp_personal_icon.png',
+          asset: 'assets/automation/whatsapp_personal_icon.webp',
           size: 24,
         )
       : Icon(

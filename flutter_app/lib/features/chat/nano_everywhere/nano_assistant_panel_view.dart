@@ -66,21 +66,30 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
                   ),
                 ),
                 if (_busy || controller.status.isNotEmpty)
+                  NanoAssistantStatusPill(
+                    text: _preparing
+                        ? 'Comprobando permisos…'
+                        : controller.status,
+                    busy: _busy || _preparing,
+                    isError: controller.activity == NanoActivity.error,
+                  ),
+                if (widget.voice?.conversation.lastTranscript case final text?
+                    when widget.voice?.conversation.isActive == true)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(
-                      _preparing ? 'Comprobando permisos…' : controller.status,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                      'Te escuché: $text',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 for (final res in controller.detectedMedia)
                   NanoMediaDownloadRow(
                     resource: res,
-                    onDownload: (url, audioOnly) {
-                      if (!_busy) controller.downloadMedia([res]);
-                    },
+                    onDownload: _busy
+                        ? null
+                        : () => controller.downloadMedia([res]),
                   ),
                 if (controller.answers.isNotEmpty) ...[
                   NanoAssistantAnswersView(
@@ -98,23 +107,42 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
                   ),
                   const SizedBox(height: 8),
                 ],
-                if (const [
-                      'Auto',
-                      'WhatsApp',
-                      'Pantalla',
-                    ].contains(_activeTool) &&
+                if (const ['Auto', 'WhatsApp', 'Pantalla'].contains(_activeTool) &&
                     _access.ready != true)
-                  TextButton.icon(
-                    onPressed: _access.configure,
-                    icon: const Icon(Icons.accessibility_new_rounded, size: 18),
-                    label: const Text('Revisar conexión de accesibilidad'),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        FilledButton.tonalIcon(
+                          onPressed: _access.configure,
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          icon: const Icon(
+                            Icons.accessibility_new_rounded,
+                            size: 16,
+                          ),
+                          label: const Text('Accesibilidad'),
+                        ),
+                        if (_activeTool == 'WhatsApp')
+                          FilledButton.tonalIcon(
+                            onPressed: _openNanoKeyboardSettings,
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            icon: const Icon(
+                              Icons.keyboard_alt_outlined,
+                              size: 16,
+                            ),
+                            label: const Text('Nano Input'),
+                          ),
+                      ],
+                    ),
                   ),
-                if (_activeTool == 'WhatsApp' && _access.ready != true)
-                  TextButton.icon(
-                    onPressed: _openNanoKeyboardSettings,
-                    icon: const Icon(Icons.keyboard_alt_outlined, size: 18),
-                    label: const Text('Configurar Nano Input'),
-                  ),
+                if (widget.voice case final voice? when _activeTool == 'Chat')
+                  NanoAssistantConversationControls(voice: voice, busy: _busy),
                 _attachmentView(),
                 NanoAssistantComposer(
                   input: widget.input,

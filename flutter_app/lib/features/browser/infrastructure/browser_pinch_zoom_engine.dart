@@ -7,9 +7,11 @@ import 'browser_zoom_scripts.dart';
 class BrowserPinchZoomEngine {
   const BrowserPinchZoomEngine._();
 
-  /// iOS conserva su zoom nativo; el gesto CSS sustituye el piso nativo de Android.
+  /// Activa el gesto CSS unificado en Android e iOS para permitir zoom libre (5%–500%)
+  /// sincronizado con el menú y la insignia de escala.
   static bool get usesCssPinch =>
-      defaultTargetPlatform == TargetPlatform.android;
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
 
   static String get pinchZoomScript =>
       usesCssPinch ? '$_viewportScript\n$_androidGesture' : _viewportScript;
@@ -49,29 +51,29 @@ class BrowserPinchZoomEngine {
     window.__nanoCssPinchInstalled = true;
 
     let gesture = null;
-    let next = null;
+    let nextScale = 0;
+    let focusX = 0;
+    let focusY = 0;
     let frame = 0;
     const options = { capture: true, passive: false };
     const distance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-    const center = (a, b) => [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2];
 
+    // Descarta cambios sin efecto antes de leer scroll o invalidar el layout.
     function applyFrame() {
       frame = 0;
-      if (!next) return;
-      const [requested, x, y] = next;
-      next = null;
+      const scale = nextScale;
+      nextScale = 0;
       const previous = window.__nanoZoomLevel || 1;
+      if (!scale || scale === previous) return;
       const scrollX = window.scrollX;
       const scrollY = window.scrollY;
-      const scale = window.__nanoApplyZoom(requested);
-      if (scale !== previous) {
-        const ratio = scale / previous;
-        window.scrollTo({
-          left: (scrollX + x) * ratio - x,
-          top: (scrollY + y) * ratio - y,
-          behavior: 'instant'
-        });
-      }
+      window.__nanoApplyZoom(scale);
+      const ratio = scale / previous;
+      window.scrollTo({
+        left: (scrollX + focusX) * ratio - focusX,
+        top: (scrollY + focusY) * ratio - focusY,
+        behavior: 'instant'
+      });
     }
 
     function finish() {
@@ -98,11 +100,15 @@ class BrowserPinchZoomEngine {
       if (event.cancelable) event.preventDefault();
     }, options);
 
+    // Conserva solo la última muestra del cuadro, sin crear arrays por evento.
     window.addEventListener('touchmove', event => {
       if (!event.isTrusted || !gesture || event.touches.length !== 2) return;
       if (event.cancelable) event.preventDefault();
       const a = event.touches[0], b = event.touches[1];
-      next = [gesture.scale * distance(a, b) / gesture.distance, ...center(a, b)];
+      const requested = gesture.scale * distance(a, b) / gesture.distance;
+      nextScale = Math.max(${BrowserZoomRange.minimum}, Math.min(${BrowserZoomRange.maximum}, requested || 1));
+      focusX = (a.clientX + b.clientX) / 2;
+      focusY = (a.clientY + b.clientY) / 2;
       if (!frame) frame = requestAnimationFrame(applyFrame);
     }, options);
 

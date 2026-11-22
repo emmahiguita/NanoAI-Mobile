@@ -57,6 +57,7 @@ class SettingsRepository {
       final validTheme = switch (savedTheme) {
         'Negro y Violeta' => 'Negro y Violeta',
         'Violeta y Blanco' => 'Violeta y Blanco',
+        'Esmeralda y Blanco' => 'Esmeralda y Blanco',
         'Azul y Blanco' || 'Claro' => 'Azul y Blanco',
         'Gris Espacial' || 'Grisáceo' || 'Opaco' || 'Clásico' => 'Gris Espacial',
         'Sistema' => 'Sistema',
@@ -92,6 +93,7 @@ class SettingsRepository {
         glassOpacity: (m['glassOpacity'] as num?)?.toDouble() ?? 0.70,
         glassClarity: (m['glassClarity'] as num?)?.toDouble() ?? 0.85,
         glassBlur: (m['glassBlur'] as num?)?.toDouble() ?? 18.0,
+        developerMode: m['developerMode'] as bool? ?? false,
       );
     } catch (_) {
       return SettingsState(
@@ -131,6 +133,7 @@ class SettingsRepository {
         'glassOpacity': s.glassOpacity,
         'glassClarity': s.glassClarity,
         'glassBlur': s.glassBlur,
+        'developerMode': s.developerMode,
       }),
     );
     if (!ok) {

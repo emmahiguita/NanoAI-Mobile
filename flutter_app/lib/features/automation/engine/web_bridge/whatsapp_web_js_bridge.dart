@@ -2,14 +2,19 @@
 /// Inspeccionan el DOM real; el feed se delega a su observador independiente.
 library;
 
+import 'dart:io';
 import 'whatsapp_web_conversation_scripts.dart';
 
 final class WhatsAppWebJsBridge {
   const WhatsAppWebJsBridge._();
 
-  static const String desktopUserAgent =
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-      '(KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36';
+  /// En iOS (`WKWebView`) WhatsApp Web requiere un User-Agent de Safari macOS;
+  /// un User-Agent de Chrome sobre motor WebKit provoca bloqueo de compatibilidad.
+  static String get desktopUserAgent => Platform.isIOS
+      ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 '
+            '(KHTML, like Gecko) Version/17.5 Safari/605.1.15'
+      : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+            '(KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36';
 
   static const String sessionObserverScript = '''
 (function() {
@@ -46,7 +51,9 @@ final class WhatsAppWebJsBridge {
     meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes';
   } catch(e) {}
 
-  var checkInterval = setInterval(function() {
+  var lastStatus = null;
+  var checkDelay = 1000;
+  function pollSession() {
     var landingContainer = document.querySelector('div[data-ref]');
     var dataRefString = landingContainer ? landingContainer.getAttribute('data-ref') : null;
     var qrCanvas = document.querySelector('canvas[aria-label="Scan this QR code to link a device"]') ||
@@ -57,13 +64,18 @@ final class WhatsAppWebJsBridge {
     var paneSide = document.querySelector('#pane-side') ||
                    document.querySelector('div[data-testid="chat-list"]');
     if (paneSide) {
-      clearInterval(checkInterval);
       try {
         var style = document.getElementById('nano-wa-qr-style');
         if (style) style.remove();
-        document.body.style.zoom = '1';
+        if (document.body.style.zoom === '0.75') document.body.style.zoom = '1';
       } catch(e) {}
-      notifyFlutter('status_changed', { status: 'connected' });
+      if (lastStatus !== 'connected') {
+        lastStatus = 'connected';
+        notifyFlutter('status_changed', { status: 'connected' });
+      }
+      // Vigilancia pasiva cada 4s para detectar desconexión o conflicto sin consumir CPU.
+      checkDelay = 4000;
+      window.__nanoWaSessionTimer = setTimeout(pollSession, checkDelay);
       return;
     }
 
@@ -86,17 +98,24 @@ final class WhatsAppWebJsBridge {
           try { qrDataUrl = qrCanvas.toDataURL('image/png'); } catch(e2) {}
         }
       }
+      lastStatus = 'waitingForQr';
       notifyFlutter('status_changed', { status: 'waitingForQr', qrDataUrl: qrDataUrl, qrDataRef: dataRefString });
+      checkDelay = 1500;
+      window.__nanoWaSessionTimer = setTimeout(pollSession, checkDelay);
       return;
     }
 
-
     var progress = document.querySelector('progress') ||
                    document.querySelector('[data-testid="visual-loading"]');
-    if (progress) {
+    if (progress && lastStatus !== 'syncing') {
+      lastStatus = 'syncing';
       notifyFlutter('status_changed', { status: 'syncing' });
     }
-  }, 1000);
+    checkDelay = 1200;
+    window.__nanoWaSessionTimer = setTimeout(pollSession, checkDelay);
+  }
+  if (window.__nanoWaSessionTimer) clearTimeout(window.__nanoWaSessionTimer);
+  pollSession();
 
   notifyFlutter('bridge_ready', { time: Date.now() });
 })();
@@ -142,5 +161,4 @@ final class WhatsAppWebJsBridge {
   } catch(e) { return null; }
 })();
 ''';
-
 }

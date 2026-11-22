@@ -18,6 +18,7 @@ class BrowserAddressLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     if (info.displayHost.isEmpty) {
       return Text(
         'Buscar o ingresar dirección web',
@@ -26,7 +27,7 @@ class BrowserAddressLabel extends StatelessWidget {
         textAlign: TextAlign.center,
         style: TextStyle(
           fontSize: 13.5,
-          color: isDark ? Colors.white38 : Colors.black38,
+          color: scheme.onSurfaceVariant.withValues(alpha: 0.78),
         ),
       );
     }
@@ -67,7 +68,7 @@ class BrowserAddressLabel extends StatelessWidget {
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
               letterSpacing: -0.2,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              color: scheme.onSurface,
             ),
           ),
         ),

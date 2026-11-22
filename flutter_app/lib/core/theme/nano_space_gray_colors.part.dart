@@ -1,21 +1,17 @@
 part of 'design_tokens.dart';
 
 /// Identidad Modo Opaco / Grisáceo: Space Gray / Muted Slate Titanium.
-///
 /// - QUÉ HACE: Provee una paleta mate de titanio cepillado, grafito y acentos metálicos sutiles.
-/// - CÓMO FUNCIONA: Hereda de [NanoDarkColors] y sobrescribe las superficies con tonos pizarra
-///   mate (#1C232E), bordes metálicos suaves (#475569) y acentos en azul cielo (#38BDF8).
-/// - POR QUÉ: Diseñado para usuarios que prefieren menor contraste visual y texturas mate
-///   sin negros puros OLED.
+/// - CÓMO FUNCIONA: Sobrescribe las superficies con tonos pizarra mate (#1C232E) y bordes suaves.
+/// - POR QUÉ: Diseñado para usuarios que prefieren menor contraste visual sin negros puros OLED.
 class NanoSpaceGrayColors implements NanoColors {
   const NanoSpaceGrayColors();
-
   @override
-  final primary = const Color(0xFF38BDF8); // Azul cielo metálico
+  final primary = const Color(0xFFF59E0B); // Ámbar titanio cálido (diferenciado de azul)
   @override
-  final primaryContainer = const Color(0xFF242E3D); // Titanio pizarra oscuro
+  final primaryContainer = const Color(0xFF2D2518); // Titanio ámbar oscuro
   @override
-  final onPrimaryContainer = const Color(0xFFE2E8F0); // Texto pizarra claro
+  final onPrimaryContainer = const Color(0xFFFDE68A); // Texto ámbar claro legibilidad AAA
   @override
   final secondary = const Color(0xFF94A3B8); // Slate 400
   @override
@@ -45,7 +41,7 @@ class NanoSpaceGrayColors implements NanoColors {
   @override
   final tertiary = const Color(0xFF64748B); // Slate 500
   @override
-  final accent = const Color(0xFF38BDF8); // Azul metálico principal
+  final accent = const Color(0xFFF59E0B); // Ámbar titanio principal
   @override
   final onAccent = const Color(0xFF0F172A); // Alto contraste sobre acento
   @override
@@ -163,11 +159,11 @@ class NanoSpaceGrayColors implements NanoColors {
   @override
   final textPrimary = const Color(0xFFF1F5F9);
   @override
-  final textSecondary = const Color(0xFF94A3B8);
+  final textSecondary = const Color(0xFFBAC6D5);
   @override
-  final textTertiary = const Color(0xFF64748B);
+  final textTertiary = const Color(0xFF94A3B8);
   @override
-  final textDisabled = const Color(0xFF475569);
+  final textDisabled = const Color(0xFF64748B);
 
   @override
   final accentCyan = const Color(0xFF38BDF8);

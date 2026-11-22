@@ -63,13 +63,23 @@ class _NanoContactPickerList extends ConsumerWidget {
     return [...verified, ...others];
   }
 
+  /// Mantiene disponibles los otros destinos de envío si falla la lectura de la agenda.
   Widget _buildContactsList(
     BuildContext context,
     WidgetRef ref,
     bool isDark,
     dynamic colors,
   ) {
-    final rawContacts = ref.watch(allWhatsAppContactsProvider).value ?? const [];
+    final contacts = ref.watch(allWhatsAppContactsProvider);
+    if (contacts.hasError && !contacts.hasValue) {
+      return Center(
+        child: TextButton(
+          onPressed: () => ref.invalidate(allWhatsAppContactsProvider),
+          child: const Text('Reintentar lectura de contactos'),
+        ),
+      );
+    }
+    final rawContacts = contacts.valueOrNull ?? const [];
     final allContacts = _deduplicateVerifiedContacts(rawContacts);
     final cleanQuery = searchQuery.trim().toLowerCase();
 

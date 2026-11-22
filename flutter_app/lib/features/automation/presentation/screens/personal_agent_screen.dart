@@ -45,11 +45,11 @@ class PersonalAgentScreen extends StatelessWidget {
               return ListView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(
+                padding: EdgeInsets.fromLTRB(
                   12,
                   8,
                   12,
-                  kNanoBarScrollReserve,
+                  isLandscape ? kNanoBarScrollReserveLandscape : kNanoBarScrollReserve,
                 ),
                 children: [
                   Center(
@@ -172,7 +172,7 @@ class _PersonalHoursCard extends StatelessWidget {
     return const SettingsCard(
       children: [
         SettingsRow(
-          imageAsset: 'assets/automation/icons/icon_horarios.png',
+          imageAsset: 'assets/automation/icons/icon_horarios.webp',
           title: 'Disponibilidad personal',
           subtitle:
               'El agente personal atiende las 24 horas respetando tu modo de supervisión.',

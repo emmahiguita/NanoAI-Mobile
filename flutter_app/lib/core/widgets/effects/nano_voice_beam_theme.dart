@@ -32,45 +32,23 @@ class NanoVoiceBeamPalette {
   final Color glowColor;
   final Color beamColor;
 
-  /// Paleta Cyber Cósmica (Identidad nativa de Nano AI: Cyan, Azul Eléctrico y Púrpura).
+  /// Paleta neutra sobria (sin bordes fluorescentes en barras ni campos de texto).
   static const cyber = NanoVoiceBeamPalette(
     name: 'cyber',
     colors: [
-      Color(0xFF22D3EE), // Cyan
-      Color(0xFF38BDF8), // Light Sky
-      Color(0xFF3B82F6), // Electric Blue
-      Color(0xFF818CF8), // Indigo
-      Color(0xFFA855F7), // Purple
+      Color(0xFFE2E8F0),
+      Color(0xFFCBD5E1),
+      Color(0xFF94A3B8),
+      Color(0xFFCBD5E1),
+      Color(0xFFE2E8F0),
     ],
-    glowColor: Color(0x6622D3EE),
-    beamColor: Color(0xFF67E8F9),
+    glowColor: Color(0x1ACBD5E1),
+    beamColor: Color(0xFFE2E8F0),
   );
 
-  /// Paleta Sunset (Magenta, Naranja cálido y Ámbar).
-  static const sunset = NanoVoiceBeamPalette(
-    name: 'sunset',
-    colors: [
-      Color(0xFFEC4899),
-      Color(0xFFF43F5E),
-      Color(0xFFF97316),
-      Color(0xFFF59E0B),
-    ],
-    glowColor: Color(0x66EC4899),
-    beamColor: Color(0xFFFDE047),
-  );
+  static const sunset = cyber;
 
-  /// Paleta Esmeralda / Aurora (Verde Neón, Menta y Turquesa).
-  static const emerald = NanoVoiceBeamPalette(
-    name: 'emerald',
-    colors: [
-      Color(0xFF10B981),
-      Color(0xFF34D399),
-      Color(0xFF2DD4BF),
-      Color(0xFF06B6D4),
-    ],
-    glowColor: Color(0x6610B981),
-    beamColor: Color(0xFF6EE7B7),
-  );
+  static const emerald = cyber;
 }
 
 /// Configuración física de envolvente de audio para respuesta natural al habla.

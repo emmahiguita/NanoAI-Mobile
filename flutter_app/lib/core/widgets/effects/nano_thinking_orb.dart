@@ -28,6 +28,7 @@ class _NanoThinkingOrbState extends State<NanoThinkingOrb>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller;
   bool _isForeground = true;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
@@ -35,17 +36,33 @@ class _NanoThinkingOrbState extends State<NanoThinkingOrb>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2400),
-    )..repeat();
+    );
     WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Sincroniza el Ticker con el ajuste de accesibilidad del sistema para evitar
+  /// consumo continuo de CPU/batería cuando "Reducir movimiento" está activo.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _syncTicker();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _isForeground = state == AppLifecycleState.resumed;
-    if (_isForeground) {
+    _syncTicker();
+  }
+
+  /// Único punto de control del AnimationController: arranca solo en primer plano
+  /// y con animaciones habilitadas; en cualquier otro estado detiene el Ticker.
+  void _syncTicker() {
+    final shouldRun = _isForeground && !_reduceMotion;
+    if (shouldRun) {
       if (!_controller.isAnimating) _controller.repeat();
-    } else {
-      if (_controller.isAnimating) _controller.stop();
+    } else if (_controller.isAnimating) {
+      _controller.stop();
     }
   }
 

@@ -7,15 +7,17 @@ library;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nanoai/core/theme/design_tokens.dart';
+import 'package:nanoai/core/widgets/nano_glass_window.dart';
 import '../../application/whatsapp_backup_service.dart';
 
 class WhatsAppBackupImportSheet extends ConsumerStatefulWidget {
   const WhatsAppBackupImportSheet({super.key});
 
-  static Future<void> show(BuildContext context) => showModalBottomSheet(
+  /// Abre la importación en la ventana flotante unificada [showNanoGlassWindow].
+  static Future<void> show(BuildContext context) => showNanoGlassWindow<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
+    constraints: const BoxConstraints(maxWidth: 460),
     builder: (_) => const WhatsAppBackupImportSheet(),
   );
 
@@ -79,113 +81,106 @@ class _WhatsAppBackupImportSheetState
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(whatsappBackupImportStateProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = NanoThemeExtension.of(context).colors;
+    final theme = Theme.of(context);
 
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 20)],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.shield_outlined,
-                  color: Color(0xFF10B981),
-                  size: 28,
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Importar Respaldo WhatsApp',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.shield_outlined, color: colors.success, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Importar respaldo de WhatsApp',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: state.isProcessing
-                      ? null
-                      : () => Navigator.pop(context),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Recupera historial antiguo desde un archivo .crypt15 usando tu clave de 64 caracteres. El descifrado se procesa 100% en tu teléfono.',
-              style: TextStyle(
-                fontSize: 13,
-                color: isDark ? Colors.white70 : Colors.black87,
-              ),
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: state.isProcessing ? null : _pickBackupFile,
-              icon: const Icon(Icons.file_present_rounded),
-              label: Text(
-                _selectedFileName ?? 'Seleccionar msgstore.db.crypt15',
-                overflow: TextOverflow.ellipsis,
-              ),
-              style: OutlinedButton.styleFrom(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _keyController,
-              obscureText: _obscureKey,
-              enabled: !state.isProcessing,
-              maxLength: 64,
-              decoration: InputDecoration(
-                labelText: 'Clave de cifrado de 64 caracteres',
-                border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-                counterText: '${_keyController.text.trim().length}/64',
-                suffixIcon: IconButton(
-                  icon: Icon(_obscureKey ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                  onPressed: () => setState(() => _obscureKey = !_obscureKey),
-                ),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            if (state.isProcessing || state.statusMessage != null) ...[
-              if (state.isProcessing) const LinearProgressIndicator(),
-              const SizedBox(height: 8),
-              Text(
-                state.statusMessage ?? '',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: state.error != null
-                      ? Colors.redAccent
-                      : (isDark ? Colors.white70 : Colors.black87),
-                ),
-                textAlign: TextAlign.center,
               ),
             ],
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: state.isProcessing ? null : _startImport,
-              icon: const Icon(Icons.lock_open_rounded),
-              label: Text(
-                state.isProcessing ? 'Descifrando...' : 'Descifrar e Importar',
-              ),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                backgroundColor: const Color(0xFF10B981),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Recupera tu historial desde un archivo .crypt15 con tu clave de 64 caracteres. El descifrado se ejecuta de forma local en tu dispositivo.',
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.35,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: state.isProcessing ? null : _pickBackupFile,
+            icon: const Icon(Icons.file_present_rounded, size: 18),
+            label: Text(
+              _selectedFileName ?? 'Seleccionar msgstore.db.crypt15',
+              overflow: TextOverflow.ellipsis,
+            ),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
               ),
             ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _keyController,
+            obscureText: _obscureKey,
+            enabled: !state.isProcessing,
+            maxLength: 64,
+            decoration: InputDecoration(
+              labelText: 'Clave de cifrado de 64 caracteres',
+              border: const OutlineInputBorder(
+                borderRadius: BorderRadius.zero,
+              ),
+              counterText: '${_keyController.text.trim().length}/64',
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscureKey
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                onPressed: () => setState(() => _obscureKey = !_obscureKey),
+              ),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          if (state.isProcessing || state.statusMessage != null) ...[
+            if (state.isProcessing) const LinearProgressIndicator(),
+            const SizedBox(height: 8),
+            Text(
+              state.statusMessage ?? '',
+              style: TextStyle(
+                fontSize: 12,
+                color: state.error != null
+                    ? colors.error
+                    : colors.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
           ],
-        ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: state.isProcessing ? null : _startImport,
+            icon: const Icon(Icons.lock_open_rounded, size: 18),
+            label: Text(
+              state.isProcessing ? 'Descifrando...' : 'Descifrar e importar',
+            ),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

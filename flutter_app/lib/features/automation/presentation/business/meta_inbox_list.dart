@@ -51,7 +51,7 @@ class MetaInboxList extends StatelessWidget {
               padding: const EdgeInsets.all(8),
               child: controller.nextBefore == null
                   ? const Text(
-                      'Fin del historial recibido disponible',
+                      'Fin del historial disponible',
                       textAlign: TextAlign.center,
                     )
                   : Center(
@@ -67,20 +67,17 @@ class MetaInboxList extends StatelessWidget {
           final message = controller.messages[index];
           return history
               ? _Message(message: message)
-              : Card(
+              : ListTile(
                   key: ValueKey(message.peerId),
-                  elevation: 0,
-                  child: ListTile(
-                    leading: const Icon(Icons.chat_bubble_outline),
-                    title: Text('+ ${message.peerId}'),
-                    subtitle: Text(
-                      message.preview,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => onOpen(message.peerId),
+                  leading: const Icon(Icons.chat_bubble_outline),
+                  title: Text('+${message.peerId}'),
+                  subtitle: Text(
+                    message.preview,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => onOpen(message.peerId),
                 );
         },
       ),
@@ -96,7 +93,7 @@ class _Message extends StatelessWidget {
     'accepted' => 'Aceptado por Meta',
     'sent' => 'Enviado',
     'delivered' => 'Entregado',
-    'read' => 'Le?do',
+    'read' => 'Leído',
     'failed' => 'Fallido',
     _ => 'Estado no disponible',
   };

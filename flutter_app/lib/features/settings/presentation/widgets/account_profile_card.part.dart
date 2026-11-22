@@ -1,11 +1,18 @@
 part of 'account_settings_card.dart';
 
-/// Tarjeta de perfil de usuario autenticado estilo Apple ID / iOS.
+/// QUÉ HACE:
+/// Renderiza la tarjeta de perfil de usuario autenticado en la cabecera de `Ajustes`.
 ///
-/// - QUÉ HACE: Muestra avatar, nombre, plan y correo; abre /account al tocar.
-/// - CÓMO FUNCIONA: Utiliza [AutomationSurfaceCard] con borde neutro estructural
-///   y una línea con @usuario y estado de sincronización real sin métricas zombie.
-/// - POR QUÉ: Resume la identidad sin afirmar capacidades no verificadas ni invasivas.
+/// CÓMO FUNCIONA:
+/// - Resuelve nombre, correo, iniciales y avatar usando [nanoImageProvider] (asíncrono,
+///   sin `File.existsSync()` bloqueante en el hilo UI).
+/// - Muestra una insignia visual del nivel de plan (`LOCAL`, `PRO`, `BUSINESS`) y el
+///   estado de sincronización real (`@usuario • Sincronizado / Solo local`).
+/// - Al tocar la fila navega a `/account` (`AccountCenterScreen`).
+///
+/// POR QUÉ:
+/// Elimina el bloqueo de I/O síncrono en `build()`, mejora la proporción visual y mantiene
+/// coherencia tipográfica Material 3 Expressive (< 199 líneas).
 class _AuthenticatedProfileCard extends StatelessWidget {
   final NanoColors colors;
   final AuthUser? user;
@@ -17,6 +24,7 @@ class _AuthenticatedProfileCard extends StatelessWidget {
     required this.profile,
   });
 
+  /// Formatea el nombre del usuario en Title Case cuando viene en minúsculas puras.
   String _formatName(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return 'Usuario Nano';
@@ -29,6 +37,7 @@ class _AuthenticatedProfileCard extends StatelessWidget {
     return trimmed;
   }
 
+  /// Construye la fila interactiva de cuenta con avatar circular, datos y chevron.
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -45,14 +54,15 @@ class _AuthenticatedProfileCard extends StatelessWidget {
         ? (user?.initials ?? 'U')
         : profile.displayName.trim().characters.first.toUpperCase();
     final photoUrl = profile.photoUrl ?? user?.photoUrl;
+    final provider = nanoImageProvider(photoUrl);
 
     return _AccountSettingsRow(
       onTap: () => context.push('/account'),
       child: Row(
         children: [
           Container(
-            width: 50,
-            height: 50,
+            width: 52,
+            height: 52,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: isDark
@@ -66,7 +76,7 @@ class _AuthenticatedProfileCard extends StatelessWidget {
               ),
             ),
             alignment: Alignment.center,
-            child: _renderAvatar(photoUrl, initials),
+            child: _renderAvatar(provider, initials),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -91,13 +101,24 @@ class _AuthenticatedProfileCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      profile.planTier.isNotEmpty
-                          ? profile.planTier.toUpperCase()
-                          : 'LOCAL',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: colors.primary.withValues(alpha: isDark ? 0.16 : 0.10),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        profile.planTier.isNotEmpty
+                            ? profile.planTier.toUpperCase()
+                            : 'LOCAL',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: colors.primary,
+                          decoration: TextDecoration.none,
+                        ),
                       ),
                     ),
                   ],
@@ -105,24 +126,20 @@ class _AuthenticatedProfileCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   email,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
                     decoration: TextDecoration.none,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
                   _contextLine(),
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 11,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant.withValues(alpha: 0.78),
                     fontWeight: FontWeight.w500,
-                    color: colors.onSurfaceVariant.withValues(alpha: 0.75),
                     decoration: TextDecoration.none,
                   ),
                   maxLines: 1,
@@ -132,17 +149,17 @@ class _AuthenticatedProfileCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          NanoGlyph(
-            type: NanoGlyphType.arrowForward,
-            size: 16,
-            color: colors.onSurfaceVariant,
+          Icon(
+            CupertinoIcons.chevron_right,
+            size: 15,
+            color: colors.onSurfaceVariant.withValues(alpha: 0.65),
           ),
         ],
       ),
     );
   }
 
-  /// Línea secundaria limpia (@usuario, sincronización).
+  /// Construye la línea secundaria con `@usuario` y el estado real de sincronización.
   String _contextLine() {
     final handle = profile.username.trim();
     return [
@@ -151,35 +168,21 @@ class _AuthenticatedProfileCard extends StatelessWidget {
     ].join('  •  ');
   }
 
-  Widget _renderAvatar(String? path, String initials) {
-    if (path == null || path.isEmpty) return _initials(initials);
-    final uri = Uri.tryParse(path);
-    if (uri?.scheme == 'https' || uri?.scheme == 'http') {
-      return ClipOval(
-        child: Image.network(
-          path,
-          width: 50,
-          height: 50,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _initials(initials),
-        ),
-      );
-    }
-    final file = File(path);
-    if (file.existsSync()) {
-      return ClipOval(
-        child: Image.file(
-          file,
-          width: 50,
-          height: 50,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _initials(initials),
-        ),
-      );
-    }
-    return _initials(initials);
+  /// Renderiza la imagen de avatar de forma asíncrona con fallback seguro a iniciales.
+  Widget _renderAvatar(ImageProvider? provider, String initials) {
+    if (provider == null) return _initials(initials);
+    return ClipOval(
+      child: Image(
+        image: provider,
+        width: 52,
+        height: 52,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _initials(initials),
+      ),
+    );
   }
 
+  /// Dibuja las iniciales del usuario cuando no hay imagen configurada o falla la carga.
   Widget _initials(String text) => Text(
     text,
     style: TextStyle(

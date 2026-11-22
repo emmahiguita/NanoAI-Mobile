@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'file_nano_context_repository.dart';
+
 /// Clasificación de la fuente original de un registro de contexto.
 enum NanoContextSourceKind {
   nanoChat,
@@ -247,7 +249,7 @@ class NanoUnifiedContext {
 /// Servicio Hub de Contexto para el Agente Nano.
 class NanoContextHub {
   NanoContextHub([NanoContextRepository? repository])
-    : _repository = repository ?? InMemoryNanoContextRepository();
+    : _repository = repository ?? FileNanoContextRepository();
 
   final NanoContextRepository _repository;
   NanoUnifiedContext? _lastContext;

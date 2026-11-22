@@ -1,23 +1,34 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
-import 'package:nanoai/core/widgets/glass_surface.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:nanoai/core/widgets/markdown/adaptive_markdown_renderer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:nanoai/core/models/chat_models.dart';
 import 'package:nanoai/core/providers/chat_provider.dart';
+import 'package:nanoai/core/providers/settings_provider.dart';
+import 'package:nanoai/core/providers/api_provider_service_provider.dart';
+import 'package:nanoai/core/services/api_credential_selection.dart';
+import 'package:nanoai/core/services/api_provider_service.dart';
 import 'package:nanoai/core/widgets/navigation/nano_attach_sheet.dart';
-import 'package:nanoai/core/widgets/navigation/nano_navigation_panel.dart';
+import 'package:nanoai/core/widgets/navigation/nano_nav_mode_provider.dart';
 import '../widgets/chat_messages.dart';
-import '../widgets/nano_active_model_glass_card.dart';
+import '../widgets/chat_gpt_drawer.dart';
+import '../widgets/chat_live_voice_bar.dart';
+import '../widgets/chat_media_modal_helper.dart';
+import '../widgets/chat_model_selector_pill.dart';
+import '../widgets/nano_siata_radar_sheet.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
+import 'package:nanoai/core/theme/nano_breakpoint.dart';
+import 'package:nanoai/core/theme/nano_motion.dart';
+import 'package:nanoai/features/automation/presentation/widgets/nano_glass_dialog.dart';
+import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import 'package:nanoai/core/widgets/live_animations.dart';
 import 'package:nanoai/core/widgets/nano_components.dart';
 import 'package:nanoai/core/widgets/nano_screen_shell.dart';
@@ -25,10 +36,11 @@ import 'package:nanoai/core/services/nano_runtime_api.dart';
 import 'package:nanoai/core/services/pdf_report_service.dart';
 import '../../nano_everywhere/nano_floating_wrapper.dart';
 import '../../nano_everywhere/nano_ai_models.dart';
-import 'package:nanoai/features/browser_ai/presentation/sheets/ai_web_sessions_sheet.dart';
+// Removed unused ai_web_sessions_sheet
 import 'package:nanoai/core/services/chat_history_store.dart';
+import 'package:nanoai/features/automation/data/media/document_data_analyzer.dart';
 import 'package:nanoai/features/automation/engine/business/proposals/pdf_text_extraction_service.dart';
-import 'package:nanoai/core/widgets/nano_glass_window.dart';
+import 'package:nanoai/features/automation/engine/intelligence/ooxml_document_reader.dart';
 
 /// Pantalla Chat — identidad visual de Inicio (glassmorphism, sin AppBar).
 ///
@@ -41,13 +53,9 @@ part 'chat_screen_layout.part.dart';
 part 'chat_screen_composer.part.dart';
 part 'chat_screen_composer_controls.part.dart';
 part 'chat_screen_actions.part.dart';
-part 'chat_screen_menu.part.dart';
-part 'chat_screen_menu_tile.part.dart';
 part 'chat_screen_exports.part.dart';
 part 'chat_screen_landscape.part.dart';
 part 'chat_screen_dialogs.part.dart';
-part 'chat_screen_history.part.dart';
-part 'chat_screen_history_view.part.dart';
 part 'chat_screen_reading_mode.part.dart';
 part 'chat_screen_reading_controls.part.dart';
 part 'chat_screen_reading_text.part.dart';
@@ -55,17 +63,22 @@ part 'chat_screen_attachments_view.part.dart';
 part 'chat_screen_reading_helpers.part.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key});
+  const ChatScreen({super.key, this.startVoiceMode = false});
+
+  /// Inicia automáticamente la conversación continua por voz al abrir desde la barra.
+  final bool startVoiceMode;
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _scrollController = ScrollController();
   final _textController = TextEditingController();
   final _focusNode = FocusNode();
 
+  int _dictationEpoch = 0;
   String _dictatedText = '';
 
   // Voz usa SpeechRecognizer/TTS de Android. Cámara delega en la app del
@@ -77,28 +90,31 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   // el loop vive en ChatNotifier (la voz es I/O del MISMO send()).
   bool _conversationActive = false;
   bool _isReadingMode = false;
+  bool _streamScrollScheduled = false;
+  String? _streamedMessageId;
 
   /// Máximo de caracteres de un archivo adjunto que se insertan en el input.
   static const _maxAttachChars = 8000;
   static const _maxAttachBytes = 64 * 1024;
 
+  /// Restaura la vista inicial y espera a que el historial se pueda desplazar.
   @override
   void initState() {
     super.initState();
-    _textController.addListener(_onTextChanged);
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _scrollToBottom(forceJump: true),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollToBottom(forceJump: true);
+      if (widget.startVoiceMode && mounted && !_conversationActive) {
+        unawaited(_toggleConversation());
+      }
+    });
   }
 
-  void _onTextChanged() {
-    if (mounted) setState(() {});
-  }
-
+  /// Libera los borradores y focos del chat.
   @override
   void dispose() {
+    ++_dictationEpoch;
     _partialSub?.cancel();
-    _textController.removeListener(_onTextChanged);
+    if (_listening) unawaited(NanoRuntimeApi.instance.cancelVoiceRecognition());
     _textController.dispose();
     _focusNode.dispose();
     _scrollController.dispose();

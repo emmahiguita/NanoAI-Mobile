@@ -14,8 +14,6 @@ library;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/icons/nano_3d_bell_icon.dart';
-import '../../../../core/widgets/icons/nano_3d_message_icon.dart';
 import '../../../../core/widgets/nano_promo_sheet.dart';
 import '../automation_visual_theme.dart';
 import '../dashboard/automation_row_item.dart';
@@ -45,7 +43,6 @@ class NanoPromotionsFeedList extends StatelessWidget {
       children: [
         AutomationRowItem(
           icon: CupertinoIcons.chat_bubble_2,
-          customIcon: const Nano3dMessageIcon(size: 20),
           title: 'Alertas de WhatsApp',
           subtitle: 'Respuestas automáticas y clientes atendidos',
           onTap: () => NanoPromoSheet.show(
@@ -82,13 +79,12 @@ class NanoPromotionsFeedList extends StatelessWidget {
             title: 'Novedades de Modelos IA',
             benefit: 'Inferencia local rápida y eficiente sin conexión',
             details: 'Descarga y conmuta pesos de modelos en el Estudio de Modelos.',
-            targetRoute: '/business',
+            targetRoute: '/models',
           ),
         ),
         buildDivider(),
         AutomationRowItem(
           icon: CupertinoIcons.bell,
-          customIcon: const Nano3dBellIcon(size: 20),
           title: 'Resúmenes del Asistente',
           subtitle: 'Reportes periódicos y estado del servicio',
           onTap: () => NanoPromoSheet.show(

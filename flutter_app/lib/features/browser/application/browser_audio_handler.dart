@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:audio_service/audio_service.dart';
@@ -5,31 +6,31 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'browser_audio_data_parser.dart';
 import 'browser_webview_registry.dart';
 
-/// Publica medios reales en Android AudioService y dirige los controles al WebView.
+/// Publica medios reales en Android AudioService y dirige controles al WebView.
 ///
-/// - QUÉ HACE: Conecta la sesión nativa de Android (MediaSessionCompat / notificación)
-///   con las etiquetas `<audio>` y `<video>` del Chromium WebView.
-/// - CÓMO FUNCIONA: Escucha el handler JavaScript `audioState` inyectado en la página,
-///   publica metadatos y estado de reproducción, y responde a los botones de play/pause.
-///   Notifica qué pestaña tiene sonido activo (`playingTabIdNotifier`) para mostrar el icono.
-/// - POR QUÉ: Permite escuchar YouTube, YouTube Music y podcasts con la app minimizada
-///   o la pantalla apagada, sin ser silenciado por el sistema operativo.
+/// - QUÉ HACE: Conecta MediaSessionCompat/notificación con `<audio>`/`<video>`.
+/// - CÓMO: Escucha el handler JS `audioState` y enruta play/pause/seek/next/prev.
+/// - POR QUÉ: Permite música en segundo plano/pantalla apagada sin ser silenciado.
 class BrowserAudioHandler extends BaseAudioHandler {
   BrowserAudioHandler(ProviderContainer container) {
     final registry = container.read(browserWebViewRegistryProvider);
     registry.onMediaSourceRemoved = detachSource;
+    // Protege la pestaña contra pausa/expulsión LRU solo mientras suena o carga
+    // búfer; cuando el usuario pausa, libera protección para recuperar RAM de Chromium.
     registry.isTabMediaActive = (tabId) =>
         (_sourceId == tabId || playingTabIdNotifier.value == tabId) &&
         (playbackState.value.playing ||
-            playbackState.value.processingState == AudioProcessingState.buffering ||
-            playbackState.value.processingState == AudioProcessingState.ready);
+            playbackState.value.processingState ==
+                AudioProcessingState.buffering);
   }
 
   String? _sourceId;
   InAppWebViewController? _controller;
   int _commandGeneration = 0;
+  Timer? _endGraceTimer;
 
   /// Notifica el ID de la pestaña que tiene sonido activo (para el badge estilo laptop).
   final ValueNotifier<String?> playingTabIdNotifier = ValueNotifier<String?>(null);
@@ -38,8 +39,13 @@ class BrowserAudioHandler extends BaseAudioHandler {
   /// Controlador vigente por fuente (pestaña o PiP) para descartar eventos caducados.
   final Map<String, InAppWebViewController> _sources = {};
 
-  /// Registra el canal bidireccional JS -> Flutter para monitorear el estado multimedia.
+  /// Registra el canal bidireccional JS -> Flutter y limpia cualquier controlador
+  /// anterior de la misma pestaña para evitar handlers zombi en memoria.
   void attachSource(String sourceId, InAppWebViewController controller) {
+    final previous = _sources[sourceId];
+    if (previous != null && !identical(previous, controller)) {
+      previous.removeJavaScriptHandler(handlerName: 'audioState');
+    }
     _sources[sourceId] = controller;
     controller.addJavaScriptHandler(
       handlerName: 'audioState',
@@ -57,31 +63,31 @@ class BrowserAudioHandler extends BaseAudioHandler {
   /// Actualiza metadatos y controles multimedia solo si la fuente está sonando.
   void _update(String sourceId, InAppWebViewController controller, Map data) {
     final playing = data['playing'] == true;
+    final buffering = data['buffering'] == true;
     if (sourceId != _sourceId && !playing) return;
     if (data['present'] != true || data['ended'] == true) {
-      clearSource(sourceId);
+      if (_sourceId == sourceId && _endGraceTimer == null) {
+        _endGraceTimer = Timer(
+          Duration(seconds: data['ended'] == true ? 5 : 2),
+          () => clearSource(sourceId),
+        );
+      }
       return;
     }
+    _endGraceTimer?.cancel();
+    _endGraceTimer = null;
     if (_sourceId != sourceId) ++_commandGeneration;
     _sourceId = sourceId;
     _controller = controller;
     playingTabIdNotifier.value = playing ? sourceId : null;
-    final duration = _duration(data['duration']);
-    final title = data['title']?.toString().trim() ?? '';
-    final item = MediaItem(
-      id: '$sourceId:${data['mediaId'] ?? ''}',
-      title: title.isEmpty ? 'Audio del navegador' : title,
-      artist: data['artist']?.toString(),
-      duration: duration > Duration.zero ? duration : null,
-      artUri: _artwork(data['artwork']),
-    );
+    final duration = BrowserAudioDataParser.duration(data['duration']);
+    final item = BrowserAudioDataParser.toMediaItem(sourceId, data, duration);
     if (mediaItem.value != item) mediaItem.add(item);
-    final controls = [
-      if (data['previous'] == true) MediaControl.skipToPrevious,
-      playing ? MediaControl.pause : MediaControl.play,
-      if (data['next'] == true) MediaControl.skipToNext,
-      MediaControl.stop,
-    ];
+    final controls = _buildControls(
+      playing: playing,
+      prev: data['previous'] == true,
+      next: data['next'] == true,
+    );
     playbackState.add(
       playbackState.value.copyWith(
         controls: controls,
@@ -91,11 +97,11 @@ class BrowserAudioHandler extends BaseAudioHandler {
         ),
         systemActions: {if (duration > Duration.zero) MediaAction.seek},
         playing: playing,
-        processingState: data['buffering'] == true && playing
+        processingState: buffering
             ? AudioProcessingState.buffering
             : AudioProcessingState.ready,
-        updatePosition: _duration(data['position']),
-        speed: _positiveNumber(data['speed'], 1),
+        updatePosition: BrowserAudioDataParser.duration(data['position']),
+        speed: BrowserAudioDataParser.positiveNumber(data['speed'], 1),
       ),
     );
   }
@@ -103,6 +109,8 @@ class BrowserAudioHandler extends BaseAudioHandler {
   /// Limpia la sesión y retira la notificación nativa de Android.
   void clearSource(String sourceId) {
     if (_sourceId != sourceId) return;
+    _endGraceTimer?.cancel();
+    _endGraceTimer = null;
     ++_commandGeneration;
     _sourceId = null;
     _controller = null;
@@ -138,16 +146,37 @@ class BrowserAudioHandler extends BaseAudioHandler {
     }
   }
 
+  List<MediaControl> _buildControls({
+    required bool playing,
+    bool? prev,
+    bool? next,
+  }) => [
+    if (prev ?? playbackState.value.controls.contains(MediaControl.skipToPrevious))
+      MediaControl.skipToPrevious,
+    playing ? MediaControl.pause : MediaControl.play,
+    if (next ?? playbackState.value.controls.contains(MediaControl.skipToNext))
+      MediaControl.skipToNext,
+    MediaControl.stop,
+  ];
+
   @override
   Future<void> play() async {
-    await _command('play');
+    playbackState.add(playbackState.value.copyWith(
+      playing: true,
+      controls: _buildControls(playing: true),
+    ));
     if (_sourceId != null) playingTabIdNotifier.value = _sourceId;
+    await _command('play');
   }
 
   @override
   Future<void> pause() async {
-    await _command('pause');
+    playbackState.add(playbackState.value.copyWith(
+      playing: false,
+      controls: _buildControls(playing: false),
+    ));
     playingTabIdNotifier.value = null;
+    await _command('pause');
   }
 
   @override
@@ -167,18 +196,4 @@ class BrowserAudioHandler extends BaseAudioHandler {
 
   @override
   Future<void> onTaskRemoved() => stop();
-
-  static double _positiveNumber(Object? value, double fallback) =>
-      value is num && value.isFinite && value >= 0
-          ? value.toDouble()
-          : fallback;
-  static Duration _duration(Object? value) => Duration(
-    milliseconds: (_positiveNumber(value, 0).clamp(0, 31536000) * 1000).round(),
-  );
-  static Uri? _artwork(Object? value) {
-    final uri = Uri.tryParse(value?.toString() ?? '');
-    return uri != null && (uri.scheme == 'https' || uri.scheme == 'http')
-        ? uri
-        : null;
-  }
 }

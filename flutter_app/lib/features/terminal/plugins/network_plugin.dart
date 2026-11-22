@@ -1,7 +1,10 @@
 import '../terminal_types.dart';
 import '../terminalservices.dart';
+import 'network_audit_commands.dart';
+import 'network_diagnostics.dart';
+import 'ripestat_lookup.dart';
 
-/// Network commands: ssh, git, curl, wget, scp, rsync.
+/// Network commands: ssh, git, curl, wget, scp, rsync, net, pcap.
 class NetworkPlugin {
   void register(void Function(String, CmdFn) r, TerminalServices s) {
     /// Sanitiza argumentos de comandos de red para prevenir inyección
@@ -102,5 +105,38 @@ class NetworkPlugin {
 
     r('scp', (a, c, o, af) => execNet('scp', a, o));
     r('rsync', (a, c, o, af) => execNet('rsync', a, o));
+
+    r('net', (a, c, o, af) async {
+      final sub = a.isNotEmpty ? a.first.toLowerCase() : 'status';
+      switch (sub) {
+        case 'status':
+          await NetworkDiagnostics.printStatus(o);
+          break;
+        case 'diagnose':
+          final host = a.length > 1 ? a[1] : 'api.github.com';
+          await NetworkDiagnostics.diagnose(host, o);
+          break;
+        case 'capabilities':
+        case 'cap':
+          await NetworkAuditCommands.printCapabilities(s, o);
+          break;
+        case 'scan':
+          final host = a.length > 1 ? a[1] : '';
+          await NetworkAuditCommands.runTcpScan(host, o);
+          break;
+        default:
+          o(
+            'Uso: net status | net diagnose [host] | net capabilities | net scan <host>',
+            Ln.info,
+          );
+          break;
+      }
+    });
+
+    r(
+      'pcap',
+      (a, c, o, af) => NetworkAuditCommands.handlePcapCommand(a, s, o),
+    );
+    r('ipinfo', (a, c, o, af) async => RipestatLookup.run(a, o));
   }
 }

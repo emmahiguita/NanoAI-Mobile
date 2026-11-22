@@ -2,11 +2,16 @@ import 'dart:io';
 
 import 'catalog_models.dart';
 
-/// Valida que la ruta exista con la forma que consume su motor declarado.
+/// Valida que la ruta exista con la forma que consume su motor declarado,
+/// o que corresponda a un destino virtual activo (`agy://`, `api://`, `pc://`).
 bool isRunnableModelPath(String? path) {
-  // Una ruta vacía nunca puede representar un modelo cargable.
   if (path == null || path.trim().isEmpty) return false;
   final candidate = path.trim();
+  if (candidate.startsWith('agy://') ||
+      candidate.startsWith('api://') ||
+      candidate.startsWith('pc://')) {
+    return true;
+  }
   if (NeuralCatalog.backendForPath(candidate) != ModelBackendType.mnn) {
     return File(candidate).existsSync();
   }

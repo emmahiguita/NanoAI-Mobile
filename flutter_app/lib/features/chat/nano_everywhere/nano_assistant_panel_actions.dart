@@ -10,7 +10,9 @@ extension _NanoAssistantPanelActions on _NanoAssistantPanelState {
       debugPrint('[owl-action] rejected: busy');
       return;
     }
-    var text = widget.input.text.trim();
+    final rawText = widget.input.text.trim();
+    final usedAttachment = widget.controller.attachment;
+    var text = rawText;
     if (NanoActionInput.isCancel(text)) {
       widget.controller.cancel();
       return;
@@ -18,7 +20,9 @@ extension _NanoAssistantPanelActions on _NanoAssistantPanelState {
     if (_activeTool == 'Pantalla') text = '@leer_pantalla';
     if (text.isEmpty) return;
     try {
-      if (_activeTool != 'Pantalla' && !NanoActionInput.isConfirm(text)) {
+      if (_activeTool != 'Pantalla' &&
+          _activeTool != 'Media' &&
+          !NanoActionInput.isConfirm(text)) {
         text = _prepareAttachment(text);
       }
     } on FormatException catch (error) {
@@ -59,7 +63,8 @@ extension _NanoAssistantPanelActions on _NanoAssistantPanelState {
                 : state['imeEnabled'] == true
                 ? 'Selecciona Nano Input desde el selector de teclados.'
                 : 'Puedes habilitar Nano Input en ajustes de teclado.';
-            final accessibility = state['accessibilityEnabled'] == true &&
+            final accessibility =
+                state['accessibilityEnabled'] == true &&
                     state['accessibilityConnected'] == false
                 ? 'Accesibilidad habilitada pero sin conexión.'
                 : state['accessibilityEnabled'] == false
@@ -106,9 +111,17 @@ extension _NanoAssistantPanelActions on _NanoAssistantPanelState {
     debugPrint('[owl-action] dispatching ${action ? 'action' : 'query'}');
     final receipt = await controller.submit(text);
     debugPrint('[owl-action] finished: ${receipt.outcome.name}');
-    if (receipt.accepted && mounted && _activeTool != 'Pantalla') {
-      // No borra un borrador nuevo ni pierde el texto si la petición fue rechazada.
-      if (receipt.ok && widget.input.text.trim() == text) widget.input.clear();
+    if (receipt.accepted && receipt.ok && _activeTool != 'Pantalla') {
+      // Compara contra rawText (previo a normalizar @whatsapp/adjunto) para
+      // limpiar el borrador enviado sin borrar texto nuevo escrito mientras corría.
+      if (mounted && widget.input.text.trim() == rawText) {
+        widget.input.clear();
+      }
+      if (usedAttachment != null &&
+          !controller.isDisposed &&
+          identical(controller.attachment, usedAttachment)) {
+        controller.setAttachment(null);
+      }
     }
   }
 
@@ -125,13 +138,15 @@ extension _NanoAssistantPanelActions on _NanoAssistantPanelState {
   void _handleToolSelected(String tool) {
     _selectTool(tool);
     widget.controller.panelTool = tool;
+    final needsAccess = const ['Auto', 'WhatsApp', 'Pantalla'].contains(tool);
     widget.controller.selectMode(
-      const ['Auto', 'WhatsApp', 'Pantalla'].contains(tool)
+      needsAccess
           ? NanoMode.action
           : tool == 'Media'
           ? NanoMode.media
           : NanoMode.quick,
     );
+    if (needsAccess) unawaited(_access.refresh());
   }
 
   String _getHint() => switch (_activeTool) {

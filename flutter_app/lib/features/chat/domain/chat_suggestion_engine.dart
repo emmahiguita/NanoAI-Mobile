@@ -5,17 +5,14 @@
 ///
 /// **CÓMO FUNCIONA:**
 /// Evalúa palabras clave del contenido (bloques de código, errores, referencias a terminal Linux)
-/// y devuelve un conjunto acotado de sugerencias accionables.
+/// y devuelve un conjunto acotado de sugerencias accionables sin emojis en texto.
 ///
 /// **POR QUÉ:**
-/// Enriquece la experiencia móvil (UX) permitiendo al usuario continuar la interacción
-/// con un solo toque (chips sugeridos) sin tener que escribir en el teclado táctil.
+/// Enriquece la experiencia móvil permitiendo continuar con un toque (chips con iconos vectoriales).
 class ChatSuggestionEngine {
   const ChatSuggestionEngine();
 
-  // QUÉ HACE: Deriva sugerencias contextuales basadas en el contenido de la respuesta generada.
-  // CÓMO FUNCIONA: Heurística semántica por intención: código, errores, Linux, modelos, saludos o explicaciones.
-  // POR QUÉ: Permite interacción continua fluida con chips táctiles sin fricción de teclado en móvil.
+  /// Deriva sugerencias contextuales limpias (los iconos se renderizan como vectores en SuggestionChip).
   static List<String> derive(String text) {
     final lower = text.toLowerCase();
 
@@ -40,7 +37,7 @@ class ChatSuggestionEngine {
         lower.contains('apt') ||
         lower.contains('terminal') ||
         lower.contains('ubuntu')) {
-      return const ['💻 Abrir Linux', 'Ver paquetes', 'Ayuda de comandos'];
+      return const ['Abrir Linux', 'Ver paquetes', 'Ayuda de comandos'];
     }
 
     // 4. Modelos neuronales / IA local / RAM
@@ -49,7 +46,7 @@ class ChatSuggestionEngine {
         lower.contains('qwen') ||
         lower.contains('deepseek') ||
         lower.contains('whisper')) {
-      return const ['🤖 Catálogo de Modelos', '⚡ Diagnóstico de RAM', 'Comparar modelos'];
+      return const ['Catálogo de Modelos', 'Diagnóstico de RAM', 'Comparar modelos'];
     }
 
     // 5. Automatización Android / Shizuku / WhatsApp
@@ -57,7 +54,7 @@ class ChatSuggestionEngine {
         lower.contains('shizuku') ||
         lower.contains('whatsapp') ||
         lower.contains('notificaci')) {
-      return const ['⚡ Ver Tareas Activas', 'Crear Nueva Automatización', 'Probar Disparador'];
+      return const ['Ver Tareas Activas', 'Crear Nueva Automatización', 'Probar Disparador'];
     }
 
     // 6. Saludo o bienvenida inicial

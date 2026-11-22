@@ -82,6 +82,14 @@ String buildBusinessBlock({
         );
       }
     }
+    if (profile.rules.isNotEmpty) {
+      buffer.writeln('Reglas operativas y de cotización:');
+      for (final rule in profile.rules) {
+        buffer.writeln(
+          '- [${rule.priority}] ${rule.id} (${rule.condition}): ${rule.action}',
+        );
+      }
+    }
     if (profile.tools.isNotEmpty) {
       buffer.writeln(
         'Herramientas declaradas (usar solo si ToolRouter las ofrece): '

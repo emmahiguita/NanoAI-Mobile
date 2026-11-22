@@ -12,15 +12,21 @@ extension _NanoOwlAlivePolicy on _NanoOwlAliveState {
     blinkStep = -1;
     motion.stop();
     if (!animate) return;
-    // Reiniciar la simulación aplica la duración nueva, no solo cambia el campo.
-    motion.duration = Duration(
-      milliseconds: isSleep
-          ? 2000
-          : isFly
-          ? 560
-          : 3200,
-    );
-    motion.repeat(reverse: isSleep);
+    final needsContinuousLoop =
+        isSleep ||
+        isFly ||
+        widget.activity != NanoActivity.idle ||
+        NanoDevicePerformanceTier.instance.allowIdleContinuousOwlLoop;
+    if (needsContinuousLoop) {
+      motion.duration = Duration(
+        milliseconds: isSleep
+            ? 2000
+            : isFly
+            ? 560
+            : 3200,
+      );
+      motion.repeat(reverse: isSleep);
+    }
     if (!isSleep && !isFly) _scheduleBlink();
   }
 

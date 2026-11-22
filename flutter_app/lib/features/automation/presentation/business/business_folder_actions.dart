@@ -6,12 +6,11 @@
 //
 // CÓMO FUNCIONA:
 // - Despliega modales NanoGlassDialog con soporte de orientación vertical/horizontal.
-// - Aplica botones NanoMetallicButton con micro-animación táctil háptica.
+// - Aplica botones NanoMetallicButton y libera cada TextEditingController en finally.
 // - Delega la persistencia física al gestor BusinessDocumentLibrary y notifica a la UI.
 //
 // POR QUÉ:
-// Aplica el Principio de Responsabilidad Única (SRP) de SOLID, aislando la lógica
-// de directorios de la de archivos individuales y manteniendo los archivos bajo 200 líneas.
+// Aplica SRP (SOLID), elimina fugas de TextEditingController y mantiene < 200 líneas.
 
 import 'package:flutter/material.dart';
 import '../../engine/business/business_document_library.dart';
@@ -30,28 +29,32 @@ final class BusinessFolderActions {
   }) async {
     final controller = TextEditingController();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final name = await NanoGlassDialog.show<String>(
-      context: context,
-      title: 'Nueva carpeta',
-      subtitle: 'Organiza tus catálogos y documentos en Nano',
-      icon: Icons.create_new_folder_rounded,
-      iconColor: const Color(0xFFF59E0B),
-      content: _buildTextField(controller, 'Ej. Promociones 2026', isDark),
-      actions: [
-        NanoMetallicButton(
-          label: 'Cancelar',
-          style: NanoMetallicButtonStyle.subtle,
-          onPressed: () => Navigator.pop(context),
-        ),
-        NanoMetallicButton(
-          label: 'Crear',
-          icon: Icons.add_rounded,
-          style: NanoMetallicButtonStyle.primary,
-          onPressed: () => Navigator.pop(context, controller.text.trim()),
-        ),
-      ],
-    );
+    final String? name;
+    try {
+      name = await NanoGlassDialog.show<String>(
+        context: context,
+        title: 'Nueva carpeta',
+        subtitle: 'Organiza tus catálogos y documentos en Nano',
+        icon: Icons.create_new_folder_rounded,
+        iconColor: const Color(0xFFF59E0B),
+        content: _buildTextField(controller, 'Ej. Promociones 2026', isDark),
+        actions: [
+          NanoMetallicButton(
+            label: 'Cancelar',
+            style: NanoMetallicButtonStyle.subtle,
+            onPressed: () => Navigator.pop(context),
+          ),
+          NanoMetallicButton(
+            label: 'Crear',
+            icon: Icons.add_rounded,
+            style: NanoMetallicButtonStyle.primary,
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+          ),
+        ],
+      );
+    } finally {
+      controller.dispose();
+    }
 
     if (name == null || name.isEmpty) return;
     try {
@@ -74,28 +77,31 @@ final class BusinessFolderActions {
   }) async {
     final controller = TextEditingController(text: oldName);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final newName = await NanoGlassDialog.show<String>(
-      context: context,
-      title: 'Renombrar carpeta',
-      subtitle: 'Modifica el nombre de la carpeta seleccionada',
-      icon: Icons.drive_file_rename_outline_rounded,
-      iconColor: const Color(0xFF2563EB),
-      content: _buildTextField(controller, 'Nuevo nombre', isDark),
-      actions: [
-        NanoMetallicButton(
-          label: 'Cancelar',
-          style: NanoMetallicButtonStyle.subtle,
-          onPressed: () => Navigator.pop(context),
-        ),
-        NanoMetallicButton(
-          label: 'Guardar',
-          icon: Icons.check_rounded,
-          style: NanoMetallicButtonStyle.primary,
-          onPressed: () => Navigator.pop(context, controller.text.trim()),
-        ),
-      ],
-    );
+    final String? newName;
+    try {
+      newName = await NanoGlassDialog.show<String>(
+        context: context,
+        title: 'Renombrar carpeta',
+        subtitle: 'Modifica el nombre de la carpeta seleccionada',
+        icon: Icons.drive_file_rename_outline_rounded,
+        content: _buildTextField(controller, 'Nuevo nombre', isDark),
+        actions: [
+          NanoMetallicButton(
+            label: 'Cancelar',
+            style: NanoMetallicButtonStyle.subtle,
+            onPressed: () => Navigator.pop(context),
+          ),
+          NanoMetallicButton(
+            label: 'Guardar',
+            icon: Icons.check_rounded,
+            style: NanoMetallicButtonStyle.primary,
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+          ),
+        ],
+      );
+    } finally {
+      controller.dispose();
+    }
 
     if (newName == null || newName.isEmpty || newName == oldName) return;
     try {
@@ -155,44 +161,32 @@ final class BusinessFolderActions {
     }
   }
 
+  static OutlineInputBorder _fieldBorder(Color color, {double width = 1}) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
   static Widget _buildTextField(TextEditingController controller, String hint, bool isDark) {
-    return TextField(
-      controller: controller,
-      autofocus: true,
-      style: TextStyle(
-        fontSize: 14,
-        color: isDark ? Colors.white : const Color(0xFF0F172A),
-      ),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(
-          fontSize: 13,
-          color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
-        ),
-        filled: true,
-        fillColor: isDark
-            ? const Color(0xFF1E293B).withValues(alpha: 0.60)
-            : const Color(0xFFF1F5F9),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1),
-            width: 1,
+    return Builder(
+      builder: (context) {
+        final borderColor = isDark ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFCBD5E1);
+        return TextField(
+          controller: controller,
+          autofocus: true,
+          style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: TextStyle(fontFamily: 'Inter', fontSize: 14, color: isDark ? Colors.white38 : const Color(0xFF94A3B8)),
+            filled: true,
+            fillColor: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.60) : const Color(0xFFF1F5F9),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: _fieldBorder(borderColor),
+            enabledBorder: _fieldBorder(borderColor),
+            focusedBorder: _fieldBorder(Theme.of(context).colorScheme.primary, width: 1.5),
           ),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1),
-            width: 1,
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
-        ),
-      ),
+        );
+      },
     );
   }
 

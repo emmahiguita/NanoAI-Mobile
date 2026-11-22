@@ -143,12 +143,12 @@ class _PersonalAgentIdentityCardState
                 controller: _nameController,
                 enabled: !_loading && !_saving && _error == null,
                 maxLength: 80,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'Tu nombre',
                   hintText: 'Ej. Emmanuel',
-                  prefixIcon: const Icon(Icons.person_outline, size: 20),
+                  prefixIcon: Icon(Icons.person_outline, size: 20),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.zero,
                   ),
                   isDense: true,
                 ),
@@ -160,12 +160,12 @@ class _PersonalAgentIdentityCardState
                 enabled: !_loading && !_saving && _error == null,
                 maxLines: 3,
                 maxLength: 500,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'Preferencias clave sobre ti',
                   hintText:
                       'Ej. Respuestas cordiales, sin rodeos, no citas viernes.',
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.zero,
                   ),
                   isDense: true,
                 ),
@@ -174,11 +174,6 @@ class _PersonalAgentIdentityCardState
               const SizedBox(height: 8),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: visual.accent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
                 onPressed: _loading || _saving || _error != null

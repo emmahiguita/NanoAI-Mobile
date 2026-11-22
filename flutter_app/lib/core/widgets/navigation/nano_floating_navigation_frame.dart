@@ -16,6 +16,8 @@ class NanoFloatingNavigationFrame extends ConsumerStatefulWidget {
     this.fullBleed = false,
     this.transparentDock = false,
     this.protectTop = false,
+    this.reserveDockSpace = false,
+    this.writingVisible = true,
     this.initialDockMode = NanoNavDockMode.bottom,
     this.allowSideDock = true,
   });
@@ -25,8 +27,9 @@ class NanoFloatingNavigationFrame extends ConsumerStatefulWidget {
   static bool openInput(BuildContext context) {
     final state = context
         .findAncestorStateOfType<_NanoFloatingNavigationFrameState>();
-    state?._showNavigation(directSearch: true);
-    return state != null;
+    if (state == null || !state.widget.writingVisible) return false;
+    state._showNavigation(directSearch: true);
+    return true;
   }
 
   final Widget child;
@@ -39,6 +42,12 @@ class NanoFloatingNavigationFrame extends ConsumerStatefulWidget {
   final NanoNavDockMode initialDockMode;
   final bool allowSideDock, fullBleed;
   final bool transparentDock, protectTop;
+
+  /// Reserva altura física cuando el contenido posee controles fijos propios.
+  final bool reserveDockSpace;
+
+  /// Las pantallas con editor propio conservan los destinos del dock.
+  final bool writingVisible;
   @override
   ConsumerState<NanoFloatingNavigationFrame> createState() =>
       _NanoFloatingNavigationFrameState();

@@ -79,12 +79,46 @@ final class LiteRtInferenceAdapter implements GenerativeInferencePort {
       {'modelPath': modelPath, 'backend': backend},
     );
     if (response?['success'] != true) return false;
-    // Conserva el alias solicitado, pero readiness compara la identidad real de JNI.
     _requestedPath = modelPath;
     _path = response?['modelPath'] as String?;
     _backend = response?['backend'] as String?;
     return _path != null && _backend != null;
   }
+
+  /// Prueba GPU disponible y recupera con CPU si el delegado rechaza el modelo.
+  Future<bool> initializeWithFallback({
+    required String modelPath,
+    required bool prefersGpu,
+  }) async {
+    if (!prefersGpu) {
+      return initialize(modelPath: modelPath, backend: 'cpu');
+    }
+    try {
+      if (await initialize(modelPath: modelPath, backend: 'gpu')) return true;
+    } catch (error) {
+      debugPrint('[LiteRT] GPU no compatible: ${error.runtimeType}');
+    }
+    await release();
+    return initialize(modelPath: modelPath, backend: 'cpu');
+  }
+
+  Future<Map<String, dynamic>?> getHardwareProfile() async =>
+      await _channel.invokeMapMethod<String, dynamic>('getHardwareProfile');
+
+  Future<Map<String, dynamic>?> getTelemetrySummary() async =>
+      await _channel.invokeMapMethod<String, dynamic>('getTelemetrySummary');
+
+  Future<List<Map<dynamic, dynamic>>?> getTelemetryEvents({int limit = 50}) async =>
+      await _channel.invokeListMethod<Map<dynamic, dynamic>>(
+        'getTelemetryEvents',
+        {'limit': limit},
+      );
+
+  Future<bool> clearTelemetry() async =>
+      await _channel.invokeMethod<bool>('clearTelemetry') ?? false;
+
+  Future<bool> enableTelemetry({bool enabled = true}) async =>
+      await _channel.invokeMethod<bool>('enableTelemetry', {'enabled': enabled}) ?? false;
 
   // La cancelación llega a Conversation.cancelProcess(), no solo al receptor visual.
   Future<bool> cancel(String id) async =>

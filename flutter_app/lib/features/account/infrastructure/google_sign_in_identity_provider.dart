@@ -85,11 +85,7 @@ class GoogleSignInIdentityProvider {
         throw const GoogleSignInFailedException();
       }
       final account = await _client.authenticate();
-      final token = account.authentication.idToken;
-      if (token == null ||
-          token.isEmpty ||
-          account.id.trim().isEmpty ||
-          account.email.trim().isEmpty) {
+      if (account.id.trim().isEmpty || account.email.trim().isEmpty) {
         throw const GoogleSignInFailedException();
       }
       return GoogleIdentity(

@@ -1,43 +1,37 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import '../../../../core/platform/browser_web_compatibility_bridge.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../browser/infrastructure/browser_google_web_session.dart';
 import '../../../browser/infrastructure/browser_security_firewall.dart';
+import '../../../browser_ai/application/browser_oauth_helper.dart';
 import '../../domain/account_exceptions.dart';
 import '../../domain/google_account_profile.dart';
+import 'browser_google_sign_in_bars.dart';
 
 /// Modal de inicio de sesión de Google respaldado por el navegador integrado de Nano.
-///
-/// Comparte el mismo `CookieManager` que Nano Browser: si el usuario ya inició
-/// sesión una vez en el navegador, se resuelve automáticamente sin pedir credenciales;
-/// si inicia sesión aquí, la sesión queda activa también en todas las pestañas del navegador.
 class BrowserGoogleSignInDialog extends StatefulWidget {
   const BrowserGoogleSignInDialog({super.key});
 
-  /// Detecta primero si ya existe una sesión activa en el navegador; solo muestra
-  /// la ventana interactiva cuando aún no se ha iniciado sesión en Google.
+  /// Inicia o reutiliza la sesión activa en el navegador integrado.
   static Future<GoogleAccountProfile> authenticate() async {
     final existing = await BrowserGoogleWebSession.detectAuthenticatedProfile();
     if (existing != null && existing.isConnected && existing.email.isNotEmpty) {
       return existing;
     }
-
     final navContext =
         AppRouter.rootNavigatorKey.currentState?.overlay?.context ??
         AppRouter.rootNavigatorKey.currentContext;
     if (navContext == null || !navContext.mounted) {
       throw const GoogleSignInFailedException();
     }
-
     final result = await showDialog<GoogleAccountProfile>(
       context: navContext,
       barrierDismissible: true,
       builder: (_) => const BrowserGoogleSignInDialog(),
     );
-    if (result == null) {
-      throw const GoogleSignInCancelledException();
-    }
+    if (result == null) throw const GoogleSignInCancelledException();
     return result;
   }
 
@@ -47,29 +41,65 @@ class BrowserGoogleSignInDialog extends StatefulWidget {
 }
 
 class _BrowserGoogleSignInDialogState extends State<BrowserGoogleSignInDialog> {
+  static const _googleLoginUrl =
+      'https://accounts.google.com/v3/signin/identifier?hl=es&continue=https%3A%2F%2Fmyaccount.google.com%2F&flowName=GlifWebSignIn&flowEntry=ServiceLogin';
+  final InAppWebViewKeepAlive _keepAlive = InAppWebViewKeepAlive();
   bool _loading = true;
   bool _completed = false;
+  InAppWebViewController? _controller;
+  Timer? _sessionPollTimer;
 
-  Future<void> _checkSession(
-    InAppWebViewController controller,
-    WebUri? url,
-  ) async {
+  @override
+  void initState() {
+    super.initState();
+    _sessionPollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) {
+      if (!_completed && mounted && _controller != null) {
+        _controller!.getUrl().then((u) {
+          if (!_completed && mounted) _checkSession(_controller!, u);
+        }).catchError((_) {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _sessionPollTimer?.cancel();
+    unawaited(InAppWebViewController.disposeKeepAlive(_keepAlive));
+    super.dispose();
+  }
+
+  Future<void> _manualConfirm() async {
+    if (_controller != null) {
+      final u = await _controller!.getUrl();
+      await _checkSession(_controller!, u);
+    }
+    if (!_completed && mounted) {
+      final p = await BrowserGoogleWebSession.detectAuthenticatedProfile();
+      if (p != null && p.isConnected && p.email.isNotEmpty && mounted) {
+        _completed = true;
+        _sessionPollTimer?.cancel();
+        Navigator.of(context).pop(p);
+      }
+    }
+  }
+
+  Future<void> _checkSession(InAppWebViewController ctrl, WebUri? url) async {
     if (_completed || !mounted) return;
     final profile = await BrowserGoogleWebSession.syncFromController(
-      controller,
+      ctrl,
       url: url,
     );
     if (!mounted || _completed) return;
     if (profile != null && profile.isConnected && profile.email.isNotEmpty) {
       final host = url?.uriValue.host.toLowerCase() ?? '';
       final path = url?.uriValue.path.toLowerCase() ?? '';
-      final stillTypingCredentials =
-          host == 'accounts.google.com' &&
+      final stillTyping = host == 'accounts.google.com' &&
           (path.contains('/signin') ||
               path.contains('/servicelogin') ||
               path.contains('/v3/signin'));
-      if (!stillTypingCredentials) {
+      if (!stillTyping) {
         _completed = true;
+        _sessionPollTimer?.cancel();
         Navigator.of(context).pop(profile);
       }
     }
@@ -77,7 +107,6 @@ class _BrowserGoogleSignInDialogState extends State<BrowserGoogleSignInDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
       clipBehavior: Clip.antiAlias,
@@ -86,49 +115,58 @@ class _BrowserGoogleSignInDialogState extends State<BrowserGoogleSignInDialog> {
         constraints: const BoxConstraints(maxWidth: 520, maxHeight: 680),
         child: Column(
           children: [
-            Container(
-              color: scheme.surface,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: Row(
-                children: [
-                  Icon(Icons.lock_outline, size: 18, color: scheme.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Acceder con Google',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Cerrar',
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-            ),
+            GoogleSignInHeaderBar(onClose: () => Navigator.of(context).pop()),
             if (_loading) const LinearProgressIndicator(minHeight: 2),
             Expanded(
-              child: InAppWebView(
-                initialUrlRequest: URLRequest(
-                  url: WebUri(
-                    'https://accounts.google.com/ServiceLogin?hl=es&continue=https%3A%2F%2Fmyaccount.google.com%2F',
+              child: Container(
+                color: Colors.white,
+                child: InAppWebView(
+                  keepAlive: _keepAlive,
+                  initialUrlRequest: URLRequest(url: WebUri(_googleLoginUrl)),
+                  initialSettings: BrowserSecurityFirewall.createWebViewSettings(
+                    userAgent: BrowserOAuthHelper.safeMobileUserAgent,
+                    allowThirdPartyCookies: true,
+                    enableOAuthPopups: true,
+                    enableAdBlock: false,
                   ),
+                  onWebViewCreated: (ctrl) {
+                    _controller = ctrl;
+                    unawaited(
+                      const BrowserWebCompatibilityBridge().setDesktopIdentity(
+                        ctrl,
+                        enabled: false,
+                      ),
+                    );
+                  },
+                  onCreateWindow: (ctrl, action) async {
+                    final target = action.request.url;
+                    if (target != null) {
+                      await ctrl.loadUrl(urlRequest: action.request);
+                    }
+                    return false;
+                  },
+                  shouldOverrideUrlLoading: (_, __) async =>
+                      NavigationActionPolicy.ALLOW,
+                  onReceivedError: (_, __, err) =>
+                      debugPrint('[GoogleAuthDialog] err: ${err.description}'),
+                  onLoadStart: (ctrl, url) {
+                    _controller = ctrl;
+                    if (mounted && !_loading) setState(() => _loading = true);
+                    unawaited(_checkSession(ctrl, url));
+                  },
+                  onLoadStop: (ctrl, url) {
+                    _controller = ctrl;
+                    if (mounted && _loading) setState(() => _loading = false);
+                    unawaited(_checkSession(ctrl, url));
+                  },
+                  onUpdateVisitedHistory: (ctrl, url, _) {
+                    _controller = ctrl;
+                    unawaited(_checkSession(ctrl, url));
+                  },
                 ),
-                initialSettings: BrowserSecurityFirewall.createWebViewSettings(),
-                onLoadStart: (ctrl, url) {
-                  if (mounted && !_loading) setState(() => _loading = true);
-                  unawaited(_checkSession(ctrl, url));
-                },
-                onLoadStop: (ctrl, url) {
-                  if (mounted && _loading) setState(() => _loading = false);
-                  unawaited(_checkSession(ctrl, url));
-                },
-                onUpdateVisitedHistory: (ctrl, url, _) {
-                  unawaited(_checkSession(ctrl, url));
-                },
               ),
             ),
+            GoogleSignInFooterBar(onConfirm: _manualConfirm),
           ],
         ),
       ),

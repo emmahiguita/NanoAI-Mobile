@@ -8,6 +8,8 @@ import 'package:nanoai/features/browser_ai/application/browser_ai_gateway.dart';
 import 'package:nanoai/features/browser_ai/domain/browser_ai_query.dart';
 import '../../../core/models/chat_models.dart';
 import 'chat_action_listener.dart';
+import 'chat_progressive_reveal.dart';
+import 'chat_stream_session.dart';
 
 class ChatWebAiFallback {
   const ChatWebAiFallback();
@@ -48,6 +50,9 @@ class ChatWebAiFallback {
     required String text,
     required ChatActionListener listener,
     String? explicitProviderId,
+    int? generationId,
+    bool Function()? isMounted,
+    ChatStreamSession? streamSession,
   }) async {
     final providerId = explicitProviderId ?? _detectProvider(text);
 
@@ -62,12 +67,23 @@ class ChatWebAiFallback {
     final pName = aiResp.providerId.toUpperCase();
 
     if (aiResp.isCompleted) {
+      final rendered = '**$pName · Browser AI**\n\n${aiResp.content}';
+      if (streamSession != null && generationId != null && isMounted != null) {
+        final ok = await ChatProgressiveReveal.streamText(
+          fullText: rendered,
+          generationId: generationId,
+          isMounted: isMounted,
+          streamSession: streamSession,
+          listener: listener,
+        );
+        if (!ok) return;
+      }
       listener.onMessageAppended(ChatMessage(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         sender: MessageSender.ai,
-        text: '✦ **$pName · Browser AI**\n\n${aiResp.content}',
+        text: rendered,
         timestamp: DateTime.now(),
-        suggestions: ['🌐 Ver sesión', '💬 Continuar', '✨ Probar otra IA'],
+        suggestions: const ['Ver sesión', 'Continuar', 'Probar otra IA'],
         status: MessageStatus.sent,
       ));
       return;
@@ -77,10 +93,10 @@ class ChatWebAiFallback {
       listener.onMessageAppended(ChatMessage(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         sender: MessageSender.ai,
-        text: '🔐 **Acción requerida en $pName:**\n\n${aiResp.error}\n\n'
+        text: '**Acción requerida en $pName:**\n\n${aiResp.error}\n\n'
             'Puedes iniciar sesión en la ventana flotante y luego volver aquí.',
         timestamp: DateTime.now(),
-        suggestions: ['🌐 Ver pestaña $pName', '✦ IA Web', '🤖 Ir a Modelos'],
+        suggestions: ['Ver pestaña $pName', 'IA Web', 'Ir a Modelos'],
         status: MessageStatus.sent,
       ));
       return;
@@ -92,7 +108,7 @@ class ChatWebAiFallback {
       text: 'Sin modelo local en RAM ni sesión web activa en $pName.\n'
           'Conecta tus cuentas en **Sesiones de IA Web** o carga un modelo local.',
       timestamp: DateTime.now(),
-      suggestions: const ['✦ Sesiones de IA Web', '🤖 Ir a Modelos', '🌐 Abrir Navegador'],
+      suggestions: const ['Sesiones de IA Web', 'Ir a Modelos', 'Abrir Navegador'],
       status: MessageStatus.sent,
     ));
   }

@@ -1,10 +1,3 @@
-// nano_owl_avatar.dart — Avatar hiperrealista del búho mascota de Nano AI.
-// QUÉ: Renderiza la mascota con animación cuadro a cuadro (sprite-sheet) real para
-//       búho dormido (6 frames), volando (7 frames) y parpadeo biológico (5 frames).
-// CÓMO: AnimationController cicla los frames según el NanoOwlState activo.
-//       Glow óptico reactivo y respuesta táctil háptica elástica.
-// POR QUÉ: Sustituye el truco anterior de escalar una imagen fija, logrando animación
-//          orgánica 100% auténtica sin procesos zombis ni fugas de memoria.
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -13,6 +6,7 @@ export 'nano_owl_state.dart';
 part 'nano_owl_avatar_view.dart';
 part 'nano_owl_avatar_cache.dart';
 
+/// Mascota con poses y secuencias de imagen según el estado de Nano.
 class NanoOwlAvatar extends StatefulWidget {
   const NanoOwlAvatar({
     super.key,
@@ -43,7 +37,7 @@ class _NanoOwlAvatarState extends State<NanoOwlAvatar>
   Timer? _blinkTimer;
   int _blinkFrame = -1;
   final math.Random _rng = math.Random();
-  bool _precached = false;
+  (NanoOwlState, int)? _precachedSequence;
   bool _foreground = true, _motionAllowed = false;
 
   @override
@@ -65,10 +59,6 @@ class _NanoOwlAvatarState extends State<NanoOwlAvatar>
       vsync: this,
       duration: const Duration(milliseconds: 120),
     );
-    _applyState(widget.state);
-    if (widget.enableRandomBlink && widget.state == NanoOwlState.idle) {
-      _scheduleBlink();
-    }
   }
 
   @override
@@ -84,20 +74,29 @@ class _NanoOwlAvatarState extends State<NanoOwlAvatar>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
     _applyState(widget.state);
+    _precacheSprites();
   }
 
+  /// Reconfigura solo la secuencia que va a usar esta instancia del avatar.
   @override
   void didUpdateWidget(covariant NanoOwlAvatar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.state != widget.state) _applyState(widget.state);
+    if (oldWidget.state != widget.state ||
+        oldWidget.enableGlow != widget.enableGlow ||
+        oldWidget.enableRandomBlink != widget.enableRandomBlink) {
+      _applyState(widget.state);
+    }
+    _precacheSprites();
   }
 
+  /// Detiene el trabajo decorativo cuando la app o el usuario desactiva movimiento.
   void _applyState(NanoOwlState s) {
     _blinkTimer?.cancel();
     _blinkFrame = -1;
     if (!_foreground || !_motionAllowed) {
       _spriteController.stop();
       _glowController.stop();
+      _pressController.reset();
       return;
     }
     if (s == NanoOwlState.sleep) {

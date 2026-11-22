@@ -33,10 +33,11 @@ mixin _LinuxExecutorExecution on _LinuxExecutorState {
       env['PWD'] = cwd;
     }
 
-    final res = await _binExecutor.execRootfs(
+    final res = await LinuxWorkerCommand.run(
+      _binExecutor,
       executable,
       arguments,
-      env: env.isEmpty ? null : env,
+      environment: env.isEmpty ? null : env,
       timeout: timeout,
     );
 

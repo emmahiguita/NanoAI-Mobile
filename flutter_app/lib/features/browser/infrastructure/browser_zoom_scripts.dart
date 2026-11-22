@@ -11,9 +11,9 @@ class BrowserZoomScripts {
   (function() {
     if (window.__nanoApplyZoom) return;
     const root = document.documentElement;
-    const originalZoom = root.style.getPropertyValue('zoom');
-    const originalPriority = root.style.getPropertyPriority('zoom');
-    const baseZoom = parseFloat(getComputedStyle(root).zoom) || 1;
+    let originalZoom;
+    let originalPriority;
+    let baseZoom;
     window.__nanoZoomLevel = 1;
     window.__nanoApplyZoom = function(value) {
       const scale = Math.max(${BrowserZoomRange.minimum}, Math.min(${BrowserZoomRange.maximum}, Number(value) || 1));
@@ -21,8 +21,18 @@ class BrowserZoomScripts {
       if (scale === 1) {
         if (originalZoom) root.style.setProperty('zoom', originalZoom, originalPriority);
         else root.style.removeProperty('zoom');
+        root.style.removeProperty('-webkit-text-size-adjust');
+        root.style.removeProperty('overflow-x');
       } else {
+        // Lee el estilo del sitio solo al iniciar un zoom real, tras cargar su CSS.
+        if (window.__nanoZoomLevel === 1) {
+          originalZoom = root.style.getPropertyValue('zoom');
+          originalPriority = root.style.getPropertyPriority('zoom');
+          baseZoom = parseFloat(getComputedStyle(root).zoom) || 1;
+        }
+        root.style.setProperty('-webkit-text-size-adjust', 'none', 'important');
         root.style.setProperty('zoom', String(baseZoom * scale), 'important');
+        root.style.setProperty('overflow-x', 'auto', 'important');
       }
       window.__nanoZoomLevel = scale;
       return scale;

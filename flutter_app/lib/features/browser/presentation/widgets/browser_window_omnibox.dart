@@ -2,7 +2,6 @@
 // CÓMO: Combina el campo NanoAddressBar con el botón de recarga e indicador de progreso fino.
 // POR QUÉ: Presenta el estado de navegación de forma nítida, segura y profesional (< 90 líneas).
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'nano_address_bar.dart';
@@ -43,24 +42,38 @@ class BrowserWindowOmnibox extends StatelessWidget {
           title: title,
           onSubmitted: onSubmitted,
           onEditingChanged: onEditingChanged,
-          trailing: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () {
-                HapticFeedback.lightImpact();
-                if (isLoading) {
-                  onStop?.call();
-                } else {
-                  onReload();
-                }
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Icon(
-                  isLoading ? CupertinoIcons.xmark : CupertinoIcons.arrow_clockwise,
-                  size: 15,
-                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF007AFF),
+          trailing: Semantics(
+            button: true,
+            label: isLoading ? 'Detener carga' : 'Recargar página',
+            child: Tooltip(
+              message: isLoading ? 'Detener carga' : 'Recargar página',
+              child: SizedBox(
+                width: 36,
+                height: 36,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      if (isLoading) {
+                        onStop?.call();
+                      } else {
+                        onReload();
+                      }
+                    },
+                    child: Center(
+                      child: Icon(
+                        isLoading
+                            ? Icons.close_rounded
+                            : Icons.refresh_rounded,
+                        size: 17,
+                        color: isDark
+                            ? const Color(0xFF38BDF8)
+                            : const Color(0xFF007AFF),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

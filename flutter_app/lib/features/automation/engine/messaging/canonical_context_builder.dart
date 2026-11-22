@@ -16,6 +16,10 @@
 
 library;
 
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+
 import '../business/business_facts.dart';
 import '../business/intelligence/conversation_intelligence_profile.dart';
 import '../business/intelligence/conversation_structured_extractor.dart';
@@ -56,6 +60,7 @@ final class CanonicalContextBuilder {
     this.structuredExtractor = const ConversationStructuredExtractor(),
   });
 
+  /// Conserva las filas verificadas si la cobertura auxiliar se demora o falla.
   Future<CanonicalConversationContext> build({
     required String conversationId,
     String historicalSummary = '',
@@ -64,11 +69,14 @@ final class CanonicalContextBuilder {
     int recentLimit = 24,
     int maxChars = 6000,
   }) async {
-    final messages = await store.list(
-      conversationId,
-      limit: recentLimit.clamp(1, 60),
+    final messages = await _readSafely(
+      () => store.list(conversationId, limit: recentLimit.clamp(1, 60)),
+      const Duration(milliseconds: 900),
     );
-    final coverage = await store.coverage(conversationId);
+    final coverage = await _readSafely(
+      () => store.coverage(conversationId),
+      const Duration(milliseconds: 250),
+    );
     final report = coverageAnalyzer.analyze(coverage);
     // SQLite ya devuelve ascendente; ordenar explícitamente mantiene el
     // contrato también con otros adaptadores sin invertir la conversación.
@@ -155,6 +163,22 @@ final class CanonicalContextBuilder {
       hasKnownGaps: report.hasKnownGaps || verified.length != messages.length,
       hasStoredMessages: messages.isNotEmpty,
     );
+  }
+
+  /// Evita que una lectura SQLite lenta o ausente detenga el turno; degrada a lista vacía.
+  Future<List<T>> _readSafely<T>(
+    Future<List<T>> Function() loader,
+    Duration timeout,
+  ) async {
+    try {
+      return await loader().timeout(timeout);
+    } on TimeoutException {
+      return const [];
+    } on PlatformException {
+      return const [];
+    } on MissingPluginException {
+      return const [];
+    }
   }
 }
 

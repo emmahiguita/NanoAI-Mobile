@@ -29,18 +29,21 @@ class _DeliveryEditDialogState extends State<DeliveryEditDialog> {
       _rawController;
   bool _isRawMode = false;
 
+  /// Conserva condiciones existentes y deja la guía lista para datos nuevos.
   @override
   void initState() {
     super.initState();
     _rawController = TextEditingController(text: widget.initial);
+    _coverage = TextEditingController();
+    _estimatedTime = TextEditingController();
+    _costPolicy = TextEditingController();
+    _carrier = TextEditingController();
+    _isRawMode = widget.initial.trim().isNotEmpty;
     _initFromText(widget.initial);
   }
 
   void _initFromText(String text) {
-    String cov = 'Envíos a todo el país y domicilios locales',
-        time = 'Locales el mismo día; nacionales de 2 a 3 días hábiles';
-    String cost = 'Tarifa fija o gratis por compras superiores a cierto monto',
-        car = 'Mensajería local y transportadora nacional';
+    String cov = '', time = '', cost = '', car = '';
 
     final clean = text.trim();
     if (clean.isNotEmpty) {
@@ -70,17 +73,15 @@ class _DeliveryEditDialogState extends State<DeliveryEditDialog> {
                 '',
               )
               .trim();
-        } else if (lower.contains('cobertura') ||
-            lower.contains('envíos') ||
-            lower.contains('domicilio')) {
-          cov = p.trim();
+        } else {
+          cov = [cov, p.trim()].where((part) => part.isNotEmpty).join('. ');
         }
       }
     }
-    _coverage = TextEditingController(text: cov);
-    _estimatedTime = TextEditingController(text: time);
-    _costPolicy = TextEditingController(text: cost);
-    _carrier = TextEditingController(text: car);
+    _coverage.text = cov;
+    _estimatedTime.text = time;
+    _costPolicy.text = cost;
+    _carrier.text = car;
   }
 
   @override
@@ -107,13 +108,13 @@ class _DeliveryEditDialogState extends State<DeliveryEditDialog> {
     if (_carrier.text.trim().isNotEmpty) {
       parts.add('Operado por: ${_carrier.text.trim()}');
     }
-    return parts.isEmpty ? widget.initial.trim() : parts.join('. ');
+    return parts.join('. ');
   }
 
   @override
   Widget build(BuildContext context) {
     return GuidedFactDialog(
-      title: 'Envíos y Domicilios',
+      title: 'Entregas y cobertura',
       icon: Icons.local_shipping_rounded,
       isRawMode: _isRawMode,
       rawController: _rawController,
@@ -122,6 +123,8 @@ class _DeliveryEditDialogState extends State<DeliveryEditDialog> {
       onToggleMode: () {
         if (!_isRawMode) {
           _rawController.text = _buildConsolidated();
+        } else {
+          _initFromText(_rawController.text);
         }
         setState(() => _isRawMode = !_isRawMode);
       },
@@ -129,7 +132,7 @@ class _DeliveryEditDialogState extends State<DeliveryEditDialog> {
         final result = _isRawMode
             ? _rawController.text.trim()
             : _buildConsolidated();
-        Navigator.of(context).pop(result.isNotEmpty ? result : null);
+        Navigator.of(context).pop(result);
       },
       guidedFields: [
         GuidedFactField(

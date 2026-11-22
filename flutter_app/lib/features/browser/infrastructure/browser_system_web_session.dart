@@ -5,7 +5,9 @@ import 'browser_security_firewall.dart';
 
 /// Abre páginas en el perfil web de Android, separado de las WebViews de Nano.
 abstract final class BrowserSystemWebSession {
-  static final youtubeHome = Uri.https('www.youtube.com', '/');
+  static final youtubeHome = Uri.https('m.youtube.com', '/');
+  static final _videoId = RegExp(r'^[A-Za-z0-9_-]{11}$');
+  static final _videoTime = RegExp(r'^[0-9hms]+$');
 
   /// Acepta solo las direcciones HTTPS oficiales para el traspaso de YouTube.
   static bool isYouTube(Uri uri) =>
@@ -19,6 +21,58 @@ abstract final class BrowserSystemWebSession {
         'music.youtube.com',
         'youtu.be',
       }.contains(uri.host);
+
+  /// Identifica el salto de YouTube a su aplicación nativa en iOS.
+  static bool isYouTubeAppScheme(String scheme) =>
+      scheme == 'youtube' || scheme == 'vnd.youtube';
+
+  /// En modo móvil conserva m.youtube.com; solo alterna a escritorio si se solicita.
+  static Uri? alternateYouTubeAddress(Uri? failed, {bool desktop = false}) {
+    if (failed == null || !isYouTube(failed)) return null;
+    final targetHost = desktop ? 'www.youtube.com' : 'm.youtube.com';
+    if (failed.host == targetHost) return null;
+    return failed.replace(host: targetHost);
+  }
+
+  /// Normaliza la dirección inicial de YouTube para asegurar diseño táctil responsive en móviles.
+  static String initialYouTubeAddress(String address, {bool desktop = false}) {
+    final uri = Uri.tryParse(address);
+    if (uri == null || !isYouTube(uri)) return address;
+    final targetHost = desktop ? 'www.youtube.com' : 'm.youtube.com';
+    if (uri.host == targetHost) return address;
+    return uri.replace(host: targetHost).toString();
+  }
+
+  /// Traduce un enlace de vídeo a HTTPS en la misma pestaña y evita volver a cargarlo.
+  static Future<void> keepYouTubeInBrowser(
+    InAppWebViewController controller,
+    Uri deepLink, {
+    required bool userGesture,
+    required bool Function() isAlive,
+  }) async {
+    final page = (await controller.getUrl())?.uriValue;
+    if (!isAlive() || (!userGesture && (page == null || !isYouTube(page)))) {
+      return;
+    }
+    final id =
+        deepLink.queryParameters['v'] ??
+        [
+          deepLink.host,
+          ...deepLink.pathSegments,
+        ].where(_videoId.hasMatch).firstOrNull;
+    if (id == null || !_videoId.hasMatch(id)) return;
+    final time = deepLink.queryParameters['t'];
+    final sameVideo =
+        page != null &&
+        isYouTube(page) &&
+        (page.queryParameters['v'] == id || page.pathSegments.lastOrNull == id);
+    if (sameVideo) return;
+    final target = Uri.https(youtubeHome.host, '/watch', {
+      'v': id,
+      if (time != null && _videoTime.hasMatch(time)) 't': time,
+    });
+    await controller.loadUrl(urlRequest: URLRequest(url: WebUri.uri(target)));
+  }
 
   /// Detecta el enlace de acceso de YouTube y su salto a Google.
   static bool isYouTubeSignIn(Uri uri, {Uri? source}) =>

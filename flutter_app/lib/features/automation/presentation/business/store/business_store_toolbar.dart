@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/theme/design_tokens.dart';
 import '../business_library_action_menu.dart';
 import '../business_library_search_bar.dart';
 
@@ -43,39 +44,61 @@ class BusinessStoreToolbar extends StatelessWidget {
     }
   }
 
-  /// Mantiene los controles compactos junto a una búsqueda flexible.
+  /// Da ancho completo a la búsqueda cuando la ventana o el texto lo requieren.
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-    child: Row(
-      children: [
-        Expanded(
-          child: BusinessLibrarySearchBar(
-            query: query,
-            isDark: Theme.of(context).brightness == Brightness.dark,
-            onQuery: onQueryChanged,
-            padding: EdgeInsets.zero,
-            placeholder: 'Buscar fichas',
-          ),
-        ),
-        if (showCatalogControls) ...[
-          const SizedBox(width: 4),
-          IconButton(
-            tooltip: 'Ordenar: ${_labels[sortBy] ?? 'Nombre'}',
-            onPressed: () => _sort(context),
-            iconSize: 19,
-            icon: const Icon(Icons.sort_rounded),
-          ),
-          IconButton(
-            tooltip: isGridView ? 'Ver lista' : 'Ver cuadrícula',
-            onPressed: onToggleView,
-            iconSize: 19,
-            icon: Icon(
-              isGridView ? Icons.view_list_outlined : Icons.grid_view_outlined,
+    padding: const EdgeInsets.fromLTRB(
+      NanoSpacing.lg, NanoSpacing.xs, NanoSpacing.lg, NanoSpacing.sm,
+    ),
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final theme = Theme.of(context);
+        final colors = theme.colorScheme;
+        final narrow = showCatalogControls &&
+            constraints.maxWidth < 220 + MediaQuery.textScalerOf(context).scale(13) * 4;
+        return Flex(
+          direction: narrow ? Axis.vertical : Axis.horizontal,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: narrow
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.center,
+          children: [
+            Flexible(
+              flex: narrow ? 0 : 1,
+              child: BusinessLibrarySearchBar(
+                query: query,
+                isDark: theme.brightness == Brightness.dark,
+                onQuery: onQueryChanged,
+                padding: EdgeInsets.zero,
+                placeholder: 'Buscar productos o SKU',
+              ),
             ),
-          ),
-        ],
-      ],
+            if (showCatalogControls) ...[
+              const SizedBox(width: NanoSpacing.xs, height: NanoSpacing.xs),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Builder(
+                    builder: (buttonContext) => IconButton(
+                      tooltip: 'Ordenar · ${_labels[sortBy] ?? 'Nombre'}',
+                      onPressed: () => _sort(buttonContext),
+                      color: sortBy == 'name' ? colors.onSurfaceVariant : colors.primary,
+                      icon: const Icon(Icons.sort_rounded),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: isGridView ? 'Ver lista' : 'Ver cuadrícula',
+                    onPressed: onToggleView,
+                    color: colors.onSurfaceVariant,
+                    icon: Icon(isGridView ? Icons.view_list_outlined : Icons.grid_view_outlined),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        );
+      },
     ),
   );
 }

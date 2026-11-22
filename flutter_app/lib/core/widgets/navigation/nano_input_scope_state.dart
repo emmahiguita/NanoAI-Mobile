@@ -52,6 +52,7 @@ class _NanoInputScopeState extends ConsumerState<NanoInputScope> {
         oldWidget.initialText != widget.initialText ||
         oldWidget.isGenerating != widget.isGenerating ||
         oldWidget.isListening != widget.isListening ||
+        oldWidget.isVoiceConversationActive != widget.isVoiceConversationActive ||
         oldWidget.clearOnSubmit != widget.clearOnSubmit ||
         oldWidget.keepFocusOnSubmit != widget.keepFocusOnSubmit ||
         oldWidget.keepDockVisible != widget.keepDockVisible ||
@@ -72,9 +73,11 @@ class _NanoInputScopeState extends ConsumerState<NanoInputScope> {
       onSubmit: widget.onSubmit,
       onChanged: widget.onChanged,
       onVoice: widget.onVoice,
+      onVoiceConversation: widget.onVoiceConversation,
       onAttach: widget.onAttach,
       isGenerating: widget.isGenerating,
       isListening: widget.isListening,
+      isVoiceConversationActive: widget.isVoiceConversationActive,
       onStop: widget.onStop,
       clearOnSubmit: widget.clearOnSubmit,
       keepFocusOnSubmit: widget.keepFocusOnSubmit,

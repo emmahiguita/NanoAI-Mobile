@@ -16,10 +16,7 @@ extension ConversationDetailControlBar on _ConversationDetailSheetState {
               ? Colors.black.withValues(alpha: 0.30)
               : visual.line.withValues(alpha: 0.45),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: visual.line,
-            width: 0.6,
-          ),
+          border: Border.all(color: visual.line, width: 0.6),
         ),
         child: Row(
           children: [
@@ -43,6 +40,7 @@ extension ConversationDetailControlBar on _ConversationDetailSheetState {
     );
   }
 
+  /// Ajusta la etiqueta al segmento real sin recortar su zona de toque.
   Widget _buildControlOption({
     required bool isBot,
     required AutomationVisualPalette visual,
@@ -86,15 +84,19 @@ extension ConversationDetailControlBar on _ConversationDetailSheetState {
               color: active ? visual.accent : visual.textMuted,
             ),
             const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                color: active ? visual.text : visual.textMuted,
-                fontFamily: 'Inter',
-                fontFamilyFallback: ConversationDetailSheet._sfFallback,
-                fontSize: isLandscape ? 11 : 12,
-                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                letterSpacing: -0.2,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: active ? visual.text : visual.textMuted,
+                  fontFamily: 'Inter',
+                  fontFamilyFallback: ConversationDetailSheet._sfFallback,
+                  fontSize: isLandscape ? 11 : 12,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                  letterSpacing: -0.2,
+                ),
               ),
             ),
           ],

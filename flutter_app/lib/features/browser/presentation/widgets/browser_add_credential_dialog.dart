@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/features/browser/application/browser_credential_notifier.dart';
@@ -70,22 +71,28 @@ class _BrowserAddCredentialDialogState
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: scheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Color(0xFF334155), width: 1.0),
+        side: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: 0.4),
+          width: 1.0,
+        ),
       ),
-      title: const Row(
+      title: Row(
         children: [
-          Icon(Icons.add_moderator_rounded, color: Color(0xFF38BDF8), size: 20),
-          SizedBox(width: 8),
-          Text(
-            'Guardar Nueva Credencial',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
+          Icon(CupertinoIcons.shield, color: scheme.primary, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Guardar nueva credencial',
+              style: TextStyle(
+                color: scheme.onSurface,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -96,46 +103,42 @@ class _BrowserAddCredentialDialogState
           children: [
             TextField(
               controller: _domainCtrl,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-              decoration: InputDecoration(
-                labelText: 'Dominio o Sitio Web',
-                labelStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+              style: TextStyle(color: scheme.onSurface, fontSize: 13),
+              decoration: const InputDecoration(
+                labelText: 'Dominio o sitio web',
                 hintText: 'ej. google.com',
-                hintStyle: const TextStyle(color: Color(0xFF475569), fontSize: 12),
-                filled: true,
-                fillColor: const Color(0xFF1E293B),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.zero,
+                ),
               ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _userCtrl,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-              decoration: InputDecoration(
-                labelText: 'Usuario / Correo Electrónico',
-                labelStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
-                filled: true,
-                fillColor: const Color(0xFF1E293B),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              style: TextStyle(color: scheme.onSurface, fontSize: 13),
+              decoration: const InputDecoration(
+                labelText: 'Usuario o correo electrónico',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.zero,
+                ),
               ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _passCtrl,
               obscureText: _obscurePassword,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
+              style: TextStyle(color: scheme.onSurface, fontSize: 13),
               decoration: InputDecoration(
                 labelText: 'Contraseña',
-                labelStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
-                filled: true,
-                fillColor: const Color(0xFF1E293B),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                border: const OutlineInputBorder(
+                  borderRadius: BorderRadius.zero,
+                ),
                 suffixIcon: IconButton(
                   icon: Icon(
                     _obscurePassword
-                        ? Icons.visibility_off_rounded
-                        : Icons.visibility_rounded,
-                    color: const Color(0xFF94A3B8),
+                        ? CupertinoIcons.eye_slash
+                        : CupertinoIcons.eye,
+                    color: scheme.onSurfaceVariant,
                     size: 18,
                   ),
                   onPressed: () =>
@@ -149,14 +152,9 @@ class _BrowserAddCredentialDialogState
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar', style: TextStyle(color: Color(0xFF94A3B8))),
+          child: const Text('Cancelar'),
         ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF0284C7),
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
+        FilledButton(
           onPressed: _onSave,
           child: const Text('Guardar'),
         ),

@@ -4,19 +4,25 @@ part of 'nano_navigation_panel.dart';
 extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
   /// Compone el viewport y su navegación a partir del mismo estado de entrada.
   Widget _buildDockFrame(BuildContext context) {
-    final destination = NanoDestination.fromIndex(widget.selectedIndex);
+    final destination = NanoDestination.maybeFromIndex(widget.selectedIndex);
     final media = MediaQuery.of(context);
     final landscape = media.orientation == Orientation.landscape;
     final keyboardVisible = media.viewInsets.bottom > 0;
-    final targetSlot = widget.slotId ?? destination.name;
+    final targetSlot = widget.slotId ?? destination?.name ?? 'browser';
     final navState = ref.watch(nanoNavModeProvider);
 
-    final inputConfig = ref.watch(
-      nanoUniversalInputProvider.select(
-        (_) =>
-            ref.read(nanoUniversalInputProvider.notifier).slotFor(targetSlot),
-      ),
-    );
+    // Capturar el notifier antes de .select() evita invocar ref.read() sobre un
+    // ConsumerStatefulElement ya desmontado durante transiciones de ruta.
+    final inputNotifier = widget.writingVisible
+        ? ref.read(nanoUniversalInputProvider.notifier)
+        : null;
+    final inputConfig = inputNotifier != null
+        ? ref.watch(
+            nanoUniversalInputProvider.select(
+              (_) => inputNotifier.slotFor(targetSlot),
+            ),
+          )
+        : const NanoUniversalInputConfig();
 
     final toolRunning =
         inputConfig.toolContext != null && inputConfig.isGenerating;
@@ -43,7 +49,7 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
               ? (landscape
                     ? kNanoBarScrollReserveLandscape
                     : kNanoBarScrollReserve)
-              : 62.0);
+              : (landscape ? 80.0 : 96.0));
     final hasModal = NanoGlassWindowTracker.hasActiveModal;
     final measuredReserve = (!isBottomBar || hasModal)
         ? 0.0
@@ -55,18 +61,36 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
               (landscape ? kNanoDockGapLandscape : kNanoDockGapPortrait) +
               14.0);
 
-    // Las listas protegidas y el teclado reservan espacio físico al compositor.
-    final inFlow = (!isBottomBar || keyboardVisible) && !widget.fullBleed;
+    // El teclado y los controles fijos reducen el viewport sin mover el editor.
+    final reserveDockSpace =
+        !widget.fullBleed && (keyboardVisible || widget.reserveDockSpace);
     final minimized = _panelMode == _NanoPanelMode.minimized;
     final searchExpanded =
-        _panelMode == _NanoPanelMode.search && !navState.isFabMenuOpen;
+        widget.writingVisible &&
+        _panelMode == _NanoPanelMode.search &&
+        !navState.isFabMenuOpen;
+    // Sincroniza estado de escucha, generación y búsqueda solo cuando cambia realmente,
+    // evitando agendar callbacks post-frame redundantes en cada build del shell.
+    final currentSnap = ref.read(nanoOwlLivingProvider);
+    if (currentSnap.isListening != inputConfig.isListening ||
+        currentSnap.isProcessing != inputConfig.isGenerating ||
+        currentSnap.isSearchExpanded != searchExpanded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(nanoOwlLivingProvider.notifier).syncAppContext(
+          isListening: inputConfig.isListening,
+          isProcessing: inputConfig.isGenerating,
+          searchExpanded: searchExpanded,
+        );
+      });
+    }
     // El menú lateral y el dock son presentaciones excluyentes.
     final dockVisible = !hasModal && isBottomBar;
     final dock = dockVisible
         ? NanoBottomDockLayer(
-            inFlow: inFlow,
             onHeight: _reportDockHeight,
             navigationVisible: navState.isBottomBarMode,
+            writingVisible: widget.writingVisible,
             keyboardVisible: keyboardVisible,
             landscape: landscape,
             media: media,
@@ -94,37 +118,53 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
           )
         : null;
     final barrier = navState.isFabMenuOpen && !keyboardVisible && !hasModal
-        ? Positioned.fill(
+        ? TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.0, end: 1.0),
+            duration: NanoMotion.adapt(context, NanoMotionDurations.emphasized),
+            curve: NanoMotionCurves.standardDecel,
+            builder: (_, value, child) => Opacity(opacity: value, child: child),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () =>
-                  ref.read(nanoNavModeProvider.notifier).closeFabMenu(),
-              // El desenfoque cubre el contenido y deja las opciones al aire.
-              child: ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                  child: ColoredBox(
-                    color: Colors.black.withValues(alpha: 0.58),
-                  ),
-                ),
-              ),
+              onTap: () => ref.read(nanoNavModeProvider.notifier).closeFabMenu(),
+              // Evita BackdropFilter a pantalla completa sobre WebViews en Android ≤ 8.5 GB.
+              child: NanoDevicePerformanceTier.instance.allowDockBackdropBlur
+                  ? ClipRect(
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 5.5, sigmaY: 5.5),
+                        child: ColoredBox(
+                          color: Colors.black.withValues(alpha: 0.22),
+                        ),
+                      ),
+                    )
+                  : ColoredBox(color: Colors.black.withValues(alpha: 0.30)),
             ),
           )
         : null;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        NanoDockViewport(
-          protectTop: widget.protectTop,
-          fullBleed: widget.fullBleed,
-          keyboardInset: media.viewInsets.bottom,
-          reserve: inFlow ? 0 : reserve,
-          dock: inFlow ? dock : null,
-          child: widget.child,
-        ),
-        if (barrier != null) barrier,
-        if (!inFlow && dock != null) dock,
-      ],
+    return NanoDockViewport(
+      protectTop: widget.protectTop,
+      fullBleed: widget.fullBleed,
+      reserveDockSpace: reserveDockSpace,
+      scrollReserve: reserve,
+      barrier: barrier,
+      dock: dock,
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (n) {
+          // En Android ≤ 8 GB evita disparar animaciones del shader/búho en el dock
+          // mientras el usuario desplaza listas para reservar el 100 % del presupuesto al scroll.
+          if (dockVisible &&
+              NanoDevicePerformanceTier.instance.allowIdleContinuousOwlLoop &&
+              !MediaQuery.disableAnimationsOf(context)) {
+            final delta = n.scrollDelta ?? 0.0;
+            final vertical = n.metrics.axis == Axis.vertical;
+            ref.read(nanoOwlLivingProvider.notifier).reportScrollDelta(
+              vertical ? delta : 0.0,
+              vertical ? 0.0 : delta,
+            );
+          }
+          return false;
+        },
+        child: widget.child,
+      ),
     );
   }
 }

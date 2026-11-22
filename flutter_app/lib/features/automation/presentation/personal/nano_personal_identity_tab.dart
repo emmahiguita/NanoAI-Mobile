@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
+import 'nano_personal_tab_padding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../engine/messaging/tone_profile.dart';
 import '../../engine/messaging/tone_profile_providers.dart';
 import '../../personal_agent/application/persona_context.dart';
 import '../../personal_agent/application/persona_repository.dart';
 import '../../personal_agent/application/personal_owner_profile_editor.dart';
+import '../automation_visual_theme.dart';
 import 'nano_personal_agenda_card.dart';
 import 'nano_personal_style_card.dart';
 import 'nano_personal_owner_context_card.dart';
 import 'adaptive_personal_fields.dart';
 
-/// Identidad y agenda reales; las conexiones se administran fuera de esta pestaña.
+/// Identidad y agenda reales con tipografía Material 3 y espaciado uniforme.
 class NanoPersonalIdentityTab extends ConsumerStatefulWidget {
   const NanoPersonalIdentityTab({super.key});
   @override
@@ -19,7 +21,8 @@ class NanoPersonalIdentityTab extends ConsumerStatefulWidget {
 }
 
 class _NanoPersonalIdentityTabState
-    extends ConsumerState<NanoPersonalIdentityTab> {
+    extends ConsumerState<NanoPersonalIdentityTab>
+    with AutomaticKeepAliveClientMixin<NanoPersonalIdentityTab> {
   final _name = TextEditingController(),
       _nickname = TextEditingController(),
       _occupation = TextEditingController(),
@@ -27,6 +30,7 @@ class _NanoPersonalIdentityTabState
       _notes = TextEditingController();
   bool _loading = true, _saving = false, _loadFailed = false;
   String? _status;
+
   @override
   void initState() {
     super.initState();
@@ -109,9 +113,15 @@ class _NanoPersonalIdentityTabState
     maxLines: lines,
     decoration: InputDecoration(labelText: label),
   );
+
+  /// Mantiene los campos sin guardar mientras se consultan otras pestañas.
   @override
-  /// Usa el margen de contenido; NanoShellBarScope reserva la navegacion.
+  bool get wantKeepAlive => true;
+
+  /// Reserva el margen de navegación y conserva los editores hasta salir del perfil.
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_loadFailed) {
       return Center(
@@ -121,45 +131,61 @@ class _NanoPersonalIdentityTabState
         ),
       );
     }
+    final theme = Theme.of(context);
+    final visual = AutomationVisual.of(context);
     final tone = ref.watch(toneProfileNotifierProvider);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: nanoPersonalTabPadding(context),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
-        Card.filled(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
+        NanoPersonalM3Card(
+          children: [
+            Text(
+              'Datos de identidad',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: visual.text,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            AdaptivePersonalFields(
               children: [
-                AdaptivePersonalFields(
-                  children: [
-                    _field(_name, 'Nombre', 100),
-                    _field(_nickname, 'Apodo', 60),
-                    _field(_occupation, 'Empleo u ocupación', 100),
-                    _field(_notes, 'Descripción personal', 1000, lines: 3),
-                  ],
-                ),
-                _field(
-                  _groupMentions,
-                  'Otras etiquetas para mencionarme en grupos',
-                  320,
-                ),
-                const Text(
-                  'En grupos, Nano solo responde a @tu nombre, @tu apodo '
-                  'o estas etiquetas. Añade el nombre o número que aparece '
-                  'al etiquetarte, separado por comas. Los chats privados siguen igual.',
-                ),
-                FilledButton.icon(
-                  onPressed: _saving ? null : _save,
-                  icon: const Icon(Icons.save_outlined),
-                  label: Text(_saving ? 'Guardando…' : 'Guardar identidad'),
-                ),
-                if (_status != null) Text(_status!),
+                _field(_name, 'Nombre', 100),
+                _field(_nickname, 'Apodo', 60),
+                _field(_occupation, 'Empleo u ocupación', 100),
+                _field(_notes, 'Descripción personal', 1000, lines: 3),
               ],
             ),
-          ),
+            const SizedBox(height: 8),
+            _field(
+              _groupMentions,
+              'Otras etiquetas para mencionarme en grupos',
+              320,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'En grupos, Nano solo responde a @tu nombre, @tu apodo '
+              'o estas etiquetas. Añade el nombre o número que aparece '
+              'al etiquetarte, separado por comas. Los chats privados siguen igual.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: visual.textMuted,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 12),
+            NanoPersonalSaveAction(
+              saving: _saving,
+              label: 'Guardar identidad',
+              onPressed: _save,
+              status: _status,
+            ),
+          ],
         ),
+        const SizedBox(height: 12),
         NanoPersonalStyleCard(tone: tone, onChanged: _tone),
+        const SizedBox(height: 12),
         const NanoPersonalAgendaCard(),
+        const SizedBox(height: 12),
         const NanoPersonalOwnerContextCard(),
       ],
     );

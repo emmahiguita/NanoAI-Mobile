@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/widgets/nano_notice.dart';
 import 'model_catalog_types.dart';
 
 class ModelsScreenActions {
@@ -51,10 +52,10 @@ class ModelsScreenActions {
     } catch (_) {
       await Clipboard.setData(ClipboardData(text: text));
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ficha técnica copiada al portapapeles.'),
-          ),
+        NanoNotice.info(
+          context,
+          title: 'Ficha técnica copiada',
+          message: 'Se guardó en el portapapeles.',
         );
       }
     }

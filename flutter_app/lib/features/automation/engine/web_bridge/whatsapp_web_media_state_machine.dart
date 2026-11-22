@@ -22,6 +22,7 @@ import 'dart:io';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../domain/whatsapp_media_payload.dart';
 import '../orchestration/commit_guard.dart';
+import 'whatsapp_web_cadence_guard.dart';
 import 'whatsapp_web_media_models.dart';
 import 'whatsapp_web_media_scripts.dart';
 import 'whatsapp_web_observer_access.dart';
@@ -55,6 +56,13 @@ final class WhatsAppWebMediaStateMachine {
       return WhatsAppWebMediaMachineResult.abort(
         const [WhatsAppWebMediaState.idle],
         'Sesión de WhatsApp Web desconectada o controlador nulo',
+      );
+    }
+    final slot = await WhatsAppWebCadenceGuard.acquireSlot();
+    if (!slot.allowed) {
+      return WhatsAppWebMediaMachineResult.abort(
+        const [WhatsAppWebMediaState.idle],
+        slot.reason,
       );
     }
     return executeWithRunner(

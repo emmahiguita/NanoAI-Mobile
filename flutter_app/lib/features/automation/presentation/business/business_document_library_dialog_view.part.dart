@@ -48,7 +48,6 @@ extension _BusinessDocumentLibraryDialogView
     onToggleGridView: () => setState(() => _isGridView = !_isGridView),
     onSortChange: (value) => setState(() => _sortBy = value),
     onFileTypeChange: (value) => setState(() => _fileType = value),
-    onShowRecent: () => _resetScope(recent: true),
     onShowAll: _resetScope,
     onSelectDocument: _toggleSelection,
     onSelectAll: () => setState(() {
@@ -99,16 +98,21 @@ extension _BusinessDocumentLibraryDialogView
     onAddProduct: _addProduct,
     onEditProduct: _editProduct,
     onShareProduct: _shareProduct,
-    onClose: () => Navigator.pop(context),
+    onClose: () {
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      } else {
+        GoRouter.of(context).go('/dashboard');
+      }
+    },
     onRetry: _refresh,
   );
 
-  Future<void> _resetScope({bool recent = false}) async {
+  Future<void> _resetScope() async {
     setState(() {
       _category = BusinessDocumentLibrary.allCategory;
       _query = '';
       _fileType = 'all';
-      if (recent) _sortBy = 'date';
     });
     await _refresh();
   }

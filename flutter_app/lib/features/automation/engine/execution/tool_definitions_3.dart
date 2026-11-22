@@ -25,24 +25,6 @@ const _toolDefinitions3 = <ToolDefinition>[
         '{"tool":"device.set_alarm","hour":8,"minutes":0,"message":"Despertador","weekdays":[1,2,3,4,5]}',
   ),
   ToolDefinition(
-    name: 'dev.inspect_app',
-    timeout: Duration(seconds: 10),
-    description: 'Inspeccionar metadatos y superficie accesible de una app',
-    promptSyntax: '{"tool":"dev.inspect_app","target":"<paquete_o_nombre>"}',
-  ),
-  ToolDefinition(
-    name: 'dev.diagnostics',
-    timeout: Duration(seconds: 10),
-    description: 'Diagnóstico factual de capacidades de hardware y sistema',
-    promptSyntax: '{"tool":"dev.diagnostics"}',
-  ),
-  ToolDefinition(
-    name: 'dev.adb',
-    timeout: Duration(seconds: 20),
-    description: 'Comandos y emparejamiento con ADB inalámbrico local',
-    promptSyntax: '{"tool":"dev.adb","command":"pair|connect|devices|shell"}',
-  ),
-  ToolDefinition(
     name: 'open_url',
     timeout: Duration(seconds: 10),
     description: 'Abrir una URL http/https en el navegador',

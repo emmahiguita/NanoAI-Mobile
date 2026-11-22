@@ -78,33 +78,20 @@ extension ConversationDetailSender on _ConversationDetailSheetState {
       }
       // Solo los rechazos previos al despacho permiten usar otro canal.
       if (!notificationReplyAccepted) {
+        final sentViaWeb = await _tryWhatsAppWebBridgeSend(
+          text,
+          conversationId,
+        );
+        if (!mounted) return;
+        if (sentViaWeb) {
+          notificationReplyAccepted = true;
+        }
+      }
+      if (!notificationReplyAccepted) {
         // El env?o individual ya fue solicitado desde el editor del contacto.
         if (widget.item.isGroup) {
-          final allowOpening = await showDialog<bool>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: const Text('Respuesta directa no disponible'),
-              content: const Text(
-                'Nano no encontró una acción de respuesta verificable para este '
-                'chat. Puedes conservar el borrador o continuar en WhatsApp.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: const Text('Conservar borrador'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  child: const Text('Continuar en WhatsApp'),
-                ),
-              ],
-            ),
-          );
-          if (!mounted) return;
-          if (allowOpening != true) {
-            setState(() => _statusText = 'Borrador conservado en el editor.');
-            return;
-          }
+          final allowOpening = await _confirmGroupFallback(text);
+          if (!mounted || !allowOpening) return;
         }
         const share = WhatsAppMediaShare();
         final hasA11y = await share.isAccessibilityEnabled();

@@ -1,40 +1,56 @@
 import 'package:flutter/material.dart';
 import 'login_auth_header.dart';
 
-/// QUÉ: distribuye marca y acceso según el espacio real.
-/// CÓMO: dos columnas desde 760 px; una columna en teléfono o con teclado.
-/// POR QUÉ: limitar el ancho y permitir scroll evita campos cortados en horizontal.
+/// Disposición responsiva móvil de la pantalla de inicio de sesión.
+///
+/// Qué hace: Organiza la zona superior de Nano Owl (`LoginAuthHeader`), la zona
+/// central del formulario (`form`) y el pie (`footer`) con scroll seguro.
+/// Cómo se conecta: Es el contenedor de estructura dentro de `LoginScreen`.
+/// Por qué toma estas decisiones: Adapta márgenes e inclinación entre modo
+/// vertical y horizontal móvil sin añadir barras laterales de escritorio,
+/// evitando cortes con el teclado virtual o escalas de fuente grandes.
 class LoginPageLayout extends StatelessWidget {
   const LoginPageLayout({super.key, required this.form, required this.footer});
+
   final Widget form, footer;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, size) {
-      final wide = size.maxWidth >= 760;
-      final padding = size.maxWidth < 360 ? 20.0 : 28.0;
+      final isLandscape = size.maxWidth >= 700 && size.maxWidth > size.maxHeight;
+      final horizontalPad = size.maxWidth < 360 ? 16.0 : 22.0;
+      final verticalPad = size.maxHeight < 620 ? 14.0 : 20.0;
       final access = Column(
         mainAxisSize: MainAxisSize.min,
-        children: [form, const SizedBox(height: 16), footer],
+        children: [form, const SizedBox(height: 14), footer],
       );
+
       return SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: EdgeInsets.all(padding),
+        padding: EdgeInsets.symmetric(
+          horizontal: horizontalPad,
+          vertical: verticalPad,
+        ),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight: (size.maxHeight - padding * 2).clamp(0, double.infinity),
+            minHeight: (size.maxHeight - verticalPad * 2).clamp(
+              0.0,
+              double.infinity,
+            ),
           ),
           child: Center(
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: wide ? 880 : 420),
-              child: wide
+              constraints: BoxConstraints(maxWidth: isLandscape ? 820 : 410),
+              child: isLandscape
                   ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         const Expanded(
+                          flex: 5,
                           child: LoginAuthHeader(isLandscape: true),
                         ),
-                        const SizedBox(width: 64),
-                        Expanded(child: access),
+                        const SizedBox(width: 32),
+                        Expanded(flex: 6, child: access),
                       ],
                     )
                   : Column(
@@ -42,7 +58,7 @@ class LoginPageLayout extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const LoginAuthHeader(isLandscape: false),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 14),
                         access,
                       ],
                     ),

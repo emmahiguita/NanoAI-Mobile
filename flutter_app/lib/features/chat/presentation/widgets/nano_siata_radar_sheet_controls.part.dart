@@ -1,171 +1,112 @@
 part of 'nano_siata_radar_sheet.dart';
 
 extension _NanoSiataRadarSheetControls on _NanoSiataRadarSheetState {
-  Widget _buildHeader(BuildContext context, bool isDark, dynamic colors) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        child: Row(
-          children: [
-            const Icon(Icons.radar_rounded, color: Color(0xFF38BDF8), size: 22),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Radar SIATA · Visor Meteorológico',
-                    style: TextStyle(
-                      color: isDark ? Colors.white : colors.onSurface,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    _locationShared
-                        ? 'GPS activo · Selección de capas'
-                        : 'Estilo iOS · Zoom libre y capas 360°',
-                    style: TextStyle(
-                      color: isDark ? Colors.white60 : colors.onSurfaceVariant,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Semantics(
-              label: 'Ventana Flotante iOS',
-              button: true,
-              child: IconButton(
-                icon: const Icon(Icons.picture_in_picture_alt_rounded),
-                iconSize: 20,
-                onPressed: _detachToFloatingWindow,
-              ),
-            ),
-            Semantics(
-              label: 'Recargar',
-              button: true,
-              child: IconButton(
-                icon: const Icon(Icons.refresh_rounded),
-                iconSize: 20,
-                onPressed: () => _controller?.reload(),
-              ),
-            ),
-          ],
-        ),
-      );
+  /// Cabecera adaptativa y monocromática del visor cartográfico con acciones PiP, Maps y recarga.
+  Widget _buildHeader(BuildContext context, bool isDark, NanoColors colors) {
+    final target = widget.target;
+    final isPlace = target != null && !target.isWeatherMode;
+    final title = isPlace ? target.label : 'Mapa Interactivo en Vivo';
+    final subtitle = _locationShared
+        ? 'GPS activo · Datos reales de tu ubicación'
+        : (isPlace
+            ? 'Explorador cartográfico · Toca para inspeccionar'
+            : 'Radar de lluvia, tormentas, nubes y calidad de aire');
 
-  Widget _buildLayerSelector(bool isDark) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-    child: Row(
-      children: SiataLayer.values.map((l) {
-        final active = _selectedLayer == l;
-        return Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: InkWell(
-            onTap: () => _selectLayer(l),
-            borderRadius: BorderRadius.circular(14),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-              decoration: BoxDecoration(
-                color: active
-                    ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
-                    : (isDark
-                          ? Colors.white10
-                          : Colors.black.withValues(alpha: 0.05)),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: active ? const Color(0xFF38BDF8) : Colors.transparent,
-                  width: 1,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l.icon, style: const TextStyle(fontSize: 12)),
-                  const SizedBox(width: 5),
-                  Text(
-                    l.label,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                      color: active
-                          ? const Color(0xFF38BDF8)
-                          : (isDark ? Colors.white70 : Colors.black87),
-                    ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Row(
+        children: [
+          Icon(
+            isPlace ? CupertinoIcons.map_pin_ellipse : Icons.radar_rounded,
+            color: colors.onSurfaceVariant,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                   ),
-                ],
-              ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
             ),
           ),
-        );
-      }).toList(),
-    ),
-  );
-
-  Widget _buildFloatingZoomHud(bool isDark, dynamic colors) => Positioned(
-    bottom: 16,
-    right: 14,
-    child: Container(
-      decoration: BoxDecoration(
-        color: (isDark ? const Color(0xFF1E293B) : Colors.white).withValues(
-          alpha: 0.78,
-        ),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black26,
-            blurRadius: 10,
-            offset: Offset(0, 3),
+          IconButton(
+            tooltip: 'Ventana flotante (PiP)',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.picture_in_picture_alt_rounded, size: 19),
+            onPressed: _openFloatingPip,
+          ),
+          IconButton(
+            tooltip: 'Abrir en Maps externo',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.open_in_new_rounded, size: 19),
+            onPressed: () => _map.openInExternalMaps(widget.target),
+          ),
+          IconButton(
+            tooltip: 'Actualizar ubicación y telemetría',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.refresh_rounded, size: 19),
+            onPressed: _map.reload,
           ),
         ],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            label: 'Acercar',
-            button: true,
-            child: IconButton(
-              icon: const Icon(Icons.add_rounded, size: 20),
-              onPressed: _zoomIn,
+    );
+  }
+
+  /// Barra de búsqueda de lugares/ciudades conectada al geocodificador del mapa.
+  Widget _buildSearchBar(ColorScheme scheme) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+    child: SizedBox(
+      height: 36,
+      child: TextField(
+        controller: _searchController,
+        textInputAction: TextInputAction.search,
+        onSubmitted: (_) => _submitSearch(),
+        style: TextStyle(fontSize: 12.5, color: scheme.onSurface),
+        decoration: InputDecoration(
+          hintText: 'Buscar ciudad, dirección o lugar…',
+          hintStyle: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          prefixIcon: Icon(
+            CupertinoIcons.search,
+            size: 15,
+            color: scheme.onSurfaceVariant,
+          ),
+          suffixIcon: IconButton(
+            tooltip: 'Buscar en mapa',
+            padding: EdgeInsets.zero,
+            icon: Icon(
+              Icons.arrow_forward_rounded,
+              size: 16,
+              color: scheme.onSurface,
             ),
+            onPressed: _submitSearch,
           ),
-          Container(
-            width: 24,
-            height: 1,
-            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+          filled: true,
+          fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
           ),
-          Semantics(
-            label: 'Alejar',
-            button: true,
-            child: IconButton(
-              icon: const Icon(Icons.remove_rounded, size: 20),
-              onPressed: _zoomOut,
-            ),
-          ),
-          Container(
-            width: 24,
-            height: 1,
-            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
-          ),
-          Semantics(
-            label: 'Mi Ubicación',
-            button: true,
-            child: IconButton(
-              icon: Icon(
-                Icons.my_location_rounded,
-                size: 18,
-                color: _locationShared ? const Color(0xFF38BDF8) : null,
-              ),
-              onPressed: _locateUser,
-            ),
-          ),
-        ],
+        ),
       ),
     ),
   );

@@ -82,10 +82,7 @@ class BrowserAiGateway {
 
         if (!ready) {
           _sessionManager.setPendingPrompt(provider.id, query.prompt);
-          final session = _sessionManager.getSession(provider.id);
-          if (session?.tabId != null) {
-            _ref.read(browserTabProvider.notifier).selectTab(session!.tabId!);
-          }
+          await _sessionManager.openVisibleLoginTab(provider);
           return BrowserAiResponse.userActionRequired(
             providerId: provider.id,
             reason: 'Inicia sesión en ${provider.displayName} para continuar.',

@@ -1,87 +1,142 @@
-part of 'nano_universal_drawer_overlay.dart';
+part of 'nano_drawer_content_inset.dart';
 
-/// Anima el panel dentro de su espacio reservado (izquierdo o derecho), incluso al cerrar.
+/// Comparte el progreso visual entre la página, el telón y el panel lateral.
+class NanoDrawerMotionScope extends InheritedWidget {
+  const NanoDrawerMotionScope({
+    super.key,
+    required this.progress,
+    required this.side,
+    required super.child,
+  });
+
+  final Animation<double> progress;
+  final Animation<double> side;
+
+  /// Lee el reloj que controla el ancho visible del panel en el viewport.
+  static Animation<double> progressOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<NanoDrawerMotionScope>()
+          ?.progress ??
+      kAlwaysCompleteAnimation;
+
+  /// Comparte la interpolación izquierda-derecha con el panel y la página.
+  static Animation<double> sideOf(
+    BuildContext context, {
+    required bool onRight,
+  }) =>
+      context
+          .dependOnInheritedWidgetOfExactType<NanoDrawerMotionScope>()
+          ?.side ??
+      (onRight ? kAlwaysCompleteAnimation : kAlwaysDismissedAnimation);
+
+  @override
+  bool updateShouldNotify(NanoDrawerMotionScope oldWidget) =>
+      progress != oldWidget.progress || side != oldWidget.side;
+}
+
+/// Conserva montada la superficie durante el cierre. El proveedor controla la navegación.
 class _NanoDrawerMotion extends StatefulWidget {
-  const _NanoDrawerMotion({required this.builder, this.onRight = false});
+  const _NanoDrawerMotion({
+    required this.open,
+    required this.available,
+    required this.onRight,
+    required this.builder,
+  });
 
+  final bool open, available, onRight;
   final Widget Function(
-    void Function(VoidCallback) dismiss,
-    Widget Function(Widget) slide,
+    Animation<double> progress,
+    Animation<double> side,
+    bool visible,
   )
   builder;
-  final bool onRight;
 
-  /// Mantiene el reloj de animación durante la apertura y el cierre.
   @override
   State<_NanoDrawerMotion> createState() => _NanoDrawerMotionState();
 }
 
 class _NanoDrawerMotionState extends State<_NanoDrawerMotion>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _motion = AnimationController(
     vsync: this,
-    duration: NanoMotionDurations.navigation,
-    reverseDuration: NanoMotionDurations.quick,
+    animationBehavior: AnimationBehavior.preserve,
+  )..addStatusListener(_atBoundary);
+  late final AnimationController _side = AnimationController(
+    vsync: this,
+    value: widget.onRight ? 1 : 0,
+    duration: NanoMotionDurations.hero,
   );
-  bool _closing = false;
+  bool _reduced = false;
 
-  /// Hace instantánea la presentación si se desactivan las animaciones.
+  /// Alinea todas las capas al instante cuando cambia Reducir movimiento.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      if (!_closing) _motion.value = 1;
-    } else if (!_closing && _motion.isDismissed) {
-      _motion.forward();
+    _reduced = MediaQuery.disableAnimationsOf(context);
+    if (_reduced) _syncSide();
+    _syncTarget();
+  }
+
+  /// Conserva posición y velocidad al interrumpir o invertir la transición.
+  @override
+  void didUpdateWidget(covariant _NanoDrawerMotion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onRight != oldWidget.onRight) _syncSide();
+    if (widget.open != oldWidget.open ||
+        widget.available != oldWidget.available) {
+      _syncTarget();
     }
   }
 
-  /// Libera el espacio solo después de retirar el panel. Si cambia la ruta,
-  /// el desmontaje cancela la transición y descarta su callback.
-  Future<void> dismiss(VoidCallback finish) async {
-    if (_closing) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      finish();
+  /// Anima el borde sin remontar el contenido ni alterar el lado que guarda el proveedor.
+  void _syncSide() {
+    final end = widget.onRight ? 1.0 : 0.0;
+    if (_reduced || _motion.isDismissed) {
+      _side.value = end;
+    } else {
+      _side.animateTo(end, curve: NanoMotionCurves.glassSpring);
+    }
+  }
+
+  /// Comparte una simulación entre las capas y se asienta justo en el borde.
+  void _syncTarget() {
+    final end = widget.open && widget.available ? 1.0 : 0.0;
+    final start = _motion.value;
+    if (_reduced || !widget.available || start == end) {
+      _motion.value = end;
       return;
     }
-    setState(() => _closing = true);
-    try {
-      await _motion.reverse().orCancel;
-      if (mounted) finish();
-    } on TickerCanceled {
-      // La ruta o el modo cambiaron antes de terminar.
+    final spring = SpringSimulation(
+      NanoSprings.drawer,
+      start,
+      end,
+      _motion.velocity,
+      tolerance: const Tolerance(distance: .006, velocity: .08),
+      snapToEnd: true,
+    );
+    widget.open ? _motion.animateWith(spring) : _motion.animateBackWith(spring);
+  }
+
+  /// Al terminar la salida recupera la cabecera sin reconstruir por cada tick.
+  void _atBoundary(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed && !widget.open && mounted) {
+      setState(() {});
     }
   }
 
-  /// Cancela la animación y sus acciones pendientes al abandonar el panel.
+  /// Libera el reloj compartido si desaparece el viewport.
   @override
   void dispose() {
     _motion.dispose();
+    _side.dispose();
     super.dispose();
   }
 
-  /// Entrega el cierre al panel y a la barrera sin recuperar estado por clave global.
+  /// Pasa el mismo progreso a composición y pintura del drawer.
   @override
-  Widget build(BuildContext context) => widget.builder(dismiss, _slide);
-
-  /// Recorta solo el panel durante el deslizamiento y mantiene fija la barrera.
-  Widget _slide(Widget panel) => ClipRect(
-    child: IgnorePointer(
-      ignoring: _closing,
-      child: AnimatedBuilder(
-        animation: _motion,
-        child: panel,
-        builder: (context, child) {
-          final progress = NanoMotionCurves.standardDecel.transform(
-            _motion.value,
-          );
-          final dx = widget.onRight ? (1 - progress) : (progress - 1);
-          return FractionalTranslation(
-            translation: Offset(dx, 0),
-            child: child,
-          );
-        },
-      ),
-    ),
+  Widget build(BuildContext context) => widget.builder(
+    _motion,
+    _side,
+    widget.available && (widget.open || !_motion.isDismissed),
   );
 }

@@ -33,50 +33,50 @@ class NanoOwlFrames {
   const NanoOwlFrames._();
 
   // Poses estáticas individuales
-  static const String idle = 'assets/owl/states/owl_idle.png';
-  static const String listening = 'assets/owl/states/owl_listening.png';
-  static const String thinking = 'assets/owl/states/owl_thinking.png';
-  static const String responding = 'assets/owl/states/owl_responding.png';
-  static const String success = 'assets/owl/states/owl_success.png';
-  static const String error = 'assets/owl/states/owl_error.png';
-  static const String wake = 'assets/owl/states/owl_wake.png';
-  static const String welcome = 'assets/owl/welcome.png';
-  static const String drowsy = 'assets/owl/drowsy.png';
+  static const String idle = 'assets/owl/states/owl_idle.webp';
+  static const String listening = 'assets/owl/states/owl_listening.webp';
+  static const String thinking = 'assets/owl/states/owl_thinking.webp';
+  static const String responding = 'assets/owl/states/owl_responding.webp';
+  static const String success = 'assets/owl/states/owl_success.webp';
+  static const String error = 'assets/owl/states/owl_error.webp';
+  static const String wake = 'assets/owl/states/owl_wake.webp';
+  static const String welcome = 'assets/owl/welcome.webp';
+  static const String drowsy = 'assets/owl/drowsy.webp';
 
   // Secuencia de sueño real: 6 cuadros de respiración plácida
   static const List<String> sleepFrames = [
-    'assets/owl/sleep/owl_sleep_01.png',
-    'assets/owl/sleep/owl_sleep_02.png',
-    'assets/owl/sleep/owl_sleep_03.png',
-    'assets/owl/sleep/owl_sleep_04.png',
-    'assets/owl/sleep/owl_sleep_05.png',
-    'assets/owl/sleep/owl_sleep_06.png',
+    'assets/owl/sleep/owl_sleep_01.webp',
+    'assets/owl/sleep/owl_sleep_02.webp',
+    'assets/owl/sleep/owl_sleep_03.webp',
+    'assets/owl/sleep/owl_sleep_04.webp',
+    'assets/owl/sleep/owl_sleep_05.webp',
+    'assets/owl/sleep/owl_sleep_06.webp',
   ];
 
   // Secuencia de vuelo real: 7 cuadros de aleteo rítmico
   static const List<String> flyFrames = [
-    'assets/owl/fly/owl_fly_01.png',
-    'assets/owl/fly/owl_fly_02.png',
-    'assets/owl/fly/owl_fly_03.png',
-    'assets/owl/fly/owl_fly_04.png',
-    'assets/owl/fly/owl_fly_05.png',
-    'assets/owl/fly/owl_fly_06.png',
-    'assets/owl/fly/owl_fly_07.png',
+    'assets/owl/fly/owl_fly_01.webp',
+    'assets/owl/fly/owl_fly_02.webp',
+    'assets/owl/fly/owl_fly_03.webp',
+    'assets/owl/fly/owl_fly_04.webp',
+    'assets/owl/fly/owl_fly_05.webp',
+    'assets/owl/fly/owl_fly_06.webp',
+    'assets/owl/fly/owl_fly_07.webp',
   ];
 
   // Secuencia de parpadeo biológico: 5 cuadros fisiológicos
   static const List<String> blinkFrames = [
-    'assets/owl/blink/owl_blink_01.png',
-    'assets/owl/blink/owl_blink_02.png',
-    'assets/owl/blink/owl_blink_03.png',
-    'assets/owl/blink/owl_blink_04.png',
-    'assets/owl/blink/owl_blink_05.png',
+    'assets/owl/blink/owl_blink_01.webp',
+    'assets/owl/blink/owl_blink_02.webp',
+    'assets/owl/blink/owl_blink_03.webp',
+    'assets/owl/blink/owl_blink_04.webp',
+    'assets/owl/blink/owl_blink_05.webp',
   ];
 
   // Secuencia de despegue
   static const List<String> takeoffFrames = [
-    'assets/owl/takeoff/owl_takeoff_01.png',
-    'assets/owl/takeoff/owl_takeoff_02.png',
+    'assets/owl/takeoff/owl_takeoff_01.webp',
+    'assets/owl/takeoff/owl_takeoff_02.webp',
   ];
 
   /// Colección completa para pre-carga en GPU y evitar parpadeos blancos.

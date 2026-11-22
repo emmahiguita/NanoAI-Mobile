@@ -1,139 +1,181 @@
 part of 'mcp_skills_hub_screen.dart';
 
-/// Explora ramas reales del catálogo sin reducir toda la topología a una miniatura.
+/// Explora ramas reales del catálogo en escena 3D vectorial; inspeccionar nunca ejecuta tools.
 extension _McpHubGraph on _McpSkillsHubScreenState {
-  /// Selecciona una rama y redistribuye sus nodos; inspeccionar nunca ejecuta tools.
+  /// Selecciona una rama y proyecta la constelación interactiva 3D en el visor.
   Widget _buildLiveGraphTab(AutomationVisualPalette visual) {
     final registry = ref.watch(mcpConnectionRegistryProvider);
-    final system = ref.watch(systemGraphProvider).valueOrNull;
-    final all = _platformNodes(
-      visual,
-      const Offset(390, 80),
-      system?.device.model ?? 'Android sin detectar',
-      system?.apps.length,
-    );
-    final edges = <McpGraphEdge>[];
-    _appendServers(visual, all, edges);
-    final servers = all.where((n) => n.type == McpGraphNodeType.mcp).toList();
-    final selected = servers.where((n) => n.id == _graphServer).firstOrNull;
-    final branch = selected == null
-        ? all
-              .where((n) => n.type != McpGraphNodeType.tool && n.id != 'core')
-              .toList()
-        : all
-              .where(
-                (n) =>
-                    n.metadata['server_id'] == selected.metadata['server_id'] &&
-                    n.type == McpGraphNodeType.tool,
-              )
-              .toList();
-    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final rowHeight = 160.0 * (textScale < 1 ? 1 : textScale);
-    final root = selected ?? all.first;
-    final nodes = <McpGraphNode>[_positionNode(root, const Offset(390, 80))];
-    for (var i = 0; i < branch.length; i++) {
-      nodes.add(
-        _positionNode(
-          branch[i],
-          Offset(150 + (i % 3) * 240, rowHeight + 90 + (i ~/ 3) * rowHeight),
-        ),
-      );
-    }
-    final links = [
-      for (final node in nodes.skip(1))
-        McpGraphEdge(from: root.id, to: node.id, color: node.statusColor),
-    ];
-    final height = rowHeight + 190 + ((branch.length + 2) ~/ 3) * rowHeight;
+    final telemetry = ref.watch(mcpTelemetryBusProvider);
+    final dispatcher = ref.read(agentDispatcherProvider);
+    final resolved = _resolveBranchConstellation(visual);
+    final selected = resolved.selected;
+    final servers = resolved.servers;
+    final branch = resolved.branch;
+    final layout = resolved.layout;
+    final rootId = layout.nodes.first.id;
+    final coreMetrics = telemetry.metricsForNode('core');
+    final engineLabel = _nativeCpp3D ? 'C++20 3D' : 'Motor 3D';
+
     return Column(
       children: [
-        GlassSurface(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          radius: 20,
-          borderWidth: 0,
-          depth: 0,
-          interactive: false,
-          child: DropdownButtonFormField<String>(
-            key: ValueKey(selected?.id),
-            initialValue: selected?.id ?? 'overview',
-            isExpanded: true,
-            style: TextStyle(color: visual.text, fontSize: 13),
-            decoration: const InputDecoration(
-              isDense: true,
-              contentPadding: EdgeInsets.symmetric(vertical: 10),
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-            ),
-            items: [
-              const DropdownMenuItem(
-                value: 'overview',
-                child: Text('Nano · vista general'),
-              ),
-              for (final server in servers)
-                DropdownMenuItem(
-                  value: server.id,
-                  child: Text(server.title, overflow: TextOverflow.ellipsis),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: GlassSurface(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                  radius: 20,
+                  borderWidth: 0,
+                  depth: 0.25,
+                  interactive: false,
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: selected?.id ?? 'overview',
+                      isExpanded: true,
+                      isDense: true,
+                      dropdownColor: visual.surface,
+                      iconEnabledColor: visual.textMuted,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        color: visual.text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      items: [
+                        const DropdownMenuItem(
+                          value: 'overview',
+                          child: Text('Nano · vista general'),
+                        ),
+                        for (final server in servers)
+                          DropdownMenuItem(
+                            value: server.id,
+                            child: Text(server.title, overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      onChanged: (value) => _update(() => _graphServer = value),
+                    ),
+                  ),
                 ),
+              ),
+              const SizedBox(width: 8),
+              GlassSurface(
+                padding: EdgeInsets.zero,
+                radius: 20,
+                borderWidth: 0,
+                depth: 0.25,
+                interactive: false,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => _update(() => _showGraph = false),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.view_list_rounded, size: 17, color: visual.text),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Lista',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: visual.text,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
-            onChanged: (value) => _update(() => _graphServer = value),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.fromLTRB(16, 5, 16, 2),
           child: Text(
-            '${branch.length} nodos · arrastra y amplía · toca para inspeccionar',
+            coreMetrics != null && coreMetrics.totalCalls > 0
+                ? '${branch.length} nodos · $engineLabel · '
+                      '${coreMetrics.totalCalls} calls · '
+                      '${coreMetrics.emaLatencyMs.round()}ms'
+                : '${branch.length} nodos · $engineLabel · '
+                      'pellizca para zoom · doble toque enfoca',
             style: TextStyle(fontSize: 11, color: visual.textMuted),
           ),
         ),
         Expanded(
           child: McpGraphViewport(
-            key: ValueKey('${root.id}:${nodes.map((n) => n.id).join(',')}'),
-            canvasSize: Size(780, height),
+            key: ValueKey('$rootId:${layout.nodes.map((n) => n.id).join(',')}'),
             visual: visual,
-            child: Stack(
-              children: [
-                CustomPaint(
-                  size: Size(780, height),
-                  painter: McpGraphEdgePainter(nodes: nodes, edges: links),
+            extraControls: [
+              IconButton(
+                tooltip: 'Alternar perspectiva 3D',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                icon: const Icon(Icons.threed_rotation_rounded, size: 19),
+                color: _orbit3D ? visual.accent : visual.text,
+                onPressed: () => _update(() => _orbit3D = !_orbit3D),
+              ),
+              IconButton(
+                tooltip: _freePhysics
+                    ? 'Física elástica anclada'
+                    : 'Física orgánica libre',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                icon: Icon(
+                  _freePhysics ? Icons.anchor_rounded : Icons.hub_rounded,
+                  size: 19,
                 ),
-                for (final node in nodes)
-                  Positioned(
-                    left: node.offset.dx - 90,
-                    top: node.offset.dy - 50,
-                    child: McpGraphNodeWidget(
-                      node: node,
-                      visual: visual,
-                      onTap: () => showMcpNodeDetailsSheet(
-                        context: context,
-                        node: node,
-                        visual: visual,
-                        onTestTool: (target) => showMcpToolTestDialog(
-                          context: context,
-                          node: target,
-                          registry: registry,
-                          visual: visual,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+                color: _freePhysics ? visual.accent : visual.text,
+                onPressed: () => _update(() => _freePhysics = !_freePhysics),
+              ),
+              IconButton(
+                tooltip: 'Reiniciar distribución',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                icon: const Icon(Icons.restart_alt_rounded, size: 19),
+                color: visual.text,
+                onPressed: () => _update(() {
+                  _freePhysics = false;
+                  _graphResetToken++;
+                }),
+              ),
+            ],
+            builder: (context, viewportSize, cameraBridge) => McpGraphCanvas(
+              worldSize: layout.worldSize,
+              viewportSize: viewportSize,
+              cameraBridge: cameraBridge,
+              nodes: layout.nodes,
+              edges: layout.links,
+              visual: visual,
+              telemetryBus: telemetry,
+              freePhysics: _freePhysics,
+              orbit3D: _orbit3D,
+              resetToken: _graphResetToken,
+              onNativeEngineDetected: (v) {
+                if (_nativeCpp3D != v) _update(() => _nativeCpp3D = v);
+              },
+              onNodeTap: (node) => showMcpNodeDetailsSheet(
+                context: context,
+                node: node,
+                visual: visual,
+                metrics: telemetry.metricsForNode(node.id),
+                onExploreServer: (serverNodeId) =>
+                    _update(() => _graphServer = serverNodeId),
+                onTestTool: (target) => showMcpToolTestDialog(
+                  context: context,
+                  node: target,
+                  registry: registry,
+                  visual: visual,
+                  dispatcher: dispatcher,
+                  telemetryBus: telemetry,
+                ),
+              ),
             ),
           ),
         ),
       ],
     );
   }
-
-  /// Conserva identidad, esquema y estado observado al cambiar solo la posición.
-  McpGraphNode _positionNode(McpGraphNode node, Offset offset) => McpGraphNode(
-    id: node.id,
-    title: node.title,
-    subtitle: node.subtitle,
-    type: node.type,
-    offset: offset,
-    icon: node.icon,
-    statusColor: node.statusColor,
-    metadata: node.metadata,
-  );
 }

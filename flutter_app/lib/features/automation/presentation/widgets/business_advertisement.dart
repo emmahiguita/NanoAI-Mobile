@@ -30,7 +30,7 @@ class BusinessAdvertisement extends ConsumerWidget {
       children: [
         // 1. Imagen publicitaria oficial de NanoRuntime en 16:9
         Image.asset(
-          'assets/promo/card_business_runtime.jpg',
+          'assets/promo/card_business_runtime.webp',
           fit: BoxFit.cover,
           alignment: Alignment.center,
         ),

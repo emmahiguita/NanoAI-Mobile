@@ -6,6 +6,7 @@ part of 'conversation_detail_sheet.dart';
 NotificationObject notificationFromConversationSummary(
   ConversationSummaryItem item, {
   ConversationMemoryEntry? latestInbound,
+  List<ConversationMemoryEntry> recentEntries = const [],
 }) {
   final canonical = canonicalConversationId(item.conversationId);
   final parts = canonical.split('/');
@@ -37,7 +38,7 @@ NotificationObject notificationFromConversationSummary(
     identity['conversationId'] = fingerprint;
   }
 
-  return NotificationObject.fromMap({
+  final base = NotificationObject.fromMap({
     'key': 'hub_$canonical',
     'package': item.packageName,
     'title': item.displayName,
@@ -54,4 +55,17 @@ NotificationObject notificationFromConversationSummary(
     'canReply': false,
     ...identity,
   });
+  var attachments = latestInbound?.attachments ?? const [];
+  if (attachments.isEmpty && recentEntries.isNotEmpty) {
+    for (final entry in recentEntries.reversed) {
+      if (entry.kind == ConversationMemoryEntryKind.inbound &&
+          entry.attachments.isNotEmpty) {
+        attachments = entry.attachments;
+        break;
+      }
+    }
+  }
+  return attachments.isEmpty
+      ? base
+      : base.withText(base.text, attachments: attachments);
 }

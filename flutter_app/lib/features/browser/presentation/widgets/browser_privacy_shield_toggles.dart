@@ -3,20 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/browser_privacy_shield_notifier.dart';
+import '../../application/browser_thermal_guard.dart';
 import '../../domain/browser_tab_model.dart';
+import 'browser_data_mode_actions.dart';
 
-/// Lista de interruptores de configuración de privacidad y ahorro de datos para Nano Browser.
-///
-/// QUÉ HACE:
-/// - Permite alternar bloqueo de anuncios, Ahorro Extremo de Datos, bloqueo de imágenes,
-///   actualización forzada HTTPS, bloqueo de cookies de terceros y anti-fingerprinting.
-///
-/// CÓMO SE CONECTA:
-/// - Lee y actualiza `browserPrivacyShieldProvider`.
-/// - Sincroniza inmediatamente los cambios con `InAppWebViewController` y recarga la página.
-///
-/// POR QUÉ:
-/// - Extraído de `BrowserPrivacyShieldSheet` para cumplir SOLID (SRP) y mantener ambos archivos < 199 líneas.
+part 'browser_privacy_shield_level_section.part.dart';
+
+/// Controles de privacidad, ahorro de datos y reproducción de música.
 class BrowserPrivacyShieldToggles extends ConsumerWidget {
   final BrowserTabModel tab;
   final InAppWebViewController? controller;
@@ -31,69 +24,134 @@ class BrowserPrivacyShieldToggles extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(browserPrivacyShieldProvider);
     final notifier = ref.read(browserPrivacyShieldProvider.notifier);
+    final thermal = ref.watch(browserThermalGuardProvider);
+    final thermalNotifier = ref.read(browserThermalGuardProvider.notifier);
+    final host = BrowserPrivacyShieldNotifier.normalizeHost(
+      Uri.tryParse(tab.url)?.host ?? '',
+    );
+    Future<void> syncAllAndReload() => BrowserDataModeActions.syncAndReload(
+      context: context, ref: ref, tabId: tab.id, controller: controller,
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _buildShieldLevelSection(
+          context: context,
+          state: state,
+          notifier: notifier,
+          controller: controller,
+          pageUrl: tab.url,
+          host: host,
+        ),
         _tile(
           title: 'Bloquear anuncios y rastreadores',
-          subtitle: 'EasyList nativo y auto-skip instantáneo en YouTube',
+          subtitle: 'Integrado, gratuito y siempre activo',
           icon: CupertinoIcons.nosign,
           value: state.shieldEnabled,
+          onChanged: null,
+        ),
+        _tile(
+          title: 'Modo música en YouTube',
+          subtitle:
+              'Solicita 144p para escuchar con menos datos cuando el reproductor lo admite',
+          icon: CupertinoIcons.music_note_2,
+          value: state.audioOnlyMusicEnabled,
           onChanged: (val) async {
-            await notifier.setShieldEnabled(val);
-            await notifier.syncController(controller, tab.url);
-            await controller?.reload();
+            await notifier.setAudioOnlyMusicEnabled(val);
+            await syncAllAndReload();
           },
         ),
         _tile(
-          title: 'Ahorro Extremo de Datos',
-          subtitle: 'Prioriza caché local y frena auto-descarga de streaming',
+          title: 'Ahorro de datos',
+          subtitle:
+              'Reduce precargas y vistas previas. Solicita 240p en YouTube',
           icon: CupertinoIcons.bolt_fill,
           value: state.dataSaverEnabled,
           onChanged: (val) async {
             await notifier.setDataSaverEnabled(val);
-            await notifier.syncController(controller, tab.url);
-            await controller?.reload();
+            await syncAllAndReload();
+          },
+        ),
+        _tile(
+          title: 'Protección Batería y Térmica',
+          subtitle:
+              'Pausa pestañas sin audio en segundo plano y reduce carga visual si sube temperatura',
+          icon: CupertinoIcons.thermometer,
+          value: thermal.autoBatteryThermalGuardEnabled,
+          onChanged: (val) async {
+            await thermalNotifier.setEnabled(val);
+            await notifier.syncController(
+              controller,
+              tab.url,
+              profileId: tab.profileId,
+              thermalEco: val && thermal.tier != BrowserThermalTier.normal,
+              batteryGuard: val,
+            );
           },
         ),
         _tile(
           title: 'Ahorro de imágenes',
-          subtitle: 'Bloquea imágenes de red para ahorrar hasta 90% de datos',
+          subtitle: 'Evita cargar imágenes de red mientras está activo',
           icon: CupertinoIcons.photo_fill_on_rectangle_fill,
           value: state.blockImagesOnCellular,
           onChanged: (val) async {
             await notifier.setBlockImagesOnCellular(val);
-            await notifier.syncController(controller, tab.url);
-            await controller?.reload();
+            await syncAllAndReload();
           },
         ),
         _tile(
-          title: 'Actualizar conexiones a HTTPS',
-          subtitle: 'Fuerza cifrado seguro siempre que esté disponible',
+          title: 'HTTPS-First con verificación TLS',
+          subtitle: 'Sondea HTTPS y advierte antes de cargar HTTP sin cifrar',
           icon: CupertinoIcons.lock_shield,
           value: state.httpsUpgradeEnabled,
           onChanged: notifier.setHttpsUpgrade,
         ),
         _tile(
           title: 'Bloquear cookies de terceros',
-          subtitle: 'Aísla rastreadores entre sitios conservando SSO',
+          subtitle: state.shieldLevel == BrowserShieldLevel.strict
+              ? 'Bloqueo estricto activo en todo el navegador'
+              : 'Aísla rastreadores entre sitios conservando SSO',
           icon: CupertinoIcons.eye_slash,
-          value: state.blockThirdPartyCookies,
+          value: state.shieldLevel == BrowserShieldLevel.strict ||
+              state.blockThirdPartyCookies,
+          onChanged: state.shieldLevel == BrowserShieldLevel.strict
+              ? null
+              : (val) async {
+                  await notifier.setBlockThirdPartyCookies(val);
+                  await notifier.syncController(controller, tab.url);
+                  await controller?.reload();
+                },
+        ),
+        _tile(
+          title: 'Ocultar avisos de cookies',
+          subtitle: 'Suprime banners de consentimiento y desbloquea el scroll',
+          icon: CupertinoIcons.doc_checkmark_fill,
+          value: state.blockCookieBanners,
           onChanged: (val) async {
-            await notifier.setBlockThirdPartyCookies(val);
-            await notifier.syncController(controller, tab.url);
+            await notifier.setBlockCookieBanners(val);
+            await notifier.syncController(
+              controller,
+              tab.url,
+              profileId: tab.profileId,
+            );
             await controller?.reload();
           },
         ),
         _tile(
-          title: 'Anti-fingerprinting y limpieza URL',
-          subtitle: 'Elimina utm_*, fbclid, gclid y oculta telemetría',
+          title: 'Anti-fingerprinting y limpieza',
+          subtitle:
+              'Farbling HMAC por origen (Canvas/WebGL/Audio) y limpieza utm/fbclid',
           icon: CupertinoIcons.hand_raised_fill,
           value: state.antiFingerprintingEnabled,
           onChanged: (val) async {
             await notifier.setAntiFingerprinting(val);
-            await notifier.syncController(controller, tab.url);
+            await notifier.syncController(
+              controller,
+              tab.url,
+              profileId: tab.profileId,
+            );
             await controller?.reload();
           },
         ),
@@ -106,7 +164,7 @@ class BrowserPrivacyShieldToggles extends ConsumerWidget {
     required String subtitle,
     required IconData icon,
     required bool value,
-    required ValueChanged<bool> onChanged,
+    required ValueChanged<bool>? onChanged,
   }) {
     return SwitchListTile.adaptive(
       dense: true,

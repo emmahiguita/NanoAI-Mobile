@@ -19,6 +19,7 @@ import 'rule_dispatcher.dart';
 import 'rule_engine.dart';
 import 'rule_registry.dart';
 import 'scheduled_rule.dart';
+import 'whatsapp_safety_layer.dart';
 
 /// Coordinador responsable de evaluar y despachar una regla individual.
 class RuleDispatchCoordinator {
@@ -57,6 +58,32 @@ class RuleDispatchCoordinator {
           ruleId: rule.id,
           outcome: RuleOutcome.ignored,
           reason: 'otra regla ya intento responder a este evento',
+        );
+      }
+
+      // 0. KillSwitch y Opt-Out (seguridad aditiva sin quitar funciones).
+      final safety = WhatsAppSafetyLayer.instance;
+      await safety.ensureLoaded();
+      if (safety.isKillSwitchActive) {
+        return RuleDispatchResult(
+          ruleId: rule.id,
+          outcome: RuleOutcome.ignored,
+          reason: 'interruptor de emergencia (Kill Switch) activado',
+        );
+      }
+      if (safety.detectOptOutPhrase(notif.text)) {
+        await safety.addOptOut(notif.sender);
+        return RuleDispatchResult(
+          ruleId: rule.id,
+          outcome: RuleOutcome.ignored,
+          reason: 'contacto solicitó baja automática (Opt-Out)',
+        );
+      }
+      if (safety.isOptedOut(notif.sender) || safety.isOptedOut(key.id)) {
+        return RuleDispatchResult(
+          ruleId: rule.id,
+          outcome: RuleOutcome.ignored,
+          reason: 'contacto excluido en lista Opt-Out',
         );
       }
 

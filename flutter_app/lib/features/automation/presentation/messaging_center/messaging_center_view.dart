@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/services/nano_runtime_api.dart';
@@ -9,6 +11,7 @@ import 'messaging_ambient_backdrop.dart';
 import 'messaging_accounts_section.dart';
 import 'messaging_center_banners.dart';
 import 'messaging_center_header.dart';
+import 'messaging_ios_web_banner.dart';
 import 'messaging_error_card.dart';
 import 'messaging_center_providers.dart';
 import 'messaging_conversations_view.dart';
@@ -52,7 +55,7 @@ class _MessagingCenterViewState extends ConsumerState<MessagingCenterView>
       ref.invalidate(removedConversationIdsProvider);
       ref.invalidate(notificationHistoryConversationsProvider);
       ref.invalidate(allHubConversationsProvider);
-      ref.invalidate(notificationAccessProvider);
+      if (Platform.isAndroid) ref.invalidate(notificationAccessProvider);
       ref.invalidate(contactsPermissionProvider);
     }
   }
@@ -60,7 +63,10 @@ class _MessagingCenterViewState extends ConsumerState<MessagingCenterView>
   /// Alinea búsqueda, filtros y conexiones con la cabecera y reserva espacio para el dock.
   @override
   Widget build(BuildContext context) {
-    final accessAsync = ref.watch(notificationAccessProvider);
+    // El acceso a notificaciones de otras apps es una capacidad de Android.
+    final accessAsync = Platform.isAndroid
+        ? ref.watch(notificationAccessProvider)
+        : null;
     final colors = NanoThemeExtension.of(context).colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final navState = ref.watch(nanoNavModeProvider);
@@ -103,7 +109,8 @@ class _MessagingCenterViewState extends ConsumerState<MessagingCenterView>
                       const SizedBox(height: 4),
                       const MessagingFilterChips(),
                       const MessagingAccountsSection(),
-                      accessAsync.when(
+                      const MessagingIosWebBanner(),
+                      accessAsync?.when(
                         data: (status) {
                           if (!status.accessGranted) {
                             return Padding(
@@ -118,6 +125,7 @@ class _MessagingCenterViewState extends ConsumerState<MessagingCenterView>
                                 onAction: () async {
                                   await NanoRuntimeApi.instance
                                       .openNotificationAccessSettings();
+                                  if (!mounted) return;
                                   ref.invalidate(notificationAccessProvider);
                                 },
                               ),
@@ -136,6 +144,7 @@ class _MessagingCenterViewState extends ConsumerState<MessagingCenterView>
                                 onAction: () async {
                                   await NanoRuntimeApi.instance
                                       .openNotificationAccessSettings();
+                                  if (!mounted) return;
                                   ref.invalidate(notificationAccessProvider);
                                 },
                               ),
@@ -152,7 +161,7 @@ class _MessagingCenterViewState extends ConsumerState<MessagingCenterView>
                                 ref.invalidate(notificationAccessProvider),
                           ),
                         ),
-                      ),
+                      ) ?? const SizedBox.shrink(),
                       const SizedBox(height: 8),
                     ]),
                   ),

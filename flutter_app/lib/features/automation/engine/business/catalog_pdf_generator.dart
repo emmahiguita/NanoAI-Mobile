@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -14,22 +14,26 @@ part 'catalog_pdf_product_table.dart';
 // y datos comerciales de BusinessFacts, optimizado para visualización en WhatsApp.
 //
 // CÓMO FUNCIONA:
+// - Carga la fuente TrueType `Inter-Regular.ttf` para renderizar tildes, `ñ` y monedas sin errores.
 // - Construye un documento vectorial con encabezado corporativo, grilla de productos y precios.
 // - Inserta un código QR interactivo con enlace directo a WhatsApp (wa.me) para retorno de compra.
-// - Guarda el archivo en almacenamiento temporal y retorna su ruta o bytes.
 //
 // POR QUÉ:
 // Permite que el bot y el comerciante envíen un catálogo descargable que WhatsApp
-// previsualiza y abre de forma nativa sin salir de la app (< 200 líneas).
+// previsualiza y abre de forma nativa sin salir de la app (< 199 líneas).
 
 class CatalogPdfGenerator {
-  /// Genera los bytes del catálogo en PDF.
+  /// Genera los bytes del catálogo en PDF con tipografía Unicode embebida.
   static Future<Uint8List> generatePdfBytes({
     required BusinessFacts facts,
     String? businessName,
     String? whatsappNumber,
   }) async {
-    final pdf = pw.Document();
+    final fontData = await rootBundle.load('assets/fonts/Inter-Regular.ttf');
+    final interFont = pw.Font.ttf(fontData);
+    final pdf = pw.Document(
+      theme: pw.ThemeData.withFont(base: interFont, bold: interFont),
+    );
     final title = _resolveTitle(facts, businessName);
     final cleanPhone = (whatsappNumber ?? '').replaceAll(RegExp(r'[^\d]'), '');
     final waLink = cleanPhone.isEmpty

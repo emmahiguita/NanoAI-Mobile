@@ -161,7 +161,7 @@ class NanoLightColors implements NanoColors {
   @override
   final textSecondary = const Color(0xFF475569);
   @override
-  final textTertiary = const Color(0xFF64748B);
+  final textTertiary = const Color(0xFF52637A);
   @override
   final textDisabled = const Color(0xFF94A3B8);
 

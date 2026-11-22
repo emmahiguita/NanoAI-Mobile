@@ -1,11 +1,10 @@
-// model_storage_summary_card.dart — Resumen de almacenamiento y orquestación de escaneo / SD.
-// QUÉ HACE: Muestra espacio ocupado por modelos y acciones para escanear storage o importar .gguf desde SD.
-// CÓMO FUNCIONA: Tarjeta NanoOpticalSurface con control de desbordamiento elástico y botón táctil de carga.
-// POR QUÉ: Otorga control de ubicación de pesos sin fugas visuales ni RenderFlex overflow (<200 líneas).
+// model_storage_summary_card.dart — Sección abierta de almacenamiento, escaneo e importación SD.
+// QUÉ HACE: Muestra espacio ocupado y acciones para escanear o importar .gguf sin contenedor card.
+// CÓMO FUNCIONA: Filas abiertas con micro-squircles y separadores finos 1px / devicePixelRatio.
+// POR QUÉ: Unifica el diseño limpio sin cards de Inicio y Modelos (< 140 líneas).
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
-import '../../../../core/widgets/nano_optical_surface.dart';
-import 'model_action_components.dart';
 
 class ModelStorageSummaryCard extends StatelessWidget {
   final double totalInstalledGb;
@@ -30,101 +29,142 @@ class ModelStorageSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final dividerThickness = 1.0 / (pixelRatio > 0 ? pixelRatio : 1.0);
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
 
-    return NanoOpticalSurface(
-      borderRadius: NanoRadius.large,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      margin: const EdgeInsets.only(bottom: NanoSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _StorageActionRow(
+          colors: colors,
+          icon: CupertinoIcons.search,
+          title: 'Almacenamiento',
+          subtitle:
+              '$totalInstalledCount ${totalInstalledCount == 1 ? 'instalado' : 'instalados'} · ${totalInstalledGb.toStringAsFixed(1)} GB ocupados',
+          trailing: isScanning
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(
+                  'Escanear',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: colors.primary,
+                  ),
+                ),
+          onTap: isScanning ? null : onScan,
+        ),
+        Divider(
+          height: dividerThickness,
+          thickness: dividerThickness,
+          indent: 44,
+          endIndent: 4,
+          color: dividerColor,
+        ),
+        _StorageActionRow(
+          colors: colors,
+          icon: CupertinoIcons.folder,
+          title: 'Importar desde almacenamiento',
+          subtitle: downloadDir != null
+              ? 'Carpeta: $downloadDir'
+              : 'Abre archivos .gguf locales sin duplicar espacio',
+          trailing: Icon(
+            CupertinoIcons.chevron_right,
+            size: 14,
+            color: colors.onSurfaceVariant.withValues(alpha: 0.60),
+          ),
+          onTap: onImportFromSd,
+        ),
+        Divider(
+          height: dividerThickness,
+          thickness: dividerThickness,
+          indent: 44,
+          endIndent: 4,
+          color: dividerColor,
+        ),
+      ],
+    );
+  }
+}
+
+class _StorageActionRow extends StatelessWidget {
+  const _StorageActionRow({
+    required this.colors,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.trailing,
+    required this.onTap,
+  });
+
+  final NanoColors colors;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          child: Row(
             children: [
+              SizedBox.square(
+                dimension: 28,
+                child: Center(
+                  child: Icon(icon, size: 20, color: colors.onSurface),
+                ),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Almacenamiento de Modelos',
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                         color: colors.onSurface,
-                        letterSpacing: -0.2,
                       ),
-                      maxLines: 1,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
-                      '$totalInstalledCount en memoria • ${totalInstalledGb.toStringAsFixed(1)} GB en uso',
-                      style: TextStyle(fontFamily: 'Inter', fontSize: 11, color: colors.onSurfaceVariant),
+                      subtitle,
                       maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11.5,
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              if (isScanning)
-                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              else
-                IosActionButton(
-                  label: 'Escanear',
-                  icon: Icons.radar_rounded,
-                  onTap: onScan,
-                ),
+              trailing,
             ],
           ),
-          const SizedBox(height: 10),
-          // Botón destacado: Abrir modelo desde SD / Almacenamiento libre
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(NanoRadius.medium),
-              border: Border.all(color: colors.primary.withValues(alpha: 0.20), width: 0.8),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.sd_card_rounded, size: 18, color: colors.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Cargar desde Tarjeta SD o Almacenamiento',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: colors.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        downloadDir != null ? 'Ruta: $downloadDir' : 'Ejecuta cualquier .gguf directo sin duplicar espacio',
-                        style: TextStyle(fontFamily: 'Inter', fontSize: 10, color: colors.onSurfaceVariant),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IosActionButton(
-                  label: 'Elegir SD',
-                  icon: Icons.folder_open_rounded,
-                  color: colors.primary,
-                  filled: true,
-                  onTap: onImportFromSd,
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

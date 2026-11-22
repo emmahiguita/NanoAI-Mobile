@@ -1,46 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/widgets/glass_surface.dart';
+import 'package:nanoai/core/widgets/nano_components.dart';
 import '../../../../core/services/ambient_context_service.dart';
+import 'nano_siata_radar_sheet.dart';
 
-class NanoWeatherData {
-  const NanoWeatherData({
-    required this.temperature,
-    required this.condition,
-    required this.humidity,
-    this.location,
-    this.observedAt,
-    this.consultedAt,
-  });
+part 'nano_rich_weather_data.part.dart';
 
-  final String temperature;
-  final String condition;
-  final String humidity;
-  final String? location;
-  final String? observedAt;
-  final DateTime? consultedAt;
-
-  factory NanoWeatherData.fromAmbient(AmbientContext context) {
-    final temperature = RegExp(
-      r'-?\d{1,2}(?:[\.,]\d+)?\s*°\s*[cC]',
-    ).firstMatch(context.weather)?.group(0)?.replaceAll(' ', '');
-    final humidity = RegExp(
-      r'\d{1,3}\s*%',
-    ).firstMatch(context.weather)?.group(0)?.replaceAll(' ', '');
-    final condition = context.weather.split(';').first.trim();
-    return NanoWeatherData(
-      temperature: temperature ?? '—',
-      condition: condition,
-      humidity: humidity == null ? 'Humedad —' : 'Humedad $humidity',
-      location: context.providerArea.isEmpty
-          ? context.location
-          : context.providerArea,
-      observedAt: context.observationTime,
-      consultedAt: context.lastUpdated,
-    );
-  }
-}
-
-/// Resumen meteorológico compacto, construido solo con datos presentes en la
-/// respuesta. Nunca completa cifras ausentes con valores de ejemplo.
+/// Resumen meteorológico compacto y sobrio, construido solo con datos reales
+/// verificados y con acceso limpio al mapa meteorológico de la ubicación actual.
 class NanoRichWeatherCard extends StatelessWidget {
   const NanoRichWeatherCard({super.key, required this.data});
 
@@ -70,71 +37,93 @@ class NanoRichWeatherCard extends StatelessWidget {
         : lower.contains('nublado')
         ? 'Nublado'
         : 'Condiciones actuales';
+    final live = AmbientContextService.instance.latestForUi;
+    final resolvedLocation = live != null && !live.isEmpty
+        ? (live.providerArea.isNotEmpty ? live.providerArea : live.location)
+        : null;
     return NanoWeatherData(
       temperature: temperature,
       condition: condition,
       humidity: 'Humedad $humidity',
+      location: resolvedLocation,
+      observedAt: live?.observationTime,
+      consultedAt: live?.lastUpdated,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Container(
+    return GlassSurface(
+      interactive: false,
       width: double.infinity,
+      radius: 16,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        color: Colors.white.withValues(alpha: 0.055),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
-          width: 0.8,
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (data.location?.isNotEmpty == true) ...[
-            Row(
-              children: [
-                const Icon(
-                  Icons.location_on_rounded,
-                  size: 13,
-                  color: Color(0xFF64D2FF),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    data.location!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: colors.onSurfaceVariant,
-                    ),
+          Row(
+            children: [
+              Icon(
+                Icons.location_on_outlined,
+                size: 13,
+                color: colors.onSurfaceVariant,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  data.location?.isNotEmpty == true
+                      ? data.location!
+                      : 'Ubicación consultada',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurfaceVariant,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-          ],
+              ),
+              InkWell(
+                onTap: () => NanoSiataRadarSheet.show(context),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: colors.onSurface.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: colors.outlineVariant.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.map_outlined, size: 12, color: colors.onSurface),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Mapa del clima',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const _AnimatedWeatherGlyph(),
               const SizedBox(width: 10),
-              Text(
-                data.temperature,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: colors.onSurface,
-                  letterSpacing: -0.6,
-                ),
-              ),
+              NanoMetricText(data.temperature),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -171,7 +160,7 @@ class NanoRichWeatherCard extends StatelessWidget {
           if (data.observedAt?.isNotEmpty == true ||
               data.consultedAt != null) ...[
             const SizedBox(height: 8),
-            Divider(height: 1, color: Colors.white.withValues(alpha: 0.09)),
+            Divider(height: 1, color: colors.outlineVariant.withValues(alpha: 0.3)),
             const SizedBox(height: 7),
             Text(
               _timeLine(data),
@@ -198,55 +187,5 @@ class NanoRichWeatherCard extends StatelessWidget {
       parts.add('consultado $hour:$minute');
     }
     return parts.join(' · ');
-  }
-}
-
-class _AnimatedWeatherGlyph extends StatefulWidget {
-  const _AnimatedWeatherGlyph();
-
-  @override
-  State<_AnimatedWeatherGlyph> createState() => _AnimatedWeatherGlyphState();
-}
-
-class _AnimatedWeatherGlyphState extends State<_AnimatedWeatherGlyph>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1800),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final value = reduceMotion ? 0.5 : _controller.value;
-        return Transform.translate(
-          offset: Offset(0, -1.5 * value),
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(
-                0xFF0A84FF,
-              ).withValues(alpha: 0.10 + (value * 0.08)),
-            ),
-            child: const Icon(
-              Icons.cloud_rounded,
-              size: 24,
-              color: Color(0xFF64D2FF),
-            ),
-          ),
-        );
-      },
-    );
   }
 }

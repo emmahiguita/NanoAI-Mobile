@@ -1,17 +1,8 @@
 // conversation_structured_extractor.dart
 //
-// QUÉ HACE:
-// Extractor de datos estructurados e inteligencia comercial post-conversación.
-//
-// CÓMO FUNCIONA:
-// 1. Genera prompts acotados con JSON Schema para modelos LLM (LanExecutor o Cloud).
-// 2. Parsea respuestas LLM tolerando bloques de código markdown y JSON malformado.
-// 3. Provee un extractor determinista de respaldo basado en regex y señales léxicas
-//    que opera a coste $0, latencia < 2ms y sin dependencias de red o GPU.
-//
-// POR QUÉ:
-// Droxy fuerza llamadas cloud caras para RAG extraction. Nano implementa arquitectura
-// híbrida resiliente: extracción determinista instantánea + enriquecimiento LLM opcional.
+// QUÉ HACE: Extractor de datos estructurados e inteligencia comercial post-conversación.
+// CÓMO: Genera prompts con JSON Schema y provee un extractor determinista de respaldo (< 2ms).
+// POR QUÉ: Arquitectura híbrida resiliente sin forzar llamadas cloud para extracción RAG.
 
 library;
 
@@ -100,8 +91,19 @@ class ConversationStructuredExtractor {
     required String conversationId,
     required List<CanonicalMessage> messages,
     BusinessFacts? facts,
+  }) => extractFromTexts(
+    conversationId: conversationId,
+    texts: messages.map((m) => m.body).toList(growable: false),
+    facts: facts,
+  );
+
+  /// Extrae el perfil estructurado a partir de textos observados en el turno o historial.
+  ConversationIntelligenceProfile extractFromTexts({
+    required String conversationId,
+    required List<String> texts,
+    BusinessFacts? facts,
   }) {
-    final fullText = messages.map((m) => m.body.toLowerCase()).join(' ');
+    final fullText = texts.map((t) => t.toLowerCase()).join(' ');
     double? budget;
     String? currency;
 
@@ -112,10 +114,10 @@ class ConversationStructuredExtractor {
       currency = budgetMatch.group(2)?.toUpperCase();
     }
 
-    final urgent = _urgencyTokens.any((t) => fullText.contains(t));
-    final human = _humanTokens.any((t) => fullText.contains(t));
-    final objections = _objectionTokens.where((t) => fullText.contains(t)).toList();
-    final painPoints = _painTokens.where((t) => fullText.contains(t)).toList();
+    final urgent = _urgencyTokens.any(fullText.contains);
+    final human = _humanTokens.any(fullText.contains);
+    final objections = _objectionTokens.where(fullText.contains).toList();
+    final painPoints = _painTokens.where(fullText.contains).toList();
 
     final products = <String>[];
     if (facts != null) {
@@ -129,9 +131,9 @@ class ConversationStructuredExtractor {
     final LeadQuality quality;
     if (budget != null || (urgent && products.isNotEmpty)) {
       quality = LeadQuality.hot;
-    } else if (products.isNotEmpty || human || messages.length >= 3) {
+    } else if (products.isNotEmpty || human || texts.length >= 3) {
       quality = LeadQuality.warm;
-    } else if (messages.isNotEmpty) {
+    } else if (texts.isNotEmpty) {
       quality = LeadQuality.cold;
     } else {
       quality = LeadQuality.unqualified;
@@ -162,5 +164,34 @@ class ConversationStructuredExtractor {
       confidenceScore: budget != null || products.isNotEmpty ? 0.9 : 0.7,
       extractedAt: DateTime.now(),
     );
+  }
+
+  /// Genera un bloque compacto `<INTELIGENCIA CONVERSACIONAL>` para el turno actual.
+  String renderTurnIntelligenceBlock(String messageText, BusinessFacts facts) {
+    final text = messageText.trim();
+    if (text.isEmpty) return '';
+    final profile = extractFromTexts(
+      conversationId: 'turn',
+      texts: [text],
+      facts: facts,
+    );
+    if (profile.budgetMentioned == null &&
+        !profile.urgent &&
+        !profile.humanHandoffRequested &&
+        profile.objections.isEmpty &&
+        profile.painPoints.isEmpty) {
+      return '';
+    }
+    return [
+      '<INTELIGENCIA CONVERSACIONAL>',
+      'Calidad de lead: ${profile.leadQuality.name.toUpperCase()}',
+      if (profile.budgetMentioned != null)
+        'Presupuesto detectado: ${profile.budgetMentioned} ${profile.currency ?? ''}'.trim(),
+      if (profile.urgent) 'Señal de urgencia: ALTA',
+      if (profile.objections.isNotEmpty) 'Objeciones: ${profile.objections.join(', ')}',
+      if (profile.painPoints.isNotEmpty) 'Puntos de dolor: ${profile.painPoints.join(', ')}',
+      'Acción sugerida: ${profile.nextRecommendedAction}',
+      '</INTELIGENCIA CONVERSACIONAL>',
+    ].join('\n');
   }
 }

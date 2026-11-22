@@ -5,7 +5,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'nano_ai_models.dart' show NanoMediaResource;
+import 'nano_ai_models.dart' show NanoMediaResource, NanoMediaType;
 import 'nano_ai_controller.dart';
 import 'nano_media_sheet.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
@@ -15,19 +15,40 @@ class NanoMediaDownloadRow extends StatelessWidget {
   const NanoMediaDownloadRow({
     super.key,
     required this.resource,
-    required this.onDownload,
+    this.onDownload,
   });
 
   final NanoMediaResource resource;
-  final void Function(String url, bool audioOnly) onDownload;
+  final VoidCallback? onDownload;
 
+  /// La fila muestra el formato detectado y bloquea toques durante la descarga.
   @override
   Widget build(BuildContext context) {
     final domain = Uri.tryParse(resource.url)?.host ?? 'Multimedia';
 
+    final thumb = resource.thumbnailUrl;
+    final showThumb = thumb != null || resource.type == NanoMediaType.image;
+
     return ListTile(
       dense: true,
       contentPadding: EdgeInsets.zero,
+      leading: showThumb
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                width: 38,
+                height: 38,
+                child: Image.network(
+                  thumb ?? resource.url,
+                  fit: BoxFit.cover,
+                  errorBuilder: (ctx, _, _) => Icon(
+                    Icons.play_circle_fill_rounded,
+                    color: Theme.of(ctx).colorScheme.primary,
+                  ),
+                ),
+              ),
+            )
+          : null,
       title: Text(resource.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         '${resource.typeLabel} · $domain',
@@ -36,7 +57,7 @@ class NanoMediaDownloadRow extends StatelessWidget {
       ),
       trailing: IconButton(
         tooltip: 'Descargar archivo original',
-        onPressed: () => onDownload(resource.url, false),
+        onPressed: onDownload,
         icon: const Icon(Icons.download_rounded),
       ),
     );
@@ -58,9 +79,13 @@ class NanoMediaManagerLink extends StatelessWidget {
         context: context,
         builder: (_) => NanoMediaSheet(controller: controller),
       ),
-      child: const Text(
+      child: Text(
         'Ver archivos detectados',
-        style: TextStyle(color: Colors.white70, fontSize: 11.5),
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }

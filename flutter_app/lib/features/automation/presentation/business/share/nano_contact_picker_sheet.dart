@@ -91,14 +91,15 @@ class _NanoContactPickerSheetState extends ConsumerState<NanoContactPickerSheet>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final media = MediaQuery.of(context);
     final maxHeight = media.size.height * 0.76;
-    final allContacts = ref.watch(allWhatsAppContactsProvider).value ?? const [];
+    final allContacts =
+        ref.watch(allWhatsAppContactsProvider).valueOrNull ?? const [];
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: GlassSurface(
-        radius: 28,
-        blur: 28,
-        opacity: isDark ? 0.88 : 0.95,
+        radius: 16,
+        blur: 24,
+        opacity: isDark ? 0.92 : 0.97,
         padding: EdgeInsets.zero,
         child: Column(
           mainAxisSize: MainAxisSize.min,

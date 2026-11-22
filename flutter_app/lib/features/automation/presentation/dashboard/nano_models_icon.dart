@@ -9,7 +9,7 @@ class NanoModelsIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Image.asset(
-      'assets/nano/nano_models_owl.png',
+      'assets/nano/nano_models_owl.webp',
       width: size,
       height: size,
       fit: BoxFit.contain,

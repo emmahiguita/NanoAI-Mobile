@@ -1,125 +1,139 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/theme/design_tokens.dart';
 import '../../application/account_providers.dart';
-import '../../domain/auth_state.dart';
+import '../widgets/account_version_label.dart';
+import '../widgets/google_account_section.dart';
 import '../widgets/nano_account_section.dart';
 import '../widgets/nano_account_tile.dart';
 import '../widgets/profile_account_actions.dart';
-import '../widgets/account_version_label.dart';
-import '../widgets/google_account_section.dart';
-import '../../../../core/widgets/navigation/nano_shell_bar_scope.dart';
+import '../widgets/profile_m3_layout.dart';
 
-/// Detalles informativos de cuenta sin crear proveedores, permisos o enlaces ficticios.
-enum AccountDetail { google, security, help, about }
+/// Subpantallas limpias sin tarjetas de Mi cuenta, Google, Seguridad, Ayuda y Acerca de.
+///
+/// - QUÉ HACE: Conecta todas las vistas secundarias reales de cuenta (correo, acceso,
+///   Cuenta de Google, dispositivos, seguridad, soporte `/account/support` y licencias).
+/// - POR QUÉ: Evita ramas inalcanzables (`AccountDetail.google` / `about`) y mantiene
+///   iconografía `CupertinoIcons` y diseño plano con separadores finos.
+enum AccountDetail { account, google, security, help, about }
 
 class AccountDetailScreen extends ConsumerWidget {
   const AccountDetailScreen({super.key, required this.detail});
   final AccountDetail detail;
 
-  /// Toda identidad sale de la sesión existente, no del antiguo formulario manual Google.
+  void _pushDetail(BuildContext context, AccountDetail next) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => AccountDetailScreen(detail: next)),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = NanoThemeExtension.of(context).colors;
     final session = ref.watch(sessionGateProvider);
     final google = session.user.uid.startsWith('goog_');
+    final email = session.user.email.trim();
     final title = switch (detail) {
+      AccountDetail.account => 'Mi cuenta',
       AccountDetail.google => 'Cuenta de Google',
-      AccountDetail.security => 'Seguridad y acceso',
+      AccountDetail.security => 'Seguridad y privacidad',
       AccountDetail.help => 'Ayuda y soporte',
       AccountDetail.about => 'Acerca de Nano',
     };
+
     final children = switch (detail) {
-      AccountDetail.google => const <Widget>[GoogleAccountSection()],
-      AccountDetail.security => <Widget>[
+      AccountDetail.account => <Widget>[
         NanoAccountSection(
-          title: 'Acceso',
           children: [
+            NanoAccountTile(
+              icon: CupertinoIcons.mail,
+              title: 'Correo electrónico',
+              trailing: Text(
+                email.isEmpty ? 'Sin correo asociado' : email,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ),
             NanoAccountTile(
               icon: CupertinoIcons.person_crop_circle,
               title: 'Método de acceso',
-              subtitle: google ? 'Google' : 'Cuenta local de Nano',
+              trailing: Text(
+                google ? 'Google' : 'Local',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
             ),
             NanoAccountTile(
-              icon: CupertinoIcons.mail,
-              title: 'Correo de acceso',
-              subtitle: session.user.email.isEmpty
-                  ? 'Sin correo de acceso'
-                  : session.user.email,
-            ),
-            NanoAccountTile(
-              icon: CupertinoIcons.shield,
-              title: 'Sesión',
-              subtitle: switch (session.status) {
-                AuthStatus.authenticated =>
-                  'Sesión disponible en este dispositivo',
-                AuthStatus.offlineAuthenticated => 'Sesión local sin conexión',
-                AuthStatus.emailVerificationRequired =>
-                  'Correo pendiente de verificación',
-                _ => 'Requiere atención',
-              },
-            ),
-          ],
-        ),
-        const NanoAccountSection(
-          title: 'Acceso local',
-          children: [ProfileAccountActions(security: true)],
-        ),
-      ],
-      AccountDetail.help => const <Widget>[
-        NanoAccountSection(
-          title: 'Guía de cuenta',
-          children: [
-            NanoAccountTile(
-              icon: CupertinoIcons.person_crop_circle,
-              title: 'Cambiar tus datos',
-              subtitle:
-                  'En Mi perfil, abre Información personal. Los cambios solo '
-                  'se aplican al guardar; Cancelar conserva los datos anteriores.',
-            ),
-            NanoAccountTile(
-              icon: CupertinoIcons.creditcard,
-              title: 'Consultar el plan',
-              subtitle:
-                  'Mi plan distingue información '
-                  'local y derechos verificados. No se ofrecen compras simuladas.',
+              icon: CupertinoIcons.globe,
+              title: 'Cuenta de Google',
+              onTap: () => _pushDetail(context, AccountDetail.google),
             ),
             NanoAccountTile(
               icon: CupertinoIcons.device_laptop,
               title: 'Dispositivos',
-              subtitle:
-                  'El registro local no acredita una '
-                  'conexión Nano PC ni permite revocar sesiones remotas.',
+              onTap: () => context.push('/account/devices'),
+            ),
+            NanoAccountTile(
+              icon: CupertinoIcons.shield,
+              title: 'Seguridad y privacidad',
+              onTap: () => _pushDetail(context, AccountDetail.security),
             ),
           ],
         ),
+        const NanoAccountSection(
+          children: [ProfileAccountActions()],
+        ),
+      ],
+      AccountDetail.google => const <Widget>[GoogleAccountSection()],
+      AccountDetail.security => <Widget>[
         NanoAccountSection(
-          title: 'Contactar soporte',
           children: [
             NanoAccountTile(
-              icon: CupertinoIcons.chat_bubble,
-              title: 'Canal no configurado',
-              subtitle:
-                  'Esta versión no tiene un '
-                  'correo, formulario o enlace de soporte configurado. No se envían '
-                  'conversaciones ni diagnósticos automáticamente.',
+              icon: CupertinoIcons.shield,
+              title: 'Método de acceso',
+              subtitle: google ? 'Google' : 'Cuenta local de Nano',
             ),
+            const ProfileAccountActions(security: true),
           ],
         ),
       ],
+      AccountDetail.help => <Widget>[
+        NanoAccountSection(
+          children: [
+            NanoAccountTile(
+              icon: CupertinoIcons.heart,
+              title: 'Soporte y comunidad',
+              onTap: () => context.push('/account/support'),
+            ),
+            NanoAccountTile(
+              icon: CupertinoIcons.info_circle,
+              title: 'Acerca de Nano',
+              onTap: () => _pushDetail(context, AccountDetail.about),
+            ),
+          ],
+        ),
+        const AccountVersionLabel(),
+      ],
       AccountDetail.about => <Widget>[
         const NanoAccountSection(
-          title: 'Producto',
           children: [
             NanoAccountTile(
               icon: CupertinoIcons.info_circle,
               title: 'Nano AI',
-              subtitle: 'Centro de cuenta de Nano Mobile',
+              subtitle: 'Asistente de IA local y automatización',
             ),
-            AccountVersionLabel(),
           ],
         ),
         NanoAccountSection(
-          title: 'Información',
           children: [
             NanoAccountTile(
               icon: CupertinoIcons.doc_text,
@@ -129,31 +143,38 @@ class AccountDetailScreen extends ConsumerWidget {
             ),
           ],
         ),
+        const AccountVersionLabel(),
       ],
     };
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: NanoShellBarScope(
-        slotId: 'account-detail',
-        child: SafeArea(
-          top: false,
-          bottom: false,
-          child: Builder(
-            builder: (context) => SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                8,
-                16,
-                MediaQuery.paddingOf(context).bottom + 24,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: children,
-                  ),
-                ),
+
+    return Material(
+      color: colors.backgroundPrimary,
+      child: Overlay.wrap(
+        child: Scaffold(
+          backgroundColor: colors.backgroundPrimary,
+          appBar: AppBar(
+            title: Text(title),
+            titleTextStyle: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 19,
+              fontWeight: FontWeight.w600,
+              color: colors.onSurface,
+            ),
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            leading: IconButton(
+              tooltip: 'Atrás',
+              icon: Icon(CupertinoIcons.back, color: colors.onSurface, size: 22),
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+          body: SafeArea(
+            top: false,
+            child: ProfileM3Container(
+              primary: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
               ),
             ),
           ),

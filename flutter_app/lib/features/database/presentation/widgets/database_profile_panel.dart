@@ -106,7 +106,7 @@ class DatabaseProfilePanel extends StatelessWidget {
         LinearProgressIndicator(
           value: column.completeness,
           minHeight: 7,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.zero,
           color: colors.primary,
           backgroundColor: colors.surfaceVariant,
         ),

@@ -62,10 +62,17 @@ class LinuxVoiceCommandParser {
     r'qu[eé]\s+(?:archivos\s+)?hay',
     caseSensitive: false,
   );
+  static final _runCliRe = RegExp(
+    r'^(?:(?:ejecuta|ejecutar|corre|correr)\s+en\s+(?:linux|terminal|consola|bash|cli)|cli|linux\s+cmd)\s*[:\-]?\s*(.+)$',
+    caseSensitive: false,
+  );
 
   ParsedLinuxCommand? parse(String goal, {String? lastFilePath}) {
     final g = goal.trim();
     final lower = g.toLowerCase();
+
+    final runCli = _parseRunCli(g);
+    if (runCli != null) return runCli;
 
     final write = _parseWrite(g, lower);
     if (write != null) return write;
@@ -77,6 +84,20 @@ class LinuxVoiceCommandParser {
     if (list != null) return list;
 
     return null;
+  }
+
+  ParsedLinuxCommand? _parseRunCli(String g) {
+    final m = _runCliRe.firstMatch(g);
+    if (m == null) return null;
+    final cmd = m.group(1)!.trim();
+    if (cmd.isEmpty) return null;
+    return ParsedLinuxCommand(
+      call: ToolCall(
+        tool: 'linux.run',
+        text: cmd,
+        args: {'command': cmd},
+      ),
+    );
   }
 
   ParsedLinuxCommand? _parseWrite(String g, String lower) {

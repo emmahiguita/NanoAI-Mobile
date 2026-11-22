@@ -1,7 +1,7 @@
 // models_landscape_view.dart — Vista horizontal adaptativa de modelos neurales.
-// QUÉ HACE: Organiza la pantalla en 2 columnas (panel de control + catálogo) en modo apaisado.
-// CÓMO FUNCIONA: Desacopla la selección funcional de Explorar para no duplicar el listado (< 170 líneas).
-// POR QUÉ: Permite navegación ergonómica en pantallas apaisadas sin solapamiento de catálogo ni Dock.
+// QUÉ HACE: Organiza la pantalla en 2 columnas (panel de control + catálogo perezoso) en modo apaisado.
+// CÓMO FUNCIONA: Usa CustomScrollView con Slivers en el panel derecho para no instanciar tarjetas ocultas.
+// POR QUÉ: Permite navegación ergonómica en pantallas apaisadas sin jank ni solapamiento (< 199 líneas).
 library;
 
 import 'package:flutter/material.dart';
@@ -19,6 +19,7 @@ import 'models_list_section.dart';
 import 'models_search_and_filter.dart';
 import 'models_top_nav_tabs.dart';
 
+/// Vista horizontal de dos columnas para el módulo de Modelos.
 class ModelsLandscapeView extends StatelessWidget {
   final ModelsState state;
   final ModelsNotifier notifier;
@@ -33,6 +34,7 @@ class ModelsLandscapeView extends StatelessWidget {
   final ValueChanged<ModelsCatalogTab> onTabChanged;
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onPickDownloadDir;
+  final VoidCallback? onOpenBenchmark, onRefreshCatalog;
   final ValueChanged<UnifiedModelItem> onShowDetails;
   final ValueChanged<String> onSelectRecommendedModel;
 
@@ -53,6 +55,8 @@ class ModelsLandscapeView extends StatelessWidget {
     required this.onTabChanged,
     required this.onSearchChanged,
     required this.onPickDownloadDir,
+    this.onOpenBenchmark,
+    this.onRefreshCatalog,
     required this.onShowDetails,
     required this.onSelectRecommendedModel,
   });
@@ -72,17 +76,22 @@ class ModelsLandscapeView extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Panel Izquierdo: Encabezado, Pestañas, Filtros y Almacenamiento
           Expanded(
             flex: 4,
             child: ListView(
-              padding: const EdgeInsets.only(right: 6, bottom: 40),
+              padding: const EdgeInsets.only(
+                right: 6,
+                bottom: kNanoBarScrollReserveLandscape,
+              ),
               children: [
                 if (!state.allFilesGranted)
                   IosPermissionBanner(
                     onRequestAccess: () => notifier.requestAllFilesAccess(),
                   ),
-                const ModelsCatalogHeader(),
+                ModelsCatalogHeader(
+                  onOpenBenchmark: onOpenBenchmark,
+                  onRefreshCatalog: onRefreshCatalog,
+                ),
                 ModelsTopNavTabs(
                   activeTab: activeTab,
                   onTabSelected: onTabChanged,
@@ -134,43 +143,46 @@ class ModelsLandscapeView extends StatelessWidget {
             thickness: 1,
             color: colors.outlineVariant.withValues(alpha: 0.15),
           ),
-          // Panel Derecho: Catálogo o Cuadrícula de Funciones
           Expanded(
             flex: 6,
-            child: ListView(
-              padding: const EdgeInsets.only(
-                left: 6,
-                bottom: kNanoBarScrollReserveLandscape,
-              ),
-              children: [
-                if (isDefaultExplore) ...[
-                  ModelsCategoryGrid(
-                    items: items,
-                    onCategorySelected: onFilterChanged,
-                  ),
-                ] else if (isCategorySelected) ...[
-                  ModelsCategoryHeader(
-                    title: activeFilter,
-                    count: items.length,
-                    onBack: () => onFilterChanged('Todos'),
-                  ),
-                  const SizedBox(height: 8),
-                  ModelsListSection(
-                    items: items,
-                    chatModel: chatModel,
-                    activeFilter: activeFilter,
-                    notifier: notifier,
-                    onShowDetails: onShowDetails,
-                  ),
-                ] else ...[
-                  ModelsListSection(
-                    items: items,
-                    chatModel: chatModel,
-                    activeFilter: activeFilter,
-                    notifier: notifier,
-                    onShowDetails: onShowDetails,
-                  ),
-                ],
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.only(left: 6),
+                  sliver: isDefaultExplore
+                      ? SliverToBoxAdapter(
+                          child: ModelsCategoryGrid(
+                            items: items,
+                            onCategorySelected: onFilterChanged,
+                          ),
+                        )
+                      : SliverMainAxisGroup(
+                          slivers: [
+                            if (isCategorySelected)
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: ModelsCategoryHeader(
+                                    title: activeFilter,
+                                    count: items.length,
+                                    onBack: () => onFilterChanged('Todos'),
+                                  ),
+                                ),
+                              ),
+                            ModelsListSection.buildSliver(
+                              items: items,
+                              chatModel: chatModel,
+                              activeFilter: activeFilter,
+                              loadingDetectedUri: state.loadingDetectedUri,
+                              notifier: notifier,
+                              onShowDetails: onShowDetails,
+                            ),
+                          ],
+                        ),
+                ),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: kNanoBarScrollReserveLandscape),
+                ),
               ],
             ),
           ),

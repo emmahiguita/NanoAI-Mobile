@@ -6,7 +6,7 @@ library;
 
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'model_3d_flip_flight.dart';
+import '../../../../core/performance/nano_device_performance_tier.dart';
 import 'model_catalog_types.dart';
 import 'model_floating_window.dart';
 
@@ -30,56 +30,63 @@ class ModelFloatingDialogRoute {
       to: Navigator.of(context, rootNavigator: true).context,
     );
 
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     Navigator.of(context, rootNavigator: true).push(
       PageRouteBuilder<void>(
         opaque: false,
         barrierDismissible: true,
         barrierColor: Colors.transparent,
-        transitionDuration: const Duration(milliseconds: 520),
-        reverseTransitionDuration: const Duration(milliseconds: 420),
+        transitionDuration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        reverseTransitionDuration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
         pageBuilder: (dialogContext, animation, secondaryAnimation) {
           return capturedThemes.wrap(
             Stack(
               fit: StackFit.expand,
               children: [
-                // Fondo oscurecido con desenfoque de cristal para máxima profundidad
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => Navigator.of(dialogContext).pop(),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                    child: Container(
-                      color: Colors.black.withValues(alpha: 0.68),
-                    ),
-                  ),
+                  child: NanoDevicePerformanceTier.instance.allowGlassBackdropBlur
+                      ? BackdropFilter(
+                          filter: ImageFilter.blur(
+                            sigmaX: NanoDevicePerformanceTier
+                                .instance
+                                .maxGlassBlurSigma
+                                .clamp(0.0, 10.0),
+                            sigmaY: NanoDevicePerformanceTier
+                                .instance
+                                .maxGlassBlurSigma
+                                .clamp(0.0, 10.0),
+                          ),
+                          child: ColoredBox(
+                            color: Colors.black.withValues(alpha: 0.62),
+                          ),
+                        )
+                      : ColoredBox(
+                          color: Colors.black.withValues(alpha: 0.72),
+                        ),
                 ),
-                // Ventana flotante en el centro con transición Hero 3D Card Flip
                 SafeArea(
                   child: Center(
-                    child: Hero(
-                      tag: 'model-card-${item.name}',
-                      createRectTween: (begin, end) {
-                        return MaterialRectCenterArcTween(
-                          begin: begin,
-                          end: end,
-                        );
-                      },
-                      flightShuttleBuilder: model3DCardFlipFlight,
-                      child: Material(
-                        color: Colors.transparent,
-                        child: ModelFloatingWindow(
-                          item: item,
-                          isActive: isActive,
-                          isFavorite: isFavorite,
-                          onUse: onUse,
-                          onDownload: onDownload,
-                          onCancel: onCancel,
-                          onUnload: onUnload,
-                          onDelete: onDelete,
-                          onToggleFavorite: onToggleFavorite,
-                          onCompare: onCompare,
-                          onShare: onShare,
-                        ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: ModelFloatingWindow(
+                        item: item,
+                        isActive: isActive,
+                        isFavorite: isFavorite,
+                        onUse: onUse,
+                        onDownload: onDownload,
+                        onCancel: onCancel,
+                        onUnload: onUnload,
+                        onDelete: onDelete,
+                        onToggleFavorite: onToggleFavorite,
+                        onCompare: onCompare,
+                        onShare: onShare,
                       ),
                     ),
                   ),
@@ -89,12 +96,16 @@ class ModelFloatingDialogRoute {
           );
         },
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
           return FadeTransition(
-            opacity: CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOutCubic,
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+              child: child,
             ),
-            child: child,
           );
         },
       ),

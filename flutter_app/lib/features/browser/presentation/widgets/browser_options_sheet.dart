@@ -1,10 +1,15 @@
-import 'package:flutter/material.dart';
+// QUÉ: Contenedor popover de cristal anclado para opciones del navegador Nano.
+// CÓMO: Emplea NanoAnchoredPopover con estética Liquid Glass para anclar el menú al botón web.
+// POR QUÉ: Evita saltos visuales o cierres abruptos manteniendo el contexto de la pestaña (< 85 líneas).
+
+import 'dart:math' as math;
+
+import 'package:flutter/cupertino.dart';
 import 'package:nanoai/core/widgets/nano_anchored_popover.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_options_content.dart';
 import 'browser_floating_panel.dart';
 
-/// Presenta las opciones dentro del cristal anclado a la barra web.
 class BrowserOptionsSheet extends StatelessWidget {
   const BrowserOptionsSheet({
     super.key,
@@ -20,7 +25,7 @@ class BrowserOptionsSheet extends StatelessWidget {
   final bool isBookmarked, isDesktopMode, isDarkModeWeb, isDataSaver;
   final String externalAppModeLabel;
 
-  /// Devuelve la selección al navegador y cede espacio a la página horizontal.
+  /// Devuelve la selección al navegador y adapta el alto en modo horizontal y vertical.
   static Future<String?> show({
     required BuildContext anchor,
     required BrowserTabModel tab,
@@ -29,51 +34,60 @@ class BrowserOptionsSheet extends StatelessWidget {
     required bool isDarkModeWeb,
     required bool isDataSaver,
     required String externalAppModeLabel,
-  }) => showNanoAnchoredPopover<String>(
-    anchorContext: anchor,
-    label: 'Opciones del navegador',
-    maxWidth: 320,
-    maxHeight: MediaQuery.orientationOf(anchor) == Orientation.landscape
-        ? 280
-        : 380,
-    borderWidth: 0,
-    preferBelow: true,
-    builder: (_) => BrowserOptionsSheet(
-      tab: tab,
-      isBookmarked: isBookmarked,
-      isDesktopMode: isDesktopMode,
-      isDarkModeWeb: isDarkModeWeb,
-      isDataSaver: isDataSaver,
-      externalAppModeLabel: externalAppModeLabel,
-    ),
-  );
+  }) {
+    final size = MediaQuery.sizeOf(anchor);
+    final isLandscape =
+        MediaQuery.orientationOf(anchor) == Orientation.landscape;
+    final maxHeight = math.min(isLandscape ? 300.0 : 480.0, size.height * 0.82);
+    return showNanoAnchoredPopover<String>(
+      anchorContext: anchor,
+      label: 'Opciones del navegador',
+      maxWidth: math.min(320.0, size.width * 0.92),
+      maxHeight: maxHeight,
+      borderWidth: 0,
+      preferBelow: true,
+      builder: (_) => BrowserOptionsSheet(
+        tab: tab,
+        isBookmarked: isBookmarked,
+        isDesktopMode: isDesktopMode,
+        isDarkModeWeb: isDarkModeWeb,
+        isDataSaver: isDataSaver,
+        externalAppModeLabel: externalAppModeLabel,
+      ),
+    );
+  }
 
-  /// Conserva el desplazamiento con teclado o letra ampliada.
+  /// Conserva una sola sábana del popover y habilita scroll con escala de texto grande.
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    primary: false,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        BrowserFloatingHeader(
-          title: 'Opciones del navegador',
-          subtitle: tab.displayHost.isEmpty ? 'Página actual' : tab.displayHost,
-          icon: Icons.language_outlined,
-        ),
-        BrowserOptionsContent(
-          tab: tab,
-          isBookmarked: isBookmarked,
-          isDesktopMode: isDesktopMode,
-          isDarkModeWeb: isDarkModeWeb,
-          isDataSaver: isDataSaver,
-          externalAppModeLabel: externalAppModeLabel,
-          onAction: (action) {
-            if (ModalRoute.of(context)?.isCurrent == true) {
-              Navigator.of(context).pop(action);
-            }
-          },
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      primary: false,
+      padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BrowserFloatingHeader(
+            title: 'Opciones del navegador',
+            subtitle: tab.displayHost.isEmpty
+                ? 'Página actual'
+                : tab.displayHost,
+            icon: CupertinoIcons.globe,
+          ),
+          BrowserOptionsContent(
+            tab: tab,
+            isBookmarked: isBookmarked,
+            isDesktopMode: isDesktopMode,
+            isDarkModeWeb: isDarkModeWeb,
+            isDataSaver: isDataSaver,
+            externalAppModeLabel: externalAppModeLabel,
+            onAction: (action) {
+              if (ModalRoute.of(context)?.isCurrent == true) {
+                Navigator.of(context).pop(action);
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }

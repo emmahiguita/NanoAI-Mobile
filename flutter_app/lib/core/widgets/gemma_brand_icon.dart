@@ -11,7 +11,7 @@ class GemmaBrandIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => OfficialModelBrandIcon(
-    asset: 'assets/nano/gemma_official.png',
+    asset: 'assets/nano/gemma_official.webp',
     brand: 'Gemma',
     size: size,
     animate: animate,

@@ -13,6 +13,23 @@ abstract final class NanoPaletteBrightness {
     return blackContrast >= whiteContrast ? Colors.black : Colors.white;
   }
 
+  /// Ajusta el acento de botones principales en modo oscuro para garantizar
+  /// contraste >= 5.0:1 con texto claro y evitar etiquetas negras sobre pasteles.
+  static Color buttonAccent(Color accent, bool isDark) {
+    if (!isDark) return accent;
+    var candidate = accent;
+    for (var step = 1; step <= 6; step++) {
+      final whiteContrast = 1.05 / (candidate.computeLuminance() + .05);
+      if (whiteContrast >= 5.0) return candidate;
+      candidate = Color.lerp(accent, Colors.black, step * 0.10)!;
+    }
+    return candidate;
+  }
+
+  /// Devuelve el color de texto para botones principales usando [buttonAccent].
+  static Color buttonForeground(Color accent, bool isDark) =>
+      foreground(buttonAccent(accent, isDark));
+
   /// Reconoce el fondo negro tambi?n durante la interpolaci?n del tema.
   /// El umbral mantiene separada la paleta gris espacial.
   static bool isBlack(NanoColors colors) =>

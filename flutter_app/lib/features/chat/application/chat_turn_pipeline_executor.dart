@@ -22,7 +22,7 @@ import '../domain/chat_turn_route_result.dart';
 class ChatTurnPipelineExecutor {
   const ChatTurnPipelineExecutor();
 
-  /// QUÉ HACE: Ejecuta un comando Linux determinista verificado.
+  /// QUÉ HACE: Ejecuta un comando Linux determinista verificado o solicita confirmación si es privilegiado.
   Future<ChatTurnRouteResult> executeLinux({
     required String text,
     required ParsedLinuxCommand linuxCmd,
@@ -31,17 +31,32 @@ class ChatTurnPipelineExecutor {
   }) async {
     String linuxText;
     String? newFilePath = lastLinuxFilePath;
-    if (linuxCmd.call.tool == 'linux.writeFile') {
+    if (linuxCmd.call.tool == 'linux.writeFile' ||
+        linuxCmd.call.tool == 'linux.run' ||
+        linuxCmd.call.tool == 'linux.exec') {
       final result = await coordinator.execute(
         AutomationGoal(text: text, expectation: linuxCmd.expectation),
         plan: [linuxCmd.call],
       );
-      if (result.isVerifiedSuccess) {
-        newFilePath = linuxCmd.call.text;
-        linuxText = 'Creé ${linuxCmd.call.text} y verifiqué su contenido.';
+      if (result.isPaused && result.confirmation != null) {
+        return ChatTurnRouteResult.pausePlan(
+          plan: [linuxCmd.call],
+          pauseIndex: result.pauseIndex ?? 0,
+          confirmation: result.confirmation,
+          pauseTool: result.pauseTool ?? linuxCmd.call.tool,
+          pauseDescription: automationUserFacingReason(result.reason),
+        );
+      }
+      if (linuxCmd.call.tool == 'linux.writeFile') {
+        if (result.isVerifiedSuccess) {
+          newFilePath = linuxCmd.call.text;
+          linuxText = 'Creé ${linuxCmd.call.text} y verifiqué su contenido.';
+        } else {
+          linuxText =
+              'No se pudo crear ${linuxCmd.call.text}: ${automationUserFacingReason(result.reason)}';
+        }
       } else {
-        linuxText =
-            'No se pudo crear ${linuxCmd.call.text}: ${automationUserFacingReason(result.reason)}';
+        linuxText = automationUserFacingReason(result.reason);
       }
     } else {
       final outcome = await coordinator.runTool(linuxCmd.call);

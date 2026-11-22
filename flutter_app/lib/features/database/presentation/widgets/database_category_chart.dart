@@ -78,7 +78,7 @@ class AnimatedCategoryChart extends StatelessWidget {
                       height: 24,
                       decoration: BoxDecoration(
                         color: color.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(7),
+                        borderRadius: BorderRadius.zero,
                       ),
                     ),
                     Container(
@@ -86,7 +86,7 @@ class AnimatedCategoryChart extends StatelessWidget {
                       height: 24,
                       decoration: BoxDecoration(
                         color: color,
-                        borderRadius: BorderRadius.circular(7),
+                        borderRadius: BorderRadius.zero,
                       ),
                     ),
                     Padding(

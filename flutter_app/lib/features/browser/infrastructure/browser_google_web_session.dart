@@ -47,11 +47,24 @@ class BrowserGoogleWebSession {
       final googleCookies = await manager.getCookies(
         url: WebUri('https://www.google.com'),
       );
+      final myAccountCookies = await manager.getCookies(
+        url: WebUri('https://myaccount.google.com'),
+      );
+      final youtubeCookies = await manager.getCookies(
+        url: WebUri('https://www.youtube.com'),
+      );
       final all = <String, String>{};
-      for (final c in [...accountsCookies, ...googleCookies]) {
+      for (final c in [
+        ...accountsCookies,
+        ...googleCookies,
+        ...myAccountCookies,
+        ...youtubeCookies,
+      ]) {
         final name = c.name.trim();
         final value = (c.value?.toString() ?? '').trim();
-        if (name.isNotEmpty && value.isNotEmpty) {
+        if (name.isNotEmpty &&
+            name != GoogleSessionCookieBridge.legacyIdentityCookie &&
+            value.isNotEmpty) {
           all[name] = value;
         }
       }
@@ -81,8 +94,9 @@ class BrowserGoogleWebSession {
       controller,
     );
     final after = await controller.getUrl();
-    if (after?.uriValue != currentUrl?.uriValue) return null;
-    return _detectProfile(observedIdentity: identity);
+    final samePage = after?.uriValue == currentUrl?.uriValue;
+    if (!samePage && !isGoogleHost(after?.uriValue.host ?? '')) return null;
+    return _detectProfile(observedIdentity: samePage ? identity : null);
   }
 
   /// Restaura solo una sesión web actual con correo observado.
@@ -90,11 +104,12 @@ class BrowserGoogleWebSession {
     GoogleAccountRepository? repository,
   }) => _detectProfile(repository: repository);
 
-  /// Las cookies sin identidad no vinculan una cuenta de Nano.
+  /// Vincula una cuenta de Nano a partir de una identidad web verificada.
   static Future<GoogleAccountProfile?> _detectProfile({
     GoogleAccountRepository? repository,
     ProbedGoogleIdentity? observedIdentity,
   }) async {
+    await GoogleSessionCookieBridge.removeLegacyIdentityCookie();
     final cookieHeader = await _readGoogleAuthCookieHeader();
     final verified = cookieHeader.isNotEmpty
         ? await BrowserGoogleIdentityProbe.fetchFromCookies(cookieHeader)
@@ -135,7 +150,6 @@ class BrowserGoogleWebSession {
       syncStatus: 'Sesión activa detectada en el navegador',
     );
     await repo.saveAuthenticatedProfile(profile);
-    unawaited(GoogleSessionCookieBridge.syncProfileToWebViewCookies(profile));
     _sessionStream.add(profile);
     return profile;
   }

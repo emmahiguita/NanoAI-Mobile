@@ -32,7 +32,6 @@ extension _LibraryContents on BusinessDocumentLibraryView {
 
   Widget _storeContent() => BusinessStoreContent(
     products: products,
-    isPicker: isChatPicker,
     onAddProduct: onAddProduct,
     onEditProduct: onEditProduct,
     onShareProduct: onShareProduct,

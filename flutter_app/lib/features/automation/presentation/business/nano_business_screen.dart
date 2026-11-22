@@ -1,87 +1,75 @@
-/// NANO-BUSINESS-SCREEN — Pantalla unificada y estudio completo de Nano Negocio.
-///
-/// QUÉ HACE:
-/// Integra en una sola experiencia comercial la gestión total de ventas:
-/// catálogo de productos/servicios, medios de pago, logística/atención y canales.
-///
-/// CÓMO FUNCIONA:
-/// - Detecta automáticamente la orientación del dispositivo (vertical vs horizontal).
-/// - En modo vertical (portrait), despliega un encabezado completo con badges y pestañas amplias.
-/// - En modo horizontal (landscape), activa [NanoBusinessLandscapeBar], compactando la cabecera
-///   a 50px para maximizar el área de trabajo y eliminar cuellos de botella y desbordamientos.
-/// - Permite activar o desactivar Nano Negocio directamente vía [RuleRegistry], persistiendo en SQLite.
-///
-/// POR QUÉ:
-/// Cumple con los lineamientos de arquitectura limpia, SOLID, Material Expressive y código < 200 líneas.
-library;
-
 import 'package:flutter/material.dart';
-import '../widgets/nano_agent_tabs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/nano_breakpoint.dart';
+import '../../../../core/widgets/nano_viewport_column.dart';
+import '../../../../core/widgets/navigation/nano_drawer_header.dart';
 import '../../../../core/widgets/navigation/nano_navigation_panel.dart';
-import '../../application/automation_coordinator_provider.dart'
-    show ruleRegistryProvider;
 import '../../engine/business/business_facts_providers.dart';
-import '../../engine/messaging/messaging_package.dart';
 import '../automation_visual_theme.dart';
+import '../widgets/nano_agent_tabs.dart';
 import 'nano_business_catalog_tab.dart';
 import 'nano_business_channels_tab.dart';
 import 'nano_business_header.dart';
 import 'nano_business_info_tab.dart';
-import 'nano_business_landscape_bar.dart';
 import 'nano_business_payments_tab.dart';
 import 'nano_business_service_tab.dart';
 
-class NanoBusinessScreen extends ConsumerWidget {
-  final int initialTabIndex;
-
+/// Pantalla de gestión comercial con una navegación compartida en todos los tamaños.
+class NanoBusinessScreen extends ConsumerStatefulWidget {
   const NanoBusinessScreen({super.key, this.initialTabIndex = 0});
 
+  final int initialTabIndex;
+
   @override
-  /// Conserva reglas y pestanas del perfil con reserva y presentacion compartidas.
-  Widget build(BuildContext context, WidgetRef ref) {
-    final visual = AutomationVisual.of(context);
-    final ruleRegistry = ref.watch(ruleRegistryProvider);
-    final facts = ref.watch(businessFactsNotifierProvider);
-    final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
+  ConsumerState<NanoBusinessScreen> createState() => _NanoBusinessScreenState();
+}
 
-    final isW4bActive = ruleRegistry.isWhatsAppRuleActive(
-      MessagingPackage.whatsappBusiness,
+class _NanoBusinessScreenState extends ConsumerState<NanoBusinessScreen> {
+  static const _labels = [
+    'Negocio',
+    'Catálogo',
+    'Pagos',
+    'Atención',
+    'Canales',
+  ];
+  static const _views = [
+    NanoBusinessInfoTab(),
+    NanoBusinessCatalogTab(),
+    NanoBusinessPaymentsTab(),
+    NanoBusinessServiceTab(),
+    NanoBusinessChannelsTab(),
+  ];
+  late Future<void> _ready;
+
+  /// Espera la lectura local antes de que una edición use valores iniciales vacíos.
+  @override
+  void initState() {
+    super.initState();
+    _ready = ref.read(businessFactsNotifierProvider.notifier).requireReady();
+  }
+
+  /// Recupera el registro cuando la carga inicial falló.
+  void _retry() {
+    final notifier = ref.read(businessFactsNotifierProvider.notifier);
+    setState(
+      () => _ready = notifier.reload().then((_) => notifier.requireReady()),
     );
-    final businessName = facts.businessName.trim().isEmpty
-        ? 'Nano Negocio'
-        : facts.businessName.trim();
+  }
 
-    // Canales y capacidades activas reales calculadas dinámicamente sin simulación
-    final activeChannels = <String>[
-      if (isW4bActive) 'WhatsApp Business',
-      if (facts.products.isNotEmpty) '${facts.products.length} productos',
-      if (facts.delivery.trim().isNotEmpty) 'Envíos',
-      if (facts.payments.trim().isNotEmpty) 'Pagos',
-    ];
-
-    void toggleBusinessActive(bool active) {
-      if (active) {
-        ref
-            .read(ruleRegistryProvider)
-            .seedWhatsAppRule(MessagingPackage.whatsappBusiness);
-      } else {
-        ref
-            .read(ruleRegistryProvider)
-            .removeWhatsAppRule(MessagingPackage.whatsappBusiness);
-      }
-    }
-
-    // Envuelve el estudio comercial con el tema y lienzo (AutomationBackdrop)
-    // de AutomationVisual para garantizar contraste WCAG en Tema Claro y Oscuro.
+  /// Mantiene el mismo TabController al cambiar ancho, orientación o escala.
+  @override
+  Widget build(BuildContext context) {
+    final visual = AutomationVisual.of(context);
+    final name = ref.watch(
+      businessFactsNotifierProvider.select((facts) => facts.businessName),
+    );
     return Theme(
       data: AutomationVisual.theme(context),
       child: DefaultTabController(
-        length: 5,
-        initialIndex: initialTabIndex.clamp(0, 4),
+        length: _labels.length,
+        initialIndex: widget.initialTabIndex.clamp(0, _labels.length - 1),
         child: Scaffold(
-          resizeToAvoidBottomInset: false,
           backgroundColor: visual.canvas,
           body: Stack(
             children: [
@@ -89,50 +77,51 @@ class NanoBusinessScreen extends ConsumerWidget {
               NanoShellBarScope(
                 slotId: 'nano_business',
                 child: SafeArea(
-                  top: true,
                   bottom: false,
-                  child: Column(
-                    children: [
-                      if (isLandscape) ...[
-                        // 1. Barra ultra-compacta para modo horizontal: navegación, estado y pestañas integradas
-                        NanoBusinessLandscapeBar(
-                          businessName: businessName,
-                          isActive: isW4bActive,
-                          onToggleActive: toggleBusinessActive,
+                  child: LayoutBuilder(
+                    builder: (context, bounds) {
+                      final scale =
+                          MediaQuery.textScalerOf(context).scale(16) / 16;
+                      final inline =
+                          bounds.maxWidth >= NanoBreakpoints.mediumMax * scale;
+                      final identity = NanoBusinessHeader(businessName: name);
+                      const tabs = NanoAgentTabs(labels: _labels);
+                      return NanoViewportColumn(
+                        header: NanoDrawerHeader(
+                          child: inline
+                              ? Row(
+                                  children: [
+                                    Expanded(child: identity),
+                                    const Expanded(flex: 2, child: tabs),
+                                  ],
+                                )
+                              : Column(children: [identity, tabs]),
                         ),
-                      ] else ...[
-                        // 2. Modo vertical estándar: encabezado espacioso y estético Material Expressive
-                        const AutomationBackHeader(),
-                        NanoBusinessHeader(
-                          businessName: businessName,
-                          isActive: isW4bActive,
-                          activeChannels: activeChannels,
-                          onToggleActive: toggleBusinessActive,
+                        body: FutureBuilder<void>(
+                          future: _ready,
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState !=
+                                ConnectionState.done) {
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
+                            }
+                            if (snapshot.hasError) {
+                              return Center(
+                                child: TextButton.icon(
+                                  onPressed: _retry,
+                                  icon: const Icon(Icons.refresh_rounded),
+                                  label: const Text(
+                                    'No se pudo cargar el negocio. Reintentar',
+                                  ),
+                                ),
+                              );
+                            }
+                            return const TabBarView(children: _views);
+                          },
                         ),
-                        const NanoAgentTabs(
-                          labels: [
-                            'Negocio',
-                            'Productos',
-                            'Pagos',
-                            'Atención',
-                            'Canales',
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 6),
-                      // Contenido de las pestañas
-                      const Expanded(
-                        child: TabBarView(
-                          children: [
-                            NanoBusinessInfoTab(),
-                            NanoBusinessCatalogTab(),
-                            NanoBusinessPaymentsTab(),
-                            NanoBusinessServiceTab(),
-                            NanoBusinessChannelsTab(),
-                          ],
-                        ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
               ),

@@ -47,6 +47,11 @@ SliderTheme(
 )
 ```
 
+### StatefulShellRoute Branch Navigation Immunity (`context.go` vs `context.push`)
+Never invoke `context.push('/settings')`, `context.push('/models')`, `context.push('/browser')`, `context.push('/store')`, or `context.push('/dashboard')` from a standalone route (such as `/account`) or a root dialog. Pushing a `StatefulShellRoute.indexedStack` branch route onto the root navigator attempts to mount `ScaffoldShell` a second time with the same `GlobalKey<NavigatorState>` (`branchKeys[i]`), throwing a `Duplicate GlobalKey detected in widget tree` build error (`No se pudo mostrar este componente.`).
+- **Rule**: Always use `context.go(...)` for `StatefulShellRoute` branch destinations, and remove redundant links back to `/settings` inside `/account` (`Mi perfil`), since `/account` is already opened from `/settings` or the universal dock/drawer.
+- **Dock Clearance Rule**: Standalone screens rendered under `NanoStandaloneDockLayer` (`/account`, `/account/subscription`, `/account/devices`, `/account/support`, `AccountDetailScreen`) must reserve `math.max(isLandscape ? kNanoBarScrollReserveLandscape : kNanoBarScrollReserve, MediaQuery.paddingOf(context).bottom + 24.0)` in their bottom scroll padding so the floating capsule never covers the last interactive item.
+
 ---
 
 ## 2. Adaptive Landscape (Horizontal) Design Standard

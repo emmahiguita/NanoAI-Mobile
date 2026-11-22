@@ -22,28 +22,37 @@ final class BotSkillsCatalog {
 
   static const skillLinux = BotSkill(
     id: 'skill_linux',
-    name: 'Linux & Scripts Locales',
+    name: 'Linux, Scripts & Antigravity CLI',
     category: 'Sistema y Archivos',
     description:
-        'Ejecución de scripts Python/Bash, procesamiento de datos y utilidades PTY en el sandbox móvil.',
+        'Ejecución de scripts Python/Bash, Antigravity CLI (agy headless), procesamiento de datos y utilidades en NanoShell.',
     icon: Icons.terminal_rounded,
     toolNames: [
-      'linux.exec',
-      'linux.file.read',
-      'linux.file.write',
-      'linux.script.run',
+      'linux.exec', 'linux.file.read', 'linux.file.write',
+      'linux.script.run', 'linux.run', 'linux.list',
+      'linux.readFile', 'linux.writeFile', 'linux.agy',
     ],
     requiresPrivilege: false,
   );
 
   static const skillBrowser = BotSkill(
     id: 'skill_browser',
-    name: 'Navegación & Web',
+    name: 'Navegación & Automatización DOM',
     category: 'Conectividad',
     description:
-        'Apertura de sitios web, búsqueda factual y extracción automatizada de contenido DOM.',
+        'Apertura de sitios web, búsqueda factual, inspección DOM, llenado seguro de formularios y clics verificados.',
     icon: Icons.language_rounded,
-    toolNames: ['browser.open', 'browser.extract', 'browser.search'],
+    toolNames: [
+      'browser.open',
+      'browser.navigate',
+      'browser.extract',
+      'browser.read_page',
+      'browser.search',
+      'browser.inspect_dom',
+      'browser.fill_form',
+      'browser.click',
+      'browser.download',
+    ],
     requiresPrivilege: false,
   );
 
@@ -118,10 +127,34 @@ final class BotSkillsCatalog {
     requiresPrivilege: false,
   );
 
+  static const skillMcp = BotSkill(
+    id: 'skill_mcp',
+    name: 'Agentes Externos (MCP)',
+    category: 'Orquestación',
+    description:
+        'Conexión gobernada con Hermes Agent, n8n y servidores MCP externos.',
+    icon: Icons.hub_rounded,
+    toolNames: ['mcp.read', 'mcp.device', 'mcp.externalWrite'],
+    requiresPrivilege: false,
+  );
+
+  static const skillDocumentIntelligence = BotSkill(
+    id: 'skill_document_intelligence',
+    name: 'Inteligencia Documental, Lógica & Mate',
+    category: 'Inteligencia',
+    description:
+        'Escáner OCR/PDF, análisis estructural, perfil lingüístico, resumen, redacción PDF, matemática y lógica.',
+    icon: Icons.document_scanner_rounded,
+    toolNames: ['doc.analyze', 'doc.summarize', 'doc.draft', 'doc.query', 'doc.library_query', 'doc.compare', 'math.evaluate', 'logic.evaluate'],
+    requiresPrivilege: false,
+  );
+
   static const List<BotSkill> allSkills = [
     skillWhatsApp,
     skillPersonalMemory,
+    skillDocumentIntelligence,
     skillBrowserAi,
+    skillMcp,
     skillLinux,
     skillBrowser,
     skillCatalog,

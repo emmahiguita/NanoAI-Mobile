@@ -14,43 +14,16 @@ library;
 
 import '../business/business_facts.dart';
 import '../business/fact_selector.dart';
+import '../business/intelligence/conversation_structured_extractor.dart';
 import 'conv_turn_state_models.dart';
 
 /// Tokens de saludo puro: si todos los tokens del mensaje pertenecen a este set,
 /// es un saludo y jamás reactiva contexto comercial.
 const Set<String> greetingTokens = {
-  'hola',
-  'holas',
-  'buenas',
-  'buenos',
-  'dias',
-  'tardes',
-  'noches',
-  'buen',
-  'dia',
-  'tarde',
-  'noche',
-  'hey',
-  'saludos',
-  'que',
-  'tal',
-  'mas',
-  'como',
-  'estas',
-  'esta',
-  'todo',
-  'bien',
-  'vos',
-  'tu',
-  'ola',
-  'oe',
-  'ahi',
-  'y',
-  'ti',
-  'usted',
-  'parce',
-  'emma',
-  'emm',
+  'hola', 'holas', 'buenas', 'buenos', 'dias', 'tardes', 'noches', 'buen',
+  'dia', 'tarde', 'noche', 'hey', 'saludos', 'que', 'tal', 'mas', 'como',
+  'estas', 'esta', 'todo', 'bien', 'vos', 'tu', 'ola', 'oe', 'ahi', 'y',
+  'ti', 'usted', 'parce', 'emma', 'emm',
 };
 
 /// ¿Es un saludo puro? Determinista: cada token pertenece a [greetingTokens].
@@ -62,52 +35,19 @@ bool isPureGreeting(String messageText) {
 
 /// Tokens de respuesta corta dependiente ("sí", "dale", "cuánto").
 const Set<String> dependentReplyTokens = {
-  'si',
-  'no',
-  'dale',
-  'listo',
-  'ok',
-  'okay',
-  'perfecto',
-  'cuanto',
-  'cuantos',
-  'cuantas',
-  'cual',
-  'cuales',
-  'cuando',
-  'manana',
-  'hoy',
+  'si', 'no', 'dale', 'listo', 'ok', 'okay', 'perfecto', 'cuanto',
+  'cuantos', 'cuantas', 'cual', 'cuales', 'cuando', 'manana', 'hoy',
 };
 
 /// Tokens de referencia explícita a lo conversado antes ("ese", "el anterior").
 const Set<String> referenceTokens = {
-  'ese',
-  'esa',
-  'esos',
-  'esas',
-  'aquel',
-  'aquella',
-  'aquellos',
-  'aquellas',
-  'anterior',
-  'mismo',
-  'misma',
-  'dije',
-  'pregunte',
-  'pregunto',
-  'dicho',
-  'contaste',
+  'ese', 'esa', 'esos', 'esas', 'aquel', 'aquella', 'aquellos', 'aquellas',
+  'anterior', 'mismo', 'misma', 'dije', 'pregunte', 'pregunto', 'dicho', 'contaste',
 };
 
 /// Tokens de consulta de precio directa.
 const Set<String> priceQuestionTokens = {
-  'cuanto',
-  'cuantos',
-  'cuantas',
-  'precio',
-  'precios',
-  'coste',
-  'cuesta',
+  'cuanto', 'cuantos', 'cuantas', 'precio', 'precios', 'coste', 'cuesta',
 };
 
 /// Extrae las señales deterministas de gating para el mensaje actual.
@@ -172,8 +112,26 @@ con la pregunta, ignórala por completo.
 </PREGUNTA PENDIENTE>''';
 }
 
-/// Decide deterministamente qué bloque de contexto debe viajar al turno actual.
+/// Decide deterministamente qué bloque de contexto e inteligencia comercial viaja al turno actual.
 String clientContextBlockForTurn({
+  required ClientContextEntry? entry,
+  required String messageText,
+  required BusinessFacts facts,
+}) {
+  if (isPureGreeting(messageText)) return '';
+  final intelBlock = const ConversationStructuredExtractor()
+      .renderTurnIntelligenceBlock(messageText, facts);
+  final memoryBlock = _resolveMemoryBlock(
+    entry: entry,
+    messageText: messageText,
+    facts: facts,
+  );
+  if (memoryBlock.isEmpty) return intelBlock;
+  if (intelBlock.isEmpty) return memoryBlock;
+  return '$memoryBlock\n$intelBlock';
+}
+
+String _resolveMemoryBlock({
   required ClientContextEntry? entry,
   required String messageText,
   required BusinessFacts facts,

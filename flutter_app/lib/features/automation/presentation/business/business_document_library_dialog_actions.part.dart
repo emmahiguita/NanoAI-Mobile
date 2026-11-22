@@ -28,10 +28,7 @@ extension _BusinessDocumentLibraryDialogActions
       );
       return;
     }
-    await BusinessDocumentActions.share(
-      context: context,
-      documents: [document],
-    );
+    await BusinessDocumentPreviewViewer.show(context, document: document);
   }
 
   Future<void> _saveCatalog() async {

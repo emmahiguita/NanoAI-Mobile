@@ -35,7 +35,7 @@ class MessagingPlatformIcon extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(borderRadius),
           child: Image.asset(
-            'assets/automation/whatsapp_personal_icon.png',
+            'assets/automation/whatsapp_personal_icon.webp',
             width: size,
             height: size,
             fit: BoxFit.cover,
@@ -51,8 +51,8 @@ class MessagingPlatformIcon extends StatelessWidget {
           borderRadius: BorderRadius.circular(borderRadius),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF00FF88).withValues(alpha: 0.30),
-              blurRadius: 8,
+              color: Colors.black.withValues(alpha: 0.16),
+              blurRadius: 6,
               offset: const Offset(0, 2),
             ),
           ],
@@ -60,7 +60,7 @@ class MessagingPlatformIcon extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(borderRadius),
           child: Image.asset(
-            'assets/automation/whatsapp_business_icon.png',
+            'assets/automation/whatsapp_business_icon.webp',
             width: size,
             height: size,
             fit: BoxFit.cover,

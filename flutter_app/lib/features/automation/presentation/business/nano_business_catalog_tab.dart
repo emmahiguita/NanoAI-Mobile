@@ -1,165 +1,166 @@
-/// Administra productos reales, stock, edición y exportación PDF.
-/// Observa [businessFactsNotifierProvider] para que cada cambio llegue al agente.
-/// En horizontal compacta las acciones sin duplicar la lógica del catálogo.
-library;
-
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../engine/business/business_facts.dart';
 import '../../engine/business/business_facts_providers.dart';
-import '../automation_visual_theme.dart';
 import '../connectors/business_connectors_sheet.dart';
 import '../promotions/nano_promo_composer_dialog.dart';
-import 'catalog_pdf_preview_dialog.dart';
+import '../widgets/dialogs/product_dialog.dart';
+import '../widgets/nano_corner_menu.dart';
+import '../widgets/settings_row.dart';
 import 'business_document_library_dialog.dart';
 import 'business_library_section_tabs.dart';
-import '../widgets/dialogs/product_dialog.dart';
-import '../widgets/settings_tile_components.dart';
-import '../../../../core/widgets/nano_promo_card.dart';
+import 'catalog_pdf_preview_dialog.dart';
+import 'nano_business_sections.dart';
 
 part 'nano_business_catalog_actions.part.dart';
 
+/// Catálogo comercial compartido con el agente, la tienda y la biblioteca.
 class NanoBusinessCatalogTab extends ConsumerWidget {
   const NanoBusinessCatalogTab({super.key});
 
+  /// Prioriza la creación y presenta el inventario en filas con iconografía limpia sin fondo.
   @override
-  /// Conserva datos y acciones; el scope comun reserva el espacio de navegacion.
   Widget build(BuildContext context, WidgetRef ref) {
-    final visual = AutomationVisual.of(context);
     final facts = ref.watch(businessFactsNotifierProvider);
     final notifier = ref.read(businessFactsNotifierProvider.notifier);
-    final media = MediaQuery.of(context);
-    final isLandscape = media.orientation == Orientation.landscape;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+    return NanoBusinessList(
       children: [
-        if (isLandscape && facts.products.isNotEmpty)
-          Row(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: Row(
             children: [
-              Expanded(child: _buildAddButton(context, visual, notifier)),
-              const SizedBox(width: 8),
-              Expanded(child: _buildConnectButton(context, visual)),
-              const SizedBox(width: 8),
-              Expanded(child: _buildPdfButton(context, facts)),
-            ],
-          )
-        else ...[
-          Row(
-            children: [
-              Expanded(child: _buildAddButton(context, visual, notifier)),
-              const SizedBox(width: 8),
-              Expanded(child: _buildConnectButton(context, visual)),
-            ],
-          ),
-          if (facts.products.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _buildPdfButton(context, facts),
-          ],
-        ],
-        const SizedBox(height: 8),
-        FilledButton.tonalIcon(
-          onPressed: () => BusinessDocumentLibraryDialog.show(
-            context,
-            facts,
-            initialSection: BusinessLibrarySection.store,
-          ),
-          icon: const Icon(Icons.storefront_outlined, size: 18),
-          label: const Text('Abrir tienda'),
-        ),
-        OutlinedButton.icon(
-          onPressed: () => BusinessDocumentLibraryDialog.show(context, facts),
-          icon: const Icon(Icons.folder_open_rounded, size: 16),
-          label: const Text('Documentos para compartir'),
-        ),
-        const SizedBox(height: 14),
-        if (facts.products.isEmpty)
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: isLandscape ? 16 : 36),
-            child: Column(
-              children: [
-                Icon(
-                  Icons.inventory_2_outlined,
-                  size: 40,
-                  color: visual.textMuted.withValues(alpha: 0.5),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Sin productos en el catálogo',
-                  style: TextStyle(
-                    color: visual.text,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
+              FilledButton.tonalIcon(
+                onPressed: () => _editCatalogProduct(context, notifier),
+                icon: const Icon(CupertinoIcons.add, size: 17),
+                label: const Text('Añadir'),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => BusinessDocumentLibraryDialog.show(
+                          context,
+                          facts,
+                          initialSection: BusinessLibrarySection.store,
+                        ),
+                        icon: const Icon(CupertinoIcons.bag, size: 17),
+                        label: const Text('Tienda'),
+                      ),
+                      TextButton.icon(
+                        onPressed: () =>
+                            BusinessDocumentLibraryDialog.show(context, facts),
+                        icon: const Icon(CupertinoIcons.folder, size: 17),
+                        label: const Text('Biblioteca'),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Agrega tus productos para que Nano responda precios y stock.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: visual.textMuted, fontSize: 12),
+              ),
+              MenuAnchor(
+                builder: (context, controller, child) => IconButton(
+                  tooltip: 'Más opciones del catálogo',
+                  icon: const Icon(CupertinoIcons.ellipsis, size: 19),
+                  onPressed: () => controller.isOpen
+                      ? controller.close()
+                      : controller.open(),
                 ),
-              ],
-            ),
-          )
-        else
-          SettingsCard(
-            children: facts.products.map((p) {
-              final stockLabel = p.stock != null
-                  ? (p.stock! > 0 ? '${p.stock} en stock' : 'Agotado')
-                  : 'Stock flexible';
-              final detailLabel = p.details.trim().isNotEmpty
-                  ? ' · ${p.details.trim()}'
-                  : '';
-              final categoryLabel =
-                  p.category != null && p.category!.trim().isNotEmpty
-                  ? ' [${p.category!.trim()}]'
-                  : '';
-              final skuLabel = p.sku != null && p.sku!.trim().isNotEmpty
-                  ? ' · SKU: ${p.sku!.trim()}'
-                  : '';
-              final statusPrefix = !p.isAvailable ? '⛔ (Pausado) ' : '';
-
-              return SettingsRow(
-                icon: p.isAvailable
-                    ? Icons.sell_outlined
-                    : Icons.pause_circle_outline_rounded,
-                title: '$statusPrefix${p.name}$categoryLabel',
-                subtitle: '${p.priceLabel} · $stockLabel$skuLabel$detailLabel',
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.campaign_outlined, size: 19),
-                      tooltip: 'Promocionar con imagen en notificación',
-                      onPressed: () => NanoPromoComposerDialog.show(
-                        context,
-                        initialTitle: 'Oferta: ${p.name}',
-                        initialBenefit: '${p.priceLabel} · $stockLabel',
+                menuChildren: [
+                  MenuItemButton(
+                    leadingIcon: const Icon(CupertinoIcons.link, size: 17),
+                    onPressed: () => BusinessConnectorsSheet.show(context),
+                    child: const Text('Conectar datos'),
+                  ),
+                  if (facts.products.isNotEmpty)
+                    MenuItemButton(
+                      leadingIcon: const Icon(
+                        CupertinoIcons.doc_text,
+                        size: 17,
                       ),
+                      onPressed: () =>
+                          CatalogPdfPreviewDialog.show(context, facts),
+                      child: const Text('Exportar PDF'),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      color: visual.textMuted,
-                      onPressed: () => notifier.removeProduct(p.id),
-                    ),
-                  ],
-                ),
-                showChevron: false,
-                onTap: () => _editCatalogProduct(context, notifier, p),
-              );
-            }).toList(),
+                ],
+              ),
+            ],
           ),
-        const SizedBox(height: 12),
-        NanoPromoCard(
-          title: 'Conexión Continua & Cobros Digitales',
-          description:
-              'Vincula tu catálogo con hojas en la nube (Excel/Sheets) o añade pasarelas de pago para cobrar directo en WhatsApp.',
-          badgeText: 'IMPULSA TU NEGOCIO',
-          icon: Icons.trending_up_rounded,
-          actionLabel: 'Explorar conectores',
-          onActionTap: () => BusinessConnectorsSheet.show(context),
+        ),
+        const Divider(height: 1, indent: 12, endIndent: 12),
+        NanoBusinessSection(
+          'Productos y servicios',
+          children: [
+            if (facts.products.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text(
+                  'Añade una ficha para que Nano pueda informar precios, disponibilidad y detalles.',
+                ),
+              ),
+            for (final product in facts.products)
+              _productRow(context, notifier, product),
+          ],
         ),
       ],
     );
   }
+
+  /// Muestra la disponibilidad en una ficha con acciones en la esquina superior.
+  Widget _productRow(
+    BuildContext context,
+    BusinessFactsNotifier notifier,
+    BusinessProduct product,
+  ) {
+    final stock = switch (product.stock) {
+      _ when !product.isAvailable => 'Pausado',
+      0 => 'Agotado',
+      final count? => 'Existencias: $count',
+      null => 'Disponible',
+    };
+    return SettingsRow(
+      key: ValueKey(product.id),
+      icon: product.isAvailable
+          ? CupertinoIcons.tag
+          : CupertinoIcons.pause_circle,
+      title: product.name,
+      subtitle: [
+        product.priceLabel,
+        stock,
+        if (product.category?.trim().isNotEmpty == true)
+          product.category!.trim(),
+      ].join(' · '),
+      onTap: () => _editCatalogProduct(context, notifier, product),
+      cornerMenu: NanoCornerMenu<_ProductAction>(
+        tooltip: 'Acciones de ${product.name}',
+        onSelected: (action) {
+          switch (action) {
+            case _ProductAction.promote:
+              NanoPromoComposerDialog.show(
+                context,
+                initialTitle: product.name,
+                initialBenefit: '${product.priceLabel} · $stock',
+              );
+            case _ProductAction.remove:
+              _removeCatalogProduct(context, notifier, product);
+          }
+        },
+        itemBuilder: (_) => const [
+          PopupMenuItem(
+            value: _ProductAction.promote,
+            child: Text('Crear promoción'),
+          ),
+          PopupMenuItem(
+            value: _ProductAction.remove,
+            child: Text('Eliminar ficha'),
+          ),
+        ],
+      ),
+    );
+  }
 }
+
+enum _ProductAction { promote, remove }

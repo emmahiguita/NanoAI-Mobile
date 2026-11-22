@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
-import 'package:nanoai/core/theme/nano_type.dart';
 
 /// Previsualiza cada movimiento localmente y persiste solo al terminar el gesto.
 /// Evita escrituras de preferencias y reconstrucciones pesadas por frame.
@@ -43,33 +42,37 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
         '${value.toStringAsFixed(widget.fractionDigits)}'
         '${widget.unit == null ? '' : ' ${widget.unit}'}';
     final colors = widget.colors;
+    final textTheme = Theme.of(context).textTheme;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                widget.label,
-                style: NanoType.body(colors.onSurface).copyWith(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
+              Expanded(
+                child: Text(
+                  widget.label,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: colors.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
                   display,
-                  style: NanoType.caption(colors.primary).copyWith(
+                  style: textTheme.labelMedium?.copyWith(
+                    color: colors.primary,
                     fontWeight: FontWeight.w700,
-                    fontSize: 11,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),

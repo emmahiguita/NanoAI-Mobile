@@ -11,7 +11,7 @@ class QwenBrandIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => OfficialModelBrandIcon(
-    asset: 'assets/nano/qwen_official.png',
+    asset: 'assets/nano/qwen_official.webp',
     brand: 'Qwen',
     size: size,
     animate: animate,

@@ -45,8 +45,12 @@ class _NanoContactPickerHeader extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 16,
-                backgroundColor: const Color(0xFF25D366).withValues(alpha: 0.18),
-                child: const Icon(Icons.share_rounded, size: 16, color: Color(0xFF15803D)),
+                backgroundColor: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
+                child: Icon(
+                  Icons.share_rounded,
+                  size: 16,
+                  color: isDark ? Colors.white70 : colors.onSurface,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -54,15 +58,17 @@ class _NanoContactPickerHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Compartir desde Nano',
-                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                      'Compartir',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                     ),
                     Text(
                       payload.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 11.5,
                         color: isDark ? Colors.white60 : colors.onSurfaceVariant,
                       ),
                     ),
@@ -70,20 +76,19 @@ class _NanoContactPickerHeader extends StatelessWidget {
                 ),
               ),
               if (totalCount > 0)
-                TextButton.icon(
+                TextButton(
                   onPressed: onToggleSelectAll,
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     visualDensity: VisualDensity.compact,
                   ),
-                  icon: Icon(
-                    allSelected ? Icons.deselect_rounded : Icons.select_all_rounded,
-                    size: 16,
-                    color: const Color(0xFF25D366),
-                  ),
-                  label: Text(
+                  child: Text(
                     allSelected ? 'Limpiar' : 'Todos ($totalCount)',
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF25D366)),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white70 : colors.onSurface,
+                    ),
                   ),
                 ),
               IconButton(
@@ -116,7 +121,7 @@ class _NanoContactPickerHeader extends StatelessWidget {
               fillColor: isDark ? const Color(0x301E293B) : const Color(0xFFF1F5F9),
               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(10),
                 borderSide: BorderSide.none,
               ),
             ),

@@ -111,8 +111,8 @@ class _DatabaseShellConnectDialogState
               labelText: 'Ruta absoluta en Shell',
               hintText: '/ruta/al/archivo.csv',
               errorText: _validationError,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+              border: const OutlineInputBorder(
+                borderRadius: BorderRadius.zero,
               ),
               isDense: true,
             ),
@@ -130,10 +130,6 @@ class _DatabaseShellConnectDialogState
           child: const Text('Cancelar'),
         ),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: colors.primary,
-            foregroundColor: Colors.white,
-          ),
           onPressed: _connecting ? null : _submit,
           child: _connecting
               ? const SizedBox.square(

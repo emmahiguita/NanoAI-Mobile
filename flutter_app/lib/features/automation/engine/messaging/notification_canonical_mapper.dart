@@ -11,6 +11,7 @@ import 'canonical_message.dart';
 /// POR QUÉ: la clave de notificación se reutiliza al llegar nuevos mensajes;
 /// usarla como ID descartaba todas las actualizaciones del mismo chat.
 abstract final class NotificationCanonicalMapper {
+  /// Conserva adjuntos vinculados al mensaje incluso cuando no tienen pie.
   static List<CanonicalMessage> map(
     DeviceNotification notification,
     String conversationId,
@@ -27,6 +28,7 @@ abstract final class NotificationCanonicalMapper {
                   : notification.text,
               'messageTimestamp': notification.messageTimestamp,
               'sender': notification.sender,
+              'isSelf': notification.isSelf,
             },
           ];
     for (final message in messages) {
@@ -39,7 +41,7 @@ abstract final class NotificationCanonicalMapper {
       final body = (message['messageText'] ?? message['text'] ?? '')
           .toString()
           .trim();
-      if (body.isEmpty) continue;
+      if (body.isEmpty && attachments.isEmpty) continue;
       final timestamp = (message['messageTimestamp'] as num?)?.toInt() ?? 0;
       final atMs = timestamp > 0
           ? timestamp
@@ -52,7 +54,15 @@ abstract final class NotificationCanonicalMapper {
       final eventId = sha256
           .convert(
             utf8.encode(
-              jsonEncode([conversationId, atMs, direction.name, sender, body]),
+              jsonEncode([
+                conversationId,
+                atMs,
+                direction.name,
+                sender,
+                body,
+                if (body.isEmpty)
+                  for (final attachment in attachments) attachment.localPath,
+              ]),
             ),
           )
           .toString();

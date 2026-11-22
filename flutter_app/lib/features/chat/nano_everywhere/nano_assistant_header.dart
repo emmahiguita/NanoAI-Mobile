@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'nano_ai_models.dart';
-import 'nano_owl_3d_turntable.dart';
 
-/// Cabecera compacta. Reutiliza el personaje animado y separa historial de
-/// contraer: cerrar la ventana no promete detener una tarea en ejecución.
+/// Cabecera minimalista y limpia de Búho AI (sin ilustración de búho ni timers).
+///
+/// - QUÉ HACE: Muestra el título, el estado real de actividad y los controles de
+///   historial, minimizar y cerrar.
+/// - CÓMO FUNCIONA: Tocar el título ejecuta [onExpand] para abrir el módulo principal.
+/// - POR QUÉ: Mantiene el panel 100% limpio, legible y sin decodificar imágenes extra.
 class NanoAssistantHeader extends StatelessWidget {
   const NanoAssistantHeader({
     super.key,
@@ -14,6 +17,7 @@ class NanoAssistantHeader extends StatelessWidget {
     this.compact = false,
     this.activity = NanoActivity.idle,
   });
+
   final VoidCallback onClose;
   final VoidCallback? onHistory;
   final VoidCallback? onExpand;
@@ -21,61 +25,111 @@ class NanoAssistantHeader extends StatelessWidget {
   final bool compact;
   final NanoActivity activity;
 
-  /// El avatar conserva su interacción y ofrece la navegación ya existente.
-  /// Elimina la flecha que sugería ampliar esta misma conversación.
+  /// Subtítulo vivo acorde al estado del controlador (sin promesas falsas).
+  String _activitySubtitle() => switch (activity) {
+    NanoActivity.listening => 'Escuchando…',
+    NanoActivity.thinking ||
+    NanoActivity.debating ||
+    NanoActivity.comparing => 'Pensando…',
+    NanoActivity.acting => 'Ejecutando acción…',
+    NanoActivity.success => 'Listo',
+    NanoActivity.error => 'Revisar aviso',
+    _ => 'Asistente de Nano',
+  };
+
+  /// Color semántico discreto del indicador de actividad (sin neón).
+  Color? _statusDotColor(ColorScheme colors) => switch (activity) {
+    NanoActivity.listening ||
+    NanoActivity.thinking ||
+    NanoActivity.debating ||
+    NanoActivity.comparing ||
+    NanoActivity.acting => colors.primary,
+    NanoActivity.error => colors.error,
+    _ => null,
+  };
+
+  /// Construye la cabecera tipográfica limpia conservando la acción de expandir.
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final dotColor = _statusDotColor(colors);
     return Row(
       children: [
-        Tooltip(
-          message: 'Abrir módulo de Nano',
-          child: NanoOwl3dTurntable(
-            size: compact ? 38 : 44,
-            activity: activity,
-            interactive: true,
-            onTap: onExpand,
-          ),
-        ),
-        const SizedBox(width: 8),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Búho AI',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colors.onSurface,
-                  fontWeight: FontWeight.w600,
+          child: Tooltip(
+            message: 'Abrir módulo de Nano',
+            child: InkWell(
+              onTap: onExpand,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: compact ? 2 : 4,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Búho AI',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (dotColor != null) ...[
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: dotColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                        ],
+                        Flexible(
+                          child: Text(
+                            _activitySubtitle(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: dotColor ?? colors.onSurfaceVariant,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              Text(
-                'Asistente de Nano',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-              ),
-            ],
+            ),
           ),
         ),
         if (onHistory != null)
           IconButton(
+            visualDensity: VisualDensity.compact,
             tooltip: 'Historial de acciones',
             onPressed: onHistory,
-            icon: const Icon(Icons.history_rounded, size: 21),
+            icon: const Icon(Icons.history_rounded, size: 20),
             color: colors.onSurfaceVariant,
           ),
         IconButton(
+          visualDensity: VisualDensity.compact,
           tooltip: 'Minimizar panel',
           onPressed: onMinimize,
           icon: const Icon(Icons.remove_rounded, size: 20),
           color: colors.onSurfaceVariant,
         ),
         IconButton(
+          visualDensity: VisualDensity.compact,
           tooltip: 'Cerrar asistente',
           onPressed: onClose,
-          icon: const Icon(Icons.close_rounded, size: 21),
+          icon: const Icon(Icons.close_rounded, size: 20),
           color: colors.onSurfaceVariant,
         ),
       ],

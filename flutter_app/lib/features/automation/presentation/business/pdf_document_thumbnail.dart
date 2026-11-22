@@ -101,11 +101,14 @@ final class _PdfDocumentThumbnailState extends State<PdfDocumentThumbnail> {
                   color: Theme.of(context).colorScheme.error,
                 ),
               )
-            : Image.memory(
-                snapshot.data!,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                cacheWidth: 138,
+            : ColoredBox(
+                color: Colors.white,
+                child: Image.memory(
+                  snapshot.data!,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  cacheWidth: 138,
+                ),
               ),
       ),
     ),

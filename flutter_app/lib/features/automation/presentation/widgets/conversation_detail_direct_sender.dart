@@ -11,7 +11,7 @@ extension ConversationDetailDirectSender on _ConversationDetailSheetState {
   }) async {
     final memoryStore = ref.read(conversationMemoryStoreProvider);
     final personaContext = ref.read(personaContextProvider);
-    final whatsAppContacts = ref.read(allWhatsAppContactsProvider).value;
+    final whatsAppContacts = ref.read(allWhatsAppContactsProvider).valueOrNull;
 
     final phoneDigits = ConversationPhoneResolver.resolve(
       conversationId: conversationId,
@@ -89,7 +89,11 @@ extension ConversationDetailDirectSender on _ConversationDetailSheetState {
       return false;
     }
 
-    // 3. H3: Si no hay número ni JID resoluble, no se puede preparar borrador en WhatsApp.
+    // 3. En iOS sin teléfono/JID, abre WhatsApp Web integrado con el borrador copiado.
+    if (Platform.isIOS) {
+      await _openWhatsAppWebFallback(text);
+      return false;
+    }
     if (mounted) {
       setState(() {
         _statusText =

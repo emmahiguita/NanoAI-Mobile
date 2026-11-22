@@ -1,6 +1,21 @@
 part of 'business_presets.dart';
 
-// Plantillas 1-3: servicios presenciales, comercio y restaurante.
+// Plantillas 0-3: ingeniería de software (Emmanuel), servicios presenciales, comercio y restaurante.
+const softwareEngineeringPreset = BusinessPreset(
+  id: 'software_engineering',
+  title: 'Ingeniería de Software & Código Fuente',
+  description:
+      'Perfil de Emmanuel (Flutter & Kotlin), códigos fuente, valores base iniciales y cotización por dificultad.',
+  icon: Icons.developer_mode_rounded,
+  tone: ToneProfile(
+    enabled: true,
+    sales: ToneSales.persuasivo,
+    warmth: ToneWarmth.cercano,
+    verbosity: ToneVerbosity.media,
+  ),
+  profile: defaultSoftwareBusinessProfile,
+);
+
 const barberPreset = BusinessPreset(
   id: 'barbershop',
   title: 'Barbería',

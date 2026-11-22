@@ -11,6 +11,7 @@
 // garantizando que autonomy_mode_menu_anchor.dart permanezca por debajo de 150 líneas.
 library;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nanoai/features/automation/personal_agent/domain/conversation_autonomy_mode.dart';
@@ -63,17 +64,15 @@ class AutonomyModeMenuTrigger extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: activeColor.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  icon,
-                  size: 16,
-                  color: activeColor,
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: Center(
+                  child: Icon(
+                    icon,
+                    size: 18,
+                    color: activeColor,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -106,9 +105,9 @@ class AutonomyModeMenuTrigger extends StatelessWidget {
               ),
               Icon(
                 controller.isOpen
-                    ? Icons.keyboard_arrow_up_rounded
-                    : Icons.keyboard_arrow_down_rounded,
-                size: 20,
+                    ? CupertinoIcons.chevron_up
+                    : CupertinoIcons.chevron_down,
+                size: 16,
                 color: scheme.onSurfaceVariant,
               ),
             ],

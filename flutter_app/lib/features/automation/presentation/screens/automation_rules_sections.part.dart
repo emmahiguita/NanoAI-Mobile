@@ -132,7 +132,7 @@ extension _AutomationRulesSections on _AutomationRulesScreenState {
       sections.add(
         const _SectionHeader(
           title: 'WhatsApp',
-          imageAsset: 'assets/automation/icons/icon_respuestas_wpp.png',
+          imageAsset: 'assets/automation/icons/icon_respuestas_wpp.webp',
         ),
       );
       final byContact = <String, List<ScheduledRule>>{};
@@ -151,7 +151,7 @@ extension _AutomationRulesSections on _AutomationRulesScreenState {
       sections.add(
         const _SectionHeader(
           title: 'Horarios',
-          imageAsset: 'assets/automation/icons/icon_horarios.png',
+          imageAsset: 'assets/automation/icons/icon_horarios.webp',
         ),
       );
       sections.addAll(timed.map((rule) => _ruleCard(rule)));
@@ -160,7 +160,7 @@ extension _AutomationRulesSections on _AutomationRulesScreenState {
       sections.add(
         const _SectionHeader(
           title: 'Otras automatizaciones',
-          imageAsset: 'assets/automation/icons/icon_reglas.png',
+          imageAsset: 'assets/automation/icons/icon_reglas.webp',
         ),
       );
       sections.addAll(others.map((rule) => _ruleCard(rule)));

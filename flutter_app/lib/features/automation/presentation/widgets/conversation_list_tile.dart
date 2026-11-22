@@ -240,7 +240,7 @@ class ConversationListTile extends StatelessWidget {
   Widget _buildAppIcon(AutomationVisualPalette visual) {
     if (item.packageName.contains('w4b')) {
       return Image.asset(
-        'assets/automation/whatsapp_business_icon.png',
+        'assets/automation/whatsapp_business_icon.webp',
         width: 14,
         height: 14,
         errorBuilder: (_, __, ___) => Icon(
@@ -251,7 +251,7 @@ class ConversationListTile extends StatelessWidget {
       );
     }
     return Image.asset(
-      'assets/automation/whatsapp_icon.png',
+      'assets/automation/whatsapp_icon.webp',
       width: 14,
       height: 14,
       errorBuilder: (_, __, ___) => Icon(

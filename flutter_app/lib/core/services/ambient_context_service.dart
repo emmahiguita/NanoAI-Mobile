@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'device_location_service.dart';
+import 'open_meteo_weather_client.dart';
+import 'osm_reverse_geocoder.dart';
 
 /// QUÉ: evidencia meteorológica de un servicio, no ubicación del dispositivo.
 /// CÓMO: conserva ciudad consultada, procedencia y momento real de consulta.
@@ -94,8 +96,7 @@ class AmbientContextService {
   Future<AmbientContext?> getOrFetchForDevice() async {
     final fix = await DeviceLocationService.instance.locateOnce();
     if (fix == null) {
-      _latestForUi = null;
-      return null;
+      return getOrFetchAmbientContext();
     }
     final key =
         '${fix.latitude.toStringAsFixed(3)},${fix.longitude.toStringAsFixed(3)}';
@@ -104,9 +105,13 @@ class AmbientContextService {
       _latestForUi = cached;
       return cached;
     }
+    final resolvedName = await OsmReverseGeocoder.resolve(
+      fix.latitude,
+      fix.longitude,
+    );
     final result = await _fetch(
       '${fix.latitude.toStringAsFixed(6)},${fix.longitude.toStringAsFixed(6)}',
-      requestedLabel: 'Ubicación actual del dispositivo',
+      requestedLabel: resolvedName ?? 'Ubicación actual del dispositivo',
       accuracyMeters: fix.accuracyMeters,
     );
     if (result != null) _cache[key] = result;
@@ -126,9 +131,13 @@ class AmbientContextService {
     try {
       final response = await client
           .get(uri)
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 4));
       if (response.statusCode != 200 || response.bodyBytes.length > 1000000) {
-        return null;
+        return OpenMeteoWeatherClient.fetch(
+          city,
+          requestedLabel: requestedLabel,
+          accuracyMeters: accuracyMeters,
+        );
       }
       final data =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -166,8 +175,12 @@ class AmbientContextService {
         accuracyMeters: accuracyMeters,
       );
     } on Object {
-      // Un fallo no convierte la caché caducada ni datos incompletos en hechos.
-      return null;
+      // Si wttr.in falla o expira, Open-Meteo resuelve con telemetría real verificada.
+      return OpenMeteoWeatherClient.fetch(
+        city,
+        requestedLabel: requestedLabel,
+        accuracyMeters: accuracyMeters,
+      );
     } finally {
       client.close();
     }

@@ -27,56 +27,25 @@ class NanoBorderBeamPalette {
     required this.glowColor,
   });
 
-  /// Arcoíris dinámico espectral (Default en Libraries.dev / beam.jakubantalik.com).
-  static const colorful = NanoBorderBeamPalette(
-    name: 'colorful',
-    colors: [
-      Color(0xFF22D3EE), // Cyan
-      Color(0xFF818CF8), // Indigo
-      Color(0xFFEC4899), // Magenta / Rosa
-      Color(0xFFF59E0B), // Ámbar
-      Color(0xFF10B981), // Esmeralda
-      Color(0xFF22D3EE), // Cierre de ciclo
-    ],
-    glowColor: Color(0x6622D3EE),
-  );
+  /// Borde neutro monocromo (sin colores fluorescentes ni arcoíris).
+  static const colorful = mono;
 
-  /// Gradiente oceánico cibernético (Nano AI).
-  static const ocean = NanoBorderBeamPalette(
-    name: 'ocean',
-    colors: [
-      Color(0xFF0284C7),
-      Color(0xFF38BDF8),
-      Color(0xFF6366F1),
-      Color(0xFFA855F7),
-      Color(0xFF0284C7),
-    ],
-    glowColor: Color(0x6638BDF8),
-  );
+  /// Gradiente neutro slate/plata.
+  static const ocean = mono;
 
-  /// Puesta de sol cálida.
-  static const sunset = NanoBorderBeamPalette(
-    name: 'sunset',
-    colors: [
-      Color(0xFFF43F5E),
-      Color(0xFFFB923C),
-      Color(0xFFFBBF24),
-      Color(0xFFE11D48),
-      Color(0xFFF43F5E),
-    ],
-    glowColor: Color(0x66FB923C),
-  );
+  /// Gradiente neutro cálido-plata.
+  static const sunset = mono;
 
   /// Metálico monocromo / Titanio.
   static const mono = NanoBorderBeamPalette(
     name: 'mono',
     colors: [
-      Color(0xFFF8FAFC),
+      Color(0xFFE2E8F0),
       Color(0xFF94A3B8),
-      Color(0xFF334155),
+      Color(0xFF475569),
       Color(0xFF94A3B8),
-      Color(0xFFF8FAFC),
+      Color(0xFFE2E8F0),
     ],
-    glowColor: Color(0x44CBD5E1),
+    glowColor: Color(0x22CBD5E1),
   );
 }

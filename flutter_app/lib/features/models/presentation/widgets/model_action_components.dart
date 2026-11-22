@@ -93,7 +93,7 @@ class IosTag extends StatelessWidget {
         label,
         style: TextStyle(
           fontFamily: 'Inter',
-          fontSize: 9.5,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           color: effectiveColor,
         ),
@@ -123,7 +123,7 @@ class IosSpecText extends StatelessWidget {
           '$label ',
           style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 10.5,
+            fontSize: 12,
             color: colors.onSurfaceVariant,
           ),
         ),
@@ -131,7 +131,7 @@ class IosSpecText extends StatelessWidget {
           value,
           style: TextStyle(
             fontFamily: 'Inter',
-            fontSize: 10.5,
+            fontSize: 12,
             fontWeight: FontWeight.w600,
             color: color ?? colors.onSurface,
           ),
@@ -153,7 +153,7 @@ class IosDotSeparator extends StatelessWidget {
         '•',
         style: TextStyle(
           color: colors.onSurfaceVariant.withValues(alpha: 0.5),
-          fontSize: 9,
+          fontSize: 12,
         ),
       ),
     );

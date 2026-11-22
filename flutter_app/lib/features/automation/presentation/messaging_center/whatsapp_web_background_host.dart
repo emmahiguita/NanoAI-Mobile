@@ -77,6 +77,11 @@ class _WhatsAppWebBackgroundHostState
                   }
                 },
                 onProgressChanged: (_) {},
+                onRendererLost: () {
+                  WhatsAppWebSessionOwnership.resetAfterRendererCrash();
+                  whatsAppWebBridgeController.detachController();
+                  if (mounted) setState(() => _uiReady = false);
+                },
               ),
             ),
           ),

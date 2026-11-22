@@ -12,43 +12,26 @@ import 'business_profile.dart';
 import 'business_presets.dart';
 import 'business_text_matcher.dart';
 
+part 'business_product_merge.part.dart';
+part 'business_product_edit.part.dart';
+part 'business_facts_state.part.dart';
+
 final businessFactsStoreProvider = Provider<BusinessFactsStore>((ref) {
   return const BusinessFactsStore();
 });
 
-final class BusinessFactsNotifier extends StateNotifier<BusinessFacts> {
-  BusinessFactsNotifier(this._store) : super(const BusinessFacts());
+/// Resultado de una edición manual que el formulario puede resolver sin cerrarse.
+enum BusinessProductSaveResult {
+  saved,
+  duplicateName,
+  invalid,
+  missing,
+  unavailable,
+}
 
-  final BusinessFactsStore _store;
-  Future<void>? _loading;
-  Future<void> _writeTail = Future<void>.value();
-
-  /// Futuro compartido de la carga (idempotente — patrón del módulo).
-  Future<void> get ready => _loading ??= _load();
-
-  Future<void> _load() async {
-    try {
-      final loaded = await _store.load();
-      if (!mounted) return;
-      final cleanProducts = _mergeProducts([], loaded.products);
-      final profile = loaded.profile.isConfigured
-          ? loaded.profile
-          : customPreset.profile;
-      state = loaded.copyWith(products: cleanProducts, profile: profile);
-      // Migra perfil vacío y repara duplicados históricos una sola vez.
-      if (cleanProducts.length != loaded.products.length ||
-          !loaded.profile.isConfigured) {
-        await _store.save(state);
-      }
-    } on Object {
-      // Sin datos: estado vacío honesto.
-    }
-  }
-
-  Future<void> reload() async {
-    _loading = null;
-    await ready;
-  }
+final class BusinessFactsNotifier extends _BusinessFactsState
+    with _BusinessProductEditing {
+  BusinessFactsNotifier(super.store);
 
   /// Cambiar de rubro conserva frases personalizadas por el propietario.
   Future<bool> loadPreset(BusinessFacts preset) => _persist(
@@ -66,28 +49,7 @@ final class BusinessFactsNotifier extends StateNotifier<BusinessFacts> {
   Future<bool> setBusinessName(String name) =>
       _persist((current) => current.copyWith(businessName: name.trim()));
 
-  /// Guarda una ficha manual sin sobrescribir otra que tenga el mismo nombre.
-  Future<bool> upsertProduct(BusinessProduct product) => _persist((current) {
-    final name = normalizeText(product.name.trim());
-    final conflict = current.products.any(
-      (item) =>
-          item.id != product.id && normalizeText(item.name.trim()) == name,
-    );
-    if (name.isEmpty || product.id.trim().isEmpty || conflict) {
-      throw StateError('Ficha inválida o nombre duplicado');
-    }
-    return current.copyWith(
-      products: _mergeProducts(current.products, [product]),
-    );
-  });
-
-  /// QUÉ HACE:
-  /// Importa un lote de productos al catálogo comercial de Nano.
-  /// CÓMO FUNCIONA:
-  /// Si [replaceAll] es true, reemplaza todo el catálogo; si es false, fusiona
-  /// o actualiza los productos existentes por ID o nombre.
-  /// POR QUÉ:
-  /// Permite sincronizar inventarios masivos desde Excel/CSV/SQL de forma transaccional.
+  /// Sincroniza importaciones por ID o nombre conservando referencias del catálogo.
   Future<bool> importProducts(
     List<BusinessProduct> incoming, {
     bool replaceAll = false,
@@ -104,13 +66,7 @@ final class BusinessFactsNotifier extends StateNotifier<BusinessFacts> {
     );
   }
 
-  /// QUÉ HACE:
-  /// Importa un lote de productos al catálogo comercial de Nano.
-  /// CÓMO FUNCIONA:
-  /// Si [replaceAll] es true, reemplaza todo el catálogo; si es false, fusiona
-  /// o actualiza los productos existentes por ID o nombre.
-  /// POR QUÉ:
-  /// Permite sincronizar inventarios masivos desde Excel/CSV/SQL de forma transaccional.
+  /// Persiste el borrado incluso cuando deja vacío el catálogo.
   Future<bool> removeProduct(String id) {
     return _persist(
       (current) => current.copyWith(
@@ -134,54 +90,18 @@ final class BusinessFactsNotifier extends StateNotifier<BusinessFacts> {
     return _persist((current) => current.copyWith(payments: payments.trim()));
   }
 
+  /// Incorpora destinos confirmados sobre los medios vigentes de la misma cola.
+  Future<bool> appendPayments(List<String> lines) => _persist((current) {
+    final payment = current.payments.trim();
+    final additions = lines.where((line) => !payment.contains(line));
+    return current.copyWith(
+      payments: [if (payment.isNotEmpty) payment, ...additions].join('\n'),
+    );
+  });
+
   Future<bool> setLocation(String location) {
     return _persist((current) => current.copyWith(location: location.trim()));
   }
-
-  /// Serializa lectura-modificación-escritura sobre el estado más reciente.
-  /// Espera hidratación y evita que guardar frases borre un producto concurrente.
-  Future<bool> _persist(BusinessFacts Function(BusinessFacts) update) {
-    final operation = _writeTail.then((_) async {
-      try {
-        await ready;
-        if (!mounted) return false;
-        final next = update(state);
-        if (!await _store.save(next)) return false;
-        if (mounted) state = next;
-        return true;
-      } catch (_) {
-        return false;
-      }
-    });
-    _writeTail = operation.then<void>((_) {}, onError: (_) {});
-    return operation;
-  }
-
-  /// Fusiona por ID o nombre canónico para impedir productos visualmente duplicados.
-  List<BusinessProduct> _mergeProducts(
-    List<BusinessProduct> current,
-    List<BusinessProduct> incoming,
-  ) {
-    final merged = [...current];
-    for (final candidate in incoming) {
-      final nameKey = normalizeText(candidate.name.trim());
-      if (candidate.id.trim().isEmpty || nameKey.isEmpty) continue;
-      final index = merged.indexWhere(
-        (item) =>
-            item.id == candidate.id ||
-            normalizeText(item.name.trim()) == nameKey,
-      );
-      if (index < 0) {
-        merged.add(candidate);
-      } else {
-        // El ID durable evita romper referencias creadas antes de una importación.
-        merged[index] = candidate.copyWith(id: merged[index].id);
-      }
-    }
-    return List.unmodifiable(merged);
-  }
-
-  /// Fusiona por ID o nombre canónico para impedir productos visualmente duplicados.
 }
 
 final businessFactsNotifierProvider =

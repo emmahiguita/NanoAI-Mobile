@@ -17,6 +17,9 @@ library;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/navigation/nano_drawer_header.dart';
+import '../../../../core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/design_tokens.dart';
@@ -36,6 +39,7 @@ class NanoPromotionsHubScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: dark ? const Color(0xFF0C0F17) : const Color(0xFFF8FAFC),
+      // El Drawer comparte la barra de la pantalla.
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -50,48 +54,81 @@ class NanoPromotionsHubScreen extends StatelessWidget {
             }
           },
         ),
-        title: Text(
-          'Promociones Nano',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            color: colors.textPrimary,
+        title: NanoDrawerHeader(
+          child: Text(
+            'Promociones Nano',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              color: colors.textPrimary,
+            ),
           ),
         ),
         centerTitle: true,
-        actions: [
-          NanoPromotionsAppBarActions(accentColor: colors.textPrimary),
-        ],
+        actions: [NanoPromotionsAppBarActions(accentColor: colors.textPrimary)],
       ),
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isLandscape =
+                MediaQuery.orientationOf(context) == Orientation.landscape;
+            final bottomReserve = isLandscape
+                ? kNanoBarScrollReserveLandscape
+                : kNanoBarScrollReserve;
+            return ListView(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, bottomReserve),
           children: [
             _buildHeader(colors),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             NanoPromotionsHeroCard(
               onVerMas: () => NanoPromoSheet.show(
                 context,
                 badgeText: 'AVISO DESTACADO',
                 title: 'Automatización WhatsApp + IA',
                 benefit: 'Respuestas inteligentes locales 24/7',
-                details: 'Activa tus reglas y sincroniza tu catálogo directamente.',
+                details:
+                    'Activa tus reglas y sincroniza tu catálogo directamente.',
                 targetRoute: '/business',
               ),
               onContactar: () => context.push('/business'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: () => NanoPromoComposerDialog.show(context),
-              icon: const Icon(CupertinoIcons.photo_on_rectangle, size: 17),
-              label: const Text('Crear publicidad con imagen en notificación'),
+              icon: Icon(
+                CupertinoIcons.photo_on_rectangle,
+                size: 16,
+                color: colors.onSurface,
+              ),
+              label: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Crear publicidad con imagen en notificación',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurface,
+                  ),
+                ),
+              ),
               style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                side: BorderSide(
+                  color: colors.outlineVariant.withValues(alpha: 0.55),
+                  width: 0.9,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Text(
               'Avisos y Notificaciones',
               style: TextStyle(
@@ -105,6 +142,8 @@ class NanoPromotionsHubScreen extends StatelessWidget {
             const NanoPromotionsFeedList(),
             const SizedBox(height: 36),
           ],
+        );
+          },
         ),
       ),
     );
@@ -128,10 +167,7 @@ class NanoPromotionsHubScreen extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             'Notificaciones comerciales y servicios de Nano Negocio',
-            style: TextStyle(
-              fontSize: 13,
-              color: colors.textSecondary,
-            ),
+            style: TextStyle(fontSize: 13, color: colors.textSecondary),
           ),
         ],
       ),

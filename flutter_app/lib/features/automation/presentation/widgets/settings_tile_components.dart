@@ -15,7 +15,7 @@ enum AutomationSettingsCategory {
   const AutomationSettingsCategory(this.label, this.icon);
 }
 
-/// Contenedor de tarjeta de configuración con bordes y divisores internos.
+/// Contenedor plano de configuración con divisores internos sin tarjetas.
 class SettingsCard extends StatelessWidget {
   const SettingsCard({super.key, required this.children});
 
@@ -23,21 +23,19 @@ class SettingsCard extends StatelessWidget {
 
   @override
   /// Agrupa filas compartidas con un separador discreto alineado con el texto.
-  Widget build(BuildContext context) => AutomationSurfaceCard(
-    padding: EdgeInsets.zero,
-    child: Column(
-      children: [
-        for (var index = 0; index < children.length; index++) ...[
-          children[index],
-          if (index != children.length - 1)
-            const Divider(height: 1, thickness: 0.5, indent: 60, endIndent: 12),
-        ],
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var index = 0; index < children.length; index++) ...[
+        children[index],
+        if (index != children.length - 1)
+          const Divider(height: 1, thickness: 0.6, indent: 48, endIndent: 8),
       ],
-    ),
+    ],
   );
 }
 
-/// Etiqueta de valor para indicar estados o selecciones actuales en las filas.
+/// Etiqueta de valor M3 de una sola línea para indicar estados en las filas.
 class ValueBadge extends StatelessWidget {
   const ValueBadge({super.key, required this.label});
 
@@ -46,24 +44,16 @@ class ValueBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: visual.accent.withValues(alpha: visual.isDark ? 0.22 : 0.12),
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(
-          color: visual.accent.withValues(alpha: visual.isDark ? 0.65 : 0.40),
-          width: 1,
-        ),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: visual.isDark ? const Color(0xFFFFD6A4) : visual.accent,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.4,
-        ),
+    return Text(
+      label,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 12,
+        color: visual.accent,
+        fontWeight: FontWeight.w600,
       ),
     );
   }

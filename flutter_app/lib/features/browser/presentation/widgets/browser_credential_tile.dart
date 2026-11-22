@@ -3,10 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:nanoai/features/browser/domain/browser_credential_model.dart';
 import 'browser_tab_bar_widget.dart';
 
-/// Tarjeta individual para mostrar una credencial en la bóveda (Liquid Glass).
+/// Tarjeta individual para mostrar una credencial en la bÃ³veda (Liquid Glass).
 ///
-/// Principio SOLID: Responsabilidad Única (SRP) - Renderizado y gestión de interacciones
-/// visuales de una sola credencial (copiado, revelado de contraseña y eliminación).
+/// Principio SOLID: Responsabilidad Ãšnica (SRP) - Renderizado y gestiÃ³n de interacciones
+/// visuales de una sola credencial (copiado, revelado de contraseÃ±a y eliminaciÃ³n).
 class BrowserCredentialTile extends StatelessWidget {
   final BrowserCredential credential;
   final bool isRevealed;
@@ -49,7 +49,7 @@ class BrowserCredentialTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Fila superior: Favicon, Dominio, Botón Rellenar y Eliminar
+          // Fila superior: Favicon, Dominio, BotÃ³n Rellenar y Eliminar
           Row(
             children: [
               Container(
@@ -105,79 +105,93 @@ class BrowserCredentialTile extends StatelessWidget {
                   ),
                 ),
               IconButton(
-                icon: const Icon(
+                icon: Icon(
                   Icons.delete_outline_rounded,
-                  color: Color(0xFFEF4444),
+                  color: Theme.of(context).colorScheme.error,
                   size: 18,
                 ),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: onDelete,
               ),
             ],
           ),
           const SizedBox(height: 8),
 
-          // Fila de Usuario con botón de copiado rápido
-          Row(
-            children: [
-              const Icon(Icons.person_outline_rounded, size: 14, color: Color(0xFF94A3B8)),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  credential.username,
-                  style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.copy_rounded, size: 14, color: Color(0xFF94A3B8)),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                onPressed: () => _copyToClipboard(
-                  context,
-                  credential.username,
-                  'Usuario copiado al portapapeles',
-                ),
-              ),
-            ],
+          // Fila de Usuario con botÃ³n de copiado rÃ¡pido
+          Builder(
+            builder: (context) {
+              final scheme = Theme.of(context).colorScheme;
+              return Row(
+                children: [
+                  Icon(Icons.person_outline_rounded, size: 15, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      credential.username,
+                      style: TextStyle(color: scheme.onSurface, fontSize: 13),
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.copy_rounded, size: 15, color: scheme.onSurfaceVariant),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    onPressed: () => _copyToClipboard(
+                      context,
+                      credential.username,
+                      'Usuario copiado al portapapeles',
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
 
-          // Fila de Contraseña con botón de revelado y copiado
-          Row(
-            children: [
-              const Icon(Icons.lock_outline_rounded, size: 14, color: Color(0xFF94A3B8)),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  isRevealed ? credential.password : '••••••••••••',
-                  style: TextStyle(
-                    color: isRevealed ? const Color(0xFF38BDF8) : const Color(0xFF94A3B8),
-                    fontSize: 12,
-                    fontFamily: isRevealed ? 'monospace' : null,
+          // Fila de ContraseÃ±a con botÃ³n de revelado y copiado
+          Builder(
+            builder: (context) {
+              final scheme = Theme.of(context).colorScheme;
+              return Row(
+                children: [
+                  Icon(Icons.lock_outline_rounded, size: 15, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      isRevealed ? credential.password : 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢',
+                      style: TextStyle(
+                        color: isRevealed ? scheme.primary : scheme.onSurfaceVariant,
+                        fontSize: 13,
+                        fontFamily: isRevealed ? 'monospace' : null,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              IconButton(
-                icon: Icon(
-                  isRevealed ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                  size: 15,
-                  color: const Color(0xFF94A3B8),
-                ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                onPressed: onToggleReveal,
-              ),
-              IconButton(
-                icon: const Icon(Icons.copy_rounded, size: 14, color: Color(0xFF94A3B8)),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                onPressed: () => _copyToClipboard(
-                  context,
-                  credential.password,
-                  'Contraseña copiada al portapapeles',
-                ),
-              ),
-            ],
+                  IconButton(
+                    icon: Icon(
+                      isRevealed ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    onPressed: onToggleReveal,
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.copy_rounded, size: 15, color: scheme.onSurfaceVariant),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    onPressed: () => _copyToClipboard(
+                      context,
+                      credential.password,
+                      'ContraseÃ±a copiada al portapapeles',
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),

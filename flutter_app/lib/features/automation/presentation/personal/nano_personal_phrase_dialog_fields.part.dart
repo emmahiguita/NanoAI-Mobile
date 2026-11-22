@@ -2,8 +2,8 @@ part of 'nano_personal_phrase_dialog.dart';
 
 /// Estilos y selector de tono utilizados por el editor existente.
 extension _NanoPersonalPhraseDialogFields on _NanoPersonalPhraseDialogState {
-  /// Selector de tono blindado contra fallos de aserción en DropdownButton
-  Widget _toneSelector(int i) {
+  /// Incluye el tono guardado y usa el ancho de la tarjeta para texto ampliado.
+  Widget _toneSelector(int i, AutomationVisualPalette visual) {
     final current = (_respTones.length > i && _respTones[i].trim().isNotEmpty)
         ? _respTones[i].trim()
         : 'cotidiana';
@@ -25,17 +25,12 @@ extension _NanoPersonalPhraseDialogFields on _NanoPersonalPhraseDialogState {
 
     return DropdownButton<String>(
       value: current,
-      isDense: true,
-      dropdownColor: const Color(0xFF1E293B),
+      isExpanded: true,
+      dropdownColor: visual.surface,
       underline: const SizedBox.shrink(),
-      style: const TextStyle(fontSize: 9.5, color: Colors.white70),
+      style: TextStyle(fontSize: 12, color: visual.text),
       items: allTones
-          .map(
-            (t) => DropdownMenuItem(
-              value: t,
-              child: Text(t, style: const TextStyle(fontSize: 9.5)),
-            ),
-          )
+          .map((t) => DropdownMenuItem(value: t, child: Text(t)))
           .toList(),
       onChanged: (v) {
         if (v != null) setState(() => _respTones[i] = v);
@@ -43,33 +38,36 @@ extension _NanoPersonalPhraseDialogFields on _NanoPersonalPhraseDialogState {
     );
   }
 
-  Widget _label(String t) => Padding(
+  /// Mantiene el texto secundario legible sobre el fondo del diálogo.
+  Widget _label(String t, AutomationVisualPalette visual) => Padding(
     padding: const EdgeInsets.only(bottom: 2),
     child: Text(
       t,
-      style: const TextStyle(
-        fontSize: 8,
+      style: TextStyle(
+        fontSize: 11,
         fontWeight: FontWeight.bold,
         letterSpacing: 0.3,
-        color: Colors.white60,
+        color: visual.textMuted,
       ),
     ),
   );
 
-  InputDecoration _dec(String h) => InputDecoration(
-    hintText: h,
-    hintStyle: const TextStyle(fontSize: 10, color: Colors.white30),
-    filled: true,
-    fillColor: Colors.white.withValues(alpha: 0.05),
-    isDense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(7),
-      borderSide: const BorderSide(color: Colors.white12),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(7),
-      borderSide: const BorderSide(color: Colors.white12),
-    ),
-  );
+  /// Aplica la paleta activa a las ayudas y al borde de los campos editables.
+  InputDecoration _dec(String h, AutomationVisualPalette visual) =>
+      InputDecoration(
+        hintText: h,
+        hintStyle: TextStyle(fontSize: 11, color: visual.textMuted),
+        filled: true,
+        fillColor: visual.inputFill,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.zero,
+          borderSide: BorderSide(color: visual.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.zero,
+          borderSide: BorderSide(color: visual.line),
+        ),
+      );
 }

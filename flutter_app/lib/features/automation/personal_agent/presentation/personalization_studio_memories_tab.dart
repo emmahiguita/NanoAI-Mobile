@@ -36,6 +36,13 @@ class _PersonalizationStudioMemoriesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = NanoThemeExtension.of(context).colors;
+    final cardFill = isDark
+        ? const Color(0x10FFFFFF)
+        : colors.surfaceVariant.withValues(alpha: 0.85);
+    final cardBorder = isDark ? const Color(0x22FFFFFF) : colors.outline;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 90),
       children: [
@@ -45,13 +52,13 @@ class _PersonalizationStudioMemoriesTab extends StatelessWidget {
           label: const Text('Agregar memoria', style: TextStyle(fontSize: 11)),
         ),
         if (memories.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(16),
+          Padding(
+            padding: const EdgeInsets.all(16),
             child: Center(
               child: Text(
                 'Sin memorias declaradas. Los hechos históricos no se convierten en estado actual.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, color: Colors.grey),
+                style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
               ),
             ),
           ),
@@ -60,16 +67,17 @@ class _PersonalizationStudioMemoriesTab extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 6),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(9),
-              side: const BorderSide(color: Color(0x22FFFFFF), width: 0.7),
+              side: BorderSide(color: cardBorder, width: 0.7),
             ),
-            color: const Color(0x10FFFFFF),
+            color: cardFill,
             child: ListTile(
               dense: true,
               title: Text(
                 '${memory.key}: ${memory.value}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : colors.onSurface,
                 ),
               ),
               subtitle: Text(
@@ -78,7 +86,10 @@ class _PersonalizationStudioMemoriesTab extends StatelessWidget {
                           ? 'Caducada'
                           : 'Activa'
                     : 'Desactivada'} · ${scopes[memory.scopeKey]?.label ?? memory.scopeKey}',
-                style: const TextStyle(fontSize: 9, color: Colors.white60),
+                style: TextStyle(
+                  fontSize: 9,
+                  color: isDark ? Colors.white60 : colors.onSurfaceVariant,
+                ),
               ),
               onTap: !canEdit ? null : () => onEditMemory(memory),
               trailing: IconButton(

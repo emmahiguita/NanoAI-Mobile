@@ -1,5 +1,9 @@
 part of 'desktop_sheets.dart';
 
+/// Hoja de teclado PC y atajos para el escritorio remoto Linux.
+///
+/// Permite enviar teclas modificadoras con estado persistente (sticky),
+/// teclas de navegación y combinaciones frecuentes hacia la sesión X11.
 class _PCKeysSheetContent extends StatelessWidget {
   final NanoColors colors;
   final ValueChanged<int> onQuickKey;
@@ -41,10 +45,10 @@ class _PCKeysSheetContent extends StatelessWidget {
             colors: colors,
           ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'Modificadores (Sticky)',
             style: TextStyle(
-              color: Colors.white70,
+              color: colors.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.bold,
             ),
@@ -59,10 +63,10 @@ class _PCKeysSheetContent extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Navegación & Edición',
             style: TextStyle(
-              color: Colors.white70,
+              color: colors.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.bold,
             ),
@@ -72,22 +76,22 @@ class _PCKeysSheetContent extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _keyBtn('Esc', () => onQuickKey(0xFF1B)),
-              _keyBtn('Tab', () => onQuickKey(0xFF09)),
-              _keyBtn('Return', () => onQuickKey(0xFF0D)),
-              _keyBtn('Space', () => onQuickKey(0x20)),
-              _keyBtn('Delete', () => onQuickKey(0xFFFF)),
-              _keyBtn('Home', () => onQuickKey(0xFF50)),
-              _keyBtn('End', () => onQuickKey(0xFF57)),
-              _keyBtn('PgUp', () => onQuickKey(0xFF55)),
-              _keyBtn('PgDn', () => onQuickKey(0xFF56)),
+              _keyBtn('Esc', () => onQuickKey(0xFF1B), colors),
+              _keyBtn('Tab', () => onQuickKey(0xFF09), colors),
+              _keyBtn('Return', () => onQuickKey(0xFF0D), colors),
+              _keyBtn('Space', () => onQuickKey(0x20), colors),
+              _keyBtn('Delete', () => onQuickKey(0xFFFF), colors),
+              _keyBtn('Home', () => onQuickKey(0xFF50), colors),
+              _keyBtn('End', () => onQuickKey(0xFF57), colors),
+              _keyBtn('PgUp', () => onQuickKey(0xFF55), colors),
+              _keyBtn('PgDn', () => onQuickKey(0xFF56), colors),
             ],
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Atajos Frecuentes',
             style: TextStyle(
-              color: Colors.white70,
+              color: colors.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.bold,
             ),
@@ -97,102 +101,19 @@ class _PCKeysSheetContent extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _comboBtn('Ctrl+C', () => onCombo([0xFFE3, 0x63])),
-              _comboBtn('Ctrl+V', () => onCombo([0xFFE3, 0x76])),
-              _comboBtn('Ctrl+X', () => onCombo([0xFFE3, 0x78])),
-              _comboBtn('Ctrl+Z', () => onCombo([0xFFE3, 0x7A])),
-              _comboBtn('Alt+Tab', () => onCombo([0xFFE9, 0xFF09])),
+              _comboBtn('Ctrl+C', () => onCombo([0xFFE3, 0x63]), colors),
+              _comboBtn('Ctrl+V', () => onCombo([0xFFE3, 0x76]), colors),
+              _comboBtn('Ctrl+X', () => onCombo([0xFFE3, 0x78]), colors),
+              _comboBtn('Ctrl+Z', () => onCombo([0xFFE3, 0x7A]), colors),
+              _comboBtn('Alt+Tab', () => onCombo([0xFFE9, 0xFF09]), colors),
               _comboBtn(
                 'Ctrl+Alt+T (Terminal)',
                 () => onCombo([0xFFE3, 0xFFE9, 0x74]),
+                colors,
               ),
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _modBtn(
-    String label,
-    bool active,
-    VoidCallback onTap,
-    NanoColors colors,
-  ) {
-    final accent = colors.chromeActive;
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: GestureDetector(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: active
-                  ? accent.withValues(alpha: 0.25)
-                  : Colors.white.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: active ? accent : Colors.white.withValues(alpha: 0.14),
-                width: active ? 1.4 : 0.8,
-              ),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: active ? accent : Colors.white,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _keyBtn(String label, VoidCallback onTap) {
-    return ElevatedButton(
-      onPressed: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.white.withValues(alpha: 0.08),
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-      ),
-    );
-  }
-
-  Widget _comboBtn(String label, VoidCallback onTap) {
-    return FilledButton.tonal(
-      onPressed: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      style: FilledButton.styleFrom(
-        backgroundColor: Colors.white.withValues(alpha: 0.14),
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
       ),
     );
   }

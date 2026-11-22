@@ -18,6 +18,7 @@ import 'dart:isolate';
 import 'package:http/http.dart' as http;
 import '../domain/data_models.dart';
 import 'csv_tsv_parser.dart';
+import 'google_sheets_auth_delegate.dart';
 
 class GoogleSheetsSyncService {
   static const String defaultSheetsHomeUrl =
@@ -28,9 +29,13 @@ class GoogleSheetsSyncService {
       'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit?usp=sharing';
 
   final http.Client? _customClient;
+  final GoogleSheetsAuthDelegate _authDelegate;
 
-  const GoogleSheetsSyncService({http.Client? client})
-      : _customClient = client;
+  const GoogleSheetsSyncService({
+    http.Client? client,
+    GoogleSheetsAuthDelegate authDelegate = const GoogleSheetsAuthDelegate(),
+  })  : _customClient = client,
+        _authDelegate = authDelegate;
 
   Future<http.Response> _get(Uri uri) async {
     final client = _customClient ?? http.Client();
@@ -154,19 +159,31 @@ class GoogleSheetsSyncService {
     );
 
     final response = await _get(exportUri);
-    if (response.statusCode != 200) {
+    final isHtml = response.statusCode == 200 &&
+        utf8.decode(response.bodyBytes).trimLeft().startsWith('<');
+
+    if (response.statusCode != 200 || isHtml) {
+      final privateTable = await _authDelegate.fetchPrivateSheet(
+        url: url,
+        sheetId: sheetId,
+        gid: gid,
+        tableName: tableName,
+      );
+      if (privateTable != null) return privateTable;
+
+      if (response.statusCode != 200) {
+        throw StateError(
+          'Google Sheets respondió HTTP ${response.statusCode}. '
+          'Para importar sin iniciar sesión, publica la hoja para lectura o vincula tu cuenta de Google.',
+        );
+      }
       throw StateError(
-        'Google Sheets respondió HTTP ${response.statusCode}. '
-        'Para importar sin iniciar sesión, publica la hoja para lectura o configura el Web App de Apps Script.',
+        'Google Sheets no entregó un CSV público ni autorizado. '
+        'Inicia sesión con Google en Nano o configura el Web App de Apps Script.',
       );
     }
 
     final content = utf8.decode(response.bodyBytes);
-    if (content.trimLeft().startsWith('<')) {
-      throw StateError(
-        'Google Sheets no entregó un CSV público. Configura un Web App de Apps Script para acceder a una hoja privada.',
-      );
-    }
 
     final table = await Isolate.run(
       () => CsvTsvParser.parse(
@@ -256,7 +273,18 @@ class GoogleSheetsSyncService {
     required String columnName,
   }) async {
     final endpoint = syncEndpointUrl.trim();
-    if (!isAppsScriptEndpoint(endpoint)) return false;
+    if (!isAppsScriptEndpoint(endpoint)) {
+      final sheetId = extractSpreadsheetId(sheetUrl);
+      if (sheetId != null) {
+        return _authDelegate.pushCellUpdate(
+          sheetId: sheetId,
+          row: rowIndex,
+          col: columnIndex,
+          value: value,
+        );
+      }
+      return false;
+    }
 
     try {
       final response = await _post(

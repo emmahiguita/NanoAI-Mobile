@@ -34,10 +34,15 @@ class MessagingAmbientBackdrop extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     Image.asset(
-                      'assets/automation/messaging_ice_header.png',
+                      'assets/automation/messaging_ice_header.webp',
                       fit: BoxFit.cover,
                       alignment: Alignment.topCenter,
                       filterQuality: FilterQuality.medium,
+                      cacheWidth:
+                          (MediaQuery.sizeOf(context).width *
+                                  MediaQuery.devicePixelRatioOf(context))
+                              .round()
+                              .clamp(360, 1080),
                       color: isDark
                           ? fadeColor.withValues(alpha: 0.72)
                           : fadeColor.withValues(alpha: 0.68),

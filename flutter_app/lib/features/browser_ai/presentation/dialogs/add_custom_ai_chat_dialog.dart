@@ -109,10 +109,6 @@ class _AddCustomAiChatDialogState extends State<AddCustomAiChatDialog> {
         ),
         ElevatedButton(
           onPressed: _isLoading ? null : _handleSave,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF10B981),
-            foregroundColor: Colors.white,
-          ),
           child: _isLoading
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : const Text('Guardar'),

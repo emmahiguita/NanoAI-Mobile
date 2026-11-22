@@ -17,30 +17,30 @@ extension _BrowserInstancePopups on _SingleBrowserInstanceWidgetState {
   /// Solo proveedores OAuth federados (y popups en blanco con gesto, que usa
   /// Google Identity Services) pasan el firewall; todo lo demás se niega.
   /// Para conservar el comportamiento legado de `target=_blank` en enlaces
-  /// normales, esos destinos se recargan en el marco principal.
+  /// normales, prepara el destino antes de cargarlo en el marco principal.
   Future<bool?> _handleCreateWindow(
     InAppWebViewController controller,
     CreateWindowAction action,
   ) async {
+    if (!mounted) return false;
     final uri = action.request.url?.uriValue;
     final site = Uri.tryParse(widget.tab.url);
-    if (uri != null &&
-        BrowserSystemWebSession.isYouTubeSignIn(uri, source: site)) {
-      if (mounted) BrowserSystemSessionNotice.offerYouTube(context, site);
-      return false;
-    }
+    final userGesture = action.hasGesture ??
+        (BrowserWebkitBridge.required &&
+            action.navigationType == NavigationType.LINK_ACTIVATED);
     final evaluation = BrowserSecurityFirewall.evaluatePopupUri(
       uri,
-      hasUserGesture: action.hasGesture ?? false,
+      hasUserGesture: userGesture,
+      sourceHost: site?.host,
     );
 
     debugPrint(
       '[NanoBrowser] popup=${evaluation.isAllowed ? 'ALLOWED' : 'DENIED'} '
-      'url=${uri?.origin ?? 'null'} reason=${evaluation.reason ?? evaluation.code.code}',
+      'host=${uri?.host ?? 'null'} reason=${evaluation.reason ?? evaluation.code.code}',
     );
 
     if (!evaluation.isAllowed) {
-      if (!(action.hasGesture ?? false) || uri == null) {
+      if (!userGesture || uri == null) {
         return false;
       }
       final shield = ref.read(browserPrivacyShieldProvider);
@@ -50,7 +50,7 @@ extension _BrowserInstancePopups on _SingleBrowserInstanceWidgetState {
             pageHost: site?.host,
             allowlistedHosts: shield.allowlistedHosts,
           )) {
-        await ref
+        ref
             .read(browserPrivacyShieldProvider.notifier)
             .recordBlocked(widget.tab.id);
         return false;
@@ -58,9 +58,11 @@ extension _BrowserInstancePopups on _SingleBrowserInstanceWidgetState {
       if (BrowserSecurityFirewall.evaluateUri(uri).isAllowed &&
           BrowserNavigationPolicy.classifyUri(uri) ==
               NavigationTargetType.web) {
-        final cleanUri = shield.antiFingerprintingEnabled
-            ? BrowserPrivacyShieldRules.stripTrackingParameters(uri)
-            : uri;
+        final cleanUri = BrowserNavigationPrivacy.prepare(
+          uri,
+          shield,
+          source: site,
+        );
         controller.loadUrl(
           urlRequest: URLRequest(url: WebUri(cleanUri.toString())),
         );

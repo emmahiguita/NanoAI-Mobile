@@ -46,6 +46,8 @@ class TikTokWebAdapter {
         // Garantiza escala 1:1 + pan horizontal del lienzo 720px: sin esto
         // Chromium puede forzar el ajuste del ancho y encoger todo.
         ignoresViewportScaleLimits: true,
+        allowsInlineMediaPlayback: true,
+        preferredContentMode: UserPreferredContentMode.DESKTOP,
       );
 
   InAppWebViewController? _controller;

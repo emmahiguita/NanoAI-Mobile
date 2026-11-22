@@ -53,11 +53,15 @@ final class ToneProfileNotifier extends StateNotifier<ToneProfile> {
         'styleRegister': next.warmth == ToneWarmth.formal ? 'formal' : 'close',
       });
 
+  /// Publica el tono nuevo cuando la escritura de su sección fue aceptada.
   Future<void> update(ToneProfile next) {
     final task = _writes.then((_) async {
       await ready;
       if (_store.section == 'tone') await _saveOwnerTone(next);
-      await _store.save(next);
+      final saved = await _store.save(next);
+      if (!saved && _store.section == 'business_tone') {
+        throw StateError('No se pudo guardar el perfil de tono.');
+      }
       if (mounted) state = next;
     });
     _writes = task.then<void>((_) {}, onError: (Object _) {});

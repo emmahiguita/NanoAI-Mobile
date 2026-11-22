@@ -5,11 +5,13 @@
 library;
 
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/database_port.dart';
 import '../infrastructure/device_data_file_picker.dart';
+import '../infrastructure/local_table_store.dart';
 import '../infrastructure/native_sqlite_gateway.dart';
 import 'database_report_coordinator.dart';
 import 'database_session_loader.dart';
@@ -27,8 +29,8 @@ final databaseStudioControllerProvider =
       (ref) => DatabaseStudioController(),
     );
 
-class DatabaseStudioController extends StateNotifier<DatabaseStudioState>
-    with DatabaseStudioExportActions, DatabaseStudioSourceActions {
+class DatabaseStudioController extends DatabaseStudioSourceActions
+    with DatabaseStudioExportActions {
   @override
   final DatabasePort database;
   @override
@@ -39,6 +41,8 @@ class DatabaseStudioController extends StateNotifier<DatabaseStudioState>
   final DatabaseSessionLoader sessionLoader;
   @override
   final GoogleSheetsSyncService sheetsSync;
+  @override
+  final LocalTableStore localStore;
 
   @override
   final DatabaseReportCoordinator reports;
@@ -53,13 +57,12 @@ class DatabaseStudioController extends StateNotifier<DatabaseStudioState>
     this.sessionLoader = const DatabaseSessionLoader(),
     this.reports = const DatabaseReportCoordinator(),
     this.sheetsSync = const GoogleSheetsSyncService(),
+    this.localStore = const LocalTableStore(),
   }) : super(
          const DatabaseStudioState(
            tables: {},
            selectedTableName: '',
            currentQuery: '',
-           isShellConnected: false,
-           statusMessage: 'Base de datos lista · Conecta Google Sheets o crea tablas',
          ),
        ) {
     unawaited(initializeDefaultDatabase());
@@ -73,31 +76,50 @@ class DatabaseStudioController extends StateNotifier<DatabaseStudioState>
   void updateQueryText(String query) =>
       state = state.copyWith(currentQuery: query);
 
+  /// Descarta la vista derivada sin modificar el texto de la consulta.
+  void showSourceTable() {
+    if (state.isLoading) return;
+    invalidatePendingQuery();
+    state = state.copyWith(
+      clearQueryResult: true,
+      clearError: true,
+      statusMessage: 'Tabla de origen',
+    );
+  }
+
+  /// Al seleccionar una tabla, muestra su fuente completa o la vista SQLite.
   void selectTable(String tableName) {
-    if (!state.tables.containsKey(tableName)) return;
+    if (state.isLoading || !state.tables.containsKey(tableName)) return;
+    invalidatePendingQuery();
     final query = state.databasePath == null
-        ? 'SELECT * FROM $tableName LIMIT 50;'
-        : 'SELECT * FROM "${tableName.replaceAll('"', '""')}" LIMIT 50;';
+        ? 'SELECT * FROM $tableName;'
+        : 'SELECT * FROM "${tableName.replaceAll('"', '""')}";';
     state = state.copyWith(
       selectedTableName: tableName,
       currentQuery: query,
       clearError: true,
+      clearQueryResult: true,
+      statusMessage: 'Tabla seleccionada',
     );
-    unawaited(executeCurrentQuery());
+    if (state.databasePath != null) unawaited(executeCurrentQuery());
   }
 
+  /// Ejecuta la consulta explícita y publica resultados de la revisión vigente.
   @override
   Future<void> executeCurrentQuery() async {
     final query = state.currentQuery.trim();
-    if (query.isEmpty) return;
+    if (query.isEmpty || state.isLoading) return;
     final revision = ++_queryRevision;
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final path = state.databasePath;
+      final tables = state.tables;
       final result = path == null
-          ? SqlQueryEngine.executeMemoryQuery(
-              query: query,
-              tables: state.tables,
+          ? await Isolate.run(
+              () => SqlQueryEngine.executeMemoryQuery(
+                query: query,
+                tables: tables,
+              ),
             )
           : await database.execute(path: path, query: query);
       if (!mounted || revision != _queryRevision) return;

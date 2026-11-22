@@ -48,6 +48,18 @@ class BrowserOptionsCatalog {
       'show_privacy_shield',
       isHighlighted: true,
     ),
+    const BrowserOptionItemDef(
+      CupertinoIcons.eye_slash_fill,
+      'Nueva pestaña privada',
+      'new_private_tab',
+      subtitle: 'Perfil aislado que se destruye al cerrar',
+    ),
+    const BrowserOptionItemDef(
+      CupertinoIcons.sparkles,
+      'Pestaña aislada de agente',
+      'new_agent_tab',
+      subtitle: 'Sandbox agent-sandbox separado de tus sesiones',
+    ),
   ];
 
   /// Ajustes reales de visualización, escala, desktop, modo oscuro, IA y PiP.
@@ -70,6 +82,19 @@ class BrowserOptionsCatalog {
         'open_youtube',
         subtitle: 'Acceso con Google y reproducción en la app oficial',
       ),
+    if (!_isYouTube(tab))
+      const BrowserOptionItemDef(
+        CupertinoIcons.doc_text,
+        'Vista de lectura',
+        'reader_mode',
+        subtitle: 'Lectura limpia sin publicidad ni distracciones',
+      ),
+    const BrowserOptionItemDef(
+      CupertinoIcons.rectangle_on_rectangle,
+      'Pantalla flotante (PiP)',
+      'toggle_pip',
+      subtitle: 'Sigue reproduciendo video fuera de Nano',
+    ),
     BrowserOptionItemDef(
       CupertinoIcons.textformat_size,
       'Tamaño de texto y zoom',
@@ -90,13 +115,6 @@ class BrowserOptionsCatalog {
       subtitle: isDarkModeWeb ? 'Activado' : 'Desactivado',
       isHighlighted: isDarkModeWeb,
     ),
-    if (!_isYouTube(tab))
-      const BrowserOptionItemDef(
-        CupertinoIcons.play_rectangle,
-        'Vídeo flotante (PiP)',
-        'pip_mode',
-        subtitle: 'Reproductor web en miniatura',
-      ),
   ];
 
   /// Las pestañas oficiales de YouTube ofrecen la ruta de reproducción del sitio.
@@ -115,7 +133,7 @@ class BrowserOptionsCatalog {
       'Modo Ahorro de Datos',
       'toggle_data_saver',
       subtitle: isDataSaver
-          ? 'Activado · Música en 144p y caché local'
+          ? 'Activado · Menos precargas y menor calidad en YouTube'
           : 'Desactivado · Toca para activar y ahorrar datos',
       isHighlighted: isDataSaver,
     ),
@@ -136,6 +154,12 @@ class BrowserOptionsCatalog {
       'Seguridad de la conexión',
       'show_ssl',
       subtitle: 'Certificado HTTPS y estado del sitio',
+    ),
+    const BrowserOptionItemDef(
+      CupertinoIcons.antenna_radiowaves_left_right,
+      'Inspeccionar servicios y red',
+      'inspect_services',
+      subtitle: 'APIs, dominios externos y Service Workers',
     ),
     const BrowserOptionItemDef(
       CupertinoIcons.globe,

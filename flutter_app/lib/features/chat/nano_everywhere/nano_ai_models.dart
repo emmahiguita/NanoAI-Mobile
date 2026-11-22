@@ -19,7 +19,9 @@ class NanoMediaResource {
     required this.title,
     this.estimatedBytes,
     this.quality,
+    this.mimeType,
     this.sourceUrl,
+    this.thumbnailUrl,
   });
 
   final String url;
@@ -27,7 +29,9 @@ class NanoMediaResource {
   final String title;
   final int? estimatedBytes;
   final String? quality;
+  final String? mimeType;
   final String? sourceUrl;
+  final String? thumbnailUrl;
 
   String get typeLabel => switch (type) {
     NanoMediaType.video => 'Vídeo',

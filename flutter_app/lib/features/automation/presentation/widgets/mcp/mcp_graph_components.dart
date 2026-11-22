@@ -1,16 +1,34 @@
-import 'dart:convert';
-
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-
-import '../../automation_visual_theme.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
 
+import '../../../engine/mcp/mcp_execution_telemetry.dart';
+import '../../automation_visual_theme.dart';
+import 'mcp_graph_3d_projection.dart';
+import 'mcp_graph_physics.dart';
+import 'mcp_graph_viewport.dart';
+import 'mcp_neural_shader_backdrop.dart';
+
 part 'mcp_graph_node_details.dart';
+part 'mcp_graph_node_details_sections.part.dart';
+part 'mcp_graph_node_details_schema.part.dart';
+part 'mcp_graph_edge_painter.part.dart';
+part 'mcp_graph_ribbon_fx.part.dart';
+part 'mcp_graph_painter_fx.part.dart';
+part 'mcp_graph_orb_labels.part.dart';
+part 'mcp_graph_scene_layer.part.dart';
+part 'mcp_graph_scene_camera.part.dart';
+part 'mcp_graph_scene_gestures.part.dart';
+part 'mcp_graph_canvas.part.dart';
 
 /// Tipos de nodos representables en la topología de Nano AI.
 enum McpGraphNodeType { core, mcp, tool, skill, platform }
 
-/// Nodo inmutable en el grafo de capacidades.
+/// Nodo inmutable de la constelación 3D de capacidades MCP y Skills.
 class McpGraphNode {
   const McpGraphNode({
     required this.id,
@@ -31,9 +49,31 @@ class McpGraphNode {
   final IconData icon;
   final Color statusColor;
   final Map<String, dynamic> metadata;
+
+  McpGraphNode copyWith({
+    String? id,
+    String? title,
+    String? subtitle,
+    McpGraphNodeType? type,
+    Offset? offset,
+    IconData? icon,
+    Color? statusColor,
+    Map<String, dynamic>? metadata,
+  }) {
+    return McpGraphNode(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      subtitle: subtitle ?? this.subtitle,
+      type: type ?? this.type,
+      offset: offset ?? this.offset,
+      icon: icon ?? this.icon,
+      statusColor: statusColor ?? this.statusColor,
+      metadata: metadata ?? this.metadata,
+    );
+  }
 }
 
-/// Conexión orientada entre dos nodos del grafo.
+/// Conexión sináptica orientada entre dos nodos de la constelación.
 class McpGraphEdge {
   const McpGraphEdge({
     required this.from,
@@ -46,124 +86,15 @@ class McpGraphEdge {
   final Color color;
 }
 
-/// Pintor reactivo de conexiones curvadas (Bézier cuadrático).
-class McpGraphEdgePainter extends CustomPainter {
-  McpGraphEdgePainter({required this.nodes, required this.edges});
-
-  final List<McpGraphNode> nodes;
-  final List<McpGraphEdge> edges;
-
-  /// Traza relaciones del catálogo; las curvas no representan tráfico ejecutado.
-  @override
-  void paint(Canvas canvas, Size size) {
-    final nodeMap = {for (final n in nodes) n.id: n};
-
-    for (final edge in edges) {
-      final fromNode = nodeMap[edge.from];
-      final toNode = nodeMap[edge.to];
-      if (fromNode == null || toNode == null) continue;
-
-      final paint = Paint()
-        ..color = edge.color.withValues(alpha: 0.45)
-        ..strokeWidth = 2.0
-        ..style = PaintingStyle.stroke;
-
-      final path = Path();
-      path.moveTo(fromNode.offset.dx, fromNode.offset.dy);
-
-      final midX = (fromNode.offset.dx + toNode.offset.dx) / 2;
-      final midY = fromNode.offset.dy + 80;
-      path.quadraticBezierTo(midX, midY, toNode.offset.dx, toNode.offset.dy);
-
-      canvas.drawPath(path, paint);
-
-      final dotPaint = Paint()
-        ..color = edge.color
-        ..style = PaintingStyle.fill;
-      canvas.drawCircle(toNode.offset, 3.5, dotPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant McpGraphEdgePainter oldDelegate) =>
-      oldDelegate.nodes != nodes || oldDelegate.edges != edges;
-}
-
-/// Widget representativo de cada nodo del grafo con efectos visuales.
-class McpGraphNodeWidget extends StatelessWidget {
-  const McpGraphNodeWidget({
-    super.key,
-    required this.node,
-    required this.visual,
-    required this.onTap,
-  });
-
-  final McpGraphNode node;
-  final AutomationVisualPalette visual;
-  final VoidCallback onTap;
-
-  /// Muestra identidad y tipo; abrir el nodo conserva su esquema original.
-  @override
-  Widget build(BuildContext context) {
-    final isCore = node.type == McpGraphNodeType.core;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 240),
-        width: 180,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: visual.cardStart,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: node.statusColor.withValues(alpha: isCore ? 0.9 : 0.4),
-            width: isCore ? 2 : 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: node.statusColor.withValues(alpha: isCore ? 0.25 : 0.12),
-              blurRadius: isCore ? 14 : 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: node.statusColor.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(node.icon, size: 18, color: node.statusColor),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              node.title,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: visual.text,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            Text(
-              node.subtitle,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: visual.textMuted, fontSize: 10),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+/// Resuelve color semántico de onda expansiva usando los tokens del tema Nano.
+Color _shockColorForPhase(
+  McpTelemetryPhase phase,
+  AutomationVisualPalette visual,
+) => switch (phase) {
+  McpTelemetryPhase.succeeded => visual.success,
+  McpTelemetryPhase.schemaHealed => visual.resolvedColors.info,
+  McpTelemetryPhase.dispatching => visual.resolvedColors.warning,
+  McpTelemetryPhase.failed ||
+  McpTelemetryPhase.pinBlocked => visual.resolvedColors.error,
+  McpTelemetryPhase.validating => visual.accent,
+};

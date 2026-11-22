@@ -1,133 +1,104 @@
 part of 'chat_screen.dart';
 
-// chat_screen_composer_controls.part.dart — Controles interactivos del dock de composición.
-// QUÉ HACE: Renderiza los botones de micrófono y envío/detención con hápticos y semántica iOS.
-// CÓMO FUNCIONA: Cambia dinámicamente de icono y estado según generación, dictado y presencia de texto.
-// POR QUÉ: Extrae los botones del cuerpo principal respetando SOLID y la cota de < 130 líneas.
-
 extension _ChatScreenComposerControls on _ChatScreenState {
-  Widget _buildComposerMicButton({
-    required bool compact,
-    required NanoColors colors,
-  }) {
-    return Semantics(
-      label: _listening ? 'Detener dictado por voz' : 'Dictar por voz',
-      button: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: _toggleMic,
-          child: Container(
-            width: compact ? 30 : 34,
-            height: compact ? 30 : 34,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _listening
-                  ? const Color(0xFFEF4444).withValues(alpha: 0.20)
-                  : Colors.transparent,
-            ),
-            child: Icon(
-              _listening
-                  ? CupertinoIcons.stop_circle_fill
-                  : CupertinoIcons.mic_fill,
-              color: _listening
-                  ? const Color(0xFFEF4444)
-                  : colors.onSurfaceVariant.withValues(alpha: 0.75),
-              size: compact ? 16 : 18,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildComposerSendButton({
-    required bool isGenerating,
+  /// Muestra la acción principal según el modo y conserva dictado y voz en vivo.
+  Widget _composerControls(
+    ChatState state,
+    ChatNotifier notifier,
+    NanoColors colors, {
     required bool hasText,
-    required bool compact,
-    required bool isDark,
-    required NanoColors colors,
-    required VoidCallback onStop,
-    required void Function(String text) onSend,
   }) {
-    final size = compact ? 30.0 : 34.0;
-
-    if (isGenerating) {
-      return Semantics(
-        label: 'Detener generación en curso',
-        button: true,
-        child: Material(
-          color: const Color(0xFFEF4444),
-          shape: const CircleBorder(),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: () {
-              HapticFeedback.lightImpact();
-              onStop();
-            },
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: const Center(
-                child: Icon(
-                  CupertinoIcons.stop_fill,
-                  color: Colors.white,
-                  size: 15,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    final activeColor = colors.primary;
-
-    return Semantics(
-      label: 'Enviar mensaje',
-      button: true,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: hasText
-              ? activeColor
-              : colors.surfaceVariant.withValues(alpha: 0.72),
-          boxShadow: [
-            if (hasText)
-              BoxShadow(
-                color: activeColor.withValues(alpha: 0.35),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: hasText
-                ? () {
-                    HapticFeedback.mediumImpact();
-                    final text = _textController.text.trim();
-                    onSend(text);
-                    _textController.clear();
-                    setState(() => _dictatedText = '');
-                  }
-                : null,
-            child: Center(
-              child: Icon(
-                CupertinoIcons.arrow_up,
-                color: hasText ? Colors.white : colors.onSurfaceVariant,
-                size: compact ? 16 : 18,
-              ),
-            ),
-          ),
-        ),
+    final scheme = Theme.of(context).colorScheme;
+    final (icon, label, action, stopping) = switch ((
+      _conversationActive,
+      state.generating,
+      hasText,
+    )) {
+      (true, _, _) => (
+        CupertinoIcons.stop_fill,
+        'Detener conversación por voz',
+        _toggleConversation,
+        true,
       ),
+      (_, true, _) => (
+        CupertinoIcons.stop_fill,
+        'Detener respuesta',
+        notifier.stop,
+        true,
+      ),
+      (_, _, true) => (
+        CupertinoIcons.arrow_up,
+        'Enviar mensaje',
+        () => _sendComposerMessage(notifier),
+        false,
+      ),
+      _ => (
+        Icons.graphic_eq_rounded,
+        'Conversar por voz',
+        _toggleConversation,
+        false,
+      ),
+    };
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!_conversationActive &&
+            !state.generating &&
+            (!hasText || _listening))
+          _composerAction(
+            icon: _listening ? CupertinoIcons.stop_circle : CupertinoIcons.mic,
+            label: _listening ? 'Detener dictado' : 'Dictar',
+            foreground: _listening ? colors.error : colors.onSurfaceVariant,
+            onPressed: _toggleMic,
+          ),
+        AnimatedSwitcher(
+          duration: NanoMotion.adapt(context, NanoMotionDurations.quick),
+          switchInCurve: NanoMotionCurves.emphasized,
+          switchOutCurve: NanoMotionCurves.standardAccel,
+          transitionBuilder: (child, anim) => ScaleTransition(
+            scale: Tween(begin: 0.86, end: 1.0).animate(anim),
+            child: FadeTransition(opacity: anim, child: child),
+          ),
+          child: KeyedSubtree(
+            key: ValueKey('${stopping}_${icon.codePoint}'),
+            child: _composerAction(
+              icon: icon,
+              label: label,
+              background: stopping ? scheme.error : scheme.primary,
+              foreground: stopping ? scheme.onError : scheme.onPrimary,
+              onPressed: !hasText && _listening && !stopping ? null : action,
+            ),
+          ),
+        ),
+      ],
     );
   }
+
+  /// Aplica el área táctil y micro-respuesta física de Nano a los controles del compositor.
+  Widget _composerAction({
+    required IconData icon,
+    required String label,
+    required Color foreground,
+    required VoidCallback? onPressed,
+    Color? background,
+  }) => PressableScale(
+    child: IconButton(
+      tooltip: label,
+      style: IconButton.styleFrom(
+        foregroundColor: foreground,
+        backgroundColor: background,
+        minimumSize: const Size.square(NanoSpacing.minTouch),
+        padding: const EdgeInsets.all(NanoSpacing.sm),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: Icon(icon, size: 19),
+      onPressed: onPressed == null
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onPressed();
+            },
+    ),
+  );
 }

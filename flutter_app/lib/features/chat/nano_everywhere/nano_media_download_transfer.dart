@@ -44,43 +44,75 @@ extension _NanoMediaDownloadTransfer on NanoMediaDownloader {
     final directory = Directory('$_basePath/$subfolder');
     await directory.create(recursive: true);
     operation.check();
-    final name = _sanitizeFilename(resource.title, resource.url, resource.type);
+    final name = _sanitizeFilename(resource);
     final target = File('${directory.path}/$name');
     final partial = File('${target.path}.part');
     var downloaded = await partial.exists() ? await partial.length() : 0;
     operation.check();
+    final uri = Uri.parse(resource.url);
     final request = http.AbortableRequest(
       'GET',
-      Uri.parse(resource.url),
+      uri,
       abortTrigger: operation._abort.future,
     );
+    request.headers['Accept-Encoding'] = 'identity';
     if (downloaded > 0) request.headers['Range'] = 'bytes=$downloaded-';
     final response = await operation.wait(_client.send(request));
     if (response.statusCode != 200 && response.statusCode != 206) {
       await response.stream.listen(null).cancel();
       throw HttpException('Error HTTP ${response.statusCode} al descargar.');
     }
+    final mime = NanoMediaFormat.mime(response.headers['content-type']);
+    final type = NanoMediaFormat.detect(uri, mime);
+    if (type != resource.type) {
+      await response.stream.listen(null).cancel();
+      throw const HttpException(
+        'El servidor devolvió un tipo de archivo distinto.',
+      );
+    }
+    int? rangeTotal;
+    if (response.statusCode == 206) {
+      final range = RegExp(
+        r'^bytes (\d+)-(\d+)/(\d+)$',
+      ).firstMatch(response.headers['content-range'] ?? '');
+      rangeTotal = int.tryParse(range?.group(3) ?? '');
+      if (rangeTotal == null ||
+          int.tryParse(range?.group(1) ?? '') != downloaded ||
+          int.tryParse(range?.group(2) ?? '') != rangeTotal - 1) {
+        await response.stream.listen(null).cancel();
+        throw const HttpException(
+          'El servidor devolvió un fragmento inesperado.',
+        );
+      }
+    }
     if (response.statusCode == 200) downloaded = 0;
-    final total = response.contentLength == null
-        ? null
-        : response.contentLength! + downloaded;
+    final total = rangeTotal ?? response.contentLength;
     final sink = partial.openWrite(
       mode: response.statusCode == 206 ? FileMode.append : FileMode.write,
     );
-    final chunks = StreamIterator(response.stream);
+    // Encadena la escritura al stream y limita las notificaciones de progreso.
+    var lastProgressPercent = -1;
     try {
-      while (await operation.wait(chunks.moveNext())) {
+      await sink.addStream(response.stream.map((chunk) {
         operation.check();
-        sink.add(chunks.current);
-        downloaded += chunks.current.length;
-        if (total != null && total > 0) onProgress?.call(downloaded / total);
-      }
-      await sink.flush();
+        downloaded += chunk.length;
+        if (total != null && total > 0 && onProgress != null) {
+          final progress = downloaded / total;
+          final percent = (progress * 100).floor().clamp(0, 100);
+          if (percent != lastProgressPercent) {
+            lastProgressPercent = percent;
+            onProgress(progress.clamp(0.0, 1.0));
+          }
+        }
+        return chunk;
+      }));
     } finally {
-      await chunks.cancel();
       await sink.close();
     }
     operation.check();
+    if (downloaded == 0 || (total != null && downloaded != total)) {
+      throw const HttpException('La transferencia terminó incompleta.');
+    }
     if (await target.exists()) await target.delete();
     operation.check();
     return partial.rename(target.path);

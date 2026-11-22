@@ -11,8 +11,6 @@ class MessageBubble extends StatelessWidget {
     this.isError = false,
     this.attachmentNames = const [],
     this.suggestions = const [],
-    this.tps,
-    this.isLatest = false,
     this.onRetry,
     this.onDelete,
     this.onSuggestionSelected,
@@ -24,15 +22,12 @@ class MessageBubble extends StatelessWidget {
   final DateTime timestamp;
   final MessageSource source;
   final bool isError;
-  final double? tps;
-  final bool isLatest;
   final VoidCallback? onRetry;
   final VoidCallback? onDelete;
   final List<String> attachmentNames;
   final List<String> suggestions;
   final ValueChanged<String>? onSuggestionSelected;
 
-  @override
   @override
   Widget build(BuildContext context) =>
       isUser ? _buildUserMessage(context) : _buildAssistantMessage(context);

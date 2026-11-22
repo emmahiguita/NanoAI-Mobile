@@ -23,6 +23,8 @@ import 'nano_glass_window_tracker.dart';
 export 'nano_glass_list_window.dart' show NanoGlassListWindow, NanoGlassListTile;
 export 'nano_glass_window_tracker.dart' show NanoGlassWindowTracker;
 
+part 'nano_glass_window_transition.part.dart';
+
 /// Controla si el marco y botón de cierre lo administra la ventana o el contenido hijo.
 enum NanoWindowChrome { managed, contentOwned }
 
@@ -63,33 +65,11 @@ Future<T?> showNanoGlassWindow<T>({
           ),
         ),
       ),
-      transitionBuilder: (context, animation, secondary, child) {
-        if (reduced) {
-          return FadeTransition(opacity: animation, child: child);
-        }
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: NanoMotionCurves.glassSpring,
-          reverseCurve: NanoMotionCurves.standardAccel,
-        );
-        return AnimatedBuilder(
-          animation: curved,
-          child: child,
-          builder: (context, content) {
-            final t = curved.value;
-            final opacity = animation.value.clamp(0.0, 1.0);
-            final scale = lerpDouble(0.94, 1.0, t)!;
-            final dy = lerpDouble(10.0, 0.0, t)!;
-            return Opacity(
-              opacity: opacity,
-              child: Transform.translate(
-                offset: Offset(0, dy),
-                child: Transform.scale(scale: scale, child: content),
-              ),
-            );
-          },
-        );
-      },
+      transitionBuilder: (_, animation, _, child) => _NanoGlassWindowTransition(
+        animation: animation,
+        reduced: reduced,
+        child: child,
+      ),
     );
   } finally {
     NanoGlassWindowTracker.notifyClosed();

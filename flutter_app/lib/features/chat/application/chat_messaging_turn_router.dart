@@ -1,6 +1,7 @@
 /// QUÉ HACE:
 /// Enruta deterministamente turnos de mensajería en lenguaje natural hacia
-/// las herramientas reales de envío y apertura de chats (WhatsApp, Telegram, Messenger).
+/// las herramientas reales de envío y apertura de chats (WhatsApp, Telegram,
+/// Messenger e Instagram).
 ///
 /// CÓMO FUNCIONA:
 /// Analiza sintáctica y semánticamente la intención mediante [WhatsAppIntentParser] y
@@ -25,6 +26,38 @@ import '../domain/chat_turn_route_result.dart';
 class ChatMessagingTurnRouter {
   const ChatMessagingTurnRouter();
 
+  static final List<({String prefix, RegExp pattern})> _socialChannels = [
+    (prefix: 'telegram', pattern: RegExp(r'\b(telegram|tg)\b')),
+    (prefix: 'messenger', pattern: RegExp(r'\b(messenger|facebook|fb)\b')),
+    (prefix: 'instagram', pattern: RegExp(r'\b(instagram|ig)\b')),
+  ];
+
+  /// Resuelve una orden para Telegram, Messenger o Instagram usando un único flujo.
+  ToolCall? _resolveSocialChannelCall(String clean, String lower) {
+    for (final channel in _socialChannels) {
+      if (!channel.pattern.hasMatch(lower)) continue;
+      final msgIntent = const MessageIntentParser().parse(clean);
+      final recipient = msgIntent.recipient.isNotEmpty
+          ? msgIntent.recipient
+          : _extractTargetFallback(clean);
+      if (recipient.isEmpty) return null;
+      return msgIntent.message.isNotEmpty
+          ? ToolCall(
+              tool: '${channel.prefix}.send_message',
+              args: {
+                'contact': recipient,
+                'text': msgIntent.message,
+                'autoSend': true,
+              },
+            )
+          : ToolCall(
+              tool: '${channel.prefix}.open_chat',
+              args: {'contact': recipient},
+            );
+    }
+    return null;
+  }
+
   Future<ChatTurnRouteResult?> tryRoute({
     required String text,
     required AutomationCoordinator coordinator,
@@ -33,55 +66,10 @@ class ChatMessagingTurnRouter {
     if (clean.isEmpty) return null;
 
     final lower = clean.toLowerCase();
-    final isTg = lower.contains('telegram') || lower.contains(' tg ');
-    final isFb = lower.contains('messenger') ||
-        lower.contains('facebook') ||
-        lower.contains(' fb ');
     final isWa = lower.contains('whatsapp') || lower.contains(' wpp ');
 
-    ToolCall? call;
-
-    if (isTg) {
-      final msgIntent = const MessageIntentParser().parse(clean);
-      final recipient = msgIntent.recipient.isNotEmpty
-          ? msgIntent.recipient
-          : _extractTargetFallback(clean);
-      if (recipient.isNotEmpty) {
-        call = msgIntent.message.isNotEmpty
-            ? ToolCall(
-                tool: 'telegram.send_message',
-                args: {
-                  'contact': recipient,
-                  'text': msgIntent.message,
-                  'autoSend': true,
-                },
-              )
-            : ToolCall(
-                tool: 'telegram.open_chat',
-                args: {'contact': recipient},
-              );
-      }
-    } else if (isFb) {
-      final msgIntent = const MessageIntentParser().parse(clean);
-      final recipient = msgIntent.recipient.isNotEmpty
-          ? msgIntent.recipient
-          : _extractTargetFallback(clean);
-      if (recipient.isNotEmpty) {
-        call = msgIntent.message.isNotEmpty
-            ? ToolCall(
-                tool: 'messenger.send_message',
-                args: {
-                  'contact': recipient,
-                  'text': msgIntent.message,
-                  'autoSend': true,
-                },
-              )
-            : ToolCall(
-                tool: 'messenger.open_chat',
-                args: {'contact': recipient},
-              );
-      }
-    } else {
+    ToolCall? call = _resolveSocialChannelCall(clean, lower);
+    if (call == null) {
       // WhatsApp o mensajería general
       final waIntent = WhatsAppIntentParser.parse(clean);
       if (waIntent != null && waIntent.contact.isNotEmpty) {

@@ -1,8 +1,5 @@
 // business_conversation_resolver.dart
-//
-// QUÉ HACE:
-// Orquestador y generador de respuestas comerciales automáticas para WhatsApp y atención al cliente.
-//
+// QUÉ HACE: Generador de respuestas comerciales automáticas para WhatsApp y atención al cliente.
 // CÓMO: analiza entradas breves o extensas, aplica el tono y compone opciones.
 // POR QUÉ: conserva un fallback factual si el modelo contextual no está disponible.
 
@@ -16,10 +13,7 @@ import 'business_reply_phrases.dart';
 
 class BusinessConversationResolver {
   final BusinessIntentAnalyzer analyzer;
-
-  const BusinessConversationResolver({
-    this.analyzer = const BusinessIntentAnalyzer(),
-  });
+  const BusinessConversationResolver({this.analyzer = const BusinessIntentAnalyzer()});
 
   BusinessTurnReply? resolve({
     required String message,
@@ -29,20 +23,15 @@ class BusinessConversationResolver {
   }) {
     final clean = message.trim();
     if (clean.isEmpty) return null;
-
     final analysis = analyzer.analyze(clean, facts);
-    final availableProducts = facts.products
-        .where((product) => product.isAvailable)
-        .toList(growable: false);
+    final availableProducts = facts.products.where((product) => product.isAvailable).toList(growable: false);
     final missingFacts = <String>[
       if (analysis.isCatalogAsk && availableProducts.isEmpty) 'catálogo',
       if (analysis.isDeliveryAsk && facts.delivery.trim().isEmpty) 'envíos',
-      if (analysis.isPaymentAsk && facts.payments.trim().isEmpty)
-        'medios de pago',
+      if (analysis.isPaymentAsk && facts.payments.trim().isEmpty) 'medios de pago',
       if (analysis.isHoursAsk && facts.hours.trim().isEmpty) 'horarios',
       if (analysis.isLocationAsk && facts.location.trim().isEmpty) 'ubicación',
     ];
-
     final isTuteo = tone.warmth == ToneWarmth.cercano;
     final useEmojis = tone.emojis;
     final productLimit = switch (tone.verbosity) {
@@ -50,26 +39,15 @@ class BusinessConversationResolver {
       ToneVerbosity.media => 3,
       ToneVerbosity.extensa => 5,
     };
-    final configuredName = businessName?.trim().isNotEmpty == true
-        ? businessName!.trim()
-        : facts.businessName.trim();
+    final configuredName = businessName?.trim().isNotEmpty == true ? businessName!.trim() : facts.businessName.trim();
     final bName = configuredName.isNotEmpty ? configuredName : 'nuestra tienda';
     final requiresReview = !facts.profile.autoReply;
 
-    // 1. Manejo de solicitud de asesor humano
     if (analysis.isHumanRequest) {
       return BusinessTurnReply(
-        text: businessHumanReply(
-          tone,
-          clean,
-          templates: facts.responseTemplates,
-        ),
+        text: businessHumanReply(tone, clean, templates: facts.responseTemplates),
         suggestions: isTuteo
-            ? const [
-                'Ver catálogo mientras espero',
-                'Consultar formas de pago',
-                'Dejar mensaje',
-              ]
+            ? const ['Ver catálogo mientras espero', 'Consultar formas de pago', 'Dejar mensaje']
             : const ['Ver catálogo', 'Medios de pago', 'Dejar mensaje'],
         isDirectResolution: false,
         needsHuman: true,
@@ -109,6 +87,7 @@ class BusinessConversationResolver {
 
     final textBuffer = StringBuffer();
     final suggestions = <String>[];
+    var isUnknownFallback = false;
 
     // 3. Saludo de apertura cuando acompaña preguntas comerciales
     if (analysis.isGreeting) {
@@ -183,6 +162,7 @@ class BusinessConversationResolver {
       suggestions.add('Hablar con un asesor');
     } else {
       // Consulta no comprendida o link/video: respuesta cortés y orientadora
+      isUnknownFallback = true;
       final fallbackNotice = businessUnknownReply(
         hasLink: RegExp(r'https?://|www\.').hasMatch(clean.toLowerCase()),
         tone: tone,
@@ -203,9 +183,10 @@ class BusinessConversationResolver {
     return BusinessTurnReply(
       text: finalReply,
       suggestions: suggestions.take(3).toList(),
-      isDirectResolution: !requiresReview,
+      isDirectResolution: !requiresReview && !isUnknownFallback,
       needsHuman: requiresReview,
       missingFacts: missingFacts,
+      isUnknownFallback: isUnknownFallback,
     );
   }
 }

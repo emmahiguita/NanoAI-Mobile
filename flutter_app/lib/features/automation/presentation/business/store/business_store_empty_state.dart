@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../core/widgets/nano_metallic_badge.dart';
 
 /// Estado vacío del catálogo o de la vitrina, con la acción que permite avanzar.
 class BusinessStoreEmptyState extends StatelessWidget {
@@ -19,12 +20,16 @@ class BusinessStoreEmptyState extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 30),
       child: Column(
         children: [
-          Icon(
-            isSearchOrFilter
-                ? Icons.search_off_rounded
-                : Icons.storefront_outlined,
-            size: 32,
-            color: theme.colorScheme.primary,
+          NanoMetallicBadge.fromColor(
+            size: 46,
+            accentColor: theme.colorScheme.primary,
+            icon: Icon(
+              isSearchOrFilter
+                  ? Icons.search_off_rounded
+                  : Icons.inventory_2_outlined,
+              size: 22,
+              color: theme.colorScheme.onPrimary,
+            ),
           ),
           const SizedBox(height: 12),
           Text(

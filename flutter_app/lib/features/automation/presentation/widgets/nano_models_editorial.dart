@@ -106,7 +106,7 @@ class NanoModelsEditorial extends StatelessWidget {
           InkWell(
             onTap: () {
               HapticFeedback.lightImpact();
-              context.push('/models');
+              context.go('/models');
             },
             borderRadius: BorderRadius.circular(8),
             child: Padding(

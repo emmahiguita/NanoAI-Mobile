@@ -4,6 +4,7 @@
 part of 'personal_memory_fact_resolver.dart';
 
 extension _PersonalMemoryCoreference on PersonalMemoryFactResolver {
+  /// Usa el historial y los recuerdos como posibles referentes de una pregunta.
   Future<PersonalTurnReply> _resolveCoreference(
     String userText,
     String conversationId,
@@ -51,11 +52,6 @@ extension _PersonalMemoryCoreference on PersonalMemoryFactResolver {
       final t1 = PersonalMemoryFactHelpers.shortenTopic(candidates[0]);
       final t2 = PersonalMemoryFactHelpers.shortenTopic(candidates[1]);
       final ask = 'Parce, ¿te referís a lo de "$t1" o a lo de "$t2"?';
-      final opts = [
-        ask,
-        'Sí, sobre "$t1" seguimos pendientes.',
-        'Si es por "$t2", decime cómo avanzamos.',
-      ];
       return PersonalTurnReply(
         text: ask,
         understanding: ConversationUnderstanding(
@@ -63,27 +59,24 @@ extension _PersonalMemoryCoreference on PersonalMemoryFactResolver {
           relation: 'corrige',
           questions: [ask],
           reply: ask,
-          options: opts,
+          options: [ask],
         ),
-        suggestions: opts,
+        suggestions: [ask],
         isFast: true,
       );
     }
     final single = PersonalMemoryFactHelpers.shortenTopic(candidates.first);
-    final opts = PersonalMemoryFactHelpers.buildDynamicOptions(
-      userText: userText,
-      topics: [single],
-      memorySummary: single,
-    );
+    final ask = '¿Te referís a lo de "$single"?';
     return PersonalTurnReply(
-      text: opts.first,
+      text: ask,
       understanding: ConversationUnderstanding(
-        intent: 'coreference_resolved',
-        relation: 'continua',
-        reply: opts.first,
-        options: opts,
+        intent: 'coreference_clarification',
+        relation: 'corrige',
+        questions: [ask],
+        reply: ask,
+        options: [ask],
       ),
-      suggestions: opts,
+      suggestions: [ask],
       isFast: true,
     );
   }

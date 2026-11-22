@@ -1,9 +1,15 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nanoai/core/theme/design_tokens.dart';
+import '../../../automation/engine/agent_dependencies.dart';
+import '../../../automation/engine/skills/prompt_skill_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:nanoai/core/services/llm_engine_client.dart';
+import 'package:nanoai/core/services/runtime_engine.dart';
+import 'package:nanoai/core/providers/chat_provider.dart';
+import '../../../account/presentation/google_account_provider.dart';
+import '../../agy_session_helper.dart';
 import '../widgets/terminal_command_bar.dart';
-import '../widgets/terminal_package_dialog.dart';
 import 'package:nanoai/features/terminal/terminal_core.dart';
 import '../widgets/terminal_session_item.dart';
 import '../widgets/terminal_top_bar.dart';
@@ -11,45 +17,59 @@ import '../widgets/terminal_view_box.dart';
 
 part 'terminal_screen_sessions.dart';
 part 'terminal_screen_layout.dart';
+part 'terminal_screen_command_editor.part.dart';
 
 /// Terminal con sesiones PTY preservadas y un editor propio para la pestaña activa.
-/// El padre conserva controladores y foco; el motor conserva ejecución e historial.
-class TerminalTabScreen extends StatefulWidget {
+/// Conecta directamente al cliente enrutado (`RoutedLlmEngineClient`) de `runtimeEngineProvider`
+/// para que los comandos `ai` e `infer` funcionen con LiteRT-LM, GGUF, MNN y PC/LAN (AUD-P0-02).
+class TerminalTabScreen extends ConsumerStatefulWidget {
   final String? initialCommand;
   const TerminalTabScreen({super.key, this.initialCommand});
 
   @override
-  State<TerminalTabScreen> createState() => _TerminalTabScreenState();
+  ConsumerState<TerminalTabScreen> createState() => _TerminalTabScreenState();
 }
 
-class _TerminalTabScreenState extends State<TerminalTabScreen>
+class _TerminalTabScreenState extends ConsumerState<TerminalTabScreen>
     with WidgetsBindingObserver {
   int _active = 0;
   bool _routeVisible = true;
   bool _foreground = true;
   bool _visibilityPending = false;
   final _sessions = <TerminalSessionItem>[];
+  int? _initialSessionId;
   int _nextId = 0;
-  late final LLMEngineClient _engine;
 
   final _commandController = TextEditingController();
   final _commandFocusNode = FocusNode();
-  bool _isSquareMode = false;
-  bool _directInput = false;
+  final _drafts = <int, TextEditingValue>{};
+  final bool _isSquareMode = false;
+  final bool _directInput = false;
+  final _history = <String>[];
+  int _historyIndex = -1;
+  String _savedDraft = '';
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _engine = LLMEngineClient();
     _restoreSessions();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final acc = ref.read(googleAccountProvider);
+      if (acc.isConnected && acc.email.trim().isNotEmpty) {
+        AgySessionHelper.syncGoogleAccountSession(
+          email: acc.email,
+          displayName: acc.displayName,
+        );
+      }
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _saveSessions();
-    _engine.dispose();
+    if (_sessions.isNotEmpty) _saveSessions();
     _commandController.dispose();
     _commandFocusNode.dispose();
     super.dispose();
@@ -72,9 +92,22 @@ class _TerminalTabScreenState extends State<TerminalTabScreen>
     _syncVisibility();
   }
 
+  /// El editor físico sigue siendo uno y cada PTY conserva su propio borrador.
   void _update(VoidCallback change) {
     if (!mounted) return;
-    setState(change);
+    setState(() {
+      final previous = _sessions.isEmpty ? null : _sessions[_active].id;
+      change();
+      final current = _sessions.isEmpty ? null : _sessions[_active].id;
+      if (previous == null || current == previous) return;
+      if (_sessions.any((session) => session.id == previous)) {
+        _drafts[previous] = _commandController.value.copyWith(
+          composing: TextRange.empty,
+        );
+      }
+      _commandController.value =
+          _drafts.remove(current) ?? const TextEditingValue();
+    });
     _scheduleVisibility();
   }
 

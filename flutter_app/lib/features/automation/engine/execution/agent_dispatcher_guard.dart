@@ -74,7 +74,9 @@ mixin _AgentDispatcherGuard on _AgentDispatcherBase {
         call.tool == 'launch_app' ||
         call.tool == 'open_app' ||
         call.tool == 'abrir' ||
-        call.tool == 'launch';
+        call.tool == 'launch' ||
+        call.tool == 'open_url' ||
+        call.tool.startsWith('browser.');
     final navigates =
         !isAppLauncher &&
         (tool.semanticPolicy.risk == SemanticActionRisk.navigation ||
@@ -134,6 +136,4 @@ mixin _AgentDispatcherGuard on _AgentDispatcherBase {
       data: report.data,
     );
   }
-
-  /// Resultado de ejecutar un plan multi-paso ([runPlanGuarded]).
 }

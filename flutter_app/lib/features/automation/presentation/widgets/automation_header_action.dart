@@ -1,7 +1,7 @@
-// automation_header_action.dart — Botón de acción superior con CupertinoIcons.
-// QUÉ HACE: Renderiza los botones de cabecera (voz, mic, herramientas) con área táctil accesible y ancho compacto.
-// CÓMO FUNCIONA: Usa CupertinoIcons, tamaño 22, respuesta elástica y soporte para semántica.
-// POR QUÉ: Diseño iOS sobrio que evita truncamientos en el título de cabecera.
+﻿// automation_header_action.dart — Botón de acción superior con CupertinoIcons sin fondo.
+// QUÉ HACE: Renderiza los botones de cabecera (voz, mic, herramientas) con área táctil accesible y glifo limpio.
+// CÓMO FUNCIONA: Usa CupertinoIcons sin caja de fondo en estado inactivo y realce suave solo cuando está activo.
+// POR QUÉ: Diseño sobrio y profesional sin fondos innecesarios en los iconos superiores.
 library;
 
 import 'package:flutter/cupertino.dart';
@@ -41,12 +41,19 @@ class AutomationHeaderAction extends StatelessWidget {
     }
   }
 
-  /// Asigna una celda táctil finita para que la botonera pueda saltar de línea.
+  /// Asigna una celda táctil compacta sin caja decorativa cuando está inactivo.
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final color = active == true ? scheme.primary : scheme.onSurface;
+    final isDark = theme.brightness == Brightness.dark;
+    final isActive = active == true;
+    final isAssistant = actionType == AutomationHeaderActionType.assistant;
+    final assistantGold =
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFFF59E0B);
+    final color = isAssistant
+        ? assistantGold
+        : (isActive ? scheme.primary : scheme.onSurface);
     final duration =
         MediaQuery.disableAnimationsOf(context) ||
             MediaQuery.of(context).accessibleNavigation
@@ -62,16 +69,28 @@ class AutomationHeaderAction extends StatelessWidget {
         message: label,
         child: InkResponse(
           onTap: onTap,
-          radius: 20,
+          radius: 17,
           highlightShape: BoxShape.circle,
           child: SizedBox(
-            width: 48,
-            height: 48,
+            width: 34,
+            height: 34,
             child: Center(
-              child: AnimatedOpacity(
+              child: AnimatedContainer(
                 duration: duration,
-                opacity: onTap == null ? 0.38 : 1.0,
-                child: Icon(_iconData(), size: 22, color: color),
+                curve: Curves.easeOutCubic,
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: isActive
+                      ? scheme.primary.withValues(alpha: 0.12)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: AnimatedOpacity(
+                  duration: duration,
+                  opacity: onTap == null ? 0.38 : 1.0,
+                  child: Icon(_iconData(), size: 16, color: color),
+                ),
               ),
             ),
           ),

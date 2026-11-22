@@ -1,7 +1,13 @@
+import 'dart:io';
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/widgets/nano_liquid_button_surface.dart';
 import '../../domain/messaging_platform.dart';
+import '../whatsapp_web/whatsapp_web_screen.dart';
 import 'notification_history_provider.dart'
     show notificationHistoryConversationsProvider;
 import 'messaging_center_providers.dart';
@@ -29,7 +35,15 @@ class MessagingEmptyState extends ConsumerWidget {
         MessagingCategoryFilter.archived;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = NanoThemeExtension.of(context).colors;
-    final accentColor = isDark ? const Color(0xFF00FF88) : colors.primary;
+
+    void refresh() {
+      HapticFeedback.selectionClick();
+      // Recarga el archivo local y el snapshot activo; ambos alimentan la lista.
+      ref.invalidate(notificationHistoryConversationsProvider);
+      ref.invalidate(liveNotificationsProvider);
+      ref.invalidate(allHubConversationsProvider);
+      ref.invalidate(archivedConversationIdsProvider);
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
@@ -37,25 +51,14 @@ class MessagingEmptyState extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: isDark ? 0.08 : 0.10),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: accentColor.withValues(alpha: isDark ? 0.2 : 0.35),
-              ),
-            ),
-            child: Center(
-              child: Icon(
-                Icons.mark_chat_unread_rounded,
-                size: 32,
-                color: accentColor,
-              ),
-            ),
+          Icon(
+            CupertinoIcons.chat_bubble_2,
+            size: 42,
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.78)
+                : colors.onSurfaceVariant,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Text(
             archived
                 ? 'Sin conversaciones archivadas'
@@ -70,30 +73,69 @@ class MessagingEmptyState extends ConsumerWidget {
           Text(
             archived
                 ? 'Las conversaciones que archives en Nano aparecerán aquí.'
+                : Platform.isIOS
+                ? 'En iOS, Nano sincroniza y responde tus chats mediante WhatsApp Web integrado o Meta Cloud.'
                 : 'Nano guardará los mensajes nuevos que Android muestre en notificaciones. No se importan chats antiguos de WhatsApp.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: isDark
-                  ? Colors.white.withValues(alpha: 0.5)
+                  ? Colors.white.withValues(alpha: 0.54)
                   : colors.onSurfaceVariant,
               fontSize: 13,
               height: 1.4,
             ),
           ),
-          const SizedBox(height: 20),
-          TextButton.icon(
-            onPressed: () {
-              // Recarga el archivo local y el snapshot Android; ambos alimentan la lista.
-              ref.invalidate(notificationHistoryConversationsProvider);
-              ref.invalidate(liveNotificationsProvider);
-              ref.invalidate(allHubConversationsProvider);
-              ref.invalidate(archivedConversationIdsProvider);
-            },
-            icon: Icon(Icons.refresh_rounded, size: 16, color: accentColor),
-            label: Text(
-              'Actualizar',
-              style: TextStyle(color: accentColor, fontWeight: FontWeight.w600),
-            ),
+          const SizedBox(height: 22),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              if (!archived && Platform.isIOS)
+                FilledButton.tonalIcon(
+                  onPressed: () => WhatsAppWebScreen.navigateTo(context),
+                  icon: const Icon(Icons.public_rounded, size: 16),
+                  label: const Text('Abrir WhatsApp Web'),
+                ),
+              NanoLiquidButtonSurface(
+                colors: colors,
+                isDark: isDark,
+                radius: 22,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: refresh,
+                    borderRadius: BorderRadius.circular(22),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 11,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.refresh_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'Actualizar',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.1,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

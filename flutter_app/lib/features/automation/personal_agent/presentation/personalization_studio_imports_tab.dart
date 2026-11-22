@@ -32,6 +32,13 @@ class _PersonalizationStudioImportsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = NanoThemeExtension.of(context).colors;
+    final cardFill = isDark
+        ? const Color(0x10FFFFFF)
+        : colors.surfaceVariant.withValues(alpha: 0.85);
+    final cardBorder = isDark ? const Color(0x22FFFFFF) : colors.outline;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 90),
       children: [
@@ -39,23 +46,32 @@ class _PersonalizationStudioImportsTab extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           margin: const EdgeInsets.only(bottom: 6),
           decoration: BoxDecoration(
-            color: const Color(0x0CFFFFFF),
+            color: isDark
+                ? const Color(0x0CFFFFFF)
+                : colors.surfaceVariant.withValues(alpha: 0.85),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0x1FFFFFFF), width: 0.8),
+            border: Border.all(
+              color: isDark ? const Color(0x1FFFFFFF) : colors.outline,
+              width: 0.8,
+            ),
           ),
-          child: const Text(
+          child: Text(
             'Hasta 100 lotes recientes guardados localmente. Retirar un lote elimina solo sus registros importados y su copia de historial sin afectar datos manuales.',
-            style: TextStyle(fontSize: 10, color: Colors.white70, height: 1.25),
+            style: TextStyle(
+              fontSize: 10,
+              color: isDark ? Colors.white70 : colors.onSurfaceVariant,
+              height: 1.25,
+            ),
           ),
         ),
         if (batches.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(16),
+          Padding(
+            padding: const EdgeInsets.all(16),
             child: Center(
               child: Text(
                 'Todavía no has aceptado ninguna importación.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, color: Colors.grey),
+                style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
               ),
             ),
           ),
@@ -67,21 +83,25 @@ class _PersonalizationStudioImportsTab extends StatelessWidget {
                 margin: const EdgeInsets.only(bottom: 6),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(9),
-                  side: const BorderSide(color: Color(0x22FFFFFF), width: 0.7),
+                  side: BorderSide(color: cardBorder, width: 0.7),
                 ),
-                color: const Color(0x10FFFFFF),
+                color: cardFill,
                 child: ListTile(
                   dense: true,
                   title: Text(
                     '${metadata['fileName'] ?? 'Importación'}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : colors.onSurface,
                     ),
                   ),
                   subtitle: Text(
                     '${dateFormatter(batch['atMs'])} · ${metadata['accepted'] ?? 'Cantidad desconocida'} aceptados',
-                    style: const TextStyle(fontSize: 9, color: Colors.white60),
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: isDark ? Colors.white60 : colors.onSurfaceVariant,
+                    ),
                   ),
                   trailing: IconButton(
                     icon: const Icon(Icons.more_vert_rounded, size: 18),

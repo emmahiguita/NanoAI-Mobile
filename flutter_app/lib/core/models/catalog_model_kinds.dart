@@ -26,4 +26,4 @@ enum ModelKind {
 }
 
 /// Formato y motor de inferencia nativo que consume el archivo del modelo.
-enum ModelBackendType { gguf, litertlm, mnn }
+enum ModelBackendType { gguf, litertlm, mnn, cactus }

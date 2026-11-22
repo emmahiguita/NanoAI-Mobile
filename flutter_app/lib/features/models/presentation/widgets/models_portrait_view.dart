@@ -1,11 +1,12 @@
 // models_portrait_view.dart — Vista vertical de catálogo de modelos neurales.
 // QUÉ HACE: Despliega la interfaz de modelos optimizada para orientación vertical en móviles.
-// CÓMO FUNCIONA: Desacopla la vista Explorar (categorías por función) del listado filtrado/búsqueda.
-// POR QUÉ: Elimina la duplicidad de catálogos y barras de búsqueda, protegiendo el margen del Dock (< 199 líneas).
+// CÓMO FUNCIONA: Usa CustomScrollView con Slivers perezosos, sin banner animado continuo.
+// POR QUÉ: Evita jank en scroll, protege el margen del Dock y cumple < 199 líneas.
 library;
 
 import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/theme/nano_motion_progress_expressions.dart';
 import '../../../../core/widgets/navigation/nano_nav_constants.dart'
     show kNanoBarScrollReserve;
 import '../../application/models_notifier.dart';
@@ -16,10 +17,10 @@ import 'models_catalog_header.dart';
 import 'models_category_grid.dart';
 import 'models_category_header.dart';
 import 'models_list_section.dart';
-import 'models_promo_hero_banner.dart';
 import 'models_search_and_filter.dart';
 import 'models_top_nav_tabs.dart';
 
+/// Vista vertical principal del módulo de Modelos con scroll perezoso por Slivers.
 class ModelsPortraitView extends StatelessWidget {
   final ModelsState state;
   final ModelsNotifier notifier;
@@ -34,6 +35,7 @@ class ModelsPortraitView extends StatelessWidget {
   final ValueChanged<ModelsCatalogTab> onTabChanged;
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onPickDownloadDir;
+  final VoidCallback? onOpenBenchmark, onRefreshCatalog;
   final ValueChanged<UnifiedModelItem> onShowDetails;
   final ValueChanged<String> onSelectRecommendedModel;
 
@@ -54,6 +56,8 @@ class ModelsPortraitView extends StatelessWidget {
     required this.onTabChanged,
     required this.onSearchChanged,
     required this.onPickDownloadDir,
+    this.onOpenBenchmark,
+    this.onRefreshCatalog,
     required this.onShowDetails,
     required this.onSelectRecommendedModel,
   });
@@ -67,97 +71,108 @@ class ModelsPortraitView extends StatelessWidget {
         isExplorar && activeFilter != 'Todos' && !isSearching;
     final isDefaultExplore =
         isExplorar && activeFilter == 'Todos' && !isSearching;
+    final showStorageCard =
+        !isDefaultExplore &&
+        !isCategorySelected &&
+        (activeTab == ModelsCatalogTab.descargas ||
+            activeTab == ModelsCatalogTab.instalados ||
+            activeFilter == 'SD / Local');
 
-    return ListView(
-      padding: const EdgeInsets.symmetric(
-        horizontal: NanoSpacing.md,
-        vertical: 2,
-      ),
-      children: [
-        if (!state.allFilesGranted)
-          IosPermissionBanner(
-            onRequestAccess: () => notifier.requestAllFilesAccess(),
+    return NanoScrollProgressBar(
+      child: CustomScrollView(
+        slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: NanoSpacing.md,
+            vertical: 2,
           ),
-        const ModelsPromoHeroBanner(),
-        const ModelsCatalogHeader(),
-        ModelsTopNavTabs(
-          activeTab: activeTab,
-          onTabSelected: onTabChanged,
-          installedCount: totalInstalledCount,
-          favoritesCount: favoritesCount,
-          downloadsCount: downloadsCount,
-        ),
-        const SizedBox(height: 10),
-        ModelsSearchAndFilter(
-          key: const ValueKey('models-search'),
-          controller: searchController,
-          activeFilter: activeFilter,
-          onFilterChanged: onFilterChanged,
-          onSearchChanged: onSearchChanged,
-          showFilters: !isDefaultExplore && !isCategorySelected,
-          onClose: () => onFilterChanged('Todos'),
-        ),
-        const SizedBox(height: 8),
-        if (isDefaultExplore) ...[
-          // En Explorar estándar solo se muestran las tarjetas por función.
-          ModelsCategoryGrid(
-            items: items,
-            onCategorySelected: (key) => onFilterChanged(key),
-          ),
-        ] else if (isCategorySelected) ...[
-          // Vista dedicada de la categoría funcional seleccionada con botón volver.
-          ModelsCategoryHeader(
-            title: activeFilter,
-            count: items.length,
-            onBack: () => onFilterChanged('Todos'),
-          ),
-          const SizedBox(height: 8),
-          ModelsListSection(
-            items: items,
-            chatModel: chatModel,
-            activeFilter: activeFilter,
-            notifier: notifier,
-            onShowDetails: onShowDetails,
-          ),
-        ] else ...[
-          // Búsqueda activa o pestañas Instalados / Favoritos / Descargas.
-          if (activeTab == ModelsCatalogTab.descargas ||
-              activeTab == ModelsCatalogTab.instalados ||
-              activeFilter == 'SD / Local') ...[
-            ModelStorageSummaryCard(
-              totalInstalledGb: totalInstalledGb,
-              totalInstalledCount: totalInstalledCount,
-              isScanning: state.scanning,
-              downloadDir: state.downloadDir,
-              onScan: () => notifier.scanStorageAll(),
-              onPickDownloadDir: onPickDownloadDir,
-              onImportFromSd: () => notifier.pickCustomModelFile(),
-            ),
-            const SizedBox(height: 8),
-          ],
-          if (state.scanError != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                state.scanError!,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 11,
-                  color: colors.error,
+          sliver: SliverList.list(
+            children: [
+              if (!state.allFilesGranted)
+                IosPermissionBanner(
+                  onRequestAccess: () => notifier.requestAllFilesAccess(),
                 ),
+              ModelsCatalogHeader(
+                onOpenBenchmark: onOpenBenchmark,
+                onRefreshCatalog: onRefreshCatalog,
               ),
-            ),
-          ModelsListSection(
-            items: items,
-            chatModel: chatModel,
-            activeFilter: activeFilter,
-            notifier: notifier,
-            onShowDetails: onShowDetails,
+              ModelsTopNavTabs(
+                activeTab: activeTab,
+                onTabSelected: onTabChanged,
+                installedCount: totalInstalledCount,
+                favoritesCount: favoritesCount,
+                downloadsCount: downloadsCount,
+              ),
+              const SizedBox(height: 10),
+              ModelsSearchAndFilter(
+                key: const ValueKey('models-search'),
+                controller: searchController,
+                activeFilter: activeFilter,
+                onFilterChanged: onFilterChanged,
+                onSearchChanged: onSearchChanged,
+                // Mostramos los chips de familia tambien en Explorar para filtrar rapido.
+                showFilters: !isCategorySelected,
+                onClose: () => onFilterChanged('Todos'),
+              ),
+              const SizedBox(height: 8),
+              if (isDefaultExplore)
+                ModelsCategoryGrid(
+                  items: items,
+                  onCategorySelected: onFilterChanged,
+                ),
+              if (isCategorySelected) ...[
+                ModelsCategoryHeader(
+                  title: activeFilter,
+                  count: items.length,
+                  onBack: () => onFilterChanged('Todos'),
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (showStorageCard) ...[
+                ModelStorageSummaryCard(
+                  totalInstalledGb: totalInstalledGb,
+                  totalInstalledCount: totalInstalledCount,
+                  isScanning: state.scanning,
+                  downloadDir: state.downloadDir,
+                  onScan: () => notifier.scanStorageAll(),
+                  onPickDownloadDir: onPickDownloadDir,
+                  onImportFromSd: () => notifier.pickCustomModelFile(),
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (!isDefaultExplore && state.scanError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    state.scanError!,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 11,
+                      color: colors.error,
+                    ),
+                  ),
+                ),
+            ],
           ),
-        ],
+        ),
+        if (!isDefaultExplore)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: NanoSpacing.md),
+            sliver: ModelsListSection.buildSliver(
+              items: items,
+              chatModel: chatModel,
+              activeFilter: activeFilter,
+              loadingDetectedUri: state.loadingDetectedUri,
+              notifier: notifier,
+              onShowDetails: onShowDetails,
+            ),
+          ),
         // Reserva geométrica real para que el último elemento no colisione con el Dock.
-        const SizedBox(height: kNanoBarScrollReserve),
+        const SliverToBoxAdapter(
+          child: SizedBox(height: kNanoBarScrollReserve),
+        ),
       ],
+      ),
     );
   }
 }

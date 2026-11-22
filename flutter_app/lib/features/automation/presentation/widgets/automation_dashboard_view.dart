@@ -19,7 +19,7 @@ extension _DashboardView on _AutomationDashboardState {
       hint: _inputHint,
       toolControls: NanoInputToolControls(
         name: 'WhatsApp',
-        asset: 'assets/automation/whatsapp_personal_icon.png',
+        asset: 'assets/automation/whatsapp_personal_icon.webp',
         selected: _inputContext.selected,
         onOptions: _openWhatsAppMenu,
         onAdd: _openInputMenu,
@@ -34,6 +34,15 @@ extension _DashboardView on _AutomationDashboardState {
       onVoice: () => _voiceCtrl.activateVoice(
         onGoalRecognized: (g) => _runTask(g, fromVoice: true),
       ),
+      onVoiceConversation: () {
+        if (!_voiceCtrl.conversationActive) {
+          ref.read(settingsProvider.notifier).setVoiceEnabled(true);
+        }
+        _voiceCtrl.activateConversation(
+          onTurn: (t) => _runTask(t, fromVoice: true, speakResult: false),
+        );
+      },
+      isVoiceConversationActive: _voiceCtrl.conversationActive,
       onAttach: _showInputOptions,
       isGenerating: _running,
       onStop: _running && _activeExecutionId != null ? _stopActiveTask : null,
@@ -43,7 +52,6 @@ extension _DashboardView on _AutomationDashboardState {
         lastStatus: _lastStatus,
         lastGoal: _lastGoal,
         lastReason: _lastReason,
-        compactExecution: _inputContext.value != null,
         conversationActive: _voiceCtrl.conversationActive,
         rulesCount: rules.rules.where((r) => r.enabled).length,
         businessProductsCount: ref
@@ -77,8 +85,7 @@ extension _DashboardView on _AutomationDashboardState {
         onSettingsTap: widget.onSettingsTap,
         onMcpTap: () => context.push('/automation/skills-mcp'),
         onModelsTap: () => context.go('/models'),
-        onAiWebTap: () => AiWebSessionsSheet.show(context),
-        onBrowserTap: () => context.push('/browser'),
+        onBrowserTap: () => context.go('/browser'),
         onChatTap: () => context.push('/chat'),
         onTerminalTap: () => context.go('/terminal'),
         onWhatsAppWebTap: () => WhatsAppWebScreen.navigateTo(context),

@@ -7,9 +7,7 @@ class ParsedThoughtText {
 }
 
 ParsedThoughtText parseThought(String text) {
-  if (text.isEmpty) {
-    return const ParsedThoughtText(response: '');
-  }
+  if (text.isEmpty) return const ParsedThoughtText(response: '');
   final thinkRegex = RegExp(
     r'<(think|thought)>([\s\S]*?)<\/\1>',
     caseSensitive: false,
@@ -49,13 +47,7 @@ class ModelReasoningBlock extends StatefulWidget {
 }
 
 class _ModelReasoningBlockState extends State<ModelReasoningBlock> {
-  late bool _expanded;
-
-  @override
-  void initState() {
-    super.initState();
-    _expanded = widget.initiallyExpanded;
-  }
+  late bool _expanded = widget.initiallyExpanded;
 
   @override
   void didUpdateWidget(covariant ModelReasoningBlock oldWidget) {
@@ -71,9 +63,9 @@ class _ModelReasoningBlockState extends State<ModelReasoningBlock> {
     if (widget.thought.trim().isEmpty) return const SizedBox.shrink();
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: colors.codeBlockBg.withValues(alpha: 0.5),
+        color: colors.codeBlockBg.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: colors.success.withValues(alpha: 0.2)),
       ),
@@ -84,12 +76,12 @@ class _ModelReasoningBlockState extends State<ModelReasoningBlock> {
             onTap: () => setState(() => _expanded = !_expanded),
             borderRadius: BorderRadius.circular(12),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               child: Row(
                 children: [
                   Icon(
                     Icons.psychology_rounded,
-                    size: 16,
+                    size: 15,
                     color: colors.success.withValues(alpha: 0.8),
                   ),
                   const SizedBox(width: 8),
@@ -99,73 +91,48 @@ class _ModelReasoningBlockState extends State<ModelReasoningBlock> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontFamily: 'Inter',
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: colors.success.withValues(alpha: 0.8),
-                        letterSpacing: 0.1,
+                        color: colors.success.withValues(alpha: 0.85),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    _expanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 16,
-                    color: colors.onSurface.withValues(alpha: 0.48),
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0.0,
+                    duration: NanoMotion.adapt(context, NanoMotionDurations.standard),
+                    curve: NanoMotionCurves.emphasized,
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: colors.onSurface.withValues(alpha: 0.48),
+                    ),
                   ),
                 ],
               ),
             ),
           ),
-          if (_expanded)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: colors.codeBlockBg.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  widget.thought.trim(),
-                  style: TextStyle(
-                    fontFamily: 'JetBrainsMono',
-                    fontSize: 12,
-                    height: 1.5,
-                    color: colors.onSurface.withValues(alpha: 0.65),
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ),
-            ),
+          AnimatedSize(
+            duration: NanoMotion.adapt(context, NanoMotionDurations.standard),
+            curve: NanoMotionCurves.emphasized,
+            alignment: Alignment.topCenter,
+            child: _expanded
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                    child: Text(
+                      widget.thought.trim(),
+                      style: TextStyle(
+                        fontFamily: 'JetBrainsMono',
+                        fontSize: 11.5,
+                        height: 1.45,
+                        color: colors.onSurface.withValues(alpha: 0.68),
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
-    );
-  }
-}
-
-class SuggestionChip extends StatelessWidget {
-  const SuggestionChip({super.key, required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
-    return ActionChip(
-      label: Text(label),
-      onPressed: onTap,
-      backgroundColor: colors.onSurface.withValues(alpha: 0.08),
-      labelStyle: TextStyle(
-        fontFamily: 'Inter',
-        color: colors.onSurface.withValues(alpha: 0.72),
-        fontSize: 13,
-      ),
-      side: BorderSide(color: colors.onSurface.withValues(alpha: 0.12)),
     );
   }
 }

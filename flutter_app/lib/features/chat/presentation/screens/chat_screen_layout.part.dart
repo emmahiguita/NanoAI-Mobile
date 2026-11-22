@@ -1,6 +1,7 @@
 part of 'chat_screen.dart';
 
 extension _ChatScreenLayout on _ChatScreenState {
+  /// Vuelve del cuerpo alternativo antes de abandonar la pantalla.
   void _handleBack(BuildContext context) {
     if (_isReadingMode) {
       setState(() => _isReadingMode = false);
@@ -15,26 +16,43 @@ extension _ChatScreenLayout on _ChatScreenState {
     }
   }
 
+  /// Muestra en ambos diseños la API que resuelve los turnos del chat.
   Widget _buildChatScreen(BuildContext context) {
     final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final state = ref.watch(chatProvider);
     final notifier = ref.read(chatProvider.notifier);
-    final mediaQuery = MediaQuery.of(context);
-    final screenSize = mediaQuery.size;
-    final isLandscape =
-        MediaQuery.orientationOf(context) == Orientation.landscape;
-    final isCompactLandscape = isLandscape && screenSize.height < 520;
+    final connection = ref.watch(apiChatConnectionProvider).valueOrNull;
+    final cloud = connection?.config.provider == ApiProviderKind.local
+        ? null
+        : connection;
 
-    ref.listen(
-      chatProvider.select((s) => s.messages.length),
-      (_, __) => _scrollToBottom(),
-    );
-    ref.listen(chatProvider.select((s) => s.generating), (_, next) {
-      _scrollToBottom();
+    ref.listen(chatProvider.select((s) => s.messages.length), (
+      previous,
+      current,
+    ) {
+      final message = ref.read(chatProvider).messages.lastOrNull;
+      if (previous != null &&
+          current > previous &&
+          message?.sender == MessageSender.user) {
+        _scrollToBottom();
+      } else {
+        _followStreamingResponse();
+      }
+    });
+    ref.listen(chatProvider.select((s) => s.generating), (prev, next) {
+      if (prev == true && !next) {
+        final last = ref.read(chatProvider).messages.lastOrNull;
+        if (last != null && last.sender == MessageSender.ai) {
+          _streamedMessageId = last.id;
+        }
+      }
+      _followStreamingResponse();
       NanoFloatingWrapper.activeController?.setActivity(
         next ? NanoActivity.thinking : NanoActivity.idle,
       );
+    });
+    ref.listen(chatProvider.select((s) => s.streamingText), (_, __) {
+      _followStreamingResponse();
     });
     ref.listen(chatProvider.select((s) => s.pendingTool), (prev, next) {
       if (next != null && prev != next) _showToolConfirmDialog(next);
@@ -47,100 +65,71 @@ extension _ChatScreenLayout on _ChatScreenState {
           _handleBack(context);
         }
       },
-      child: NanoScreenShell(
-        title: 'Chat',
-        showBack: true,
-        onBack: () => _handleBack(context),
-        backgroundColor: colors.backgroundPrimary,
-        hideHeader: _isReadingMode,
-        resizeToAvoidBottomInset: true,
-        trailing: _isReadingMode
-            ? null
-            : _chatActions(state, notifier, colors, landscape: isLandscape),
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            // 1. Z0/Z1 Fondo Espacial con Iluminación Subsuperficial Cyan/Navy
-            Positioned.fill(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      colors.backgroundPrimary,
-                      colors.backgroundSecondary,
-                    ],
-                  ),
-                ),
+      child: _buildChatShell(context, state, notifier, colors, cloud),
+    );
+  }
+
+  /// La ruta independiente usa solo los márgenes del sistema y del teclado.
+  Widget _buildChatShell(
+    BuildContext context,
+    ChatState state,
+    ChatNotifier notifier,
+    NanoColors colors,
+    ApiProviderConnection? cloud,
+  ) {
+    return NanoScreenShell(
+      scaffoldKey: _scaffoldKey,
+      title: '',
+      drawerInHeader: true,
+      showBack: true,
+      onBack: () => _handleBack(context),
+      backgroundColor: colors.backgroundPrimary,
+      hideHeader: _isReadingMode,
+      resizeToAvoidBottomInset: true,
+      headerCenter: _isReadingMode ? null : _chatHeaderCenter(),
+      onDrawerChanged: (isOpen) =>
+          ref.read(nanoLocalDrawerOpenProvider.notifier).state = isOpen,
+      drawer: _isReadingMode
+          ? null
+          : ChatGptDrawer(
+              onNewChat: () => _startNewConversation(notifier),
+              onRestoreConversation: (restored) async {
+                final current = ref.read(chatProvider).messages;
+                if (current.isNotEmpty) {
+                  await ChatHistoryStore().archiveConversation(current);
+                }
+                await notifier.loadConversation(restored);
+              },
+              onOpenReadingMode: () => setState(() => _isReadingMode = true),
+              onExportPdf: () => _exportFullChatPdf(ref.read(chatProvider)),
+              onExportMarkdown: () =>
+                  _exportFullChatMarkdown(ref.read(chatProvider)),
+              onClearChat: () => _showClearDialog(notifier),
+            ),
+      trailing: _isReadingMode ? null : _chatActions(state, notifier),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // La lectura ocupa el plano superior sin desmontar la consola.
+          Offstage(
+            offstage: _isReadingMode,
+            child: ExcludeFocus(
+              excluding: _isReadingMode,
+              child: TickerMode(
+                enabled: !_isReadingMode,
+                child: _buildChatViewport(state, notifier, colors, cloud),
               ),
             ),
-            Positioned(
-              top: -80,
-              right: -40,
-              child: Container(
-                width: 320,
-                height: 320,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      colors.accentSky.withValues(alpha: isDark ? 0.12 : 0.07),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
+          ),
+          if (_isReadingMode)
+            Positioned.fill(
+              child: _ReadingMode(
+                messages: state.messages,
+                model: state.activeModel,
+                onExit: () => setState(() => _isReadingMode = false),
               ),
             ),
-
-            // 2. Contenido del Chat / Modo Lectura / Modo Landscape
-            Positioned.fill(
-              child: _isReadingMode
-                  ? _ReadingMode(
-                      messages: state.messages,
-                      model: state.activeModel,
-                      onExit: () => setState(() => _isReadingMode = false),
-                    )
-                  : isLandscape
-                  ? _buildLandscapeChat(state, notifier, mediaQuery)
-                  : Column(
-                      children: [
-                        // Tarjeta Flotante 3D del Modelo Activo
-                        NanoActiveModelGlassCard(
-                          modelName: state.activeModel,
-                          isOnline: state.engineOnline,
-                          isGenerating: state.generating,
-                          tps: state.messages.isNotEmpty
-                              ? state.messages.last.tps
-                              : null,
-                          onTap: () => context.go('/models'),
-                        ),
-
-                        // Lista de Conversación con Scroll
-                        Expanded(
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: isCompactLandscape ? 1440 : 1400,
-                              ),
-                              child: _messageList(
-                                state,
-                                notifier,
-                                bottomPadding: 8.0,
-                                emptyBottomPadding: 16,
-                                sidePadding: isCompactLandscape ? 8.0 : 10.0,
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        // iOS Floating Glass Dock de Composición
-                        _buildComposerBar(context, state, notifier, colors),
-                      ],
-                    ),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }

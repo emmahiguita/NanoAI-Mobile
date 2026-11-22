@@ -25,7 +25,9 @@ import '../browser/reverse_agent_client.dart';
 import '../browser/web_knowledge_service.dart';
 import '../mcp/mcp_client_port.dart';
 import '../mcp/mcp_connection_registry.dart';
+import 'turn_knowledge_mcp_adapter.dart';
 import 'turn_knowledge_router.dart';
+import 'turn_knowledge_web_filter.dart';
 
 part 'turn_knowledge_fetcher_body.part.dart';
 

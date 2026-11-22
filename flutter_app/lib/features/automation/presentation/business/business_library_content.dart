@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import '../../engine/business/business_document_library.dart';
 import 'business_library_file_grid.dart';
 import 'business_library_file_list.dart';
@@ -64,8 +66,7 @@ class BusinessLibraryContent extends StatelessWidget {
           onFileTypeChange: onFileTypeChange,
         ),
       ),
-      if (query.isEmpty) ...[
-        _section(context, 'Carpetas', onShowAll),
+      if (query.isEmpty)
         SliverToBoxAdapter(
           child: BusinessLibraryFoldersCarousel(
             folders: folders,
@@ -75,8 +76,13 @@ class BusinessLibraryContent extends StatelessWidget {
             onDeleteFolder: onDeleteFolder,
           ),
         ),
-      ],
-      _section(context, category == BusinessDocumentLibrary.allCategory ? 'Archivos recientes' : category, onShowAll),
+      _section(
+        context,
+        category == BusinessDocumentLibrary.allCategory ? 'Archivos recientes' : category,
+        (category != BusinessDocumentLibrary.allCategory || fileType != 'all' || query.isNotEmpty)
+            ? onShowAll
+            : null,
+      ),
       if (documents.isEmpty)
         _empty(context)
       else if (isGridView)
@@ -106,11 +112,19 @@ class BusinessLibraryContent extends StatelessWidget {
           onRenameDocument: onRenameDocument,
           onDeleteDocument: onDeleteDocument,
         ),
-      const SliverToBoxAdapter(child: SizedBox(height: 8)),
+      SliverToBoxAdapter(
+        child: SizedBox(
+          height: (!isSelectionMode && selectedPaths.isEmpty && !isChatPicker)
+              ? (MediaQuery.orientationOf(context) == Orientation.landscape
+                    ? kNanoBarScrollReserveLandscape
+                    : kNanoBarScrollReserve)
+              : 16,
+        ),
+      ),
     ],
   );
 
-  Widget _section(BuildContext context, String text, VoidCallback action) => SliverToBoxAdapter(
+  Widget _section(BuildContext context, String text, VoidCallback? action) => SliverToBoxAdapter(
     child: Padding(
       padding: const EdgeInsets.fromLTRB(16, 7, 12, 3),
       child: Row(
@@ -125,15 +139,16 @@ class BusinessLibraryContent extends StatelessWidget {
               ),
             ),
           ),
-          CupertinoButton(
-            onPressed: action,
-            minimumSize: const Size.square(30),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
-              'Ver todos',
-              style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 11, fontWeight: FontWeight.w600),
+          if (action != null)
+            CupertinoButton(
+              onPressed: action,
+              minimumSize: const Size.square(30),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                'Ver todos',
+                style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 11, fontWeight: FontWeight.w600),
+              ),
             ),
-          ),
         ],
       ),
     ),

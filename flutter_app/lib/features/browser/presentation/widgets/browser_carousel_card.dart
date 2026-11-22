@@ -2,18 +2,20 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../domain/browser_tab_model.dart';
-import 'browser_site_theme.dart';
+import 'browser_carousel_zoom_preview.dart';
 
 /// Tarjeta de pestaña estilo iOS Safari para la vista en carrusel de Nano Browser.
 ///
-/// QUÉ HACE: Muestra miniatura (screenshot) o vista web viva, cabecera con HTTPS y cierre [X].
-/// CÓMO SE CONECTA: Recibe `previewImage` desde `Browser3DCarouselView` y activa pestaña al tap.
-/// POR QUÉ: Usar imágenes en pestañas secundarias ahorra 80% de RAM y GPU (< 180 líneas).
+/// QUÉ HACE: Muestra miniatura con zoom fluido, cabecera con HTTPS y cierre [X].
+/// CÓMO SE CONECTA: Recibe `previewImage` desde `Browser3DCarouselView` y delega el
+///   zoom interactivo a [BrowserCarouselZoomPreview].
+/// POR QUÉ: Usar imágenes en pestañas secundarias ahorra 80% de RAM y GPU (< 170 líneas).
 class BrowserCarouselCard extends StatelessWidget {
   final BrowserTabModel tab;
   final bool isCurrent;
   final Uint8List? previewImage;
   final VoidCallback onSelect, onClose;
+  final ValueChanged<bool>? onZoomChanged;
   final Widget child;
 
   const BrowserCarouselCard({
@@ -23,19 +25,21 @@ class BrowserCarouselCard extends StatelessWidget {
     this.previewImage,
     required this.onSelect,
     required this.onClose,
+    this.onZoomChanged,
     required this.child,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final headerBg = isDark
-        ? theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.95)
-        : const Color(0xFFF8FAFC);
+        ? scheme.surfaceContainerHigh.withValues(alpha: 0.95)
+        : scheme.surfaceContainerLow;
     final border = isCurrent
-        ? (isDark ? Colors.white.withValues(alpha: 0.22) : Colors.black.withValues(alpha: 0.16))
-        : (isDark ? Colors.white10 : Colors.black12);
+        ? scheme.outline.withValues(alpha: 0.6)
+        : scheme.outlineVariant.withValues(alpha: 0.45);
 
     return Container(
       decoration: BoxDecoration(
@@ -67,7 +71,7 @@ class BrowserCarouselCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
-                        color: isDark ? Colors.white10 : Colors.black12,
+                        color: scheme.outlineVariant.withValues(alpha: 0.35),
                         width: 0.8,
                       ),
                     ),
@@ -80,10 +84,8 @@ class BrowserCarouselCard extends StatelessWidget {
                             : CupertinoIcons.globe,
                         size: 14,
                         color: tab.url.startsWith('https://')
-                            ? (isDark
-                                ? const Color(0xFF38BDF8)
-                                : const Color(0xFF0284C7))
-                            : (isDark ? Colors.white54 : Colors.black45),
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -94,7 +96,7 @@ class BrowserCarouselCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w500,
-                            color: isDark ? Colors.white : const Color(0xFF1E293B),
+                            color: scheme.onSurface,
                           ),
                         ),
                       ),
@@ -108,13 +110,13 @@ class BrowserCarouselCard extends StatelessWidget {
                         child: Container(
                           padding: const EdgeInsets.all(5),
                           decoration: BoxDecoration(
-                            color: isDark ? Colors.white12 : Colors.black12,
+                            color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             CupertinoIcons.xmark,
-                            size: 11,
-                            color: isDark ? Colors.white70 : Colors.black54,
+                            size: 12,
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -127,24 +129,14 @@ class BrowserCarouselCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (previewImage != null)
-                    Image.memory(
-                      previewImage!,
-                      fit: BoxFit.cover,
-                      alignment: Alignment.topCenter,
-                      gaplessPlayback: true,
-                    )
-                  else
-                    _placeholder(isDark),
-                  if (isCurrent) child,
-                  GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      onSelect();
-                    },
-                    child: const ColoredBox(color: Colors.transparent),
+                  BrowserCarouselZoomPreview(
+                    tab: tab,
+                    previewImage: previewImage,
+                    isCurrent: isCurrent,
+                    onSelect: onSelect,
+                    onZoomChanged: onZoomChanged,
                   ),
+                  if (isCurrent) child,
                 ],
               ),
             ),
@@ -153,24 +145,4 @@ class BrowserCarouselCard extends StatelessWidget {
       ),
     );
   }
-
-  Widget _placeholder(bool isDark) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BrowserSiteTheme.buildFavicon(tab.url, size: 38),
-            const SizedBox(height: 10),
-            Text(
-              tab.title.isNotEmpty ? tab.title : tab.displayHost,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
-                color: isDark ? Colors.white70 : Colors.black87,
-              ),
-            ),
-          ],
-        ),
-      );
 }

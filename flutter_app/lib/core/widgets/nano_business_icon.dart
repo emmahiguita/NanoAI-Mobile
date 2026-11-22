@@ -1,9 +1,10 @@
-// nano_business_icon.dart — Icono distintivo iOS de Nano Negocio (Búho + WhatsApp).
-// QUÉ HACE: Renderiza el icono oficial de Nano Negocio estilo iOS con arte de cristal.
-// CÓMO FUNCIONA: Despliega directamente assets/nano/nano_business_owl.png con escalado nítido y semántica accesible.
-// POR QUÉ: Reemplazo directo, inmediato y limpio sin decoraciones redundantes.
+// nano_business_icon.dart — Icono vectorial limpio de Nano Negocio.
+// QUÉ HACE: Renderiza el icono vectorial de Nano Negocio sin fondo ni bordes opacos.
+// CÓMO FUNCIONA: Despliega CupertinoIcons.briefcase adaptado al tema activo con semántica accesible.
+// POR QUÉ: Elimina el fondo oscuro de nano_business_owl.webp y mantiene consistencia con el Inicio.
 library;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class NanoBusinessIcon extends StatelessWidget {
@@ -16,23 +17,22 @@ class NanoBusinessIcon extends StatelessWidget {
   final double size;
   final bool isTile;
 
-  static const String assetPath = 'assets/nano/nano_business_owl.png';
-
   @override
   Widget build(BuildContext context) {
-    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final color = Theme.of(context).colorScheme.onSurface;
 
     return Semantics(
       image: true,
       label: 'Nano Negocio',
-      child: Image.asset(
-        assetPath,
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.medium,
-        cacheWidth: (size * (dpr > 0 ? dpr : 1.0) * 1.5).ceil(),
-        excludeFromSemantics: true,
+      child: SizedBox.square(
+        dimension: size,
+        child: Center(
+          child: Icon(
+            CupertinoIcons.briefcase,
+            size: size * 0.65,
+            color: color,
+          ),
+        ),
       ),
     );
   }

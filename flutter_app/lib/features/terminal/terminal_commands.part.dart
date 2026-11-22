@@ -2,42 +2,89 @@ part of 'terminal_core.dart';
 
 /// Componente commands: mantiene las operaciones existentes y el dueño de sesión.
 mixin _TerminalCommands on _TerminalStateBase {
-  void _exec(String raw) {
-    CommandExecutor.execute(raw, _execCtx());
+  /// Envía el mismo borrador desde el editor, el teclado físico o la fila PTY.
+  @override
+  void submitEditorLine(String line) {
+    if (!_alive || !mounted || !_ptyVisible) return;
+    _in.clear();
+    unawaited(executeCommand(line));
+  }
+
+  /// Envía interrupción pura (`Ctrl+C` / `0x03`) sin salto de línea extra.
+  /// En modo PTY escribe el byte ETX directo al proceso; fuera de PTY detiene
+  /// el proceso activo en `RealFsShell` y refleja `^C` en consola.
+  @override
+  void sendInterrupt() {
+    if (!_alive || !mounted || !_ptyVisible) return;
+    if (_ptyActive && _pty != null) {
+      _pty!.writeBytes(const [0x03]);
+      return;
+    }
+    _realFs.killActiveProcess();
+    _out('^C', Ln.stdout);
   }
 
   /// TER-10 — "usar" un comando de la Noar Library en el terminal activo.
-  /// Con bash PTY: bytes crudos + \r (mismo camino del KeyEvent, verificado
-  /// en device — el onSubmitted del IME no alimenta al PTY). Sin PTY:
-  /// insertar en el input y ejecutar vía dispatcher.
   @override
   void _useCommand(String cmd) {
-    if (_ptyActive) {
-      _pty!.writeBytes(utf8.encode(cmd));
-      _pty!.writeBytes([0x0d]);
-      _fn.requestFocus();
-    } else {
-      _in.text = cmd;
-      _exec(cmd);
-    }
+    if (!_ptyActive) _in.text = cmd;
+    unawaited(executeCommand(cmd));
+    if (_ptyActive) _fn.requestFocus();
   }
 
-  /// Expone la ejecución de comandos para que la Barra Universal
-  /// pueda inyectar comandos directamente en la sesión activa.
+  /// Expone la ejecución de comandos para la Barra Universal y el Panel de
+  /// Antigravity en español, interceptando acciones de cuenta (`cerrar-sesion`,
+  /// `cambiar-cuenta`) incluso cuando un PTY interactivo está abierto.
   @override
   Future<void> executeCommand(String cmd) async {
     if (!_alive || !mounted) return;
+    final trimmed = cmd.trim();
+    final nanoCommand = RegExp(r'^(tool|bot)(?:\s|$)').firstMatch(trimmed);
+    if (nanoCommand != null) {
+      await _runNanoCommand(trimmed, nanoCommand.group(1)!);
+      return;
+    }
+    if (!_ptyActive && trimmed.startsWith('@') && !trimmed.startsWith('@@')) {
+      await _runNanoCommand('tool run $trimmed', 'tool');
+      return;
+    }
+    final agyCommand = RegExp(
+      r'^(agy|antigravity)(?:\s|$)',
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    if (agyCommand != null) {
+      final isBareLaunch = agyCommand.end == trimmed.length;
+      final alreadyInAgy = _ptyManager?.isAntigravitySession ?? false;
+      if (isBareLaunch && alreadyInAgy) {
+        _fn.requestFocus();
+        return;
+      }
+      if (_ptyActive) await _ptyClose();
+      await CommandExecutor.execute(trimmed, _execCtx());
+      return;
+    }
     await CommandExecutor.execute(cmd, _execCtx());
   }
 
-  /// Construye el contexto de ejecución del CommandExecutor (T0.1B). Cada
-  /// campo mutable se toma del state en el momento de la llamada; el executor
-  /// es la única implementación del pipeline, el state solo presta sus campos.
-  @override
+  /// Despacha los comandos propios de Nano antes de escribir en el PTY.
+  /// Conserva el proceso interactivo y captura el resultado en su consola.
+  Future<void> _runNanoCommand(String command, String name) async {
+    final handler = _cmds[name];
+    if (handler == null) return;
+    try {
+      final arguments = LinuxCommandLine.words(command).sublist(1);
+      _out('Nano › $command', Ln.prompt);
+      final result = handler(arguments, _ctx, _out, _after);
+      if (result is Future) await result;
+    } on FormatException catch (error) {
+      _out(error.message, Ln.stderr);
+    } catch (error) {
+      _out('$name: $error', Ln.stderr);
+    }
+  }
+
+  /// Construye el contexto de ejecución del CommandExecutor (T0.1B).
   CmdExecCtx _execCtx() {
-    // TER-29: _hist crecía sin límite en memoria — el executor añade cada
-    // comando ejecutado y el cap de 500 solo se aplica al persistir. Trim
-    // vivo aquí, punto único de entrega al executor.
     if (_hist.length > 1000) {
       _hist.removeRange(0, _hist.length - 1000);
     }

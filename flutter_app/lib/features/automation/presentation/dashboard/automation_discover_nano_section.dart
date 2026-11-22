@@ -99,7 +99,7 @@ class AutomationDiscoverNanoSection extends StatelessWidget {
             'WA Web Móvil',
             'Versión web adaptada a móvil con sesión real',
             const NanoInputToolLogo(
-              asset: 'assets/automation/whatsapp_personal_icon.png',
+              asset: 'assets/automation/whatsapp_personal_icon.webp',
               size: 22,
             ),
             const LinearGradient(

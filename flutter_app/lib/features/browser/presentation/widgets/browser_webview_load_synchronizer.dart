@@ -7,7 +7,6 @@ import 'package:nanoai/features/account/application/account_providers.dart';
 import 'package:nanoai/features/account/presentation/google_account_provider.dart';
 import 'package:nanoai/features/browser/application/browser_credential_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_history_notifier.dart';
-import 'package:nanoai/features/browser/application/browser_pip_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_tab_notifier.dart';
 import 'package:nanoai/features/browser/domain/browser_tab_model.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_google_web_session.dart';
@@ -52,14 +51,12 @@ class BrowserWebViewLoadSynchronizer {
       }
       if (!isAlive()) return;
       await _installPageScripts(controller);
-      if (isAlive() && ref.read(browserTabProvider).activeTabId == tab.id) {
-        ref.read(browserPipProvider.notifier).attachController(controller);
-      }
     } on PlatformException {
       // Una vista nativa cerrada no debe dejar una excepción asíncrona sin manejar.
     }
   }
 
+  /// Actualiza la pestaña y limita la sugerencia de cuenta al formulario oficial.
   Future<void> _syncPage(
     InAppWebViewController controller,
     WebUri url,
@@ -77,16 +74,20 @@ class BrowserWebViewLoadSynchronizer {
       canGoBack: canBack,
       canGoForward: canForward,
     );
+    // Una sesión aislada conserva su historial nativo y sus propias cookies.
+    if (tab.hasIsolatedProfile) return;
     ref.read(browserHistoryProvider.notifier).recordVisit(address, title ?? '');
     unawaited(
       BrowserGoogleWebSession.syncFromController(controller, url: url),
     );
 
-    final host = url.uriValue.host;
-    if (host.isEmpty) return;
+    final uri = url.uriValue;
+    final host = uri.host;
+    if (host.isEmpty || uri.scheme != 'https') return;
 
-    // Autocompletar la cuenta de Google activa en Nano si el campo de login está presente
-    if (host.contains('accounts.google.com') || host.contains('google.com')) {
+    if (url.uriValue.scheme == 'https' &&
+        host == 'accounts.google.com' &&
+        url.uriValue.port == 443) {
       final googleAcc = ref.read(googleAccountProvider);
       final email = googleAcc.email.trim().isNotEmpty
           ? googleAcc.email.trim()
@@ -96,6 +97,7 @@ class BrowserWebViewLoadSynchronizer {
           source: '''
 (function() {
   try {
+    if (location.origin !== 'https://accounts.google.com') return;
     const el = document.querySelector('input[type="email"], input[name="identifier"], #identifierId');
     if (el && !el.value) {
       el.focus();
@@ -116,12 +118,13 @@ class BrowserWebViewLoadSynchronizer {
     if (!isAlive() || credentials.isEmpty) return;
     // No inyectar credenciales si una redirección cambió de origen durante la lectura.
     final current = await controller.getUrl();
-    if (!isAlive() || current?.uriValue.host != host) return;
+    if (!isAlive() || current?.uriValue != uri) return;
+    final autofill = BrowserScripts.buildAutofillScript(
+      credentials.first.username,
+      credentials.first.password,
+    );
     await controller.evaluateJavascript(
-      source: BrowserScripts.buildAutofillScript(
-        credentials.first.username,
-        credentials.first.password,
-      ),
+      source: 'if (location.origin === ${jsonEncode(uri.origin)}) { $autofill }',
     );
   }
 
@@ -145,9 +148,7 @@ class BrowserWebViewLoadSynchronizer {
       if (!isAlive()) return;
       if (isDarkModeWeb) {
         await controller.evaluateJavascript(
-          source:
-              "if (!document.getElementById('__nano_dark_style')) {"
-              "${BrowserScripts.toggleDarkModeWebScript}}",
+          source: BrowserScripts.setDarkModeWebScript(true),
         );
       }
     } catch (_) {

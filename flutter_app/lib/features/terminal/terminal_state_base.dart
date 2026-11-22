@@ -18,9 +18,7 @@ abstract class _TerminalStateBase extends State<NanoTerminal>
 
   LinuxDistribution? get _ubuntu => _deps.ubuntu;
 
-  /// TerminalServices para plugins (DIP). Cached to avoid re-allocation on
-  /// every plugin call — the closures capture `this` so the instance stays
-  /// valid for the widget's lifetime.
+  /// TerminalServices para plugins (DIP).
   late final TerminalServices _services = TerminalServices(
     ctx: _ctx,
     out: _out,
@@ -34,6 +32,9 @@ abstract class _TerminalStateBase extends State<NanoTerminal>
     getKali: () => _kali,
     getProot: () => _proot,
     getUbuntu: () => _ubuntu,
+    getToolDispatcher: () => widget.toolDispatcher,
+    ensureMcpReady: widget.ensureMcpReady,
+    skillContextSource: widget.skillContextSource,
     openPty: (argv, {env, ldPreload}) =>
         _ptyOpen(argv, env: env, ldPreload: ldPreload),
     deviceId: _devId,
@@ -42,8 +43,17 @@ abstract class _TerminalStateBase extends State<NanoTerminal>
     },
     onNavigate: (route) {
       if (!mounted) return;
+      final isShellBranch =
+          route.startsWith('/dashboard') ||
+          route == '/automation' ||
+          route.startsWith('/store') ||
+          route.startsWith('/models') ||
+          route.startsWith('/terminal') ||
+          route.startsWith('/database') ||
+          route.startsWith('/settings') ||
+          route.startsWith('/browser');
       try {
-        context.push(route);
+        isShellBranch ? context.go(route) : context.push(route);
       } catch (_) {
         Navigator.of(context).pushNamed(route);
       }
@@ -55,13 +65,14 @@ abstract class _TerminalStateBase extends State<NanoTerminal>
 
   Map<String, dynamic>? get _devId => _hw.deviceId;
 
-  FocusNode get _fn => widget.focusNode ?? _localFn;
+  FocusNode get _fn => widget.focusNode ?? (_localFn ??= FocusNode());
 
-  TextEditingController get _in => widget.commandController ?? _localIn;
+  TextEditingController get _in =>
+      widget.commandController ?? (_localIn ??= TextEditingController());
 
-  late final FocusNode _localFn = FocusNode();
+  FocusNode? _localFn;
 
-  late final TextEditingController _localIn = TextEditingController();
+  TextEditingController? _localIn;
 
   final ScrollController _sc = ScrollController();
 
@@ -83,8 +94,6 @@ abstract class _TerminalStateBase extends State<NanoTerminal>
 
   PtySession? _pty;
 
-  final _ptyLines = <String>[];
-
   AnsiTerminal? _ansi;
 
   CronScheduler? _cron;
@@ -104,15 +113,8 @@ abstract class _TerminalStateBase extends State<NanoTerminal>
 
   final _bashCwd = Ref<String>('/');
 
-  /// Fallback dart:io real (ver real_fs_shell.dart). Solo se usa en hosts sin
-  /// binarios Android (desktop/tests): los comandos FS operan sobre el
-  /// filesystem real del host bajo un raíz sandbox. En Android manda el motor
-  /// NanoRuntime (BusyBox vía Nanoshell FFI / rootfs).
   late final RealFsShell _realFs;
 
-  /// Whitelist de comandos con ejecución real vía BusyBox (ver realCommands
-  /// en terminal_types.dart). En hosts sin binarios Android, RealFsShell
-  /// implementa el subconjunto dart:io como fallback real.
   String get _ps1 {
     final h = _devId?['hostname'] as String? ?? 'oppo';
     String home = _bashCwd.value;
@@ -128,12 +130,21 @@ abstract class _TerminalStateBase extends State<NanoTerminal>
 
   bool _autoPtyDone = false;
 
+  bool _lifecycleAllowsPty = true;
+
+  bool get _ptyVisible => widget.visible && _lifecycleAllowsPty;
+
   bool get _ptyActive => _pty != null && !_pty!.isClosed;
 
   int _ptyRows = 24, _ptyCols = 80;
 
-  /// Persistencia Noar (librería de comandos). SRP: la lógica vive en
-  /// [NoarPersistence]; este campo es la instancia que la UI lee.
+  /// Tamaño de fuente dinámico para zoom con dos dedos (7.5sp a 18.0sp).
+  double _termFontSize = 11.5;
+  double _pinchBaseFontSize = 11.5;
+
+  TextStyle get _termStyle =>
+      terminalTextStyle.copyWith(fontSize: _termFontSize);
+
   final NoarPersistence _noar = NoarPersistence();
 
   List<Map<String, dynamic>> get _noarLib => _noar.entries;

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../application/account_providers.dart';
+import '../../../terminal/agy_bridge_server.dart';
+import '../../../terminal/agy_session_helper.dart';
 import 'nano_danger_dialog.dart';
 import 'nano_account_tile.dart';
 
@@ -38,10 +40,16 @@ class _ProfileAccountActionsState extends ConsumerState<ProfileAccountActions> {
       } else {
         await controller.signOut();
       }
+      // Sincroniza el cierre de sesión con el CLI local para permitir abrir otra cuenta.
+      AgySessionHelper.logoutAndClearSession('');
+      AgyBridgeServer.instance.setAccountEmail(null);
       if (mounted) context.go('/auth/login');
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se completó la operación. Inténtalo de nuevo.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se completó la operación. Inténtalo de nuevo.')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

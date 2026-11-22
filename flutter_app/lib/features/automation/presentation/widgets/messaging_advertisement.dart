@@ -34,9 +34,9 @@ class _MessagingAdvertisementState
   int _currentIndex = 0;
 
   static const _banners = [
-    'assets/promo/card_messaging_crystal.jpg',
-    'assets/promo/card_productivity_inspire.jpg',
-    'assets/promo/card_night_companion.jpg',
+    'assets/promo/card_messaging_crystal.webp',
+    'assets/promo/card_productivity_inspire.webp',
+    'assets/promo/card_night_companion.webp',
   ];
 
   @override

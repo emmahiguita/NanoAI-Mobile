@@ -33,41 +33,45 @@ class DialogContainerShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final isLandscape = size.width > size.height;
+    final theme = AutomationVisual.theme(context);
     final visual = AutomationVisual.of(context);
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: isLandscape ? 8 : 24,
-      ),
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: isLandscape ? maxWidthLandscape : maxWidthPortrait,
-          maxHeight: size.height * (isLandscape ? 0.92 : 0.85),
+    return Theme(
+      data: theme,
+      child: Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: isLandscape ? 8 : 20,
         ),
-        decoration: BoxDecoration(
-          color: visual.isDark ? const Color(0xFF0F172A) : Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: visual.isDark
-                ? Colors.white.withValues(alpha: 0.16)
-                : const Color(0xFFCBD5E1),
-            width: 1.2,
+        child: Container(
+          constraints: BoxConstraints(
+            maxWidth: isLandscape ? maxWidthLandscape : maxWidthPortrait,
+            maxHeight: size.height * (isLandscape ? 0.92 : 0.86),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 28,
-              offset: const Offset(0, 10),
+          decoration: BoxDecoration(
+            color: visual.isDark ? const Color(0xFF0F172A) : Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: visual.isDark
+                  ? Colors.white.withValues(alpha: 0.16)
+                  : const Color(0xFFCBD5E1),
+              width: 1.1,
             ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Material(
-          color: Colors.transparent,
-          // wrap reconstruye el hijo y gestiona remove/dispose de la entrada.
-          child: Overlay.wrap(child: child),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.30),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Material(
+            color: Colors.transparent,
+            // wrap reconstruye el hijo y gestiona remove/dispose de la entrada.
+            child: Overlay.wrap(child: child),
+          ),
         ),
       ),
     );

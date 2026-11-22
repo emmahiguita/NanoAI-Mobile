@@ -16,7 +16,7 @@ class NanoAssistantTool {
     NanoAssistantTool(
       'Pantalla',
       'Leer pantalla',
-      'Captura la pantalla, extrae texto accesible y OCR local. La comprensión visual completa depende de un modelo compatible.',
+      'Lee el texto accesible de la ventana activa mediante el servicio de accesibilidad.',
       Icons.article_outlined,
     ),
     NanoAssistantTool(

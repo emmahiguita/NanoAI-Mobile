@@ -112,6 +112,21 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
     }
   }
 
+  /// Inicia o registra la sesión local soberana sin exponer credenciales en la UI.
+  Future<String?> continueLocally() async {
+    const localEmail = 'operador@nano.local';
+    const localKey = 'nano-local-key';
+    final err = await login(email: localEmail, password: localKey);
+    if (err != null) {
+      return register(
+        email: localEmail,
+        password: localKey,
+        displayName: 'Operador Soberano',
+      );
+    }
+    return null;
+  }
+
   Future<String?> sendPasswordReset(String email) async {
     state = const AsyncValue.loading();
     try {

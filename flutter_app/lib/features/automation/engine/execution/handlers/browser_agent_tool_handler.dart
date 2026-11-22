@@ -107,6 +107,8 @@ class BrowserAgentToolHandler {
             '⚠️ ${res.error ?? "Se requiere autenticación o verificar CAPTCHA."}\n\n'
             '> Abre el navegador de Nano, ingresa a tu cuenta y vuelve a intentar.';
       }
+      return '### [$displayProvider (Navegador Nano)] - Error\n\n'
+          '⚠️ ${res.error ?? "No se pudo completar la consulta en el WebView."}';
     }
 
     // 2. Fallback al puente loopback / servidor local

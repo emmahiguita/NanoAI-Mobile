@@ -18,6 +18,11 @@ class NanoMediaHtmlExtractor {
       r'<meta\s+property=["\x27]og:video(?::secure_url)?["\x27]\s+content=["\x27]([^"\x27]+)["\x27]',
       caseSensitive: false,
     ).firstMatch(html)?.group(1);
+    final ogImage = RegExp(
+      r'<meta\s+property=["\x27]og:image["\x27]\s+content=["\x27]([^"\x27]+)["\x27]',
+      caseSensitive: false,
+    ).firstMatch(html)?.group(1);
+    final resolvedThumb = ogImage != null ? resolveUrl(ogImage, baseUri) : null;
     if (ogVideo != null) {
       resources.add(
         NanoMediaResource(
@@ -25,22 +30,20 @@ class NanoMediaHtmlExtractor {
           type: NanoMediaType.video,
           title: 'Vídeo principal (${baseUri.host})',
           sourceUrl: baseUri.toString(),
+          thumbnailUrl: resolvedThumb,
         ),
       );
     }
 
     // 2. Detección OpenGraph Image (og:image)
-    final ogImage = RegExp(
-      r'<meta\s+property=["\x27]og:image["\x27]\s+content=["\x27]([^"\x27]+)["\x27]',
-      caseSensitive: false,
-    ).firstMatch(html)?.group(1);
-    if (ogImage != null) {
+    if (resolvedThumb != null) {
       resources.add(
         NanoMediaResource(
-          url: resolveUrl(ogImage, baseUri),
+          url: resolvedThumb,
           type: NanoMediaType.image,
           title: 'Imagen destacada (${baseUri.host})',
           sourceUrl: baseUri.toString(),
+          thumbnailUrl: resolvedThumb,
         ),
       );
     }
@@ -71,11 +74,11 @@ class NanoMediaHtmlExtractor {
 
     // 4. Etiquetas <video src="..."> y <source src="..."> de HTML5
     final videoSrcs = RegExp(
-      r'<video[^>]+src=["\x27]([^"\x27]+)["\x27]|<source[^>]+src=["\x27]([^"\x27]+\.(?:mp4|webm))["\x27]',
+      r'<(?:video|source)\b[^>]*\ssrc\s*=\s*["\x27]([^"\x27]+)["\x27]',
       caseSensitive: false,
     ).allMatches(html);
     for (final m in videoSrcs) {
-      final src = m.group(1) ?? m.group(2);
+      final src = m.group(1);
       if (src != null) {
         final full = resolveUrl(src, baseUri);
         if (resources.every((r) => r.url != full)) {
@@ -96,10 +99,8 @@ class NanoMediaHtmlExtractor {
 
   /// QUÉ HACE: Convierte una ruta relativa en una URL HTTP absoluta basada en el dominio de origen.
   String resolveUrl(String relative, Uri baseUri) {
-    if (relative.startsWith('http://') || relative.startsWith('https://')) {
-      return relative;
-    }
-    return baseUri.resolve(relative).toString();
+    final target = Uri.tryParse(relative.replaceAll('&amp;', '&').trim());
+    return target == null ? '' : baseUri.resolveUri(target).toString();
   }
 
   /// QUÉ HACE: Extrae el nombre del archivo final de la URI de forma segura.

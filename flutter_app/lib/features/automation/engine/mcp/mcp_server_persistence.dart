@@ -112,10 +112,13 @@ final class McpServerPersistence {
         final endpoint = record['endpoint'] as String;
         final reference = record['credentialRef'] as String;
         if (id != entry.key || reference != credentialRefFor(id)) continue;
+        final transport = record['transport'] == McpTransportKind.stdio.name
+            ? McpTransportKind.stdio
+            : McpTransportKind.streamableHttp;
         final descriptor = McpServerDescriptor(
           id: id,
           displayName: name,
-          transport: McpTransportKind.streamableHttp,
+          transport: transport,
           endpoint: endpoint,
           credentialRef: reference,
           metadata: _metadataFrom(record['metadata']),
@@ -153,24 +156,25 @@ final class McpServerPersistence {
     if (!RegExp(r'^[A-Za-z0-9._-]{1,80}$').hasMatch(descriptor.id)) {
       throw const FormatException('invalid_mcp_server_id');
     }
-    if (descriptor.transport != McpTransportKind.streamableHttp) {
-      throw const FormatException('unsupported_persisted_mcp_transport');
-    }
     if (const {'device', 'nano.mobile', 'nano-linux'}.contains(descriptor.id)) {
       throw const FormatException('reserved_mcp_server_id');
     }
+    if (descriptor.transport == McpTransportKind.stdio) {
+      final raw = descriptor.endpoint?.trim() ?? '';
+      if (!raw.startsWith('stdio://') || raw.length <= 8 || RegExp(r'[;&|`$<>\r\n]').hasMatch(raw)) {
+        throw const FormatException('unsafe_or_invalid_stdio_command');
+      }
+      return;
+    }
+    if (descriptor.transport != McpTransportKind.streamableHttp) {
+      throw const FormatException('unsupported_persisted_mcp_transport');
+    }
     final endpoint = Uri.tryParse(descriptor.endpoint?.trim() ?? '');
-    if (endpoint == null ||
-        !{'http', 'https'}.contains(endpoint.scheme) ||
-        endpoint.host.isEmpty ||
-        endpoint.userInfo.isNotEmpty ||
-        endpoint.fragment.isNotEmpty ||
-        endpoint.queryParameters.keys.any(
-          (key) => RegExp(
-            r'token|key|auth|secret|credential',
-            caseSensitive: false,
-          ).hasMatch(key),
-        )) {
+    final isLocalHttp = endpoint?.scheme == 'http' &&
+        const {'localhost', '127.0.0.1', '::1'}.contains(endpoint?.host);
+    if (endpoint == null || (endpoint.scheme != 'https' && !isLocalHttp) || endpoint.host.isEmpty ||
+        endpoint.userInfo.isNotEmpty || endpoint.fragment.isNotEmpty ||
+        endpoint.queryParameters.keys.any((k) => RegExp(r'token|key|auth|secret|credential', caseSensitive: false).hasMatch(k))) {
       throw const FormatException('unsafe_or_invalid_mcp_endpoint');
     }
   }
@@ -190,8 +194,6 @@ final class McpServerPersistence {
     }
   }
 
-  Map<String, Object?> _metadataFrom(Object? raw) {
-    if (raw is! Map) return const {};
-    return raw.map((key, value) => MapEntry(key.toString(), value));
-  }
+  Map<String, Object?> _metadataFrom(Object? raw) =>
+      raw is Map ? raw.map((k, v) => MapEntry(k.toString(), v)) : const {};
 }

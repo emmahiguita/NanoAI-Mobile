@@ -5,6 +5,7 @@ mixin _RuntimeLocalLifecycle
     on StateNotifier<EngineStatus>, _RuntimeGgufLifecycle {
   LiteRtInferenceAdapter get liteRt;
   MnnInferenceAdapter get mnn;
+  CactusInferenceAdapter get cactus;
   ModelBackendType get _selectedBackend;
   set _selectedBackend(ModelBackendType value);
   EngineWatchdogCoordinator get _watchdog;
@@ -14,7 +15,8 @@ mixin _RuntimeLocalLifecycle
   set _lifecycleTail(Future<void> value);
   bool get _usesLiteRt => _selectedBackend == ModelBackendType.litertlm;
   bool get _usesMnn => _selectedBackend == ModelBackendType.mnn;
-  bool get _usesLocalRuntime => _usesLiteRt || _usesMnn;
+  bool get _usesCactus => _selectedBackend == ModelBackendType.cactus;
+  bool get _usesLocalRuntime => _usesLiteRt || _usesMnn || _usesCactus;
 
   Future<T> _serialize<T>(Future<T> Function() action) {
     final result = _lifecycleTail.then((_) {
@@ -29,6 +31,7 @@ mixin _RuntimeLocalLifecycle
     return result;
   }
 
+  @override
   Future<EngineStatus> start({
     String? modelPath,
     ModelBackendType? backendType,
@@ -70,6 +73,9 @@ mixin _RuntimeLocalLifecycle
       if (mnn.isConfigured && !await mnn.release()) {
         throw StateError('No se pudo liberar el motor MNN');
       }
+      if (cactus.isConfigured && !await cactus.release()) {
+        throw StateError('No se pudo liberar el motor Cactus');
+      }
       _selectedPath = path;
       _watchdog.start();
       return _startGguf(modelPath: path);
@@ -88,6 +94,13 @@ mixin _RuntimeLocalLifecycle
         await mnn.isReady()) {
       return state;
     }
+    if (target == ModelBackendType.cactus &&
+        _selectedPath == path &&
+        cactus.isConfigured &&
+        state.phase == EnginePhase.ready &&
+        await cactus.isReady()) {
+      return state;
+    }
     _watchdog.pause();
     _selectedPath = path;
     state = state.copyWith(
@@ -102,6 +115,9 @@ mixin _RuntimeLocalLifecycle
         if (mnn.isConfigured && !await mnn.release()) {
           throw StateError('No se pudo liberar el motor MNN');
         }
+        if (cactus.isConfigured && !await cactus.release()) {
+          throw StateError('No se pudo liberar el motor Cactus');
+        }
         final available = await liteRt.checkAvailability();
         // Medido en CPH2557 (Mali-G57 MC2, MT6833): Qwen3-0.6B int4 en OpenCL
         // decodificó 0.8–5.4 tok/s con TTFT 7–12 s; modelos memory-bound tan
@@ -111,12 +127,25 @@ mixin _RuntimeLocalLifecycle
         final prefersGpu =
             available['hasGpuOpenCl'] == true &&
             (entry?.sizeGb ?? double.infinity) >= 1.0;
-        if (!await _initializeLiteRt(path, prefersGpu: prefersGpu)) {
+        if (!await liteRt.initializeWithFallback(modelPath: path, prefersGpu: prefersGpu)) {
           throw StateError('LiteRT no confirmó la carga');
+        }
+      } else if (target == ModelBackendType.cactus) {
+        if (liteRt.isConfigured && !await liteRt.release()) {
+          throw StateError('No se pudo liberar el motor LiteRT');
+        }
+        if (mnn.isConfigured && !await mnn.release()) {
+          throw StateError('No se pudo liberar el motor MNN');
+        }
+        if (!await cactus.initialize(modelPath: path!)) {
+          throw StateError('Cactus no confirmó la carga del modelo');
         }
       } else {
         if (liteRt.isConfigured && !await liteRt.release()) {
           throw StateError('No se pudo liberar el motor LiteRT');
+        }
+        if (cactus.isConfigured && !await cactus.release()) {
+          throw StateError('No se pudo liberar el motor Cactus');
         }
         if (!await mnn.initialize(modelPath: path!, backend: 'cpu')) {
           throw StateError('MNN no confirmó la carga del paquete');
@@ -138,36 +167,18 @@ mixin _RuntimeLocalLifecycle
     return state;
   });
 
-  // QUÉ HACE: Prueba GPU disponible y recupera con CPU si el delegado rechaza el modelo.
-  // CÓMO FUNCIONA: Libera cualquier inicialización parcial antes del segundo intento.
-  // POR QUÉ: Tener libOpenCL no garantiza que todas las operaciones del paquete sean compatibles.
-  Future<bool> _initializeLiteRt(
-    String path, {
-    required bool prefersGpu,
-  }) async {
-    if (!prefersGpu) {
-      return liteRt.initialize(modelPath: path, backend: 'cpu');
-    }
-    try {
-      if (await liteRt.initialize(modelPath: path, backend: 'gpu')) return true;
-    } catch (error) {
-      debugPrint('[engine] LiteRT GPU no compatible: ${error.runtimeType}');
-    }
-    await liteRt.release();
-    return liteRt.initialize(modelPath: path, backend: 'cpu');
-  }
-
-  // Detener cancela inferencia y espera close JNI; no inventa una liberación de memoria.
+  // Detener cancela inferencia y espera close nativo; no inventa una liberación de memoria.
   Future<bool> stop() => _serialize(() async {
     _watchdog.pause();
     final liteRtStopped = !liteRt.isConfigured || await liteRt.release();
     final mnnStopped = !mnn.isConfigured || await mnn.release();
+    final cactusStopped = !cactus.isConfigured || await cactus.release();
     final gguf = await _stopGguf();
-    if (liteRtStopped && mnnStopped && gguf) {
+    if (liteRtStopped && mnnStopped && cactusStopped && gguf) {
       _selectedPath = null;
       _selectedBackend = ModelBackendType.gguf;
       state = EngineStatus(port: state.port);
     }
-    return liteRtStopped && mnnStopped && gguf;
+    return liteRtStopped && mnnStopped && cactusStopped && gguf;
   });
 }

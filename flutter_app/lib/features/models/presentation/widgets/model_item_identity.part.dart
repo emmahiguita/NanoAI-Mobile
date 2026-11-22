@@ -10,6 +10,7 @@ extension ModelItemIdentity on UnifiedModelItem {
     if (!isCatalog) return 'Tarjeta SD / Local';
     final n = catalog!.name.toLowerCase();
     // Una destilación de Qwen pertenece a DeepSeek: comprobarla antes de Qwen.
+    if (n.contains('cactus') || n.contains('needle')) return 'Cactus Compute';
     if (n.contains('deepseek')) return 'DeepSeek AI';
     if (n.contains('lfm') || n.contains('liquid')) return 'Liquid AI';
     if (n.contains('qwen')) return 'Alibaba Qwen';
@@ -36,6 +37,9 @@ extension ModelItemIdentity on UnifiedModelItem {
     if (!isCatalog) return 'ALMACENAMIENTO LOCAL • TARJETA SD';
     final cat = catalog!;
     final n = cat.name.toLowerCase();
+    if (n.contains('needle') || n.contains('cactus')) {
+      return 'AGENTES • TOOL CALLING Y ACCIONES';
+    }
     if (cat.kind == ModelKind.embedding) return 'MEMORIA Y RAG • EMBEDDINGS';
     if (cat.kind == ModelKind.wakeWord) return 'WAKE WORD • ACTIVACIÓN LOCAL';
     if (cat.kind == ModelKind.imageOcr) return 'OCR • DOCUMENTOS E IMÁGENES';
@@ -74,6 +78,7 @@ extension ModelItemIdentity on UnifiedModelItem {
     if (cat.kind == ModelKind.wakeWord) return 'WAKE';
     if (cat.isMultimodal) return 'VISIÓN';
     final n = cat.name.toLowerCase();
+    if (n.contains('needle')) return 'TOOL';
     if (cat.backendType == ModelBackendType.litertlm) return 'LITERT';
     if (cat.backendType == ModelBackendType.mnn) return 'MNN';
     if (n.contains('lfm')) return 'EDGE';

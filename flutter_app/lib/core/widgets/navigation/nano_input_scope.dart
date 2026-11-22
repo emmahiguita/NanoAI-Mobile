@@ -18,9 +18,11 @@ class NanoInputScope extends ConsumerStatefulWidget {
     this.onSubmit,
     this.onChanged,
     this.onVoice,
+    this.onVoiceConversation,
     this.onAttach,
     this.isGenerating = false,
     this.isListening = false,
+    this.isVoiceConversationActive = false,
     this.onStop,
     this.clearOnSubmit = true,
     this.keepFocusOnSubmit = false,
@@ -43,9 +45,11 @@ class NanoInputScope extends ConsumerStatefulWidget {
   final UniversalInputSubmitHandler? onSubmit;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onVoice;
+  final VoidCallback? onVoiceConversation;
   final VoidCallback? onAttach;
   final bool isGenerating;
   final bool isListening;
+  final bool isVoiceConversationActive;
   final VoidCallback? onStop;
   final bool clearOnSubmit;
   final bool keepFocusOnSubmit;

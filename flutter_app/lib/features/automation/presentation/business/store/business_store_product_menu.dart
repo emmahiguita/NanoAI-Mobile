@@ -10,11 +10,12 @@
 // POR QUÉ:
 // Elimina el botón circular invasivo y optimiza la jerarquía visual (< 65 líneas).
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../../engine/business/business_product.dart';
 import '../business_library_action_menu.dart';
 
+/// Botón de menú contextual por producto con área táctil accesible (44×44 dp)
+/// y contraste garantizado sobre fotografías claras u oscuras.
 class BusinessStoreProductMenu extends StatelessWidget {
   const BusinessStoreProductMenu({
     super.key,
@@ -29,25 +30,32 @@ class BusinessStoreProductMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final colors = Theme.of(context).colorScheme;
     return Tooltip(
       message: 'Opciones de ${product.name}',
-      child: CupertinoButton(
-        onPressed: () => _show(context),
-        minimumSize: const Size.square(30),
-        padding: EdgeInsets.zero,
-        child: Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.04),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(
-            CupertinoIcons.ellipsis,
-            size: 16,
-            color: isDark ? Colors.white70 : const Color(0xFF64748B),
+      child: Builder(
+        builder: (btnContext) => InkWell(
+          onTap: () => _show(btnContext),
+          borderRadius: BorderRadius.circular(22),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: colors.surface.withValues(alpha: 0.86),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: colors.outlineVariant, width: 0.75),
+                ),
+                child: Icon(
+                  Icons.more_horiz_rounded,
+                  size: 18,
+                  color: colors.onSurface,
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -59,9 +67,9 @@ class BusinessStoreProductMenu extends StatelessWidget {
       context,
       title: product.name,
       options: const [
-        BusinessLibraryOption('open', 'Ver producto'),
-        BusinessLibraryOption('edit', 'Editar'),
-        BusinessLibraryOption('share', 'Compartir'),
+        BusinessLibraryOption('open', 'Ver producto', icon: Icons.visibility_outlined),
+        BusinessLibraryOption('edit', 'Editar ficha', icon: Icons.edit_outlined),
+        BusinessLibraryOption('share', 'Compartir', icon: Icons.ios_share_rounded),
       ],
     );
     if (!context.mounted) return;

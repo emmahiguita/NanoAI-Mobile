@@ -4,10 +4,9 @@
 // POR QUÉ: Diseño iOS profesional, sin bordes pesados de Material y tipografía Inter (< 130 líneas).
 library;
 
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/theme/nano_icons.dart';
 import 'model_action_components.dart';
 
 class ModelsSearchAndFilter extends StatelessWidget {
@@ -42,107 +41,40 @@ class ModelsSearchAndFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = NanoThemeExtension.of(context).colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (!showFilters) return const SizedBox.shrink();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
-          builder: (context, value, _) => Container(
-            height: isCompact ? 38 : 42,
-            decoration: BoxDecoration(
-              color: colors.onSurface.withValues(alpha: isDark ? 0.08 : 0.05),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: colors.outlineVariant.withValues(alpha: 0.20),
-                width: 0.7,
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: [
+          for (final option in filterOptions)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: IosSegmentPill(
+                label: option,
+                icon: _iconForFilter(option),
+                selected: activeFilter == option,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onFilterChanged(option);
+                },
               ),
             ),
-            child: Row(
-              children: [
-                const SizedBox(width: 12),
-                Icon(
-                  CupertinoIcons.search,
-                  size: 16.5,
-                  color: colors.onSurfaceVariant.withValues(alpha: 0.65),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: controller,
-                    onChanged: onSearchChanged,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) => FocusScope.of(context).unfocus(),
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: colors.onSurface,
-                    ),
-                    decoration: InputDecoration(
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                      hintText: 'Buscar por nombre, familia, GGUF o tarea...',
-                      hintStyle: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w400,
-                        color: colors.onSurfaceVariant.withValues(alpha: 0.50),
-                      ),
-                    ),
-                  ),
-                ),
-                if (value.text.isNotEmpty || onClose != null && activeFilter != 'Todos')
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      controller.clear();
-                      onSearchChanged?.call('');
-                      onClose?.call();
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Icon(
-                        CupertinoIcons.clear_circled_solid,
-                        size: 16,
-                        color: colors.onSurfaceVariant.withValues(alpha: 0.55),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        if (showFilters) ...[
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              children: [
-                for (final option in filterOptions)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: IosSegmentPill(
-                      label: option,
-                      selected: activeFilter == option,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        onFilterChanged(option);
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
         ],
-      ],
+      ),
     );
   }
+
+  /// Asigna un icono semantico a cada chip de familia/origen del catalogo.
+  static IconData _iconForFilter(String option) => switch (option) {
+    'Todos' => NanoIcons.grid,
+    'Qwen' => NanoIcons.sparkles,
+    'Gemma' => NanoIcons.diamond,
+    'Granite' => NanoIcons.layers,
+    'Liquid AI' => NanoIcons.drop,
+    'DeepSeek' => NanoIcons.brain,
+    'SD / Local' => NanoIcons.storage,
+    _ => NanoIcons.filter,
+  };
 }

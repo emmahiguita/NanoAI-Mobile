@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nanoai/features/automation/engine/business/business_default_preset.dart';
 import 'package:nanoai/features/automation/engine/business/business_facts_providers.dart';
 import 'package:nanoai/features/automation/engine/business/business_presets.dart';
 import 'package:nanoai/features/automation/engine/messaging/tone_profile.dart';
@@ -25,12 +26,13 @@ Future<void> applyBusinessPreset({
     useRootNavigator: true,
     builder: (dialogContext) {
       final visual = AutomationVisual.of(dialogContext);
+      final scheme = Theme.of(dialogContext).colorScheme;
       return AlertDialog(
         insetPadding: EdgeInsets.symmetric(
           horizontal: 16,
           vertical: isLandscape ? 8 : 20,
         ),
-        backgroundColor: visual.isDark ? const Color(0xFF0F172A) : Colors.white,
+        backgroundColor: scheme.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           'Aplicar "${preset.title}"',
@@ -70,7 +72,10 @@ Future<void> applyBusinessPreset({
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: visual.accent),
+            style: FilledButton.styleFrom(
+              backgroundColor: visual.accent,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Aplicar'),
           ),
         ],
@@ -81,9 +86,10 @@ Future<void> applyBusinessPreset({
   if (confirmed != true || !context.mounted) return;
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
-  final stored = await ref
-      .read(businessFactsNotifierProvider.notifier)
-      .setProfile(preset.profile);
+  final notifier = ref.read(businessFactsNotifierProvider.notifier);
+  final stored = preset.id == 'software_engineering'
+      ? await notifier.loadPreset(defaultBusinessFacts)
+      : await notifier.setProfile(preset.profile);
   if (!context.mounted) return;
   if (!stored) {
     messenger.showSnackBar(
@@ -91,17 +97,30 @@ Future<void> applyBusinessPreset({
     );
     return;
   }
-  await ref
-      .read(businessToneProfileNotifierProvider.notifier)
-      .update(preset.tone);
+  try {
+    await ref
+        .read(businessToneProfileNotifierProvider.notifier)
+        .update(preset.tone);
+  } catch (_) {
+    if (context.mounted) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Se guardó la plantilla. El tono anterior sigue activo porque no se pudo guardar el nuevo.',
+          ),
+        ),
+      );
+    }
+    return;
+  }
   if (!context.mounted) return;
 
   navigator.pop();
   messenger.showSnackBar(
     SnackBar(
       content: Text(
-        'Plantilla "${preset.title}" aplicada. Completa tus datos reales en '
-        'Negocio, Productos y Pagos.',
+        'Plantilla «${preset.title}» aplicada. Revisa tus datos en '
+        'Negocio, Catálogo y Pagos.',
       ),
       behavior: SnackBarBehavior.floating,
     ),

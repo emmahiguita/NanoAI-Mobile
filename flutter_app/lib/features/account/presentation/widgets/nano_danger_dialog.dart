@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/theme/nano_type.dart';
 import '../../../../core/widgets/nano_components.dart';
+import '../../../../core/widgets/nano_liquid_button_surface.dart';
 import '../../../../core/widgets/nano_optical_surface.dart';
 
 /// QUÉ HACE:
@@ -89,13 +90,27 @@ class NanoDangerDialog extends StatelessWidget {
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.error,
-                    foregroundColor: Colors.white,
+                    foregroundColor: NanoPaletteBrightness.foreground(colors.error),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(NanoRadius.medium),
                     ),
+                  ).copyWith(
+                    backgroundBuilder: (_, states, child) =>
+                        NanoLiquidButtonSurface(
+                      colors: colors,
+                      isDark: NanoPaletteBrightness.isDark(colors),
+                      accentOverride: colors.error,
+                      disabled: states.contains(WidgetState.disabled),
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
                   onPressed: onConfirm,
-                  child: Text(confirmLabel, style: NanoType.label(Colors.white)),
+                  child: Text(
+                    confirmLabel,
+                    style: NanoType.label(
+                      NanoPaletteBrightness.foreground(colors.error),
+                    ),
+                  ),
                 ),
               ],
             ),

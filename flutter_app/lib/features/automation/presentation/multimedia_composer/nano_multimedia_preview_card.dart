@@ -15,6 +15,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
 import 'nano_multimedia_draft.dart';
+import 'nano_multimedia_attachment_thumbnail.dart';
 
 /// Tarjeta de cristal para previsualizar el archivo multimedia antes de despachar.
 class NanoMultimediaPreviewCard extends StatelessWidget {
@@ -29,8 +30,8 @@ class NanoMultimediaPreviewCard extends StatelessWidget {
   /// El borrador con el archivo a inspeccionar.
   final NanoMultimediaDraft draft;
 
-  /// Callback invocado cuando el usuario pulsa la 'X' para descartar el adjunto.
-  final VoidCallback onRemove;
+  /// Quita el adjunto. Durante el envío puede quedar deshabilitado.
+  final VoidCallback? onRemove;
 
   /// Si es verdadero, usa márgenes y miniaturas más reducidas para overlays flotantes.
   final bool compact;
@@ -67,7 +68,11 @@ class NanoMultimediaPreviewCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           // 1. Miniatura visual o icono descriptivo
-          _buildLeadingMedia(accent),
+          NanoMultimediaAttachmentThumbnail(
+            draft: draft,
+            size: compact ? 52 : 60,
+            accent: accent,
+          ),
           SizedBox(width: compact ? 8 : 12),
 
           // 2. Información del archivo (Nombre y tamaño)
@@ -87,10 +92,16 @@ class NanoMultimediaPreviewCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Row(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: accent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(4),
@@ -104,8 +115,7 @@ class NanoMultimediaPreviewCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (draft.formattedSize.isNotEmpty) ...[
-                      const SizedBox(width: 6),
+                    if (draft.formattedSize.isNotEmpty)
                       Text(
                         draft.formattedSize,
                         style: TextStyle(
@@ -113,7 +123,6 @@ class NanoMultimediaPreviewCard extends StatelessWidget {
                           color: isDark ? Colors.white60 : Colors.black54,
                         ),
                       ),
-                    ],
                   ],
                 ),
               ],
@@ -133,46 +142,6 @@ class NanoMultimediaPreviewCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  /// Construye el indicador visual según el tipo de archivo.
-  Widget _buildLeadingMedia(Color accent) {
-    final size = compact ? 36.0 : 44.0;
-    if (draft.mediaType == NanoMediaType.photo && draft.file != null) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Image.file(
-          draft.file!,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _fallbackIcon(Icons.broken_image_rounded, size, accent),
-        ),
-      );
-    }
-
-    final iconData = switch (draft.mediaType) {
-      NanoMediaType.video => Icons.videocam_rounded,
-      NanoMediaType.audio => Icons.mic_rounded,
-      NanoMediaType.document => Icons.description_rounded,
-      _ => Icons.attach_file_rounded,
-    };
-
-    return _fallbackIcon(iconData, size, accent);
-  }
-
-  Widget _fallbackIcon(IconData icon, double size, Color accent) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Center(
-        child: Icon(icon, color: accent, size: size * 0.55),
       ),
     );
   }

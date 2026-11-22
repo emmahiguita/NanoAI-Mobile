@@ -1,5 +1,7 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
+import 'package:nanoai/core/theme/nano_motion.dart';
 import 'package:nanoai/core/widgets/navigation/nano_glyph.dart';
 import 'package:nanoai/core/widgets/nano_page_storage_scope.dart';
 
@@ -41,10 +43,25 @@ class _SettingsGroupState extends State<SettingsGroup> {
     if (stored is bool) _expanded = stored;
   }
 
-  /// Presenta un acceso accesible y separa el scroll interno del estado del grupo.
+  /// Mapea la categoría a un glifo Cupertino limpio y consistente con Inicio.
+  IconData _cupertinoIcon() => switch (widget.icon) {
+    NanoGlyphType.tuning => CupertinoIcons.slider_horizontal_3,
+    NanoGlyphType.assistant => CupertinoIcons.sparkles,
+    NanoGlyphType.automation => CupertinoIcons.bolt,
+    NanoGlyphType.security => CupertinoIcons.lock_shield,
+    _ => CupertinoIcons.gear,
+  };
+
+  /// Presenta un acceso accesible con squircle iOS y separa el scroll del estado.
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
+    final isDark = NanoPaletteBrightness.isDark(colors);
+    final badgeBg = _expanded
+        ? colors.primary.withValues(alpha: isDark ? 0.16 : 0.10)
+        : colors.surfaceVariant.withValues(alpha: isDark ? 0.48 : 0.70);
+    final badgeFg = _expanded ? colors.primary : colors.onSurfaceVariant;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -55,17 +72,22 @@ class _SettingsGroupState extends State<SettingsGroup> {
             type: MaterialType.transparency,
             child: InkWell(
               onTap: _toggle,
+              borderRadius: BorderRadius.circular(12),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 12,
+                  horizontal: 4,
+                  vertical: 9,
                 ),
                 child: Row(
                   children: [
-                    NanoGlyph(
-                      type: widget.icon,
-                      color: colors.onSurfaceVariant,
-                      size: 22,
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: badgeBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(_cupertinoIcon(), size: 19, color: badgeFg),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -74,24 +96,42 @@ class _SettingsGroupState extends State<SettingsGroup> {
                         children: [
                           Text(
                             widget.label,
-                            style: Theme.of(context).textTheme.titleSmall,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w500,
+                              height: 1.25,
+                              color: colors.onSurface,
+                              decoration: TextDecoration.none,
+                            ),
                           ),
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 2),
                           Text(
                             widget.description,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colors.onSurfaceVariant),
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w400,
+                              height: 1.3,
+                              color: colors.onSurfaceVariant,
+                              decoration: TextDecoration.none,
+                            ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 8),
-                    NanoGlyph(
-                      type: _expanded
-                          ? NanoGlyphType.chevronUp
-                          : NanoGlyphType.chevronDown,
-                      color: colors.onSurfaceVariant,
-                      size: 18,
+                    AnimatedRotation(
+                      turns: _expanded ? 0.5 : 0.0,
+                      duration: NanoMotion.reduceMotion(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 260),
+                      curve: Curves.easeOutBack,
+                      child: Icon(
+                        CupertinoIcons.chevron_down,
+                        color: colors.onSurfaceVariant.withValues(alpha: 0.60),
+                        size: 14,
+                      ),
                     ),
                   ],
                 ),
@@ -99,18 +139,26 @@ class _SettingsGroupState extends State<SettingsGroup> {
             ),
           ),
         ),
-        if (_expanded)
-          NanoPageStorageScope(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final card in widget.cards) ...[
-                  const SizedBox(height: 12),
-                  card,
-                ],
-              ],
-            ),
-          ),
+        AnimatedSize(
+          duration: NanoMotion.reduceMotion(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: _expanded
+              ? NanoPageStorageScope(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final card in widget.cards) ...[
+                        const SizedBox(height: 12),
+                        card,
+                      ],
+                    ],
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
       ],
     );
   }

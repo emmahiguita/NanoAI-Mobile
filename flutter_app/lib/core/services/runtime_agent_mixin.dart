@@ -1,0 +1,124 @@
+import 'package:flutter/services.dart';
+import 'runtime_channels.dart';
+
+/// Operaciones del agente de accesibilidad y visión on-device (`com.nanoai/agent`).
+mixin RuntimeAgentMixin on RuntimeChannelSupport {
+  static const _agent = MethodChannel(NanoRuntimeChannels.agent);
+
+  /// true si el AgentAccessibilityService está conectado.
+  Future<Map<dynamic, dynamic>?> agentStatus() =>
+      invokeMapNullable(_agent, 'getStatus');
+
+  /// Árbol de accesibilidad de la ventana activa como JSON.
+  Future<List<dynamic>> agentDumpScreen() =>
+      invokeListOrEmpty(_agent, 'dumpScreen');
+
+  /// Snapshot enriquecido `{package, nodes:[{..., depth}]}` para Selector Engine.
+  Future<Map<dynamic, dynamic>?> agentDumpSnapshot() =>
+      invokeMapNullable(_agent, 'dumpSnapshot');
+
+  /// Snapshot atómico: jerarquía semántica + screenshot PNG opcional.
+  Future<Map<dynamic, dynamic>?> agentDumpAtomicSnapshot({
+    bool includeScreenshot = true,
+  }) =>
+      invokeMapNullable(_agent, 'dumpAtomicSnapshot', {
+        'includeScreenshot': includeScreenshot,
+      });
+
+  @Deprecated(
+    'Usa NanoAgentExecutor / NanoSelectorEngine: resuelve con '
+    'puntuación ponderada y aborta en ambigüedad.',
+  )
+  Future<List<dynamic>> agentFindText(String query, {int maxResults = 10}) =>
+      invokeListOrEmpty(_agent, 'findText', {
+        'query': query,
+        'maxResults': maxResults,
+      });
+
+  @Deprecated(
+    'Peligroso: coge el primer nodo con contains sin unicidad ni '
+    'estado. Usa NanoAgentExecutor.tap() con NanoSelector.',
+  )
+  Future<bool> agentTapOnText(String text) =>
+      invokeBool(_agent, 'tapOnText', {'text': text});
+
+  /// Tap en coordenadas absolutas de pantalla.
+  Future<bool> agentTapAt(int x, int y) =>
+      invokeBool(_agent, 'tapAt', {'x': x, 'y': y});
+
+  /// Click ligado a la identidad de un nodo observado (revalida antes de actuar).
+  Future<Map<dynamic, dynamic>?> agentClickTarget({
+    required String packageName,
+    required String resourceId,
+    required String className,
+    required String text,
+    required String description,
+    required List<int> bounds,
+  }) =>
+      invokeMapNullable(_agent, 'clickTarget', {
+        'packageName': packageName,
+        'resourceId': resourceId,
+        'className': className,
+        'text': text,
+        'description': description,
+        'bounds': bounds,
+      });
+
+  Future<bool> agentLongPressAt(int x, int y, {int durationMs = 600}) =>
+      invokeBool(_agent, 'longPressAt', {
+        'x': x,
+        'y': y,
+        'durationMs': durationMs,
+      });
+
+  Future<bool> agentSwipe(
+    int x1,
+    int y1,
+    int x2,
+    int y2, {
+    int durationMs = 300,
+  }) =>
+      invokeBool(_agent, 'swipe', {
+        'x1': x1,
+        'y1': y1,
+        'x2': x2,
+        'y2': y2,
+        'durationMs': durationMs,
+      });
+
+  /// API heredada (rechazada en nativo si no hay target ligado).
+  Future<bool> agentInputText(String text) =>
+      invokeBool(_agent, 'inputText', {'text': text});
+
+  /// Escribe [text] en el campo enfocado validando resourceId y bounds.
+  Future<bool> agentInputTextAtTarget(
+    String text, {
+    required String targetResourceId,
+    required List<int> targetBounds,
+  }) =>
+      invokeBool(_agent, 'inputText', {
+        'text': text,
+        'targetResourceId': targetResourceId,
+        'targetBounds': targetBounds,
+      });
+
+  /// Pulsa la acción IME (Enter/Buscar/Ir) validando el package esperado.
+  Future<Map<dynamic, dynamic>?> agentSubmitFocusedInput({
+    String expectedPackageName = '',
+  }) =>
+      invokeMapNullable(_agent, 'submitFocusedInput', {
+        'expectedPackageName': expectedPackageName,
+      });
+
+  /// back | home | recents | notifications | quick_settings.
+  Future<bool> agentGlobalAction(String action) =>
+      invokeBool(_agent, 'globalAction', {'action': action});
+
+  /// Lanza una app por packageName.
+  Future<bool> agentLaunchPackage(String packageName) =>
+      invokeBool(_agent, 'launchPackage', {'packageName': packageName});
+
+  /// Etiquetado de imagen on-device (ML Kit).
+  Future<List<dynamic>> visionLabel(Uint8List pngBytes) =>
+      invokeListOrEmpty(_agent, 'visionLabel', {'png': pngBytes});
+}

@@ -1,6 +1,6 @@
 part of 'account_settings_card.dart';
 
-/// Perfil sin sesi?n: navegaci?n real a registro y acceso.
+/// Perfil sin sesión: navegación real a registro y acceso.
 class _UnauthenticatedProfileCard extends StatelessWidget {
   final NanoColors colors;
   const _UnauthenticatedProfileCard({required this.colors});
@@ -14,24 +14,16 @@ class _UnauthenticatedProfileCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 50,
-            height: 50,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color: isDark
-                  ? colors.surfaceVariant.withValues(alpha: 0.5)
-                  : colors.surface,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: colors.outlineVariant.withValues(
-                  alpha: isDark ? 0.35 : 0.50,
-                ),
-                width: 1.0,
-              ),
+              color: colors.primary.withValues(alpha: isDark ? 0.16 : 0.10),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: NanoGlyph(
-              type: NanoGlyphType.security,
-              color: colors.onSurfaceVariant,
-              size: 24,
+            child: Icon(
+              CupertinoIcons.person_crop_circle,
+              color: colors.primary,
+              size: 22,
             ),
           ),
           const SizedBox(width: 14),
@@ -68,10 +60,10 @@ class _UnauthenticatedProfileCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          NanoGlyph(
-            type: NanoGlyphType.arrowForward,
-            size: 20,
-            color: colors.onSurfaceVariant.withValues(alpha: 0.6),
+          Icon(
+            CupertinoIcons.chevron_right,
+            size: 14,
+            color: colors.onSurfaceVariant.withValues(alpha: 0.60),
           ),
         ],
       ),

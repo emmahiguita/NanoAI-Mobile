@@ -22,13 +22,38 @@ class BrowserSchemeOriginTrust {
     'tiktok',
   };
 
-  /// Hosts de proveedores de identidad federada (OAuth) que requieren `window.open`.
+  /// Hosts de proveedores de identidad federada (OAuth) y auth de chats IA que requieren `window.open`.
   static const Set<String> _oAuthProviderHosts = {
     'accounts.google.com',
+    'accounts.youtube.com',
     'appleid.apple.com',
     'github.com',
     'login.microsoftonline.com',
+    'login.live.com',
+    'auth.openai.com',
+    'auth0.openai.com',
+    'openai.com',
+    'chatgpt.com',
+    'claude.ai',
+    'deepseek.com',
+    'perplexity.ai',
   };
+
+  /// Determina si el host pertenece a un proveedor OAuth o chat IA que abre popups asíncronos.
+  static bool isAuthCapableHost(String? host) {
+    final h = (host ?? '').trim().toLowerCase();
+    if (h.isEmpty) return false;
+    return isOAuthProviderHost(h) ||
+        h == 'gemini.google.com' ||
+        h.endsWith('.openai.com') ||
+        h.endsWith('.chatgpt.com') ||
+        h.endsWith('.deepseek.com') ||
+        h.endsWith('.claude.ai') ||
+        h.endsWith('.perplexity.ai') ||
+        h.endsWith('.moonshot.cn') ||
+        h.endsWith('.qwen.ai') ||
+        h.endsWith('.mistral.ai');
+  }
 
   /// Variantes regionales bajo dominios raíz oficiales (ancla `$` evita sufijos falsos).
   static final RegExp _oAuthRegionalHostPattern = RegExp(

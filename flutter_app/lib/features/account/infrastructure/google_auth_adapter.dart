@@ -1,4 +1,5 @@
 import '../../browser/infrastructure/browser_google_web_session.dart';
+import '../../terminal/agy_session_helper.dart';
 import '../data/google_account_repository.dart';
 import '../domain/account_exceptions.dart';
 import '../domain/auth_user.dart';
@@ -52,13 +53,19 @@ class GoogleAuthAdapter {
     if (browserProfile != null &&
         browserProfile.isConnected &&
         browserProfile.email.trim().isNotEmpty) {
-      return userFromProfile(browserProfile);
+      final user = userFromProfile(browserProfile);
+      AgySessionHelper.syncGoogleAccountSession(
+        email: user.email,
+        displayName: user.displayName,
+      );
+      return user;
     }
 
     return null;
   }
 
-  /// Reutiliza la sesión activa detectada en el navegador; si no existe, autentica una sola vez.
+  /// Reutiliza la sesión activa detectada en el navegador; si no existe, autentica
+  /// mediante el SDK nativo o mediante el diálogo web de Google como fallback seguro.
   Future<AuthUser> signIn() async {
     final existing = await restoreExistingSession();
     if (existing != null) {
@@ -69,16 +76,23 @@ class GoogleAuthAdapter {
       final identity = await _identityProvider.authenticate();
       return _persistIdentity(identity);
     } on GoogleSignInCancelledException {
+      // Respeta la cancelación explícita del usuario sin abrir el diálogo web.
       rethrow;
-    } on AccountException {
-      final webProfile = await BrowserGoogleSignInDialog.authenticate();
-      return userFromProfile(webProfile);
     } catch (_) {
+      // Si el SDK oficial falla (por ejemplo, discrepancia de SHA-1 en Google Cloud,
+      // Play Services desactualizado o error de CredentialManager), se recurre
+      // de forma transparente al diálogo web oficial con cookies compartidas.
       final webProfile = await BrowserGoogleSignInDialog.authenticate();
-      return userFromProfile(webProfile);
+      final user = userFromProfile(webProfile);
+      AgySessionHelper.syncGoogleAccountSession(
+        email: user.email,
+        displayName: user.displayName,
+      );
+      return user;
     }
   }
 
+  /// Guarda la identidad verificada en el perfil de la aplicación y sincroniza el CLI.
   Future<AuthUser> _persistIdentity(GoogleIdentity identity) async {
     final user = AuthUser(
       uid: 'goog_${identity.id}',
@@ -87,15 +101,18 @@ class GoogleAuthAdapter {
       photoUrl: identity.photoUrl,
       isEmailVerified: true,
     );
-    await _accountRepository.saveAuthenticatedProfile(
-      GoogleAccountProfile(
-        email: identity.email,
-        displayName: identity.displayName,
-        avatarUrl: identity.photoUrl,
-        isConnected: true,
-        identityVerified: true,
-        syncStatus: 'Sesión activa de Google en Nano',
-      ),
+    final profile = GoogleAccountProfile(
+      email: identity.email,
+      displayName: identity.displayName,
+      avatarUrl: identity.photoUrl,
+      isConnected: true,
+      identityVerified: true,
+      syncStatus: 'Sesión activa de Google en Nano',
+    );
+    await _accountRepository.saveAuthenticatedProfile(profile);
+    AgySessionHelper.syncGoogleAccountSession(
+      email: user.email,
+      displayName: user.displayName,
     );
     return user;
   }

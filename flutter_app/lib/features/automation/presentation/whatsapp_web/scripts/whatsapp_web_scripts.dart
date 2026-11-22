@@ -38,8 +38,8 @@ class WhatsAppWebScripts {
         vp.dataset.nanoContent = vp.getAttribute('content') || '';
       }
       var content = '$variant' === 'mobile'
-          ? 'width=device-width, initial-scale=0.85, minimum-scale=0.5, maximum-scale=5, user-scalable=yes, viewport-fit=cover, interactive-widget=resizes-content'
-          : 'width=device-width, initial-scale=1, minimum-scale=0.75, maximum-scale=5, user-scalable=yes, viewport-fit=cover, interactive-widget=resizes-content';
+          ? 'width=device-width, initial-scale=0.85, minimum-scale=0.5, maximum-scale=5, user-scalable=yes, viewport-fit=cover'
+          : 'width=device-width, initial-scale=1, minimum-scale=0.75, maximum-scale=5, user-scalable=yes, viewport-fit=cover';
       if (vp.dataset.nanoVariant !== '$variant') {
         vp.setAttribute('content', content);
         vp.dataset.nanoVariant = '$variant';
@@ -121,12 +121,14 @@ class WhatsAppWebScripts {
   /// Observador de mutaciones del DOM para sincronizar navegación y toques.
   static String buildObserverScript() {
     final scrollerScript = WhatsAppWebTouchScripts.buildTouchScrollerScript();
+    final attachGuard = WhatsAppWebTouchScripts.buildAttachMenuGuardScript();
     return '''
     (function() {
       if (window.__nanoWaObserver?.disconnect) window.__nanoWaObserver.disconnect();
       if (window.__nanoWaObserverTimer) clearTimeout(window.__nanoWaObserverTimer);
       var lastState = null, scheduled = false, lastScan = 0;
       $scrollerScript
+      $attachGuard
 
       var checkActive = function() {
         var now = Date.now();

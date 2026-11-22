@@ -3,27 +3,27 @@ import '../../../core/models/chat_models.dart';
 import '../../../core/providers/api_provider_service_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/api_provider_service.dart';
+import '../../../core/services/chat_system_prompt.dart';
+import '../../../core/services/conversational/conversational_intent_matcher.dart';
+import '../../../core/services/device_info.dart';
+import '../../automation/engine/language/runtime_personal_live_context.dart';
+import '../domain/chat_suggestion_engine.dart';
 import 'chat_action_listener.dart';
+import 'chat_persistent_memory.dart';
+import 'chat_progressive_reveal.dart';
 import 'chat_stream_session.dart';
 
 // QUÉ HACE:
-// Gestiona el envío de turnos conversacionales hacia proveedores API externos (OpenAI, Claude, Gemini, etc.).
-//
-// CÓMO FUNCIONA:
-// - Valida la existencia de API key en la configuración ApiProviderConfig.
-// - Construye el historial reciente de hasta 24 turnos previos para preservar contexto.
-// - Realiza la llamada asíncrona mediante ApiProviderChatService respetando temperatura y maxTokens.
-// - Notifica a ChatActionListener con el mensaje generado o el error tipado correspondiente.
+// Gestiona el envío de turnos conversacionales hacia proveedores API externos (OpenAI, Claude, Gemini, etc.)
+// inyectando contexto vivo del dispositivo (clima real, GPS, batería/hardware y memoria persistente).
 //
 // POR QUÉ:
-// Aplica principios SOLID (Single Responsibility Principle) desacoplando la integración API externa
-// del caso de uso de inferencia local, manteniendo los archivos estrictamente bajo 160 líneas.
+// Garantiza que tanto los modelos locales como los modelos en la nube respondan con datos reales
+// verificados del teléfono y activen las tarjetas interactivas de clima y mapas (< 199 líneas).
 class ChatApiTurnHandler {
   const ChatApiTurnHandler();
 
-  /// QUÉ HACE: Ejecuta la llamada hacia el proveedor de API configurado.
-  /// CÓMO FUNCIONA: Mapea historial, adjuntos y genera la respuesta mediante el cliente HTTP de la API.
-  /// POR QUÉ: Permite usar modelos potentes en la nube cuando el usuario no desea consumir RAM local.
+  /// Ejecuta la llamada hacia el proveedor de API configurado con evidencia viva del dispositivo.
   Future<void> execute({
     required Ref ref,
     required String prompt,
@@ -36,7 +36,7 @@ class ChatApiTurnHandler {
   }) async {
     if (!apiSettings.hasApiKey) {
       listener.onTurnError(
-        'Agrega la clave de ${apiSettings.provider.label} en MCP & Skills > Tienda e Inyección.',
+        'Agrega la clave de ${apiSettings.provider.label} en Skills y MCP → Conexiones → Proveedor del agente.',
       );
       return;
     }
@@ -53,21 +53,41 @@ class ChatApiTurnHandler {
         .take(24)
         .toList(growable: false)
         .reversed
-        .map((message) => {
-              'role': message.sender == MessageSender.user ? 'user' : 'assistant',
-              'content': message.text,
-            })
+        .map(
+          (message) => {
+            'role': message.sender == MessageSender.user ? 'user' : 'assistant',
+            'content': message.text,
+          },
+        )
         .toList(growable: false);
 
+    final enrichedPrompt = await _enrichPromptWithLiveContext(
+      prompt: prompt,
+      previousMessages: previousMessages,
+    );
+    if (!streamSession.isGenerationCurrent(generationId, isMounted())) return;
+
     final settings = ref.read(settingsProvider);
-    final response = await ref.read(apiProviderChatServiceProvider).generate(
-          prompt: prompt,
+    final response = await ref
+        .read(apiProviderChatServiceProvider)
+        .generate(
+          prompt: enrichedPrompt,
           history: history,
           temperature: settings.temperature,
           maxTokens: settings.maxTokens.clamp(32, 4096),
+          configOverride: apiSettings,
         );
 
     if (!streamSession.isGenerationCurrent(generationId, isMounted())) return;
+
+    final completed = await ChatProgressiveReveal.streamText(
+      fullText: response,
+      generationId: generationId,
+      isMounted: isMounted,
+      streamSession: streamSession,
+      listener: listener,
+    );
+    if (!completed) return;
 
     listener.onMessageAppended(
       ChatMessage(
@@ -75,9 +95,46 @@ class ChatApiTurnHandler {
         sender: MessageSender.ai,
         text: response,
         timestamp: DateTime.now(),
+        suggestions: ChatSuggestionEngine.derive(response),
         status: MessageStatus.sent,
         source: MessageSource.model,
       ),
     );
+  }
+
+  /// Adjunta reloj, hardware/batería, clima real y memoria cuando el turno no es un saludo simple.
+  Future<String> _enrichPromptWithLiveContext({
+    required String prompt,
+    required List<ChatMessage> previousMessages,
+  }) async {
+    final lower = prompt.toLowerCase().trim();
+    final isFast =
+        ConversationalIntentMatcher.isGreetingOnly(lower) ||
+        ConversationalIntentMatcher.isThanks(lower) ||
+        ConversationalIntentMatcher.isFarewell(lower);
+    if (isFast) return prompt;
+
+    try {
+      final userHistory = previousMessages
+          .where((m) => m.sender == MessageSender.user)
+          .map((m) => m.text)
+          .toList(growable: false);
+      final live = await RuntimePersonalLiveContext().resolve(
+        prompt,
+        userHistory,
+        scopeId: 'cloud_api',
+      );
+      final memory = await ChatPersistentMemory.instance.recallFor(prompt);
+      final turnCtx = ChatSystemPrompt.buildTurnContext(
+        now: DateTime.now(),
+        device: DeviceInfo.read(),
+        ambientContext: live.block,
+        memoryContext: memory,
+      );
+      if (turnCtx.trim().isEmpty) return prompt;
+      return '$turnCtx\n\n$prompt';
+    } catch (_) {
+      return prompt;
+    }
   }
 }

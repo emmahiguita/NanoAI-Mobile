@@ -39,13 +39,15 @@ class NanoAccountTile extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(title, style: TextStyle(
-          color: foreground, fontSize: 15, fontWeight: FontWeight.w500,
+          fontFamily: 'Inter',
+          color: foreground, fontSize: 14, fontWeight: FontWeight.w600,
           height: 1.35,
         )),
         if (subtitle?.trim().isNotEmpty ?? false) ...[
           const SizedBox(height: 3),
           Text(subtitle!, style: TextStyle(
-            color: colors.onSurfaceVariant, fontSize: 12.5, height: 1.4,
+            fontFamily: 'Inter',
+            color: colors.onSurfaceVariant, fontSize: 12, height: 1.4,
           )),
         ],
       ],

@@ -8,7 +8,7 @@ extension _ConversationPdfViewerActions on _ConversationPdfPreviewState {
       context: context,
       title: 'Renombrar documento',
       subtitle: 'Modifica el nombre visible de este PDF',
-      icon: Icons.edit_note_rounded,
+      icon: CupertinoIcons.pencil,
       iconColor: const Color(0xFF38BDF8),
       content: TextField(
         controller: controller,
@@ -22,13 +22,13 @@ extension _ConversationPdfViewerActions on _ConversationPdfPreviewState {
           filled: true,
           fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+              width: 0.8,
+            ),
           ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 10,
-          ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         ),
       ),
       actions: [
@@ -39,7 +39,7 @@ extension _ConversationPdfViewerActions on _ConversationPdfPreviewState {
         ),
         NanoMetallicButton(
           label: 'Guardar',
-          icon: Icons.check_rounded,
+          icon: CupertinoIcons.checkmark_alt,
           style: NanoMetallicButtonStyle.primary,
           onPressed: () => Navigator.pop(context, controller.text.trim()),
         ),
@@ -49,9 +49,7 @@ extension _ConversationPdfViewerActions on _ConversationPdfPreviewState {
     if (newName != null && newName.isNotEmpty && newName != _currentName) {
       if (widget.source.isLocal && widget.source.localFile != null) {
         final f = widget.source.localFile!;
-        final targetExt = newName.toLowerCase().endsWith('.pdf')
-            ? newName
-            : '$newName.pdf';
+        final targetExt = newName.toLowerCase().endsWith('.pdf') ? newName : '$newName.pdf';
         try {
           await f.rename('${f.parent.path}/$targetExt');
         } catch (_) {}
@@ -61,21 +59,31 @@ extension _ConversationPdfViewerActions on _ConversationPdfPreviewState {
   }
 
   Widget _buildHeader(Uint8List? bytes) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 2, 8, 6),
+      padding: const EdgeInsets.fromLTRB(14, 4, 8, 6),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(6),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
             decoration: BoxDecoration(
-              color: const Color(0xFFEF4444).withValues(alpha: 0.20),
-              borderRadius: BorderRadius.circular(8),
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                width: 0.8,
+              ),
             ),
-            child: const Icon(
-              Icons.picture_as_pdf_rounded,
-              color: Color(0xFFF87171),
-              size: 18,
+            child: const Text(
+              'PDF',
+              style: TextStyle(
+                fontFamily: 'JetBrainsMono',
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF38BDF8),
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -86,54 +94,41 @@ extension _ConversationPdfViewerActions on _ConversationPdfPreviewState {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: onSurface,
-                fontSize: 13,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w600,
               ),
             ),
           ),
-          Semantics(
-            label: 'Renombrar PDF',
-            button: true,
-            child: IconButton(
-              icon: Icon(
-                Icons.drive_file_rename_outline_rounded,
-                color: onSurface.withValues(alpha: 0.75),
-                size: 18,
+          if (widget.source.isLocal)
+            IconButton(
+              tooltip: 'Analizar documento con IA',
+              icon: const Icon(CupertinoIcons.sparkles, color: Color(0xFF38BDF8), size: 18),
+              onPressed: () => ConversationPdfAnalysisSheet.show(
+                context,
+                localFile: widget.source.localFile,
+                documentName: _currentName,
               ),
-              onPressed: _renameFile,
             ),
+          IconButton(
+            tooltip: 'Renombrar documento',
+            icon: Icon(CupertinoIcons.pencil, color: onSurface.withValues(alpha: 0.75), size: 18),
+            onPressed: _renameFile,
           ),
           if (bytes != null) ...[
-            Semantics(
-              label: 'Imprimir PDF',
-              button: true,
-              child: IconButton(
-                icon: Icon(
-                  Icons.print_rounded,
-                  color: onSurface.withValues(alpha: 0.75),
-                  size: 18,
-                ),
-                onPressed: () => Printing.layoutPdf(
-                  name: _currentName,
-                  onLayout: (_) async => bytes,
-                ),
+            IconButton(
+              tooltip: 'Imprimir documento',
+              icon: Icon(CupertinoIcons.printer, color: onSurface.withValues(alpha: 0.75), size: 18),
+              onPressed: () => Printing.layoutPdf(
+                name: _currentName,
+                onLayout: (_) async => bytes,
               ),
             ),
-            Semantics(
-              label: 'Compartir PDF',
-              button: true,
-              child: IconButton(
-                icon: Icon(
-                  Icons.share_rounded,
-                  color: onSurface.withValues(alpha: 0.75),
-                  size: 18,
-                ),
-                onPressed: () => Printing.sharePdf(
-                  bytes: bytes,
-                  filename: _currentName.toLowerCase().endsWith('.pdf')
-                      ? _currentName
-                      : '$_currentName.pdf',
-                ),
+            IconButton(
+              tooltip: 'Compartir documento',
+              icon: Icon(CupertinoIcons.share, color: onSurface.withValues(alpha: 0.75), size: 18),
+              onPressed: () => Printing.sharePdf(
+                bytes: bytes,
+                filename: _currentName.toLowerCase().endsWith('.pdf') ? _currentName : '$_currentName.pdf',
               ),
             ),
           ],
@@ -148,22 +143,15 @@ extension _ConversationPdfViewerActions on _ConversationPdfPreviewState {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            color: Colors.amber,
-            size: 36,
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'No se pudo visualizar el PDF',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 4),
-          Text('$error', textAlign: TextAlign.center, maxLines: 2),
-          const SizedBox(height: 12),
+          const Icon(CupertinoIcons.exclamationmark_triangle, color: Colors.amber, size: 34),
+          const SizedBox(height: 10),
+          const Text('No se pudo visualizar el documento PDF', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Text('$error', textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          const SizedBox(height: 14),
           NanoMetallicButton(
             label: 'Reintentar',
-            icon: Icons.refresh_rounded,
+            icon: CupertinoIcons.refresh,
             onPressed: () => setState(() => _document = _loadDocument()),
           ),
         ],

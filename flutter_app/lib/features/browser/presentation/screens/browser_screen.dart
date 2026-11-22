@@ -5,12 +5,11 @@
 // POR QUÉ: backgroundColor transparente causaba que el navegador mostrara el dashboard debajo.
 library;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nanoai/core/widgets/navigation/nano_nav_mode_provider.dart';
-import 'package:nanoai/core/widgets/navigation/nano_standalone_dock_layer.dart';
 
 import '../../application/browser_surface_notifier.dart';
 import '../../application/browser_tab_notifier.dart';
@@ -35,51 +34,62 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   @override
   void initState() {
     super.initState();
-    // Desacoplar el host embebido antes de montar las PlatformViews fullscreen.
-    // Hacerlo en postFrameCallback para evitar conflictos con el primer build.
+    // Desacoplar primero el host embebido y esperar un frame completo antes de
+    // montar el PlatformView fullscreen; evita colisión de keepAlive y pantalla negra.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(browserSurfaceProvider.notifier).showFullscreen();
-      setState(() => _surfaceReady = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final activeId = ref.read(browserTabProvider).activeTab.id;
+        ref.read(browserWebViewRegistryProvider).resumeTab(activeId);
+        setState(() => _surfaceReady = true);
+      });
     });
   }
 
   @override
   void dispose() {
-    // Al salir, devolver las WebViews al host embebido del dashboard.
-    ref.read(browserSurfaceProvider.notifier).showEmbedded();
+    // Al salir, devuelve las WebViews al host embebido fuera del ciclo síncrono de unmount.
+    final surface = ref.read(browserSurfaceProvider.notifier);
+    Future.microtask(surface.showEmbedded);
     super.dispose();
   }
 
-  /// Retrocede en la web; al llegar al inicio vuelve al módulo Automatización.
+  /// Retrocede en la web antes de cerrar la pantalla con el back de Android.
   Future<void> _handleBack() async {
     final activeTab = ref.read(browserTabProvider).activeTab;
     final ctrl = ref
         .read(browserWebViewRegistryProvider)
         .controllerFor(activeTab.id);
     if (ctrl != null && await ctrl.canGoBack()) {
-      await ctrl.goBack();
+      if (mounted) await ctrl.goBack();
       return;
     }
-    _goToAutomation();
+    _exitBrowser();
   }
 
-  /// El botón visible y el gesto del sistema comparten un destino predecible.
-  void _goToAutomation() {
+  /// Conserva la ruta previa en el stack si el navegador se abrió con push.
+  void _exitBrowser() {
     if (!mounted) return;
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
     context.go('/automation');
   }
 
-  /// Aplica el área segura y una sola reserva inferior a todas las vistas web.
+  /// Respeta el área del sistema y usa el viewport ya medido por la navegación.
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-    final navigation = ref.watch(nanoNavModeProvider);
-    final dockInset = NanoStandaloneDockLayer.contentReserve(
-      context,
-      navigation,
-    );
+    final isIos = defaultTargetPlatform == TargetPlatform.iOS;
+    final canLeaveByGesture =
+        isIos &&
+        _surfaceReady &&
+        !ref.watch(
+          browserTabProvider.select((state) => state.activeTab.canGoBack),
+        );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // Ajusta los íconos del sistema al tema real, también en modo claro.
@@ -89,30 +99,26 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                   : SystemUiOverlayStyle.dark)
               .copyWith(
                 statusBarColor: Colors.transparent,
-                systemNavigationBarColor: colors.surface,
+                systemNavigationBarColor: Colors.transparent,
               ),
       child: PopScope(
-        // Intercepta el botón back del sistema para retroceder en historial o salir limpiamente.
-        canPop: false,
+        // WebKit consume el gesto mientras haya historial; después lo recibe Cupertino.
+        canPop: canLeaveByGesture,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _handleBack();
+          if (!didPop && !isIos) _handleBack();
         },
         child: Scaffold(
           // Fondo opaco oscuro: ELIMINA el solapamiento con el dashboard debajo.
           backgroundColor: colors.surface,
-          // El inset se aplica abajo y queda disponible para ocultar las pestañas.
+          // El shell ya descontó el teclado y, cuando está visible, el dock.
           resizeToAvoidBottomInset: false,
           body: SafeArea(
+            bottom: false,
             child: _surfaceReady
-                ? Padding(
-                    padding: EdgeInsets.only(
-                      bottom: keyboardInset > 0 ? keyboardInset : dockInset,
-                    ),
-                    child: BrowserWindowWidget(
-                      isEmbedded: false,
-                      initialUrl: widget.initialUrl,
-                      onClose: _goToAutomation,
-                    ),
+                ? BrowserWindowWidget(
+                    isEmbedded: false,
+                    initialUrl: widget.initialUrl,
+                    onClose: _exitBrowser,
                   )
                 : const _LoadingPlaceholder(),
           ),

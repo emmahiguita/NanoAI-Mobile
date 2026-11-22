@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../chat/nano_everywhere/nano_ai_models.dart';
 import '../../../chat/nano_everywhere/nano_floating_wrapper.dart';
 import '../../application/browser_context_extractor.dart';
+import '../../application/browser_webview_registry.dart';
 import '../../application/nano_secure_action_gateway.dart';
 import '../../domain/browser_tab_model.dart';
 
@@ -24,26 +25,36 @@ class BrowserOwlAssistantSheet {
   }) async {
     final url = tab?.url ?? '';
     final origin = Uri.tryParse(url);
+    final pageLabel = origin != null && origin.hasAuthority
+        ? '${origin.host}${origin.path}'
+        : null;
+    final registry = ref?.read(browserWebViewRegistryProvider);
+    bool isCurrent() => context.mounted &&
+        (registry == null || tab == null ||
+          identical(registry.controllerFor(tab.id), controller));
     if (ref != null) {
       final eval = ref
           .read(nanoSecureActionGatewayProvider)
           .evaluateAction(toolName: 'browser.read_page', currentOrigin: origin);
       if (!eval.isAllowed) {
-        NanoFloatingWrapper.expand(prompt: url, mode: NanoMode.quick);
+        NanoFloatingWrapper.expand(mode: NanoMode.quick);
         return;
       }
     }
     String? sanitized;
-    if (controller != null && url.isNotEmpty) {
+    if (controller != null && origin != null &&
+        (origin.scheme == 'https' || origin.scheme == 'http') && isCurrent()) {
       sanitized = await BrowserContextExtractor.getSanitizedContext(
         controller: controller,
         sourceUrl: url,
         pageTitle: tab?.title ?? url,
+        isCurrent: isCurrent,
       );
     }
+    if (!isCurrent()) return;
     final prompt = sanitized != null && sanitized.isNotEmpty
-        ? 'Analiza y resume de forma clara esta página ($url):\n\n$sanitized'
-        : (url.isNotEmpty ? url : null);
+        ? 'Analiza y resume de forma clara esta página ($pageLabel):\n\n$sanitized'
+        : pageLabel;
     NanoFloatingWrapper.expand(prompt: prompt, mode: NanoMode.quick);
   }
 }

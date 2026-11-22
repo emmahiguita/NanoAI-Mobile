@@ -1,142 +1,195 @@
-/// NANO-BUSINESS-SERVICE-TAB — Pestaña "Atención" del Agente Comercial.
-///
-/// QUÉ HACE:
-/// Configura la estrategia de venta (persuasivo vs informativo), el trato al cliente,
-/// las políticas de envío, cobertura a domicilio y devoluciones.
-///
-/// CÓMO FUNCIONA:
-/// Sincroniza con [businessToneProfileNotifierProvider] y [DeliveryEditDialog],
-/// adaptando las respuestas comerciales de Nano al estilo del negocio.
-///
-/// POR QUÉ:
-/// Centraliza la atención y logística comercial en una interfaz clara
-/// cumpliendo con el límite de 200 líneas de código.
-library;
-
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../engine/business/business_facts_providers.dart';
+import '../../engine/business/business_profile.dart';
 import '../../engine/messaging/tone_profile.dart';
 import '../../engine/messaging/tone_profile_providers.dart';
-import '../automation_visual_theme.dart';
-import '../widgets/dialogs/delivery_edit_dialog.dart';
-import '../widgets/settings_tile_components.dart';
+import '../widgets/dialogs/business_presets_sheet.dart';
+import '../widgets/dialogs/business_profile_edit_dialog.dart';
+import '../widgets/settings_row.dart';
+import 'business_sales_messages_editor.dart';
+import 'nano_business_sections.dart';
 
-class NanoBusinessServiceTab extends ConsumerWidget {
+/// Reúne el estilo y las respuestas que usa el agente comercial con iconografía limpia sin fondo.
+class NanoBusinessServiceTab extends ConsumerStatefulWidget {
   const NanoBusinessServiceTab({super.key});
 
   @override
-  /// Conserva datos y acciones; el scope comun reserva el espacio de navegacion.
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tone = ref.watch(businessToneProfileNotifierProvider);
-    final toneNotifier = ref.read(businessToneProfileNotifierProvider.notifier);
-    final facts = ref.watch(businessFactsNotifierProvider);
+  ConsumerState<NanoBusinessServiceTab> createState() => _ServiceState();
+}
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+class _ServiceState extends ConsumerState<NanoBusinessServiceTab> {
+  bool _saving = false;
+
+  /// Serializa cambios de tono y espera el resultado del almacenamiento.
+  Future<void> _save(ToneProfile Function(ToneProfile) update) async {
+    if (_saving) return;
+    final notifier = ref.read(businessToneProfileNotifierProvider.notifier);
+    setState(() => _saving = true);
+    try {
+      await notifier.ready;
+      if (!mounted) return;
+      await notifier.update(
+        update(ref.read(businessToneProfileNotifierProvider)),
+      );
+    } catch (_) {
+      if (mounted) {
+        showBusinessNotice(
+          context,
+          'No se pudo guardar el estilo de atención.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Ofrece opciones explícitas para que pulsar una fila no cambie el tono de inmediato.
+  Future<void> _choose<T>(
+    String title,
+    T current,
+    Map<T, String> choices,
+    ToneProfile Function(ToneProfile, T) update,
+  ) async {
+    final value = await showDialog<T>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(title),
+        children: [
+          for (final entry in choices.entries)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, entry.key),
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(entry.value),
+                trailing: entry.key == current
+                    ? const Icon(CupertinoIcons.checkmark_alt, size: 18)
+                    : null,
+              ),
+            ),
+        ],
+      ),
+    );
+    if (value != null && mounted) await _save((tone) => update(tone, value));
+  }
+
+  static const _approaches = {
+    ToneSales.natural: 'Natural y directo',
+    ToneSales.persuasivo: 'Orientado a beneficios y cierre de venta',
+  };
+  static const _registers = {
+    ToneWarmth.cercano: 'Cercano · tuteo',
+    ToneWarmth.formal: 'Formal · trato de usted',
+  };
+  static const _lengths = {
+    ToneVerbosity.breve: 'Breve',
+    ToneVerbosity.media: 'Intermedia',
+    ToneVerbosity.extensa: 'Detallada',
+  };
+
+  /// Conecta las preferencias con el perfil comercial y las frases guardadas.
+  @override
+  Widget build(BuildContext context) {
+    final tone = ref.watch(businessToneProfileNotifierProvider);
+    final profile = ref.watch(
+      businessFactsNotifierProvider.select((facts) => facts.profile),
+    );
+    final facts = ref.read(businessFactsNotifierProvider.notifier);
+    return NanoBusinessList(
       children: [
-        const AutomationSectionLabel('Estrategia de Venta'),
-        SettingsCard(
+        NanoBusinessSection(
+          'Estilo de atención',
           children: [
             SettingsRow(
-              icon: Icons.trending_up_rounded,
+              icon: CupertinoIcons.graph_square,
               title: 'Enfoque de venta',
-              subtitle: tone.sales == ToneSales.persuasivo
-                  ? 'Persuasivo — Resalta beneficios y busca cerrar la venta'
-                  : 'Natural — Responde claro sin presionar la compra',
-              trailing: ValueBadge(
-                label: tone.sales == ToneSales.persuasivo
-                    ? 'PERSUASIVO'
-                    : 'NATURAL',
-              ),
-              onTap: () => toneNotifier.update(
-                tone.copyWith(
-                  enabled: true,
-                  sales: tone.sales == ToneSales.persuasivo
-                      ? ToneSales.natural
-                      : ToneSales.persuasivo,
-                ),
-              ),
+              subtitle: _approaches[tone.sales]!,
+              onTap: _saving
+                  ? null
+                  : () => _choose(
+                      'Enfoque de venta',
+                      tone.sales,
+                      _approaches,
+                      (tone, value) =>
+                          tone.copyWith(enabled: true, sales: value),
+                    ),
             ),
             SettingsRow(
-              icon: Icons.record_voice_over_outlined,
+              icon: CupertinoIcons.person_2,
               title: 'Trato al cliente',
-              subtitle: tone.warmth == ToneWarmth.cercano
-                  ? 'Cercano y amable (tuteo respetuoso)'
-                  : 'Formal y respetuoso (usted)',
-              trailing: ValueBadge(
-                label: tone.warmth == ToneWarmth.cercano ? 'CERCANO' : 'FORMAL',
-              ),
-              onTap: () => toneNotifier.update(
-                tone.copyWith(
-                  enabled: true,
-                  warmth: tone.warmth == ToneWarmth.cercano
-                      ? ToneWarmth.formal
-                      : ToneWarmth.cercano,
-                ),
-              ),
+              subtitle: _registers[tone.warmth]!,
+              onTap: _saving
+                  ? null
+                  : () => _choose(
+                      'Trato al cliente',
+                      tone.warmth,
+                      _registers,
+                      (tone, value) =>
+                          tone.copyWith(enabled: true, warmth: value),
+                    ),
             ),
             SettingsRow(
-              icon: Icons.format_align_left_rounded,
-              title: 'Extensión de respuesta',
-              subtitle: switch (tone.verbosity) {
-                ToneVerbosity.breve => 'Breve — Respuestas directas',
-                ToneVerbosity.media => 'Media — Contexto equilibrado',
-                ToneVerbosity.extensa => 'Amplia — Más detalle cuando aplica',
-              },
-              trailing: ValueBadge(label: tone.verbosity.name.toUpperCase()),
-              onTap: () => toneNotifier.update(
-                tone.copyWith(
-                  enabled: true,
-                  verbosity: switch (tone.verbosity) {
-                    ToneVerbosity.breve => ToneVerbosity.media,
-                    ToneVerbosity.media => ToneVerbosity.extensa,
-                    ToneVerbosity.extensa => ToneVerbosity.breve,
-                  },
-                ),
-              ),
+              icon: CupertinoIcons.text_alignleft,
+              title: 'Extensión de las respuestas',
+              subtitle: _lengths[tone.verbosity]!,
+              onTap: _saving
+                  ? null
+                  : () => _choose(
+                      'Extensión de las respuestas',
+                      tone.verbosity,
+                      _lengths,
+                      (tone, value) =>
+                          tone.copyWith(enabled: true, verbosity: value),
+                    ),
             ),
-            SettingsRow(
-              icon: Icons.emoji_emotions_outlined,
-              title: 'Emojis moderados',
-              subtitle: tone.emojis
-                  ? 'Activados en saludos y datos destacados'
-                  : 'Desactivados para un tono sobrio',
-              trailing: Switch.adaptive(
-                value: tone.emojis,
-                onChanged: (value) => toneNotifier.update(
-                  tone.copyWith(enabled: true, emojis: value),
-                ),
-              ),
-              onTap: () => toneNotifier.update(
-                tone.copyWith(enabled: true, emojis: !tone.emojis),
-              ),
+            SwitchListTile.adaptive(
+              secondary: const Icon(CupertinoIcons.smiley, size: 20),
+              title: const Text('Usar emojis'),
+              subtitle: const Text('Aplica a saludos y datos destacados.'),
+              value: tone.emojis,
+              onChanged: _saving
+                  ? null
+                  : (value) => _save(
+                      (tone) => tone.copyWith(enabled: true, emojis: value),
+                    ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        const AutomationSectionLabel('Logística y Envíos'),
-        SettingsCard(
+        NanoBusinessSection(
+          'Respuestas y perfil',
           children: [
             SettingsRow(
-              icon: Icons.local_shipping_outlined,
-              title: 'Envíos y zonas de cobertura',
-              subtitle: facts.delivery.trim().isNotEmpty
-                  ? facts.delivery.trim()
-                  : 'Sin políticas de envío configuradas — Toca para editar',
-              onTap: () async {
-                final text = await showDialog<String>(
-                  context: context,
-                  useRootNavigator: true,
-                  builder: (_) => DeliveryEditDialog(initial: facts.delivery),
-                );
-                if (text != null) {
-                  ref
-                      .read(businessFactsNotifierProvider.notifier)
-                      .setDelivery(text);
-                }
-              },
+              icon: CupertinoIcons.pencil_outline,
+              title: 'Mensajes de ventas',
+              subtitle:
+                  'Personaliza el saludo, el cierre y la derivación a un asesor.',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const BusinessSalesMessagesEditor(),
+                ),
+              ),
             ),
+            SettingsRow(
+              icon: CupertinoIcons.square_grid_2x2,
+              title: 'Plantilla por rubro',
+              subtitle: 'Configura la atención según tu actividad comercial.',
+              onTap: () => BusinessPresetsSheet.show(context),
+            ),
+            if (profile.isConfigured)
+              SettingsRow(
+                icon: CupertinoIcons.slider_horizontal_3,
+                title: 'Editar perfil comercial',
+                subtitle: profile.autoReply
+                    ? 'Respuestas automáticas, preguntas frecuentes y reglas.'
+                    : 'Revisión humana, preguntas frecuentes y reglas.',
+                onTap: () => editBusinessValue<BusinessProfile>(
+                  context,
+                  editor: (_) => BusinessProfileEditDialog(initial: profile),
+                  save: facts.setProfile,
+                ),
+              ),
           ],
         ),
       ],

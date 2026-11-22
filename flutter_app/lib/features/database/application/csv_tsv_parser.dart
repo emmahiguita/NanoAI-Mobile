@@ -14,6 +14,7 @@
 library;
 
 import '../domain/data_models.dart';
+import 'tabular_values.dart';
 
 class CsvTsvParser {
   /// Analiza el contenido CSV/TSV y retorna un [DataTable] estructurado.
@@ -27,38 +28,44 @@ class CsvTsvParser {
     }
 
     final delimiter = explicitDelimiter ?? _detectDelimiter(rawContent);
-    final rawLines = _splitCsvLines(rawContent);
+    final rawLines = _splitCsvLines(
+      rawContent.replaceFirst(RegExp(r'^\uFEFF'), ''),
+    );
     if (rawLines.isEmpty) return DataTable(name: name, columns: [], rows: []);
 
     final headerTokens = _tokenizeLine(rawLines.first, delimiter);
-    final columns = headerTokens
-        .map((c) => c.trim())
-        .where((c) => c.isNotEmpty)
-        .toList();
-    if (columns.isEmpty) return DataTable(name: name, columns: [], rows: []);
-
-    final rows = <List<dynamic>>[];
-    for (int i = 1; i < rawLines.length; i++) {
-      final line = rawLines[i].trim();
-      if (line.isEmpty) continue;
-      final tokens = _tokenizeLine(line, delimiter);
-      final row = <dynamic>[];
-      for (int c = 0; c < columns.length; c++) {
-        row.add(c < tokens.length ? _inferValue(tokens[c].trim()) : null);
-      }
-      rows.add(row);
+    final fields = [
+      for (final line in rawLines.skip(1)) _tokenizeLine(line, delimiter),
+    ];
+    var width = headerTokens.length;
+    for (final row in fields) {
+      if (row.length > width) width = row.length;
     }
-
-    final columnTypes = <String, DataColumnType>{};
-    for (int c = 0; c < columns.length; c++) {
-      columnTypes[columns[c]] = _detectColumnType(rows, c);
+    if (width * fields.length > 2000000) {
+      throw const FormatException(
+        'La tabla es demasiado grande. Divide el archivo en tablas más pequeñas.',
+      );
     }
+    final columns = TabularValues.headers(
+      List.generate(
+        width,
+        (index) => index < headerTokens.length ? headerTokens[index] : '',
+      ),
+    );
+    final rows = [
+      for (final row in fields)
+        List<dynamic>.generate(
+          width,
+          (index) =>
+              index < row.length ? TabularValues.parse(row[index]) : null,
+        ),
+    ];
 
     return DataTable(
       name: name,
       columns: columns,
       rows: rows,
-      columnTypes: columnTypes,
+      columnTypes: TabularValues.types(columns, rows),
     );
   }
 
@@ -136,44 +143,5 @@ class CsvTsvParser {
     }
     tokens.add(current.toString());
     return tokens;
-  }
-
-  static dynamic _inferValue(String val) {
-    if (val.isEmpty) return '';
-    if (val.toLowerCase() == 'true') return true;
-    if (val.toLowerCase() == 'false') return false;
-    final intVal = int.tryParse(val);
-    if (intVal != null) return intVal;
-    final doubleVal = double.tryParse(val.replaceAll(',', '.'));
-    if (doubleVal != null && !doubleVal.isNaN && !doubleVal.isInfinite) {
-      return doubleVal;
-    }
-    return val;
-  }
-
-  static DataColumnType _detectColumnType(
-    List<List<dynamic>> rows,
-    int colIdx,
-  ) {
-    if (rows.isEmpty) return DataColumnType.text;
-    int intCount = 0, realCount = 0, boolCount = 0, valid = 0;
-    for (final row in rows) {
-      if (colIdx >= row.length) continue;
-      final val = row[colIdx];
-      if (val == null || (val is String && val.isEmpty)) continue;
-      valid++;
-      if (val is int) {
-        intCount++;
-      } else if (val is double) {
-        realCount++;
-      } else if (val is bool) {
-        boolCount++;
-      }
-    }
-    if (valid == 0) return DataColumnType.text;
-    if (intCount == valid) return DataColumnType.integer;
-    if ((intCount + realCount) == valid) return DataColumnType.real;
-    if (boolCount == valid) return DataColumnType.boolean;
-    return DataColumnType.text;
   }
 }

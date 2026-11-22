@@ -2,6 +2,7 @@
 // CÓMO: PageView con escala suave y tarjetas que exponen preview, cabecera y cierre [X].
 // POR QUÉ: Permite alternar y elegir pestañas de forma visual sin cabeceras duplicadas (< 190 líneas).
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -25,6 +26,7 @@ class Browser3DCarouselView extends StatefulWidget {
   final ValueChanged<String>? onNavigate;
   final void Function(String url)? onExternalPrompt;
   final Uint8List? Function(String tabId)? screenshotProvider;
+  final Listenable? thumbnailListenable;
 
   const Browser3DCarouselView({
     super.key,
@@ -39,6 +41,7 @@ class Browser3DCarouselView extends StatefulWidget {
     this.maximizedWindowId,
     required this.instanceKeyForTab,
     this.screenshotProvider,
+    this.thumbnailListenable,
     this.currentZoom = 1.0,
     this.isDesktopMode = false,
     this.isDarkModeWeb = false,
@@ -52,8 +55,11 @@ class Browser3DCarouselView extends StatefulWidget {
 }
 
 class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
+  static final _noThumbnails = ValueNotifier<int>(0);
   late final PageController _pageController;
   int _currentPage = 0;
+  bool _isZoomed = false;
+  Timer? _selectDebounce;
 
   @override
   void initState() {
@@ -84,6 +90,7 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
 
   @override
   void dispose() {
+    _selectDebounce?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -108,12 +115,21 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
           child: PageView.builder(
             key: const PageStorageKey<String>('browser-3d-carousel'),
             controller: _pageController,
-            physics: const BouncingScrollPhysics(),
+            physics: _isZoomed
+                ? const NeverScrollableScrollPhysics()
+                : const BouncingScrollPhysics(),
             itemCount: widget.tabs.length,
             onPageChanged: (idx) {
-              setState(() => _currentPage = idx);
+              setState(() {
+                _currentPage = idx;
+                _isZoomed = false;
+              });
               HapticFeedback.selectionClick();
-              widget.onSelectTab(widget.tabs[idx].id);
+              _selectDebounce?.cancel();
+              final tabId = widget.tabs[idx].id;
+              _selectDebounce = Timer(const Duration(milliseconds: 140), () {
+                if (mounted) widget.onSelectTab(tabId);
+              });
             },
             itemBuilder: (context, index) {
               final tab = widget.tabs[index];
@@ -133,23 +149,33 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
                     horizontal: isLand ? 6 : 8,
                     vertical: isLand ? 4 : 22,
                   ),
-                  child: BrowserCarouselCard(
-                    tab: tab,
-                    isCurrent: isCurrent,
-                    previewImage: widget.screenshotProvider?.call(tab.id),
-                    onSelect: () {
-                      if (isCurrent) {
-                        widget.onOpenFocused();
-                      } else {
-                        _pageController.animateToPage(
-                          index,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOutCubic,
-                        );
-                      }
-                    },
-                    onClose: () => widget.onCloseTab(tab.id),
-                    child: const SizedBox.shrink(),
+                  child: ListenableBuilder(
+                    listenable: widget.thumbnailListenable ?? _noThumbnails,
+                    builder: (context, _) => BrowserCarouselCard(
+                      tab: tab,
+                      isCurrent: isCurrent,
+                      previewImage: widget.screenshotProvider?.call(tab.id),
+                      onSelect: () {
+                        if (isCurrent) {
+                          widget.onOpenFocused();
+                        } else {
+                          _pageController.animateToPage(
+                            index,
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOutCubic,
+                          );
+                        }
+                      },
+                      onClose: () => widget.onCloseTab(tab.id),
+                      onZoomChanged: isCurrent
+                          ? (zoomed) {
+                              if (_isZoomed != zoomed) {
+                                setState(() => _isZoomed = zoomed);
+                              }
+                            }
+                          : null,
+                      child: const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               );
@@ -162,6 +188,8 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
           isDark: isDark,
           isLandscape: isLand,
         ),
+        // Reserva altura para que los puntos del carrusel no queden bajo el dock flotante.
+        SizedBox(height: isLand ? 58 : 82),
       ],
     );
   }

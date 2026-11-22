@@ -32,41 +32,41 @@ class _CommandCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
+        color: colors.borderSecondaryColor.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        border: Border.all(color: colors.borderSecondaryColor.withValues(alpha: 0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(item.icon, size: 18, color: const Color(0xFF0EA5E9)),
+              Icon(item.icon, size: 18, color: colors.accentSky),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   item.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 13.5,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: colors.textPrimary,
                   ),
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.15),
+                  color: colors.accentSky.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   item.category,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF0EA5E9),
+                    color: colors.accentSky,
                   ),
                 ),
               ),
@@ -77,18 +77,18 @@ class _CommandCard extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.70),
+              color: const Color(0xFF090E17),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: const Color(0xFF0EA5E9).withValues(alpha: 0.3),
+                color: colors.accentSky.withValues(alpha: 0.35),
               ),
             ),
             child: SelectableText(
               item.command,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 12,
-                color: Color(0xFF38BDF8),
+                color: colors.accentSky,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -98,9 +98,9 @@ class _CommandCard extends StatelessWidget {
             item.description,
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 11.5,
-              color: Colors.white.withValues(alpha: 0.7),
-              height: 1.3,
+              fontSize: 12,
+              color: colors.textSecondary,
+              height: 1.35,
             ),
           ),
           const SizedBox(height: 10),
@@ -109,7 +109,7 @@ class _CommandCard extends StatelessWidget {
             child: ElevatedButton.icon(
               onPressed: onExecute,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0EA5E9),
+                backgroundColor: colors.accentSky,
                 foregroundColor: Colors.black,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(

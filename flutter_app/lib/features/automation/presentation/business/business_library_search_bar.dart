@@ -1,7 +1,8 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show Theme;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:nanoai/core/widgets/glass_surface.dart';
 
-/// Búsqueda real por nombre y carpeta, con controlador sincronizado.
+/// Barra de búsqueda tipo píldora de cristal sin contornos internos.
 class BusinessLibrarySearchBar extends StatefulWidget {
   final String query;
   final bool isDark;
@@ -19,11 +20,14 @@ class BusinessLibrarySearchBar extends StatefulWidget {
   });
 
   @override
-  State<BusinessLibrarySearchBar> createState() => _BusinessLibrarySearchBarState();
+  State<BusinessLibrarySearchBar> createState() =>
+      _BusinessLibrarySearchBarState();
 }
 
 class _BusinessLibrarySearchBarState extends State<BusinessLibrarySearchBar> {
-  late final TextEditingController _controller = TextEditingController(text: widget.query);
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.query,
+  );
 
   @override
   void didUpdateWidget(covariant BusinessLibrarySearchBar oldWidget) {
@@ -43,30 +47,80 @@ class _BusinessLibrarySearchBarState extends State<BusinessLibrarySearchBar> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: widget.padding,
-    child: CupertinoSearchTextField(
-      controller: _controller,
-      onChanged: widget.onQuery,
-      onSuffixTap: () {
-        _controller.clear();
-        widget.onQuery('');
-      },
-      placeholder: widget.placeholder,
-      backgroundColor: Theme.of(
-        context,
-      ).colorScheme.surfaceContainerHighest.withValues(alpha: widget.isDark ? .30 : .45),
-      cursorColor: Theme.of(context).colorScheme.primary,
-      borderRadius: BorderRadius.circular(12),
-      prefixIcon: Icon(CupertinoIcons.search, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
-      suffixIcon: Icon(
-        CupertinoIcons.xmark_circle_fill,
-        size: 17,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final hasQuery = _controller.text.isNotEmpty;
+
+    return Padding(
+      padding: widget.padding,
+      child: GlassSurface(
+        radius: 22,
+        borderWidth: 0,
+        depth: 0,
+        interactive: false,
+        padding: EdgeInsets.zero,
+        child: TextField(
+          controller: _controller,
+          onChanged: (value) {
+            setState(() {});
+            widget.onQuery(value);
+          },
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => FocusScope.of(context).unfocus(),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: scheme.onSurface,
+          ),
+          decoration: InputDecoration(
+            hintText: widget.placeholder,
+            hintStyle: TextStyle(
+              fontSize: 13,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
+            ),
+            isDense: true,
+            filled: false,
+            fillColor: Colors.transparent,
+            hoverColor: Colors.transparent,
+            prefixIcon: Icon(
+              Icons.search_rounded,
+              size: 18,
+              color: hasQuery ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 40,
+              minHeight: 40,
+            ),
+            suffixIcon: hasQuery
+                ? IconButton(
+                    tooltip: 'Limpiar búsqueda',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      _controller.clear();
+                      setState(() {});
+                      widget.onQuery('');
+                    },
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  )
+                : null,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            disabledBorder: InputBorder.none,
+            errorBorder: InputBorder.none,
+            focusedErrorBorder: InputBorder.none,
+          ),
+        ),
       ),
-      style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
-      placeholderStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-    ),
-  );
+    );
+  }
 }

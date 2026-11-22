@@ -1,6 +1,7 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../domain/browser_navigation_policy.dart';
+import '../domain/browser_scheme_origin_trust.dart';
 import 'browser_network_address_guard.dart';
 import 'browser_webview_settings_factory.dart';
 
@@ -110,12 +111,14 @@ class BrowserSecurityFirewall {
   static FirewallEvaluation evaluatePopupUri(
     Uri? uri, {
     required bool hasUserGesture,
+    String? sourceHost,
   }) {
+    final authOrigin = BrowserSchemeOriginTrust.isAuthCapableHost(sourceHost);
     if (uri == null ||
         uri.toString().isEmpty ||
         uri.toString() == 'about:blank' ||
         (uri.scheme == 'about' && uri.path == 'blank')) {
-      return hasUserGesture
+      return (hasUserGesture || authOrigin)
           ? _ok
           : _deny(
               FirewallSecurityCode.blockedScheme,
@@ -125,7 +128,9 @@ class BrowserSecurityFirewall {
 
     final base = evaluateUri(uri);
     if (!base.isAllowed) return base;
-    if (BrowserNavigationPolicy.isOAuthProviderHost(uri.host)) return _ok;
+    if (BrowserNavigationPolicy.isOAuthProviderHost(uri.host) || authOrigin) {
+      return _ok;
+    }
     return _deny(
       FirewallSecurityCode.blockedScheme,
       'Ventana emergente no permitida: solo proveedores OAuth federados.',
@@ -173,7 +178,7 @@ class BrowserSecurityFirewall {
     bool isDesktopMode = false,
     bool forceMobileLayout = false,
     String? userAgent,
-    bool enableGeolocation = false,
+    bool enableGeolocation = true,
     bool enableOAuthPopups = false,
     bool enableAdBlock = true,
     bool allowThirdPartyCookies = false,

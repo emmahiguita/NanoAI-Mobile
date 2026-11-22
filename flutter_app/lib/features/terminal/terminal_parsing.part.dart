@@ -1,55 +1,19 @@
 part of 'terminal_core.dart';
 
-/// Componente parsing: mantiene las operaciones existentes y el dueño de sesión.
+/// Comparte la interpretación de argumentos con el ejecutor de Automatización.
 mixin _TerminalParsing on _TerminalStateBase {
+  /// Conserva las palabras de las rutas locales y los alias de Terminal.
   @override
-  List<String> _tok(String c) {
-    final t = <String>[], b = StringBuffer();
-    bool sq = false, dq = false;
-    for (int i = 0; i < c.length; i++) {
-      final ch = c[i];
-      if (ch == "'" && !dq) {
-        sq = !sq;
-        continue;
-      }
-      if (ch == '"' && !sq) {
-        dq = !dq;
-        continue;
-      }
-      if (ch == ' ' && !sq && !dq) {
-        if (b.isNotEmpty) {
-          t.add(b.toString());
-          b.clear();
-        }
-        continue;
-      }
-      b.write(ch);
-    }
-    if (b.isNotEmpty) t.add(b.toString());
-    return t;
-  }
+  List<String> _tok(String command) => LinuxCommandLine.words(command);
 
-  /// Detecta operadores de shell (| > < >> && || ;) fuera de comillas. Si están presentes, el comando debe delegarse a bash -c.
+  /// Delega al shell las expansiones y deja los argumentos citados literales.
   @override
-  bool _hasShellOps(String cmd) {
-    bool sq = false, dq = false;
-    for (int i = 0; i < cmd.length; i++) {
-      final ch = cmd[i];
-      if (ch == "'" && !dq) {
-        sq = !sq;
-        continue;
-      }
-      if (ch == '"' && !sq) {
-        dq = !dq;
-        continue;
-      }
-      if (sq || dq) continue;
-      if (ch == '|') return true;
-      if (ch == '>' || ch == '<') return true;
-      if (ch == '&' && i + 1 < cmd.length && cmd[i + 1] == '&') return true;
-      if (ch == '|' && i + 1 < cmd.length && cmd[i + 1] == '|') return true;
-      if (ch == ';') return true;
+  bool _hasShellOps(String command) {
+    try {
+      return LinuxCommandLine.requiresShell(command);
+    } on FormatException {
+      // El shell devuelve su diagnóstico habitual de sintaxis.
+      return true;
     }
-    return false;
   }
 }

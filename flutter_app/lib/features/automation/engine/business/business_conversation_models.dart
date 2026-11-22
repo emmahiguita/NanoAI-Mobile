@@ -55,6 +55,7 @@ final class BusinessTurnReply {
   final bool isDirectResolution;
   final List<String> missingFacts;
   final bool needsHuman;
+  final bool isUnknownFallback;
 
   const BusinessTurnReply({
     required this.text,
@@ -62,5 +63,6 @@ final class BusinessTurnReply {
     this.isDirectResolution = true,
     this.missingFacts = const [],
     this.needsHuman = false,
+    this.isUnknownFallback = false,
   });
 }

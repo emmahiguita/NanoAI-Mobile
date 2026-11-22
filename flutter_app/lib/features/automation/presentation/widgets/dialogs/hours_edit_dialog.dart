@@ -29,43 +29,43 @@ class _HoursEditDialogState extends State<HoursEditDialog> {
       _rawController;
   bool _isRawMode = false;
 
+  /// Conserva horarios existentes y deja vacías las franjas que faltan.
   @override
   void initState() {
     super.initState();
     _rawController = TextEditingController(text: widget.initial);
+    _weekdays = TextEditingController();
+    _saturdays = TextEditingController();
+    _sundays = TextEditingController();
+    _offHoursPolicy = TextEditingController();
+    _isRawMode = widget.initial.trim().isNotEmpty;
     _initFromText(widget.initial);
   }
 
   void _initFromText(String text) {
-    String wk = 'Lunes a Viernes de 8:00 AM a 6:00 PM',
-        sat = 'Sábados de 9:00 AM a 2:00 PM';
-    String sun = 'Domingos y festivos: Cerrado';
-    String offH =
-        'Fuera de horario puedes dejar tu mensaje y te responderemos a primera hora al abrir.';
+    String wk = '', sat = '', sun = '', offH = '';
 
     final clean = text.trim();
     if (clean.isNotEmpty) {
-      for (final p in clean.split(RegExp(r'\.\s+'))) {
+      for (final p in clean.split(RegExp(r'\r?\n'))) {
         final lower = p.toLowerCase();
-        if (lower.contains('lunes') ||
-            lower.contains('semana') ||
-            lower.contains('l-v')) {
-          wk = p.trim();
-        } else if (lower.contains('sábado') || lower.contains('sabado')) {
-          sat = p.trim();
-        } else if (lower.contains('domingo') || lower.contains('festivo')) {
-          sun = p.trim();
-        } else if (lower.contains('fuera de horario') ||
-            lower.contains('cerrado') ||
-            lower.contains('abrir')) {
-          offH = p.trim();
+        if (lower.startsWith('de lunes a viernes:')) {
+          wk = p.substring('de lunes a viernes:'.length).trim();
+        } else if (lower.startsWith('sábados:')) {
+          sat = p.substring('sábados:'.length).trim();
+        } else if (lower.startsWith('domingos y festivos:')) {
+          sun = p.substring('domingos y festivos:'.length).trim();
+        } else if (lower.startsWith('fuera de horario:')) {
+          offH = p.substring('fuera de horario:'.length).trim();
+        } else {
+          offH = [offH, p.trim()].where((part) => part.isNotEmpty).join('\n');
         }
       }
     }
-    _weekdays = TextEditingController(text: wk);
-    _saturdays = TextEditingController(text: sat);
-    _sundays = TextEditingController(text: sun);
-    _offHoursPolicy = TextEditingController(text: offH);
+    _weekdays.text = wk;
+    _saturdays.text = sat;
+    _sundays.text = sun;
+    _offHoursPolicy.text = offH;
   }
 
   @override
@@ -79,26 +79,32 @@ class _HoursEditDialogState extends State<HoursEditDialog> {
   }
 
   String _buildConsolidated() {
-    final parts = [
-      _weekdays.text.trim(),
-      _saturdays.text.trim(),
-      _sundays.text.trim(),
-      _offHoursPolicy.text.trim(),
-    ].where((s) => s.isNotEmpty).toList();
-    return parts.isEmpty ? widget.initial.trim() : parts.join('. ');
+    final schedule = {
+      'De lunes a viernes': _weekdays.text.trim(),
+      'Sábados': _saturdays.text.trim(),
+      'Domingos y festivos': _sundays.text.trim(),
+      'Fuera de horario': _offHoursPolicy.text.trim(),
+    };
+    return [
+      for (final entry in schedule.entries)
+        if (entry.value.isNotEmpty) '${entry.key}: ${entry.value}',
+    ].join('\n');
   }
 
   @override
   Widget build(BuildContext context) {
     return GuidedFactDialog(
-      title: 'Horarios de Atención',
+      title: 'Horario de atención',
       icon: Icons.schedule_rounded,
       isRawMode: _isRawMode,
       rawController: _rawController,
-      rawHint: 'Ej. Lunes a Sábado de 8:00 AM a 8:00 PM. Domingos cerrado.',
+      rawHint:
+          'Ej. De lunes a sábado, de 8:00 a. m. a 8:00 p. m. Cerrado los domingos.',
       onToggleMode: () {
         if (!_isRawMode) {
           _rawController.text = _buildConsolidated();
+        } else {
+          _initFromText(_rawController.text);
         }
         setState(() => _isRawMode = !_isRawMode);
       },
@@ -106,12 +112,12 @@ class _HoursEditDialogState extends State<HoursEditDialog> {
         final result = _isRawMode
             ? _rawController.text.trim()
             : _buildConsolidated();
-        Navigator.of(context).pop(result.isNotEmpty ? result : null);
+        Navigator.of(context).pop(result);
       },
       guidedFields: [
         GuidedFactField(
           controller: _weekdays,
-          label: 'Lunes a Viernes',
+          label: 'De lunes a viernes',
           hint: 'Ej. 8:00 AM a 6:00 PM',
         ),
         const SizedBox(height: 8),
@@ -123,7 +129,7 @@ class _HoursEditDialogState extends State<HoursEditDialog> {
         const SizedBox(height: 8),
         GuidedFactField(
           controller: _sundays,
-          label: 'Domingos y Festivos',
+          label: 'Domingos y festivos',
           hint: 'Ej. Cerrado o 10:00 AM a 2:00 PM',
         ),
         const SizedBox(height: 8),

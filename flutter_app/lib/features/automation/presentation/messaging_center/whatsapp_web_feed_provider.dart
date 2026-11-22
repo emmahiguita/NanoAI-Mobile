@@ -15,6 +15,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -90,10 +91,11 @@ final whatsappWebConversationItemsProvider =
     });
 
 final class WhatsAppWebFeedSettingsNotifier extends AsyncNotifier<bool> {
+  /// En iOS habilita WhatsApp Web por defecto al no existir listener de notificaciones.
   @override
   Future<bool> build() async {
     final prefs = await SharedPreferences.getInstance();
-    final enabled = prefs.getBool(_enabledPreferenceKey) ?? false;
+    final enabled = prefs.getBool(_enabledPreferenceKey) ?? Platform.isIOS;
     await whatsAppWebBridgeController.setConversationFeedEnabled(enabled);
     return enabled;
   }

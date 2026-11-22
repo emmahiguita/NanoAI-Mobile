@@ -24,11 +24,22 @@ import 'business_store_stock_status.dart';
 final class BusinessStoreProductActions {
   BusinessStoreProductActions._();
 
-  /// Formatea la ficha comercial con sintaxis compatible con WhatsApp y Telegram.
-  static String formatProductCaption(BusinessProduct product) {
+  /// Formatea la ficha comercial con sintaxis compatible con WhatsApp y Telegram,
+  /// diferenciando precios planos de valores base iniciales sujetos a cotización.
+  static String formatProductCaption(
+    BusinessProduct product, {
+    bool includeTitle = true,
+  }) {
     final buffer = StringBuffer();
-    buffer.writeln('🛍️ *${product.name.trim()}*');
-    buffer.writeln('💰 *Precio:* ${product.priceLabel}');
+    if (includeTitle) buffer.writeln('🛍️ *${product.name.trim()}*');
+    if (product.isBaseQuotePrice) {
+      buffer.writeln(
+        '💰 *Valor Base Inicial:* ${product.displayPriceLabel} COP '
+        '(Cotización final según dificultad y alcance del proyecto)',
+      );
+    } else {
+      buffer.writeln('💰 *Precio:* ${product.priceLabel}');
+    }
     if (product.category != null && product.category!.trim().isNotEmpty) {
       buffer.writeln('🏷️ *Categoría:* ${product.category!.trim()}');
     }
@@ -36,12 +47,19 @@ final class BusinessStoreProductActions {
     if (product.sku != null && product.sku!.trim().isNotEmpty) {
       buffer.writeln('🔖 *SKU:* ${product.sku!.trim()}');
     }
+    if (product.contact != null && product.contact!.trim().isNotEmpty) {
+      buffer.writeln('📞 *Contacto:* ${product.contact!.trim()}');
+    }
     if (product.details.trim().isNotEmpty) {
       buffer.writeln('\n📝 *Detalles:*');
       buffer.writeln(product.details.trim());
     }
     if (product.variants.isNotEmpty) {
-      buffer.writeln('\n🎨 *Variantes disponibles:*');
+      buffer.writeln(
+        product.isBaseQuotePrice
+            ? '\n📊 *Niveles de cotización:*'
+            : '\n🎨 *Variantes disponibles:*',
+      );
       buffer.writeln(product.variants.join(' · '));
     }
     return buffer.toString().trim();

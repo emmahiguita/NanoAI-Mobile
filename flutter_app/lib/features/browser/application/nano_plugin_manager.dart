@@ -57,6 +57,12 @@ abstract final class NanoPluginCatalog {
       description: 'Preparar respuestas de WhatsApp; el envío exige confirmación.',
       toolPrefixes: ['whatsapp.'],
     ),
+    NanoPlugin(
+      id: 'devtools_inspector',
+      title: 'DevTools & Microservicios',
+      description: 'Inspección en vivo de fetch/XHR (status HTTP), consola JS y Service Workers.',
+      toolPrefixes: ['browser_inspect_services', 'browser.inspect_services'],
+    ),
   ];
 }
 

@@ -1,136 +1,111 @@
 part of 'chat_messages.dart';
 
+/// Menú contextual de tres puntos por mensaje (`MenuAnchor`).
+///
+/// Agrupa operaciones exclusivas de la respuesta individual:
+/// Compartir, Regenerar (cuando aplica), Exportar PDF/Markdown,
+/// Ver detalles técnicos (modelo y hora) y Eliminar mensaje.
 class MessageActions extends StatelessWidget {
   const MessageActions({
     super.key,
     required this.text,
     required this.model,
     required this.timestamp,
+    this.onRetry,
     this.onDelete,
   });
 
   final String text;
   final String model;
   final DateTime timestamp;
+  final VoidCallback? onRetry;
   final VoidCallback? onDelete;
-
-  void _showActionsSheet(BuildContext context) {
-    final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
-    showNanoGlassWindow(
-      context: context,
-      useRootNavigator: true,
-      builder: (sheetContext) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _ActionTile(
-                icon: CupertinoIcons.doc_on_doc,
-                iconColor: colors.onSurface.withValues(alpha: 0.72),
-                label: 'Copiar',
-                onTap: () async {
-                  Navigator.of(sheetContext).pop();
-                  await Clipboard.setData(ClipboardData(text: text));
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      const SnackBar(
-                        content: Text('Texto copiado al portapapeles'),
-                        duration: Duration(seconds: 2),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                },
-              ),
-              _ActionTile(
-                icon: CupertinoIcons.share,
-                iconColor: colors.onSurface.withValues(alpha: 0.72),
-                label: 'Compartir',
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  SharePlus.instance.share(
-                    ShareParams(
-                      text: text,
-                      subject: 'Respuesta NanoAI — $model',
-                    ),
-                  );
-                },
-              ),
-              if (onDelete != null)
-                _ActionTile(
-                  icon: CupertinoIcons.trash,
-                  iconColor: colors.danger,
-                  label: 'Eliminar',
-                  textColor: colors.danger,
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    onDelete?.call();
-                  },
-                ),
-              Divider(
-                color: colors.onSurface.withValues(alpha: 0.12),
-                height: 24,
-              ),
-              _ActionTile(
-                icon: CupertinoIcons.doc_text_fill,
-                iconColor: colors.accent,
-                label: 'Exportar como PDF',
-                subtitle: 'Informe técnico estructurado',
-                onTap: () async {
-                  Navigator.of(sheetContext).pop();
-                  await PdfReportService.exportReport(
-                    title: 'Informe de Análisis NanoAI',
-                    content: text,
-                    modelName: model,
-                    timestamp: timestamp,
-                  );
-                },
-              ),
-              _ActionTile(
-                icon: CupertinoIcons.doc_plaintext,
-                iconColor: colors.success,
-                label: 'Exportar como Markdown',
-                subtitle: 'Archivo .md estructurado',
-                onTap: () async {
-                  Navigator.of(sheetContext).pop();
-                  await PdfReportService.exportMarkdown(
-                    title: 'Informe de Análisis NanoAI',
-                    content: text,
-                    modelName: model,
-                    timestamp: timestamp,
-                  );
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
-    return Semantics(
-      label: 'Acciones',
-      button: true,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          onTap: () => _showActionsSheet(context),
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.all(5),
-            child: Icon(
-              CupertinoIcons.ellipsis,
-              size: 18,
-              color: colors.onSurfaceVariant.withValues(alpha: 0.70),
+    final scheme = Theme.of(context).colorScheme;
+    final hh = timestamp.hour.toString().padLeft(2, '0');
+    final mm = timestamp.minute.toString().padLeft(2, '0');
+
+    return MenuAnchor(
+      alignmentOffset: const Offset(-8, 4),
+      style: NanoTopMenuStyle.build(context),
+      menuChildren: [
+        MenuItemButton(
+          leadingIcon: const Icon(CupertinoIcons.share, size: 16),
+          onPressed: () => SharePlus.instance.share(
+            ShareParams(text: text, subject: 'Respuesta NanoAI — $model'),
+          ),
+          child: const Text('Compartir'),
+        ),
+        if (onRetry != null)
+          MenuItemButton(
+            leadingIcon: const Icon(CupertinoIcons.arrow_clockwise, size: 16),
+            onPressed: onRetry,
+            child: const Text('Regenerar respuesta'),
+          ),
+        MenuItemButton(
+          leadingIcon: const Icon(CupertinoIcons.doc_text, size: 16),
+          onPressed: () => PdfReportService.exportReport(
+            title: 'Informe de Análisis NanoAI',
+            content: text,
+            modelName: model,
+            timestamp: timestamp,
+          ),
+          child: const Text('Exportar a PDF'),
+        ),
+        MenuItemButton(
+          leadingIcon: const Icon(CupertinoIcons.doc_plaintext, size: 16),
+          onPressed: () => PdfReportService.exportMarkdown(
+            title: 'Informe de Análisis NanoAI',
+            content: text,
+            modelName: model,
+            timestamp: timestamp,
+          ),
+          child: const Text('Exportar a Markdown'),
+        ),
+        MenuItemButton(
+          leadingIcon: const Icon(CupertinoIcons.info_circle, size: 16),
+          onPressed: () {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Modelo: $model · Hora: $hh:$mm · ${text.length} caracteres',
+                  ),
+                ),
+              );
+          },
+          child: const Text('Detalles de la respuesta'),
+        ),
+        if (onDelete != null) ...[
+          const Divider(height: 8, indent: 8, endIndent: 8),
+          MenuItemButton(
+            leadingIcon: Icon(
+              CupertinoIcons.trash,
+              size: 16,
+              color: scheme.error,
+            ),
+            onPressed: onDelete,
+            child: Text(
+              'Eliminar mensaje',
+              style: TextStyle(
+                color: scheme.error,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-        ),
+        ],
+      ],
+      builder: (_, controller, _) => IconButton(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.all(6),
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        tooltip: 'Opciones de respuesta',
+        icon: const Icon(CupertinoIcons.ellipsis, size: 17),
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
       ),
     );
   }

@@ -22,16 +22,15 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
     if (!ids.contains(_maximizedWindowId)) _maximizedWindowId = null;
   }
 
-  /// Abre los accesos con preparación de sesión Google activa integrada en Nano.
+  /// Prepara la dirección antes de abrirla en la pestaña y publicar su estado.
   Future<void> _onUrlSubmit(String input, [String? tabId]) async {
-    final rawUrl = BrowserUrlResolver.resolveUrl(input);
-    final activeEmail = ref.read(googleAccountProvider).email.trim().isNotEmpty
-        ? ref.read(googleAccountProvider).email.trim()
-        : ref.read(sessionGateProvider).user.email.trim();
-    final url = GoogleSessionCookieBridge.prepareGoogleUrl(
-      rawUrl,
-      activeEmail: activeEmail,
+    final resolved = BrowserNavigationPrivacy.prepareAddress(
+      BrowserUrlResolver.resolveUrl(input),
+      ref.read(browserPrivacyShieldProvider),
     );
+    final url = BrowserWebkitBridge.required
+        ? BrowserSystemWebSession.initialYouTubeAddress(resolved)
+        : resolved;
     final state = ref.read(browserTabProvider);
     final id = tabId ?? state.activeTab.id;
     final uri = Uri.tryParse(url);
@@ -43,27 +42,29 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
       );
       return;
     }
-    final controller = ref
-        .read(browserWebViewRegistryProvider)
-        .controllerFor(id);
-    if (controller != null) {
-      controller.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
-    } else {
-      ref.read(browserTabProvider.notifier).updateTabById(id, url: url);
-    }
+    final current = state.tabs.where((tab) => tab.id == id).firstOrNull;
+    if (current == null) return;
+    final controller = ref.read(browserWebViewRegistryProvider).controllerFor(id);
+    ref.read(browserTabProvider.notifier).updateTabById(
+      id,
+      url: url,
+      isLoading: true,
+      progress: 0.1,
+      clearError: true,
+    );
+    // Las URL nuevas las carga la instancia al recibir el estado actualizado.
+    if (current.url == url) await controller?.reload();
   }
 
-  // La última pestaña vuelve a Inicio sin perder su controlador registrado.
+  /// Cierra la vista y evita reutilizar una sesión aislada en la página de inicio.
   void _closeTab(String tabId) {
     final state = ref.read(browserTabProvider);
     final registry = ref.read(browserWebViewRegistryProvider);
     _minimizedWindowIds.remove(tabId);
     if (_maximizedWindowId == tabId) _maximizedWindowId = null;
-    if (state.tabs.length > 1) {
-      registry.removeTab(tabId);
-    } else {
-      registry.resumeTab(tabId);
-    }
+    ref.read(browserPrivacyShieldProvider.notifier).resetTabCount(tabId);
+    final replace = state.tabs.length > 1 || state.activeTab.hasIsolatedProfile;
+    if (!replace) unawaited(registry.resumeTab(tabId));
     ref.read(browserTabProvider.notifier).closeTab(tabId);
   }
 
@@ -72,9 +73,14 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
         mode == BrowserDisplayMode.verticalStack) {
       _snapActive();
     }
+    if (mode == BrowserDisplayMode.splitView &&
+        ref.read(browserTabProvider).tabs.length < 2) {
+      ref.read(browserTabProvider.notifier).addTab();
+    }
     _mutate(() {
       _displayMode = mode;
-      if (mode == BrowserDisplayMode.focused) {
+      if (mode == BrowserDisplayMode.focused ||
+          mode == BrowserDisplayMode.splitView) {
         final id = ref.read(browserTabProvider).activeTabId;
         _minimizedWindowIds.remove(id);
         ref.read(browserWebViewRegistryProvider).resumeTab(id);
@@ -83,38 +89,44 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
   }
 
   void _selectTab(String id, {bool focus = false}) {
-    if (ref.read(browserTabProvider).activeTabId != id) _snapActive();
-    ref.read(browserWebViewRegistryProvider).resumeTab(id);
-    _minimizedWindowIds.remove(id);
+    final inCarousel = !focus && _displayMode == BrowserDisplayMode.carousel3D;
+    if (!inCarousel) {
+      if (ref.read(browserTabProvider).activeTabId != id) _snapActive();
+      ref.read(browserWebViewRegistryProvider).resumeTab(id);
+      _minimizedWindowIds.remove(id);
+    }
     ref.read(browserTabProvider.notifier).selectTab(id);
     if (focus) _setMode(BrowserDisplayMode.focused);
   }
 
-  void _snapActive() {
-    final curId = ref.read(browserTabProvider).activeTabId;
-    final ctrl = ref.read(browserWebViewRegistryProvider).controllerFor(curId);
-    ctrl?.takeScreenshot(
-      screenshotConfiguration: ScreenshotConfiguration(
-        compressFormat: CompressFormat.JPEG,
-        quality: 70,
-      ),
-    ).then((shot) {
-      if (shot != null) {
-        ref.read(browserWebViewRegistryProvider).saveScreenshot(curId, shot);
-      }
-    }).catchError((_) {});
+  /// Captura la miniatura de una pestaña viva antes de ocultarla o minimizarla.
+  void _snapTab(String id) {
+    final registry = ref.read(browserWebViewRegistryProvider);
+    final ctrl = registry.controllerFor(id);
+    if (ctrl != null) registry.captureThumbnail(id, ctrl);
   }
 
-  void _toggleMinimize(String id) => _mutate(() {
+  /// Captura únicamente la pestaña activa visible (las ocultas en IndexedStack tienen tamaño 0).
+  void _snapActive() {
+    final tabState = ref.read(browserTabProvider);
     final registry = ref.read(browserWebViewRegistryProvider);
-    if (_minimizedWindowIds.remove(id)) {
-      registry.resumeTab(id);
-    } else {
-      _minimizedWindowIds.add(id);
-      registry.pauseTab(id);
-      _displayMode = BrowserDisplayMode.verticalStack;
-    }
-  });
+    final curCtrl = registry.controllerFor(tabState.activeTabId);
+    if (curCtrl != null) registry.captureThumbnail(tabState.activeTabId, curCtrl);
+  }
+
+  void _toggleMinimize(String id) {
+    if (!_minimizedWindowIds.contains(id)) _snapTab(id);
+    _mutate(() {
+      final registry = ref.read(browserWebViewRegistryProvider);
+      if (_minimizedWindowIds.remove(id)) {
+        registry.resumeTab(id);
+      } else {
+        _minimizedWindowIds.add(id);
+        registry.pauseTab(id);
+        _displayMode = BrowserDisplayMode.verticalStack;
+      }
+    });
+  }
 
   void _toggleMaximize(String id) => _mutate(() {
     _maximizedWindowId = _maximizedWindowId == id ? null : id;
@@ -124,21 +136,28 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
     }
   });
 
-  void _toggleAll(BrowserTabState state) => _mutate(() {
-    final registry = ref.read(browserWebViewRegistryProvider);
+  void _toggleAll(BrowserTabState state) {
     final restore = _minimizedWindowIds.length >= state.tabs.length;
-    if (restore) {
-      _minimizedWindowIds.clear();
+    if (!restore) {
       for (final tab in state.tabs) {
-        registry.resumeTab(tab.id);
-      }
-    } else {
-      _minimizedWindowIds.addAll(state.tabs.map((tab) => tab.id));
-      for (final tab in state.tabs) {
-        registry.pauseTab(tab.id);
+        if (!_minimizedWindowIds.contains(tab.id)) _snapTab(tab.id);
       }
     }
-  });
+    _mutate(() {
+      final registry = ref.read(browserWebViewRegistryProvider);
+      if (restore) {
+        _minimizedWindowIds.clear();
+        for (final tab in state.tabs) {
+          registry.resumeTab(tab.id);
+        }
+      } else {
+        _minimizedWindowIds.addAll(state.tabs.map((tab) => tab.id));
+        for (final tab in state.tabs) {
+          registry.pauseTab(tab.id);
+        }
+      }
+    });
+  }
 
   /// El botón fija la posición del panel y esta vista conserva la pestaña.
   void _openOptionsMenu(BrowserTabModel tab, BuildContext anchor) {
@@ -150,11 +169,6 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
       isDesktopMode: _isDesktopMode,
       isDarkModeWeb: _isDarkModeWeb,
       onNavigate: (url) => _onUrlSubmit(url, tab.id),
-      onToggleCarousel: () => _setMode(
-        _displayMode == BrowserDisplayMode.carousel3D
-            ? BrowserDisplayMode.focused
-            : BrowserDisplayMode.carousel3D,
-      ),
       onZoomChanged: (zoom) {
         if (mounted) {
           ref

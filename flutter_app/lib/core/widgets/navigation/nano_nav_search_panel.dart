@@ -7,7 +7,10 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../providers/settings_provider.dart';
 import '../../services/nano_runtime_api.dart';
 import 'nano_nav_search_input_row.dart';
 import 'nano_input_context_bar.dart';
@@ -15,7 +18,7 @@ import 'nano_search_dispatcher.dart';
 import 'nano_universal_input.dart';
 part 'nano_nav_search_panel_view.dart';
 
-class NanoNavSearchPanel extends StatefulWidget {
+class NanoNavSearchPanel extends ConsumerStatefulWidget {
   const NanoNavSearchPanel({
     super.key,
     required this.brightness,
@@ -34,10 +37,10 @@ class NanoNavSearchPanel extends StatefulWidget {
   final bool compact;
 
   @override
-  State<NanoNavSearchPanel> createState() => _NanoNavSearchPanelState();
+  ConsumerState<NanoNavSearchPanel> createState() => _NanoNavSearchPanelState();
 }
 
-class _NanoNavSearchPanelState extends State<NanoNavSearchPanel> {
+class _NanoNavSearchPanelState extends ConsumerState<NanoNavSearchPanel> {
   final _internalController = TextEditingController();
   final _internalFocusNode = FocusNode();
   StreamSubscription<String>? _voiceSubscription;
@@ -54,6 +57,16 @@ class _NanoNavSearchPanelState extends State<NanoNavSearchPanel> {
     super.initState();
     _applyInitialText();
     _controller.addListener(_onTextChanged);
+    // Solicita foco tras el primer frame o inicia dictado si se pidió desde la barra colapsada.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(nanoVoiceDictationRequestProvider)) {
+        ref.read(nanoVoiceDictationRequestProvider.notifier).state = false;
+        unawaited(_voiceAction());
+        return;
+      }
+      if (!_focusNode.hasFocus) _focusNode.requestFocus();
+    });
   }
 
   @override
@@ -141,9 +154,25 @@ class _NanoNavSearchPanelState extends State<NanoNavSearchPanel> {
       },
     );
     try {
-      await NanoRuntimeApi.instance.startVoiceRecognition();
+      final recognized = await NanoRuntimeApi.instance.startVoiceRecognition();
+      if (!mounted || !_dictating) return;
+      final finalText = recognized?.trim();
+      if (finalText != null && finalText.isNotEmpty) {
+        _controller.text = finalText;
+        _controller.selection = TextSelection.collapsed(
+          offset: finalText.length,
+        );
+      } else {
+        _showDictationNotice('No se detectó voz. Intenta hablar más cerca del micrófono.');
+      }
     } catch (_) {
-      await _stopDictation();
+      if (mounted) {
+        _showDictationNotice('No se pudo iniciar el reconocimiento de voz.');
+      }
+    } finally {
+      await _voiceSubscription?.cancel();
+      _voiceSubscription = null;
+      if (mounted) setState(() => _dictating = false);
     }
   }
 

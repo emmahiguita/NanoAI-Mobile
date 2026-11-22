@@ -4,7 +4,7 @@ import '../../engine/planning/whatsapp_intent_parser.dart';
 
 /// Describe el borrador sin resolver contactos ni abrir aplicaciones.
 abstract final class AutomationInputPreview {
-  static const _asset = 'assets/automation/whatsapp_personal_icon.png';
+  static const _asset = 'assets/automation/whatsapp_personal_icon.webp';
   static NanoInputToolContext? parse(String text) {
     final command = text.trim();
     final navigation = switch (command) {

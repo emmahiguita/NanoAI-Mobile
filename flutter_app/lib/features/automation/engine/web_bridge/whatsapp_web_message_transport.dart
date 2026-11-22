@@ -6,10 +6,14 @@ import 'dart:convert';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../domain/whatsapp_media_payload.dart';
 import '../orchestration/commit_guard.dart';
+import '../scheduling/whatsapp_safety_layer.dart';
+import 'whatsapp_web_cadence_guard.dart';
 import 'whatsapp_web_dispatch_scripts.dart';
 import 'whatsapp_web_media_state_machine.dart';
 import 'whatsapp_web_observer_access.dart';
 import 'whatsapp_web_operation_lock.dart';
+
+part 'whatsapp_web_message_transport_exec.part.dart';
 
 abstract final class WhatsAppWebMessageTransport {
   static const _mediaMachine = WhatsAppWebMediaStateMachine();
@@ -50,6 +54,36 @@ abstract final class WhatsAppWebMessageTransport {
     return evidence.status == SendEvidenceStatus.dispatchedUnverified;
   }
 
+  /// Despacha texto verificando por título del chat (grupos o contactos sin teléfono).
+  static Future<bool> sendTextByTitle(
+    InAppWebViewController? controller,
+    bool connected,
+    String text, {
+    required String chatTitle,
+    required String expectedAccount,
+  }) async {
+    final title = chatTitle.trim();
+    final draft = text.trim();
+    if (controller == null ||
+        !connected ||
+        expectedAccount.isEmpty ||
+        title.isEmpty ||
+        draft.isEmpty ||
+        draft.length > 4096) {
+      return false;
+    }
+    final evidence = await _runVerifiedDispatch(
+      controller: controller,
+      draft: draft,
+      phone: '',
+      prepareScript: WhatsAppWebDispatchScripts.prepareByTitle(
+        title,
+        expectedAccount,
+      ),
+    );
+    return evidence.status == SendEvidenceStatus.dispatchedUnverified;
+  }
+
   /// Bloquea lectores concurrentes y revalida cuenta/chat justo antes del clic.
   static Future<SendEvidence> dispatchText(
     InAppWebViewController? controller,
@@ -71,97 +105,41 @@ abstract final class WhatsAppWebMessageTransport {
         'Sesión, número internacional o texto inválidos',
       );
     }
-    var expired = false;
-    try {
-      // El lock sigue ocupado hasta acabar la operación subyacente. El timeout
-      // no permite otro envío mientras la respuesta del WebView sea incierta.
-      return await WhatsAppWebOperationLock.run(() async {
-        final prepared = _decode(
-          await WhatsAppWebObserverAccess.read(
-            controller,
-            WhatsAppWebDispatchScripts.prepare(phone, expectedAccount),
-          ),
-        );
-        if (expired) {
-          return const SendEvidence(
-            SendEvidenceStatus.notExecuted,
-            'Solicitud expirada antes de escribir',
-          );
-        }
-        if (prepared['status'] != 'ready') return _evidence(prepared);
-        try {
-          String script(String body) => WhatsAppWebDispatchScripts.operation(
-            phone: phone,
-            text: draft,
-            account: prepared['account'] as String,
-            chat: prepared['chat'] as String,
-            title: prepared['title'] as String,
-            body: body,
-          );
-          final staged = _decode(
-            await WhatsAppWebObserverAccess.executeOnce(
-              controller,
-              script(WhatsAppWebDispatchScripts.stageBody),
-            ),
-          );
-          if (staged['status'] != 'draftPrepared') return _evidence(staged);
-          // Esperas limitadas a renderizado. Solo "waiting" permite otra
-          // consulta, porque el script confirma que no pulsó enviar.
-          for (var attempt = 0; attempt < 5 && !expired; attempt++) {
-            await Future<void>.delayed(const Duration(milliseconds: 120));
-            if (expired) break;
-            final committed = _decode(
-              await WhatsAppWebObserverAccess.executeOnce(
-                controller,
-                script(WhatsAppWebDispatchScripts.commitBody),
-              ),
-            );
-            if (committed['status'] != 'waiting') return _evidence(committed);
-          }
-          return const SendEvidence(
-            SendEvidenceStatus.incompleteEvidence,
-            'Borrador sin commit confirmado; no se reintenta el envío',
-          );
-        } catch (_) {
-          return const SendEvidence(
-            SendEvidenceStatus.outcomeUnknown,
-            'Sin confirmación del commit Web; no reintentar',
-          );
-        }
-      }).timeout(
-        const Duration(seconds: 8),
-        onTimeout: () {
-          expired = true;
-          return const SendEvidence(
-            SendEvidenceStatus.outcomeUnknown,
-            'WebView pendiente; no reintentar el envío',
-          );
-        },
-      );
-    } catch (_) {
+    final safety = WhatsAppSafetyLayer.instance;
+    await safety.ensureLoaded();
+    if (safety.isKillSwitchActive) {
       return const SendEvidence(
         SendEvidenceStatus.notExecuted,
-        'WebView ocupado o no disponible antes de escribir',
+        'Interruptor de emergencia (Kill Switch) activado',
       );
     }
+    if (safety.isOptedOut(phone)) {
+      return const SendEvidence(
+        SendEvidenceStatus.notExecuted,
+        'Contacto excluido en lista Opt-Out',
+      );
+    }
+    final slot = await WhatsAppWebCadenceGuard.acquireSlot();
+    if (!slot.allowed) {
+      return SendEvidence(SendEvidenceStatus.notExecuted, slot.reason);
+    }
+    return _runVerifiedDispatch(
+      controller: controller,
+      draft: draft,
+      phone: phone,
+      prepareScript: WhatsAppWebDispatchScripts.prepare(phone, expectedAccount),
+    );
   }
 
-  /// Una respuesta malformada no se interpreta como éxito.
-  static Map<dynamic, dynamic> _decode(Object? raw) {
-    final value = raw is String ? jsonDecode(raw) : raw;
-    return value is Map ? value : const {};
-  }
-
-  static SendEvidence _evidence(Map<dynamic, dynamic> data) => SendEvidence(
-    switch (data['status']) {
-      'notExecuted' => SendEvidenceStatus.notExecuted,
-      'dispatchedUnverified' => SendEvidenceStatus.dispatchedUnverified,
-      'contextChanged' => SendEvidenceStatus.contextChanged,
-      'incompleteEvidence' => SendEvidenceStatus.incompleteEvidence,
-      _ => SendEvidenceStatus.outcomeUnknown,
-    },
-    data['reason'] is String
-        ? data['reason'] as String
-        : 'Respuesta Web no verificable; no reintentar',
+  static Future<SendEvidence> _runVerifiedDispatch({
+    required InAppWebViewController controller,
+    required String draft,
+    required String phone,
+    required String prepareScript,
+  }) => _runVerifiedDispatchImpl(
+    controller: controller,
+    draft: draft,
+    phone: phone,
+    prepareScript: prepareScript,
   );
 }

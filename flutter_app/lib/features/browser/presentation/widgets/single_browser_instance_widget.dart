@@ -16,9 +16,14 @@ import '../../application/browser_webview_registry.dart';
 import '../../domain/browser_navigation_policy.dart';
 import '../../domain/browser_site_profile.dart';
 import '../../domain/browser_tab_model.dart';
+import '../../infrastructure/browser_navigation_privacy.dart';
+import '../../infrastructure/browser_renderer_monitor.dart';
 import '../../infrastructure/browser_scripts.dart';
 import '../../infrastructure/browser_security_firewall.dart';
 import '../../infrastructure/browser_system_web_session.dart';
+import '../../infrastructure/browser_webkit_bridge.dart';
+import '../../infrastructure/google_session_cookie_bridge.dart';
+import 'package:nanoai/features/account/presentation/google_account_provider.dart';
 import 'browser_oauth_popup_layer.dart';
 import 'browser_site_theme.dart';
 import 'browser_system_session_notice.dart';
@@ -27,8 +32,10 @@ import 'browser_webview_lifecycle_handler.dart';
 import 'browser_webview_overlays.dart';
 import 'browser_webview_surface.dart';
 import 'browser_window_card_frame.dart';
+import 'browser_window_thumbnail_preview.dart';
 
 part 'single_browser_instance_lifecycle.part.dart';
+part 'single_browser_instance_nav.part.dart';
 part 'single_browser_instance_popups.part.dart';
 part 'single_browser_instance_prompts.part.dart';
 
@@ -88,39 +95,53 @@ class _SingleBrowserInstanceWidgetState
 
   _PendingPopup? _pendingPopup;
 
-  /// Compone la vista nativa y sus capas sin duplicar lógica del controlador.
+  /// Cancela la miniatura pendiente y libera listeners antes de desmontar la vista Flutter.
+  @override
+  void dispose() {
+    _handler.cancelThumbnail();
+    _unregisterEviction();
+    unawaited(BrowserRendererMonitor.instance.detachTab(widget.tab.id));
+    super.dispose();
+  }
+
+  /// Compone la vista nativa y sus capas. Las pestañas inactivas no visitadas o
+  /// expulsadas por LRU no montan un PlatformView muerto hasta que vuelven a foco.
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final registry = ref.read(browserWebViewRegistryProvider);
     final accent = BrowserSiteTheme.getSiteColor(widget.tab.url);
+    final mountWebView = _shouldMountWebView;
     final content = Stack(
       fit: StackFit.expand,
       children: [
-        BrowserWebViewSurface(
-          tab: widget.tab,
-          registry: registry,
-          handler: _handler,
-          generation: _webViewGeneration,
-          isFull: widget.isMaximized || widget.fillHeight,
-          shouldPause: _shouldPause,
-          identity: _identity,
-          onProgress: _updateProgress,
-          onTitle: _updateTitle,
-          onZoomChanged: _triggerZoomBadge,
-          onCreateWindow: _handleCreateWindow,
-          onCloseWindow: _onPopupClosed,
-        ),
+        if (mountWebView)
+          BrowserWebViewSurface(
+            tab: widget.tab,
+            registry: registry,
+            handler: _handler,
+            generation: _webViewGeneration,
+            isFull: widget.isMaximized || widget.fillHeight,
+            shouldPause: _shouldPause,
+            identity: _identity,
+            onProgress: _updateProgress,
+            onTitle: _updateTitle,
+            onZoomChanged: _triggerZoomBadge,
+            onCreateWindow: _handleCreateWindow,
+            onCloseWindow: _onPopupClosed,
+          )
+        else
+          const SizedBox.shrink(),
         BrowserWebViewOverlays(
           tab: widget.tab,
           accentColor: accent,
-          cachedScreenshot: registry.screenshotFor(widget.tab.id),
+          showProgress: widget.showCardHeader,
           showSaveBanner: _showSaveBanner,
           pendingDomain: _pendingDomain,
           pendingUser: _pendingUser,
-          showZoomBadge: _showZoomBadge,
-          currentScale: _currentScale,
+          zoomBadge: _zoomBadge,
           onRetry: _retryPage,
+          onRestartRenderer: _restartUnresponsiveRenderer,
           onNavigate: widget.onNavigate,
           onSaveCredential: _confirmSave,
           onDismissCredential: _dismissCredential,
@@ -155,6 +176,17 @@ class _SingleBrowserInstanceWidgetState
       onToggleMaximize: widget.onToggleMaximize,
       onClose: widget.onClose,
       onNavigate: widget.onNavigate,
+      minimizedPreview: widget.isMinimized
+          ? ListenableBuilder(
+              listenable: registry.thumbnailRevision,
+              builder: (context, _) => BrowserWindowThumbnailPreview(
+                tab: widget.tab,
+                previewImage: registry.screenshotFor(widget.tab.id),
+                footerHint: 'Restaurar',
+                onTap: widget.onToggleMinimize,
+              ),
+            )
+          : null,
       child: content,
     );
   }

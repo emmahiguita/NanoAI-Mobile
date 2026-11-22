@@ -52,23 +52,11 @@ final class PersonalMemoryFactResolver {
     }
     // 2. Cita o encuentro ("¿entonces sí nos vemos mañana?")
     if (pred.primaryIntent == HybridIntentCategory.personalAppointmentOrPlan) {
-      return _resolveAppointmentOrProject(
-        clean,
-        conversationId,
-        memory,
-        pred,
-        isAppointment: true,
-      );
+      return _resolveAppointmentOrProject(clean, conversationId, pred);
     }
     // 3. Proyecto propio ("¿ya terminaste la aplicación?")
     if (pred.primaryIntent == HybridIntentCategory.personalProjectOrFact) {
-      return _resolveAppointmentOrProject(
-        clean,
-        conversationId,
-        memory,
-        pred,
-        isAppointment: false,
-      );
+      return _resolveAppointmentOrProject(clean, conversationId, pred);
     }
     // 4. Coincidencia temática en SQLite o párrafo largo multi-punto
     if (pred.extractedTopics.isNotEmpty) {
@@ -87,18 +75,16 @@ final class PersonalMemoryFactResolver {
     return null;
   }
 
-  PersonalTurnReply _composeFromMemory(PersonalMemory m, String query) {
+  /// Conserva el hecho guardado y deja el turno al modelo si no se puede presentar.
+  PersonalTurnReply? _composeFromMemory(PersonalMemory m, String query) {
     final styled = _formatter.formatKnowledge(
       rawFacts: '${m.key}: ${m.value}',
       query: query,
     );
+    if (styled.text.trim().isEmpty) return null;
     final opts = styled.suggestions.isNotEmpty
         ? styled.suggestions
-        : PersonalMemoryFactHelpers.buildDynamicOptions(
-            userText: query,
-            topics: [m.key],
-            memorySummary: '${m.key}: ${m.value}',
-          );
+        : [styled.text];
     return PersonalTurnReply(
       text: styled.text,
       understanding: ConversationUnderstanding(

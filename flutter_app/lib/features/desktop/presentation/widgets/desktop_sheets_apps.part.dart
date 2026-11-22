@@ -88,35 +88,35 @@ class _AppsSheetContentState extends State<_AppsSheetContent> {
           TextField(
             controller: _searchCtrl,
             onChanged: (val) => setState(() => _filter = val),
-            style: const TextStyle(color: Colors.white, fontSize: 14),
+            style: TextStyle(color: widget.colors.textPrimary, fontSize: 14),
             decoration: InputDecoration(
               hintText: 'Buscar aplicación Linux...',
-              hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.4)),
+              hintStyle: TextStyle(color: widget.colors.textTertiary),
               prefixIcon: Icon(
                 Icons.search_rounded,
                 color: widget.colors.chromeActive,
                 size: 20,
               ),
               filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.06),
+              fillColor: widget.colors.borderSecondaryColor.withValues(alpha: 0.15),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14,
                 vertical: 10,
               ),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.zero,
                 borderSide: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.12),
+                  color: widget.colors.borderSecondaryColor,
                 ),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.zero,
                 borderSide: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.12),
+                  color: widget.colors.borderSecondaryColor,
                 ),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.zero,
                 borderSide: BorderSide(color: widget.colors.chromeActive),
               ),
             ),
@@ -143,20 +143,20 @@ class _AppsSheetContentState extends State<_AppsSheetContent> {
             },
           ),
           const SizedBox(height: 12),
-          Divider(color: Colors.white.withValues(alpha: 0.12)),
+          Divider(color: widget.colors.borderSecondaryColor.withValues(alpha: 0.4)),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(
               Icons.help_outline_rounded,
               color: widget.colors.chromeActive,
             ),
-            title: const Text(
+            title: Text(
               'Guía de gestos y controles',
-              style: TextStyle(color: Colors.white, fontSize: 14),
+              style: TextStyle(color: widget.colors.textPrimary, fontSize: 14),
             ),
-            trailing: const Icon(
+            trailing: Icon(
               Icons.chevron_right_rounded,
-              color: Colors.white54,
+              color: widget.colors.textTertiary,
             ),
             onTap: () {
               Navigator.of(context).pop();

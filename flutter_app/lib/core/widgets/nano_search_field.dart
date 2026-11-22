@@ -25,7 +25,7 @@ class NanoSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     OutlineInputBorder outline(double width) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(15),
+      borderRadius: BorderRadius.zero,
       borderSide: outlined
           ? BorderSide(color: colors.onSurfaceVariant, width: width)
           : BorderSide.none,

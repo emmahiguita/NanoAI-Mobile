@@ -37,7 +37,8 @@ class AnsiTerminal extends ChangeNotifier {
   bool get mouseEnabled => screen.mouseEnabled;
   int get historyLength => screen.historyLength;
   TermCell getCell(int r, int c) => screen.getCell(r, c);
-  List<TermCell> row(int r) => List.generate(cols, (c) => screen.getCell(r, c));
+  /// Expone la fila directamente desde [TermScreen] sin alocar una lista nueva por frame.
+  List<TermCell> row(int r) => screen.rowView(r);
   List<TermCell> historyRow(int i) => screen.historyRow(i);
   void clearHistory() => screen.clearHistory();
 

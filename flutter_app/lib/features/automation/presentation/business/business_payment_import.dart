@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/payments/nano_payment_destinations.dart';
 import '../../engine/business/business_facts_providers.dart';
+import '../widgets/settings_row.dart';
 
 /// Incorpora los medios confirmados a los hechos reales que lee el agente comercial.
 class BusinessPaymentImport extends ConsumerStatefulWidget {
@@ -16,13 +18,13 @@ class BusinessPaymentImport extends ConsumerStatefulWidget {
 class _BusinessPaymentImportState extends ConsumerState<BusinessPaymentImport> {
   bool _saving = false;
 
-  /// Espera hidratacion y conserva medios existentes; no repite instrucciones iguales.
+  /// Espera los datos actuales y presenta los destinos antes de guardarlos.
   Future<void> _apply() async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
       final notifier = ref.read(businessFactsNotifierProvider.notifier);
-      await notifier.ready;
+      await notifier.requireReady();
       if (!mounted) return;
       final current = ref.read(businessFactsNotifierProvider).payments.trim();
       final additions = <String>[];
@@ -33,29 +35,62 @@ class _BusinessPaymentImportState extends ConsumerState<BusinessPaymentImport> {
       if (paypal != null && !current.contains(paypal.toString())) {
         additions.add('Enlace de pago (PayPal): $paypal');
       }
-      final next = [if (current.isNotEmpty) current, ...additions].join('. ');
-      final saved = additions.isEmpty || await notifier.setPayments(next);
+      if (additions.isEmpty) {
+        _notice('Estos medios de cobro ya están configurados.');
+        return;
+      }
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Añadir medios de cobro'),
+          content: SingleChildScrollView(child: Text(additions.join('\n\n'))),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Añadir'),
+            ),
+          ],
+        ),
+      );
+      if (accepted != true || !mounted) return;
+      final saved = await notifier.appendPayments(additions);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               saved
-                  ? 'Medios de cobro guardados en el negocio.'
-                  : 'No se guardaron los medios de cobro. Intentalo de nuevo.',
+                  ? 'Medios de cobro guardados.'
+                  : 'No se pudieron guardar los medios de cobro.',
             ),
           ),
         );
       }
+    } catch (_) {
+      _notice('No se pudieron cargar los medios de pago guardados.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  /// Activar la configuracion es distinto de efectuar o confirmar una transferencia.
+  /// Informa el resultado desde el contexto de la pestaña.
+  void _notice(String text) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
+  }
+
+  /// Activar la configuración es distinto de efectuar o confirmar una transferencia.
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    onPressed: _saving ? null : _apply,
-    icon: const Icon(Icons.add_card),
-    label: Text(_saving ? 'Guardando...' : 'Usar estos medios en el negocio'),
+  Widget build(BuildContext context) => SettingsRow(
+    onTap: _saving ? null : _apply,
+    icon: CupertinoIcons.plus_rectangle_on_rectangle,
+    title: _saving
+        ? 'Preparando medios de cobro…'
+        : 'Añadir destinos de cobro',
+    subtitle: 'Revisa los destinos de Bre-B y PayPal configurados en Nano.',
   );
 }

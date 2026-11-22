@@ -88,29 +88,27 @@ class AutomationDashboardDialogs {
   }) async {
     await showNanoGlassWindow<void>(
       context: context,
-
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(NanoSpacing.lg),
-          child: ChoiceGroup(
-            label: 'Nivel de autonomía',
-            description: currentMode.description,
-            options: const [
-              ChoiceOption('manual', 'Manual', Icons.pan_tool_alt_rounded),
-              ChoiceOption('assisted', 'Asistido', Icons.assistant_rounded),
-              ChoiceOption(
-                'autonomous',
-                'Autónomo',
-                Icons.auto_awesome_rounded,
-              ),
-            ],
-            selectedValue: currentMode.name,
-            onSelected: (value) {
-              onSelected(AgentAutomationMode.fromName(value));
-              Navigator.of(ctx).pop();
-            },
-            colors: NanoThemeExtension.of(context).colors,
-          ),
+      constraints: const BoxConstraints(maxWidth: 420),
+      builder: (ctx) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        child: ChoiceGroup(
+          label: 'Nivel de autonomía',
+          description: currentMode.description,
+          options: const [
+            ChoiceOption('manual', 'Manual', Icons.pan_tool_alt_rounded),
+            ChoiceOption('assisted', 'Asistido', Icons.assistant_rounded),
+            ChoiceOption(
+              'autonomous',
+              'Autónomo',
+              Icons.auto_awesome_rounded,
+            ),
+          ],
+          selectedValue: currentMode.name,
+          onSelected: (value) {
+            onSelected(AgentAutomationMode.fromName(value));
+            Navigator.of(ctx).pop();
+          },
+          colors: NanoThemeExtension.of(context).colors,
         ),
       ),
     );

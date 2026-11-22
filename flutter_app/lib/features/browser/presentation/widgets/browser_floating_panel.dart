@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/widgets/glass_surface.dart';
 import 'package:nanoai/core/widgets/nano_anchored_popover.dart';
@@ -28,7 +31,7 @@ Future<T?> showBrowserActionMenu<T>({
             title: Text(item.title),
             leading: Icon(item.icon, size: 18),
             trailing: item.value == selected
-                ? const Icon(Icons.check_rounded, size: 18)
+                ? const Icon(CupertinoIcons.check_mark, size: 17)
                 : null,
             selected: item.value == selected,
             enabled: item.enabled,
@@ -46,24 +49,30 @@ Future<T?> showBrowserActionMenu<T>({
 );
 
 /// Comparte el cristal sin marco entre las ventanas secundarias del navegador.
+/// Adapta ancho y alto al tamaño real del viewport para evitar desbordes en modo horizontal.
 Future<T?> showBrowserFloatingPanel<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   double maxWidth = 440,
   double maxHeight = 480,
-}) => showNanoGlassWindow<T>(
-  context: context,
-  chrome: NanoWindowChrome.contentOwned,
-  constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
-  builder: (_) => GlassSurface(
-    width: maxWidth,
-    radius: 24,
-    borderWidth: 0,
-    interactive: false,
-    padding: const EdgeInsets.all(8),
-    child: Builder(builder: builder),
-  ),
-);
+}) {
+  final viewport = MediaQuery.sizeOf(context);
+  final safeWidth = math.min(maxWidth, viewport.width * 0.94);
+  final safeHeight = math.min(maxHeight, viewport.height * 0.86);
+  return showNanoGlassWindow<T>(
+    context: context,
+    chrome: NanoWindowChrome.contentOwned,
+    constraints: BoxConstraints(maxWidth: safeWidth, maxHeight: safeHeight),
+    builder: (_) => GlassSurface(
+      width: safeWidth,
+      radius: 24,
+      borderWidth: 0,
+      interactive: false,
+      padding: const EdgeInsets.all(8),
+      child: Builder(builder: builder),
+    ),
+  );
+}
 
 /// Da un solo cierre a cada ventana y deja al título usar el ancho restante.
 class BrowserFloatingHeader extends StatelessWidget {

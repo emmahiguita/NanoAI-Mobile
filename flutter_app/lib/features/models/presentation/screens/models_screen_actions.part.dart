@@ -68,12 +68,10 @@ extension _ModelsScreenActions on _ModelsScreenState {
         .firstOrNull;
     // Solo mide archivos cuya integridad ya verificó el repositorio.
     if (gguf?.localPath == null || liteRt?.localPath == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Instala un modelo GGUF y uno LiteRT para compararlos.',
-          ),
-        ),
+      NanoNotice.info(
+        context,
+        title: 'Comparación no disponible',
+        message: 'Instala un modelo GGUF y uno LiteRT para compararlos.',
       );
       return;
     }

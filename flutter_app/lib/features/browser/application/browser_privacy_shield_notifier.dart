@@ -1,150 +1,197 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/browser_privacy_shield_state.dart';
 import '../infrastructure/browser_webview_settings_factory.dart';
+import 'browser_thermal_guard.dart';
 
 export '../domain/browser_privacy_shield_state.dart';
 
-/// Controlador de estado y persistencia del Escudo de Privacidad de Nano Browser.
-///
-/// QUÉ HACE:
-/// - Gestiona la persistencia de preferencias de seguridad (Brave Shields).
-/// - Controla el modo Ahorro Extremo de Datos y bloqueo de imágenes para redes móviles limitadas.
-/// - Sincroniza en tiempo real las reglas con las instancias vivas de Chromium WebView.
-///
-/// CÓMO FUNCIONA:
-/// - Lee y escribe en `SharedPreferences` de forma asíncrona pero sin bloquear la UI.
-/// - Cuando cambia una preferencia, la aplica inmediatamente al controlador nativo activo.
+part 'browser_privacy_shield_storage.part.dart';
+part 'browser_privacy_shield_settings.part.dart';
+
+/// Controlador de estado y persistencia del Escudo de Privacidad y Ahorro Real de Datos.
 class BrowserPrivacyShieldNotifier
-    extends StateNotifier<BrowserPrivacyShieldState> {
-  static const _kShield = 'nano_browser_shield_enabled';
-  static const _kHttps = 'nano_browser_https_upgrade';
-  static const _kCookies = 'nano_browser_block_3p_cookies';
-  static const _kFingerprint = 'nano_browser_anti_fingerprint';
-  static const _kDataSaver = 'nano_browser_data_saver';
-  static const _kBlockImages = 'nano_browser_block_images';
-  static const _kAllowlist = 'nano_browser_shield_allowlist';
-  static const _kTotalBlocked = 'nano_browser_shield_total_blocked';
+    extends StateNotifier<BrowserPrivacyShieldState> with _ShieldControllerSettings {
+  late final Future<SharedPreferences> _preferences;
+  late final Future<void> _loaded;
+  Future<void> _counterWrite = Future<void>.value();
+  Timer? _counterTimer;
+  int _initialBlockedTotal = 0;
+  int _blockedSinceStart = 0;
+  final _pendingByTab = <String, int>{};
+  int _pendingDataSaved = 0;
+  Timer? _publishTimer;
 
   BrowserPrivacyShieldNotifier() : super(const BrowserPrivacyShieldState()) {
-    _load();
+    _preferences = SharedPreferences.getInstance();
+    _loaded = _load();
   }
 
+  /// Permite construir el primer documento con las preferencias ya restauradas.
+  Future<void> get ready => _loaded;
+
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _preferences;
     if (!mounted) return;
-    final allowlist =
-        prefs.getStringList(_kAllowlist)?.toSet() ?? const <String>{};
-    state = state.copyWith(
-      shieldEnabled: prefs.getBool(_kShield) ?? true,
-      httpsUpgradeEnabled: prefs.getBool(_kHttps) ?? true,
-      blockThirdPartyCookies: prefs.getBool(_kCookies) ?? true,
-      antiFingerprintingEnabled: prefs.getBool(_kFingerprint) ?? true,
-      dataSaverEnabled: prefs.getBool(_kDataSaver) ?? false,
-      blockImagesOnCellular: prefs.getBool(_kBlockImages) ?? false,
-      allowlistedHosts: allowlist,
-      totalBlocked: prefs.getInt(_kTotalBlocked) ?? 0,
-    );
+    final res = _ShieldPrefsStorage.restore(prefs, state, _blockedSinceStart);
+    _initialBlockedTotal = res.initialBlocked;
+    state = res.restored;
   }
 
   static String normalizeHost(String rawHost) =>
       rawHost.trim().toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
 
-  Future<void> _saveBool(String key, bool val) async =>
-      (await SharedPreferences.getInstance()).setBool(key, val);
-
-  /// Activa o pausa globalmente el motor de escudos de Nano Browser.
-  Future<void> setShieldEnabled(bool enabled) async {
-    state = state.copyWith(shieldEnabled: enabled);
-    await _saveBool(_kShield, enabled);
+  Future<void> _updateFlag(
+    String key,
+    bool val,
+    BrowserPrivacyShieldState next,
+  ) async {
+    state = next;
+    await (await _preferences).setBool(key, val);
   }
 
-  /// Activa o desactiva el modo de Ahorro Extremo de Datos.
-  Future<void> setDataSaverEnabled(bool enabled) async {
-    state = state.copyWith(dataSaverEnabled: enabled);
-    await _saveBool(_kDataSaver, enabled);
-  }
+  Future<void> setShieldEnabled(bool enabled) =>
+      _updateFlag(_ShieldPrefsStorage.shield, true, state.copyWith(shieldEnabled: true));
 
-  /// Activa o desactiva el bloqueo de imágenes en redes celulares.
-  Future<void> setBlockImagesOnCellular(bool enabled) async {
-    state = state.copyWith(blockImagesOnCellular: enabled);
-    await _saveBool(_kBlockImages, enabled);
-  }
-
-  /// Alterna la excepción del escudo específicamente para el dominio actual.
-  Future<bool> toggleSiteShield(String rawHost) async {
-    final host = normalizeHost(rawHost);
-    if (host.isEmpty) return state.shieldEnabled;
-    final updated = Set<String>.from(state.allowlistedHosts);
-    if (!updated.remove(host)) updated.add(host);
-    state = state.copyWith(allowlistedHosts: updated);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_kAllowlist, updated.toList(growable: false));
-    return !updated.contains(host);
-  }
-
-  Future<void> setHttpsUpgrade(bool enabled) async {
-    state = state.copyWith(httpsUpgradeEnabled: enabled);
-    await _saveBool(_kHttps, enabled);
-  }
-
-  Future<void> setBlockThirdPartyCookies(bool enabled) async {
-    state = state.copyWith(blockThirdPartyCookies: enabled);
-    await _saveBool(_kCookies, enabled);
-  }
-
-  Future<void> setAntiFingerprinting(bool enabled) async {
-    state = state.copyWith(antiFingerprintingEnabled: enabled);
-    await _saveBool(_kFingerprint, enabled);
-  }
-
-  /// Registra anuncios o rastreadores bloqueados en una pestaña y acumula el total.
-  Future<void> recordBlocked(String tabId, {int count = 1}) async {
-    if (count <= 0) return;
-    final currentTabCount = state.blockedByTab[tabId] ?? 0;
-    final nextTotal = state.totalBlocked + count;
+  /// Cambia entre Estándar, Estricto y Compatibilidad ajustando políticas coherentes.
+  Future<void> setShieldLevel(BrowserShieldLevel level) async {
+    final strict = level == BrowserShieldLevel.strict;
+    final blockCookies = strict ? true : state.blockThirdPartyCookies;
+    final antiFp = strict ? true : state.antiFingerprintingEnabled;
     state = state.copyWith(
-      totalBlocked: nextTotal,
-      blockedByTab: {...state.blockedByTab, tabId: currentTabCount + count},
+      shieldLevel: level,
+      blockThirdPartyCookies: blockCookies,
+      antiFingerprintingEnabled: antiFp,
     );
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_kTotalBlocked, nextTotal);
+    await _ShieldPrefsStorage.writeLevelPolicy(_preferences, level, blockCookies, antiFp);
   }
 
-  /// Reinicia el contador de la pestaña al cambiar de dominio principal.
+  /// Activa o desactiva la excepción de cookies de terceros para un sitio en Compatibilidad.
+  Future<bool> toggleSiteCookieException(String rawHost) async {
+    final host = normalizeHost(rawHost);
+    if (host.isEmpty) return false;
+    final updated = Set<String>.from(state.cookieExceptionHosts);
+    final added = updated.contains(host) ? !updated.remove(host) : updated.add(host);
+    state = state.copyWith(cookieExceptionHosts: updated);
+    await (await _preferences)
+        .setStringList(_ShieldPrefsStorage.cookieExceptions, updated.toList());
+    return added;
+  }
+
+  Future<void> setBlockCookieBanners(bool v) =>
+      _updateFlag(_ShieldPrefsStorage.cookieBanners, v, state.copyWith(blockCookieBanners: v));
+
+  Future<void> setDataSaverEnabled(bool v) =>
+      _updateFlag(_ShieldPrefsStorage.dataSaver, v, state.copyWith(dataSaverEnabled: v));
+
+  /// Activa o desactiva el modo música solo audio sin descarga de vídeo en red.
+  Future<void> setAudioOnlyMusicEnabled(bool v) =>
+      _updateFlag(_ShieldPrefsStorage.audioOnlyMusic, v, state.copyWith(audioOnlyMusicEnabled: v));
+
+  Future<void> setBlockImagesOnCellular(bool v) =>
+      _updateFlag(_ShieldPrefsStorage.blockImages, v, state.copyWith(blockImagesOnCellular: v));
+
+  Future<bool> toggleSiteShield(String rawHost) async {
+    state = state.copyWith(allowlistedHosts: const {});
+    await (await _preferences).remove(_ShieldPrefsStorage.allowlist);
+    return true;
+  }
+
+  Future<void> setHttpsUpgrade(bool v) =>
+      _updateFlag(_ShieldPrefsStorage.https, v, state.copyWith(httpsUpgradeEnabled: v));
+
+  Future<void> setBlockThirdPartyCookies(bool v) =>
+      _updateFlag(_ShieldPrefsStorage.cookies, v, state.copyWith(blockThirdPartyCookies: v));
+
+  Future<void> setAntiFingerprinting(bool v) =>
+      _updateFlag(_ShieldPrefsStorage.fingerprint, v, state.copyWith(antiFingerprintingEnabled: v));
+
+  void recordBlocked(String tabId, {int count = 1}) =>
+      _bumpBlocked(tabId, requests: count);
+
+  /// Cuenta solicitudes interceptadas antes de salir a la red.
+  void recordDataSaved(String tabId) =>
+      _bumpBlocked(tabId, requests: 1, fromDataSaver: true);
+
+  void _bumpBlocked(
+    String tabId, {
+    required int requests,
+    bool fromDataSaver = false,
+  }) {
+    if (requests <= 0 || !mounted) return;
+    _blockedSinceStart += requests;
+    if (fromDataSaver) _pendingDataSaved += requests;
+    _pendingByTab.update(tabId, (previous) => previous + requests,
+        ifAbsent: () => requests);
+    _publishTimer ??= Timer(const Duration(milliseconds: 250), _publishCounters);
+    _counterTimer ??= Timer(const Duration(seconds: 1), _queueCounterWrite);
+  }
+
+  /// Agrupa ráfagas de red para evitar copias y reconstrucciones por cada recurso.
+  void _publishCounters() {
+    _publishTimer = null;
+    if (!mounted) return;
+    final counts = Map<String, int>.from(state.blockedByTab);
+    for (final entry in _pendingByTab.entries) {
+      counts.update(entry.key, (previous) => previous + entry.value,
+          ifAbsent: () => entry.value);
+    }
+    final next = state.copyWith(
+      totalBlocked: _initialBlockedTotal + _blockedSinceStart,
+      dataSaverBlockedCount: state.dataSaverBlockedCount + _pendingDataSaved,
+      blockedByTab: counts,
+    );
+    _pendingByTab.clear();
+    _pendingDataSaved = 0;
+    state = next;
+  }
+
+  void _queueCounterWrite() {
+    _counterTimer?.cancel();
+    _counterTimer = null;
+    final total = _initialBlockedTotal + _blockedSinceStart;
+    _counterWrite = _counterWrite.then((_) async {
+      try {
+        await _ShieldPrefsStorage.writeTotalBlocked(_loaded, _preferences, total);
+      } catch (error) {
+        debugPrint('Nano Browser: error al guardar el contador ($error).');
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _publishTimer?.cancel();
+    if (_counterTimer != null) _queueCounterWrite();
+    super.dispose();
+  }
+
+  /// Descarta los contadores visibles y pendientes al navegar o cerrar la pestaña.
   void resetTabCount(String tabId) {
+    _pendingByTab.remove(tabId);
     if (!state.blockedByTab.containsKey(tabId)) return;
     final updated = Map<String, int>.from(state.blockedByTab)..remove(tabId);
     state = state.copyWith(blockedByTab: updated);
   }
 
-  /// Registra un dominio que no soporta HTTPS para evitar bucles de actualización.
   void markHttpFallbackHost(String rawHost) {
     final host = normalizeHost(rawHost);
     if (host.isEmpty || state.httpFallbackHosts.contains(host)) return;
-    state = state.copyWith(
-      httpFallbackHosts: {...state.httpFallbackHosts, host},
-    );
+    state = state.copyWith(httpFallbackHosts: {...state.httpFallbackHosts, host});
   }
 
-  /// Sincroniza en caliente `ContentBlocker`, cookies y script en una WebView viva.
-  Future<void> syncController(
-    InAppWebViewController? controller,
-    String url,
-  ) => BrowserWebViewSettingsFactory.syncShieldOnController(
-    controller,
-    url: url,
-    effectiveShield: state.isEffectiveForUrl(url),
-    blockThirdPartyCookies: state.blockThirdPartyCookies,
-    antiFingerprinting: state.antiFingerprintingEnabled,
-    dataSaver: state.dataSaverEnabled,
-    blockImages: state.blockImagesOnCellular,
-  );
+
 }
 
-final browserPrivacyShieldProvider =
-    StateNotifierProvider<
-      BrowserPrivacyShieldNotifier,
-      BrowserPrivacyShieldState
-    >((ref) => BrowserPrivacyShieldNotifier());
+final browserPrivacyShieldReadyProvider = FutureProvider<void>(
+  (ref) => ref.read(browserPrivacyShieldProvider.notifier).ready,
+);
+
+final browserPrivacyShieldProvider = StateNotifierProvider<
+    BrowserPrivacyShieldNotifier, BrowserPrivacyShieldState>(
+  (ref) => BrowserPrivacyShieldNotifier(),
+);

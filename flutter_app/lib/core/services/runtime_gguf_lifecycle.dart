@@ -6,6 +6,7 @@ mixin _RuntimeGgufLifecycle on StateNotifier<EngineStatus> {
   LLMEngineClient get _client;
   bool get isRemoteInference;
   Future<EngineStatus> refresh();
+  Future<EngineStatus> start({String? modelPath, ModelBackendType? backendType});
   static const startTimeout = RuntimeEngineNotifier.startTimeout;
 
   /// Arranca el motor (spawn vía supervisor Kotlin o validación de socket PC) y espera hasta un estado terminal.
@@ -67,14 +68,18 @@ mixin _RuntimeGgufLifecycle on StateNotifier<EngineStatus> {
     while (DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
       if (state.phase != EnginePhase.starting) {
-        return state.isLive ? refresh() : state;
+        return state.isLive && !isRemoteInference && modelPath != null
+            ? _awaitLocalModelReady()
+            : (state.isLive ? refresh() : state);
       }
       final snapshot = await _api.engineGetState();
       if (snapshot != null) {
         final st = snapshot['state'];
         if (st == 'ready') {
           _applyStateMap(snapshot, scheduleRefresh: false);
-          return refresh();
+          return !isRemoteInference && modelPath != null
+              ? _awaitLocalModelReady()
+              : refresh();
         }
         if (st == 'failed') {
           _applyStateMap(snapshot, scheduleRefresh: false);
@@ -87,6 +92,36 @@ mixin _RuntimeGgufLifecycle on StateNotifier<EngineStatus> {
       reason: 'timeout esperando ready (${startTimeout.inSeconds}s)',
     );
     return state;
+  }
+
+  /// Garantiza que el motor GGUF esté listo, esperando la carga asíncrona del modelo si aplica.
+  Future<bool> _ensureGgufReady({String? modelPath}) async {
+    var s = state;
+    if ((s.isLive && modelPath != null && s.modelPath != modelPath) ||
+        s.phase == EnginePhase.idle ||
+        s.phase == EnginePhase.failed) {
+      s = await start(modelPath: modelPath);
+    } else if (s.phase == EnginePhase.starting) {
+      await start(modelPath: modelPath);
+      s = state;
+    }
+    if (s.phase == EnginePhase.degraded && !isRemoteInference && modelPath != null) {
+      s = await _awaitLocalModelReady();
+    } else if (s.isLive) {
+      s = await refresh();
+    }
+    return s.phase == EnginePhase.ready;
+  }
+
+  /// Espera a que `nanortime` termine de cargar el GGUF en segundo plano y actualiza [state].
+  Future<EngineStatus> _awaitLocalModelReady() async {
+    final result = await _client.awaitModelReady(timeout: startTimeout);
+    return state = result.ready
+        ? state.copyWith(phase: EnginePhase.ready, clearReason: true)
+        : state.copyWith(
+            phase: EnginePhase.degraded,
+            reason: result.error ?? 'servidor vivo, sin modelo cargado',
+          );
   }
 
   /// Detiene el motor (kill limpio SIGTERM→SIGKILL en el supervisor o reseteo de estado en remoto).

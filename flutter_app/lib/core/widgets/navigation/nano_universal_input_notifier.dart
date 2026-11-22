@@ -10,12 +10,30 @@ class NanoUniversalInputNotifier
   /// slots el último scope montado pisaba a los demás (p.ej. Models dejaba
   /// su búsqueda activa al ir a Chat).
   final Map<String, NanoUniversalInputConfig> _byScope = {};
+  String? _activeScopeId;
 
-  /// Config guardada para [scopeId], o la universal por defecto si no hay.
-  NanoUniversalInputConfig slotFor(String scopeId) =>
-      _byScope[scopeId] ?? const NanoUniversalInputConfig();
+  static const _rootBranchScopes = {
+    'automation',
+    'models',
+    'terminal',
+    'settings',
+    'browser',
+  };
+
+  /// Config guardada para [scopeId], o la config de subruta activa si aplica.
+  NanoUniversalInputConfig slotFor(String scopeId) {
+    if (scopeId.startsWith('branch_subroute_')) {
+      final active = _activeScopeId;
+      if (active == null || !_rootBranchScopes.contains(active)) {
+        return state;
+      }
+      return const NanoUniversalInputConfig();
+    }
+    return _byScope[scopeId] ?? const NanoUniversalInputConfig();
+  }
 
   void setConfig(NanoUniversalInputConfig config, {String? scopeId}) {
+    _activeScopeId = scopeId;
     if (scopeId != null) {
       final prev = _byScope[scopeId];
       if (prev != null && _sameData(prev, config)) {
@@ -44,6 +62,7 @@ class NanoUniversalInputNotifier
       a.initialText == b.initialText &&
       a.isGenerating == b.isGenerating &&
       a.isListening == b.isListening &&
+      a.isVoiceConversationActive == b.isVoiceConversationActive &&
       a.clearOnSubmit == b.clearOnSubmit &&
       a.keepFocusOnSubmit == b.keepFocusOnSubmit &&
       a.keepDockVisible == b.keepDockVisible &&
@@ -55,6 +74,7 @@ class NanoUniversalInputNotifier
     // Un ámbito antiguo no puede borrar la entrada de otra pantalla con el mismo id.
     if (expected != null && !identical(_byScope[scopeId], expected)) return;
     final removed = _byScope.remove(scopeId);
+    if (_activeScopeId == scopeId) _activeScopeId = null;
     if (identical(state, removed)) reset();
   }
 
@@ -63,6 +83,7 @@ class NanoUniversalInputNotifier
   bool isActive(NanoUniversalInputConfig config) => state == config;
 
   void reset() {
+    _activeScopeId = null;
     const fresh = NanoUniversalInputConfig();
     if (state == fresh) return;
     state = fresh;
@@ -74,3 +95,7 @@ final nanoUniversalInputProvider =
     StateNotifierProvider<NanoUniversalInputNotifier, NanoUniversalInputConfig>(
       (ref) => NanoUniversalInputNotifier(),
     );
+
+/// Solicitud transitoria de dictado en 1 toque desde la barra colapsada.
+/// NanoNavSearchPanel la consume al expandirse para iniciar voz sin doble toque.
+final nanoVoiceDictationRequestProvider = StateProvider<bool>((ref) => false);

@@ -62,7 +62,7 @@ class _NanoPromoComposerDialogState extends State<NanoPromoComposerDialog> {
     _titleCtrl = TextEditingController(text: widget.initialTitle);
     _benefitCtrl = TextEditingController(text: widget.initialBenefit);
     _detailsCtrl = TextEditingController(text: 'Respuestas automáticas 24/7 y sincronización continua.');
-    _selectedImagePath = widget.initialImagePath ?? 'assets/promo/banner_hero_cosmic.png';
+    _selectedImagePath = widget.initialImagePath ?? 'assets/promo/banner_hero_cosmic.webp';
   }
 
   @override
@@ -185,7 +185,7 @@ class _NanoPromoComposerDialogState extends State<NanoPromoComposerDialog> {
       labelText: label,
       hintText: hint,
       isDense: true,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+      border: const OutlineInputBorder(borderRadius: BorderRadius.zero),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     ),
   );

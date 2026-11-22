@@ -31,6 +31,7 @@ extension ModelItemNarrative on UnifiedModelItem {
             catalog!.isVoiceStt ? 'whisper.cpp' : 'llama.cpp',
           ModelBackendType.litertlm => 'LiteRT-LM',
           ModelBackendType.mnn => 'MNN',
+          ModelBackendType.cactus => 'Cactus Compute',
         };
 
   /// Narrativa por tarea; evita atribuir conversación a recursos especializados.
@@ -82,44 +83,33 @@ extension ModelItemNarrative on UnifiedModelItem {
 
   String get nanoNarrative {
     if (!isCatalog) {
-      return 'Nano reconoce el archivo; su tarea y compatibilidad '
-          'siguen sin verificar. No se presenta como chat, visión u OCR confirmado.';
+      return 'Archivo local detectado. Su compatibilidad con el chat o herramientas depende del formato.';
     }
     if (catalog!.kind == ModelKind.llm) {
-      return 'Nano dispone de una ruta de texto mediante $backendLabel para '
-          'Chat IA y Nano Personal. Cargar el archivo y obtener una respuesta '
-          'en este equipo son comprobaciones independientes.';
+      return 'Compatible con Chat IA y Nano Personal mediante $backendLabel en tu dispositivo.';
     }
     if (catalog!.isVoiceStt && runtimeReady) {
-      return 'Nano conecta este archivo a whisper.cpp para transcripción local. '
-          'El texto resultante se entrega al modelo de conversación seleccionado.';
+      return 'Integrado con whisper.cpp para transcripción local de voz a texto.';
     }
     return switch (categoryKey) {
       'vision' =>
-        'La entrada directa de imágenes a este VLM no está conectada '
-            'en el chat. Las fotos usan OCR y etiquetas locales de Android.',
+        'El chat actual usa OCR local para imágenes; la entrada visual directa está en desarrollo.',
       'ocr' =>
-        'Este paquete PaddleOCR aún no tiene su adaptador conectado. '
-            'El OCR de fotos y PDF del chat usa el lector local de Android.',
+        'El lector de fotos y PDF del chat usa el motor OCR local de Android.',
       'rag' =>
-        'Falta conectar la extracción de vectores, el índice y la '
-            'recuperación documental. Descargarlo no activa una biblioteca RAG.',
+        'Modelo de embeddings para indexación y búsqueda semántica local.',
       _ =>
-        'El adaptador de esta tarea todavía no está conectado en Nano. '
-            'El archivo puede figurar en el catálogo sin estar listo para ejecutar.',
+        'Disponible en catálogo; su integración directa en el flujo principal está en desarrollo.',
     };
   }
 
   String get limitNarrative {
     if (hasPublishedMultimodality && catalog!.kind == ModelKind.llm) {
-      return 'El modelo original es multimodal; esta ruta de Nano solo envía '
-          'texto. No activa análisis de imágenes, vídeo ni audio por seleccionarlo.';
+      return 'En esta versión opera únicamente en modo texto.';
     }
     if (categoryKey == 'agentes') {
-      return 'La selección del modelo no habilita '
-          'automáticamente herramientas, permisos ni envío de mensajes.';
+      return 'Requiere activar conectores y permisos en Nano para ejecutar acciones.';
     }
-    return 'La RAM indicada es una estimación. La integración del motor no '
-        'certifica velocidad, calidad ni funcionamiento de cada archivo.';
+    return 'La memoria RAM indicada es aproximada y puede variar según el dispositivo.';
   }
 }

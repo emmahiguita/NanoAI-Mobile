@@ -1,3 +1,4 @@
+import '../governance/messaging_message_sanitizer.dart';
 import 'mcp_client_port.dart';
 
 /// QUÉ HACE:
@@ -25,9 +26,14 @@ class HttpMcpParser {
 
     for (final t in rawTools) {
       if (t is! Map<String, dynamic>) continue;
-      final name = t['name'] as String? ?? '';
-      if (name.isEmpty) continue;
-      final desc = t['description'] as String? ?? '';
+      final name = (t['name'] as String? ?? '').trim();
+      if (!RegExp(r'^[A-Za-z0-9._-]{1,80}$').hasMatch(name)) continue;
+      final rawDesc = MessagingMessageSanitizer.sanitizeRawText(
+        t['description'] as String? ?? '',
+      );
+      final desc = rawDesc.length > 320
+          ? '${rawDesc.substring(0, 320)}...'
+          : rawDesc;
       final schema = t['inputSchema'] as Map<String, dynamic>? ?? const {};
       final rawAnnotations = t['annotations'];
       final annotations = rawAnnotations is Map<String, dynamic>
@@ -68,10 +74,13 @@ class HttpMcpParser {
 
     for (final c in rawContent) {
       if (c is Map<String, dynamic>) {
+        final rawText = c['text'] as String?;
         contentList.add(
           McpContentItem(
             type: c['type'] as String? ?? 'text',
-            text: c['text'] as String?,
+            text: rawText == null
+                ? null
+                : MessagingMessageSanitizer.sanitizeRawText(rawText),
             uri: c['uri'] as String?,
             mimeType: c['mimeType'] as String?,
           ),

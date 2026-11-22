@@ -7,16 +7,13 @@ part of 'design_tokens.dart';
 ///   calculadas sobre [NanoColors.borderPrimaryColor] y [NanoColors.silverReflection].
 /// - POR QUÉ: Dota a las tarjetas y paneles de bordes con refracción cromática viva.
 abstract final class NanoBorders {
-  /// Borde metálico perimetral con refracción cromática continua.
+  /// Borde metálico perimetral neutro sin tintes fluorescentes.
   static Gradient metallicRim(
     NanoColors colors, {
     Color? accent,
     double refractionIntensity = 1.0,
   }) {
     final isDark = NanoPaletteBrightness.isDark(colors);
-    final accentCol = accent ?? colors.primary;
-    final accentOpacity = (isDark ? 0.25 : 0.35) * refractionIntensity;
-
     return SweepGradient(
       center: Alignment.center,
       startAngle: 0.0,
@@ -24,8 +21,8 @@ abstract final class NanoBorders {
       colors: [
         colors.borderPrimaryColor,
         colors.borderSecondaryColor,
-        accentCol.withValues(alpha: accentOpacity.clamp(0.0, 1.0)),
-        colors.silverReflection.withValues(alpha: isDark ? 0.18 : 0.40),
+        colors.silverReflection.withValues(alpha: isDark ? 0.16 : 0.34),
+        colors.borderSecondaryColor,
         colors.borderPrimaryColor,
       ],
       stops: const [0.0, 0.35, 0.60, 0.85, 1.0],

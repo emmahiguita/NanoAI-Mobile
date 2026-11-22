@@ -1,10 +1,10 @@
-// models_list_section.dart — Lista categorizada de modelos neurales con tarjetas 3D.
-// QUÉ HACE: Construye secciones agrupadas por categoría con tarjetas de perspectiva física 3D.
-// CÓMO FUNCIONA: Mapea items a ModelPerspectiveCard ordenados verticalmente por categorías y familias.
-// POR QUÉ: Permite navegación ergonómica y profesional de modelos en móvil (< 160 líneas).
+// models_list_section.dart — Lista categorizada de modelos neurales con renderizado perezoso.
+// QUÉ HACE: Construye secciones agrupadas por categoría mediante SliverList.builder.
+// CÓMO FUNCIONA: Aplana encabezados e ítems en filas ligeras para instanciar solo tarjetas visibles.
+// POR QUÉ: Elimina jank al desplazar el catálogo en móvil y mantiene < 199 líneas.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import '../../../../core/services/whisper_stt_service.dart';
 import '../../application/models_notifier.dart';
 import 'model_action_components.dart';
@@ -13,10 +13,14 @@ import 'model_perspective_card.dart';
 import 'model_screen_helpers.dart';
 import 'models_section_divider.dart';
 
+part 'models_list_rows.part.dart';
+
+/// Lista perezosa de modelos agrupados por estado de instalación y categoría funcional.
 class ModelsListSection extends StatelessWidget {
   final List<UnifiedModelItem> items;
   final String chatModel;
   final String activeFilter;
+  final String? loadingDetectedUri;
   final ModelsNotifier notifier;
   final ValueChanged<UnifiedModelItem> onShowDetails;
 
@@ -25,73 +29,95 @@ class ModelsListSection extends StatelessWidget {
     required this.items,
     required this.chatModel,
     required this.activeFilter,
+    this.loadingDetectedUri,
     required this.notifier,
     required this.onShowDetails,
   });
 
-  @override
-  Widget build(BuildContext context) {
+  /// Construye un Sliver perezoso para incrustar directamente en CustomScrollView.
+  static Widget buildSliver({
+    required List<UnifiedModelItem> items,
+    required String chatModel,
+    required String activeFilter,
+    String? loadingDetectedUri,
+    required ModelsNotifier notifier,
+    required ValueChanged<UnifiedModelItem> onShowDetails,
+  }) {
     if (items.isEmpty) {
-      return IosEmptyState(
-        title: 'Sin modelos disponibles',
-        subtitle: 'No hay coincidencias para el filtro o término ingresado.',
-        icon: Icons.psychology_outlined,
-        actionLabel: 'Escanear Almacenamiento',
-        onAction: () => notifier.scanStorageAll(),
-      );
-    }
-
-    // Sin agrupación cuando el filtro no es "Todos".
-    if (activeFilter != 'Todos') {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ModelsSectionDivider(label: '$activeFilter · ${items.length}'),
-          ...items.map((item) => _buildCard(context, item)),
-        ],
-      );
-    }
-
-    // Separar en instalados y disponibles; ambos usan las mismas categorías funcionales.
-    final installed = items.where((i) => i.installed).toList();
-    final available = items.where((i) => !i.installed).toList();
-    final children = <Widget>[];
-
-    // 1. — Sección instalados primero: listos para uso local inmediato.
-    if (installed.isNotEmpty) {
-      children.add(
-        ModelsSectionDivider(
-          label: 'Instalados en el dispositivo · ${installed.length}',
+      return SliverToBoxAdapter(
+        child: IosEmptyState(
+          title: 'Sin resultados',
+          subtitle: 'No hay modelos que coincidan con tu búsqueda.',
+          icon: CupertinoIcons.sparkles,
+          actionLabel: 'Escanear almacenamiento',
+          onAction: () => notifier.scanStorageAll(),
         ),
       );
-      children.addAll(installed.map((item) => _buildCard(context, item)));
     }
-
-    // Disponibles agrupados únicamente por lo que realmente hacen.
-    if (available.isNotEmpty) {
-      if (children.isNotEmpty) children.add(const SizedBox(height: 8));
-      children.add(const ModelsSectionDivider(label: 'Catálogo por función'));
-      final grouped = <String, List<UnifiedModelItem>>{};
-      for (final it in available) {
-        grouped.putIfAbsent(it.sectionTitle, () => []).add(it);
-      }
-      for (final entry in grouped.entries) {
-        children.add(
-          IosSectionHeader(title: entry.key, count: entry.value.length),
-        );
-        children.addAll(entry.value.map((item) => _buildCard(context, item)));
-      }
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: children,
+    final rows = _flattenModelRows(items, activeFilter);
+    return SliverList.builder(
+      itemCount: rows.length,
+      itemBuilder: (context, index) => _buildRow(
+        context: context,
+        row: rows[index],
+        chatModel: chatModel,
+        loadingDetectedUri: loadingDetectedUri,
+        notifier: notifier,
+        onShowDetails: onShowDetails,
+      ),
     );
   }
 
-  // QUÉ HACE: Construye la tarjeta 3D con textos organizados sueltos y cuadro físico.
-  // POR QUÉ: Estandariza la llamada de acciones y estados sin duplicación de código.
-  Widget _buildCard(BuildContext context, UnifiedModelItem item) {
+  @override
+  Widget build(BuildContext context) {
+    return CustomScrollView(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      slivers: [
+        buildSliver(
+          items: items,
+          chatModel: chatModel,
+          activeFilter: activeFilter,
+          loadingDetectedUri: loadingDetectedUri,
+          notifier: notifier,
+          onShowDetails: onShowDetails,
+        ),
+      ],
+    );
+  }
+
+  static Widget _buildRow({
+    required BuildContext context,
+    required _ListRow row,
+    required String chatModel,
+    String? loadingDetectedUri,
+    required ModelsNotifier notifier,
+    required ValueChanged<UnifiedModelItem> onShowDetails,
+  }) => switch (row) {
+    _DividerRow(:final label, :final topGap) => Padding(
+      padding: EdgeInsets.only(top: topGap),
+      child: ModelsSectionDivider(label: label),
+    ),
+    _SectionHeaderRow(:final title, :final count) =>
+      IosSectionHeader(title: title, count: count),
+    _ModelRow(:final item) => _buildCard(
+      context: context,
+      item: item,
+      chatModel: chatModel,
+      loadingDetectedUri: loadingDetectedUri,
+      notifier: notifier,
+      onShowDetails: onShowDetails,
+    ),
+  };
+
+  static Widget _buildCard({
+    required BuildContext context,
+    required UnifiedModelItem item,
+    required String chatModel,
+    String? loadingDetectedUri,
+    required ModelsNotifier notifier,
+    required ValueChanged<UnifiedModelItem> onShowDetails,
+  }) {
     final isVoice = item.catalog?.isVoiceStt ?? false;
     final isActive =
         item.runtimeReady &&
@@ -108,10 +134,12 @@ class ModelsListSection extends StatelessWidget {
                     ? ModelUiStatus.installed
                     : ModelUiStatus.available));
 
+    final isDetectedLoading =
+        item.detected != null && item.detected!.uri == loadingDetectedUri;
     return ModelPerspectiveCard(
       item: item,
       isActive: isActive,
-      isLoading: item.catalog?.loading ?? false,
+      isLoading: (item.catalog?.loading ?? false) || isDetectedLoading,
       status: status,
       onTapDetails: () => onShowDetails(item),
       onUse: !item.runtimeReady

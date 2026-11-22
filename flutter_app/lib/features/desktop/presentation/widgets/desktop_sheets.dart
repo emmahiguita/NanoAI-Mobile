@@ -11,6 +11,7 @@ part 'desktop_sheets_command_items.part.dart';
 part 'desktop_sheets_commands_header.part.dart';
 part 'desktop_sheets_commands.part.dart';
 part 'desktop_sheets_helpers.part.dart';
+part 'desktop_sheets_key_buttons.part.dart';
 part 'desktop_sheets_keys.part.dart';
 part 'desktop_sheets_more.part.dart';
 part 'desktop_sheets_zoom.part.dart';

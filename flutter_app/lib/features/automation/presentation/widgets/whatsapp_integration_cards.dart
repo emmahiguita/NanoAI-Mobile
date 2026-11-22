@@ -6,19 +6,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/core/providers/settings_provider.dart';
 import 'package:nanoai/core/services/nano_runtime_api.dart';
 import 'package:nanoai/core/services/runtime_engine.dart';
+import 'package:nanoai/core/services/remote_inference_config.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
 import 'package:nanoai/features/automation/application/automation_coordinator_provider.dart'
     show ruleRegistryProvider;
 import 'package:nanoai/features/automation/engine/messaging/messaging_package.dart';
 import 'package:nanoai/features/automation/engine/model/automation_model.dart';
 import 'package:nanoai/features/automation/engine/notifications/nano_own_notifications_client.dart';
+import 'package:nanoai/features/automation/engine/platform/ios_shortcuts_bridge.dart';
+import 'package:nanoai/features/automation/engine/web_bridge/whatsapp_web_bridge_controller.dart';
 import 'package:nanoai/features/automation/personal_agent/domain/conversation_autonomy_mode.dart';
 import '../automation_visual_theme.dart';
+import '../whatsapp_web/whatsapp_web_screen.dart';
 import 'automation_settings_pickers.dart';
 import 'settings_tile_components.dart';
 
 part 'whatsapp_background_automation_card.part.dart';
 part 'whatsapp_background_automation_rows.part.dart';
+part 'whatsapp_ios_automation_rows.part.dart';
 
 /// WA-BUSINESS-01 — Selector de aplicaciones de WhatsApp.
 /// Crea/elimina la regla universal de WhatsApp y WhatsApp Business

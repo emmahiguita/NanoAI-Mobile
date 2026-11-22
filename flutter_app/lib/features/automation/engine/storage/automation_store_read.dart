@@ -6,6 +6,9 @@ extension AutomationStoreRead on AutomationDbStoreClient {
   Future<String?> section(String key, {bool strict = false}) async {
     try {
       return await AutomationDbStoreClient._channel.invokeMethod<String>('get', {'key': key});
+    } on MissingPluginException catch (error) {
+      debugPrint('[automation-store] canal no disponible para get($key): $error');
+      return null;
     } on Object catch (error) {
       if (strict) rethrow;
       debugPrint('[automation-store] get($key) falló: $error');

@@ -113,90 +113,13 @@ const realCommands = {
   'cmp',
 };
 
-/// Minimal stubs replacing the deleted terminal_subsystems.dart simulation layer.
-/// All execution is real (Nanoshell FFI, rootfs, /proc). These stubs exist
-/// only for backward compat with fallback code paths that reference ctx.procs,
-/// ctx.pkgs, etc. when shell is not active.
-
-class StubProc {
-  String name = '?';
-  int pid = 0;
-  String state = 'S';
-}
-
-typedef StubOut = void Function(String, int);
-
-class ProcessManager {
-  final List<StubProc> procs = [];
-  void ps(StubOut o) {
-    o('ps: rootfs no instalado', Ln.stderr.index);
-  }
-
-  void kill(List<String> a, StubOut o) {
-    o('kill: rootfs no instalado', Ln.stderr.index);
-  }
-
-  void htop(StubOut o) {
-    o('htop: rootfs no instalado', Ln.stderr.index);
-  }
-
-  void pstree(StubOut o) {
-    o('pstree: rootfs no instalado', Ln.stderr.index);
-  }
-}
-
-class StubPkg {
-  bool installed = false;
-  String name = '';
-}
-
-class PackageRegistry {
-  final List<StubPkg> pkgs = [];
-  void pkg(
-    List<String> a,
-    StubOut o, [
-    void Function(Duration, void Function())? af,
-  ]) {
-    o(
-      'pkg: rootfs no instalado. Ejecuta "bootstrap" primero.',
-      Ln.stderr.index,
-    );
-  }
-}
-
-class StubContainer {
-  String id = '';
-  String image = '';
-  String status = 'Exited';
-}
-
-class ContainerRegistry {
-  final List<StubContainer> cons = [];
-}
-
-class PluginRegistry {
-  final List<StubPlugin> plugs = [];
-  void plugin(List<String> a, StubOut o) {
-    o(
-      'plugin: no hay gestor de plugins activo (simulación eliminada).',
-      Ln.stderr.index,
-    );
-  }
-}
-
-class StubPlugin {
-  bool enabled = false;
-  String name = '';
-}
-
-/// Dependency container — entorno, aliases y cwd.
+/// Contenedor de contexto de sesión de terminal: entorno, aliases y cwd.
+///
+/// QUÉ HACE: conserva las variables de entorno, aliases y directorio actual
+/// compartidos entre el registro de comandos y el despachador.
+/// POR QUÉ: se eliminaron los antiguos stubs sin lógica (`StubProc`, `StubPkg`,
+/// `StubContainer`, `StubPlugin`) porque toda ejecución usa procesos reales.
 class TerminalCtx {
-  // Minimal stubs for backward compat (real commands use CommandDispatcher).
-  final ProcessManager procs = ProcessManager();
-  final PackageRegistry pkgs = PackageRegistry();
-  final ContainerRegistry containers = ContainerRegistry();
-  final PluginRegistry plugins = PluginRegistry();
-
   final Map<String, String> env = {
     'HOME': '/home/nanoai',
     'USER': 'nanoai',

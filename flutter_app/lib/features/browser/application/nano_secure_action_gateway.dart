@@ -1,7 +1,8 @@
 // nano_secure_action_gateway.dart — Puerta de enlace de seguridad para acciones del navegador y Skills.
 // QUÉ HACE: Filtra, audita y valida solicitudes de acción web antes de delegar en AgentToolDispatcher.
-// CÓMO FUNCIONA: Verifica orígenes con BrowserSecurityFirewall, bloquea privilegios nativos y exige confirmación.
-// POR QUÉ: Previene ataques de prompt injection indirecto y acceso no autorizado a Shizuku, terminal o DB (< 199 líneas).
+// CÓMO FUNCIONA: Verifica orígenes con BrowserSecurityFirewall, aplica NanoBrowserToolPolicy y coordina
+// el ciclo de vida de sesión (RUNNING, WAITING_USER, RESUMING, COMPLETED, FAILED).
+// POR QUÉ: Previene prompt injection indirecto y conserva el contexto tras pausas humanas (< 199 líneas).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,80 +10,17 @@ import '../../automation/engine/agent_dependencies.dart'
     show agentDispatcherProvider;
 import '../../automation/engine/execution/tool_call.dart';
 import '../infrastructure/browser_security_firewall.dart';
+import 'nano_action_session_tracker.dart';
 import 'nano_plugin_manager.dart';
+import 'nano_secure_action_policy.dart';
 
-/// Clasificación de riesgo para cada acción solicitada desde el contexto del navegador.
-enum BrowserActionRisk { low, medium, high, forbidden }
-
-/// Resultado de la evaluación de seguridad de una acción web.
-class GatewayActionEvaluation {
-  final bool isAllowed;
-  final bool requiresUserConfirmation;
-  final BrowserActionRisk risk;
-  final String? reason;
-
-  const GatewayActionEvaluation({
-    required this.isAllowed,
-    required this.requiresUserConfirmation,
-    required this.risk,
-    this.reason,
-  });
-
-  factory GatewayActionEvaluation.deny(String reason) =>
-      GatewayActionEvaluation(
-        isAllowed: false,
-        requiresUserConfirmation: false,
-        risk: BrowserActionRisk.forbidden,
-        reason: reason,
-      );
-
-  factory GatewayActionEvaluation.allow({
-    required BrowserActionRisk risk,
-    bool requiresConfirmation = false,
-  }) => GatewayActionEvaluation(
-    isAllowed: true,
-    requiresUserConfirmation: requiresConfirmation,
-    risk: risk,
-  );
-}
+export 'nano_secure_action_policy.dart'
+    show BrowserActionRisk, GatewayActionEvaluation;
 
 /// [NanoSecureActionGateway]
 /// Puerta de enlace segura que gobierna la interacción entre el navegador y el runtime nativo.
 class NanoSecureActionGateway {
   final Ref _ref;
-
-  /// Herramientas explícitamente permitidas para la interacción web/asistida,
-  /// sincronizadas con `AgentToolExecutionRouter` y `BotSkillsCatalog`.
-  static const Set<String> _allowedBrowserTools = {
-    'open_url',
-    'fetch_web',
-    'search_knowledge',
-    'browser.open',
-    'browser.extract',
-    'browser.search',
-    'browser.ai.ask',
-    'browser.ai.providers',
-    'browser.ai.open',
-    'browser.ai.get_response',
-    'browser.navigate',
-    'browser.read_page',
-    'browser.inspect_dom',
-    'browser.fill_form',
-    'browser.click',
-    'browser.download',
-    'whatsapp.prepare_reply',
-  };
-
-  /// Herramientas privilegiadas estrictamente prohibidas para cualquier origen web.
-  static const Set<String> _forbiddenBrowserTools = {
-    'shizuku.exec',
-    'adb.command',
-    'linux.exec',
-    'linux.script.run',
-    'backup.import_crypt15',
-    'messaging.search_history',
-    'system.file.write',
-  };
 
   NanoSecureActionGateway(this._ref);
 
@@ -94,16 +32,13 @@ class NanoSecureActionGateway {
   }) {
     final cleanTool = toolName.trim().toLowerCase();
 
-    if (_forbiddenBrowserTools.contains(cleanTool) ||
-        cleanTool.startsWith('shizuku.') ||
-        cleanTool.startsWith('linux.') ||
-        cleanTool.startsWith('adb.')) {
+    if (NanoBrowserToolPolicy.isForbidden(cleanTool)) {
       return GatewayActionEvaluation.deny(
         'La herramienta "$toolName" es privilegiada y está estrictamente bloqueada para el navegador.',
       );
     }
 
-    if (!_allowedBrowserTools.contains(cleanTool)) {
+    if (!NanoBrowserToolPolicy.allowedBrowserTools.contains(cleanTool)) {
       return GatewayActionEvaluation.deny(
         'La herramienta "$toolName" no está autorizada en el entorno del navegador.',
       );
@@ -143,13 +78,22 @@ class NanoSecureActionGateway {
     };
   }
 
-  /// Ejecuta una acción validada a través del AgentToolDispatcher central con supervisión de permisos.
+  /// Ejecuta una acción validada registrando su estado en [NanoActionSessionTracker].
   Future<Map<String, dynamic>> executeAction({
     required String toolName,
     required Uri? origin,
     Map<String, Object?> arguments = const {},
     bool userConfirmed = false,
+    String? sessionId,
   }) async {
+    final tracker = _ref.read(nanoActionSessionTrackerProvider);
+    final session = tracker.startOrResume(
+      sessionId: sessionId,
+      toolName: toolName,
+      origin: origin,
+      arguments: arguments,
+      isResuming: sessionId != null && userConfirmed,
+    );
     final evaluation = evaluateAction(
       toolName: toolName,
       currentOrigin: origin,
@@ -157,40 +101,77 @@ class NanoSecureActionGateway {
     );
 
     if (!evaluation.isAllowed) {
+      final reason = evaluation.reason ?? 'Acción no permitida.';
+      tracker.markFailed(session.id, reason);
       return {
         'success': false,
-        'error': evaluation.reason ?? 'Acción no permitida.',
+        'error': reason,
         'blocked': true,
+        'sessionId': session.id,
+        'sessionState': NanoActionSessionState.failed.name,
       };
     }
 
     if (evaluation.requiresUserConfirmation && !userConfirmed) {
+      const waitMsg = 'Esta acción requiere confirmación explícita del usuario.';
+      tracker.markWaitingUser(session.id, waitMsg);
       return {
         'success': false,
-        'error': 'Esta acción requiere confirmación explícita del usuario.',
+        'error': waitMsg,
         'requiresConfirmation': true,
         'tool': toolName,
         'origin': origin?.toString(),
+        'sessionId': session.id,
+        'sessionState': NanoActionSessionState.waitingUser.name,
       };
     }
 
     try {
-      final dispatcher = _ref.read(agentDispatcherProvider);
-      final outcome = await dispatcher.runToolGuarded(
+      final outcome = await _ref.read(agentDispatcherProvider).runToolGuarded(
         ToolCall(tool: toolName, args: arguments),
         confirmed: userConfirmed,
       );
+      final ok = !outcome.executionFailed;
+      if (ok) {
+        tracker.markCompleted(session.id);
+      } else {
+        tracker.markFailed(session.id, outcome.feedback);
+      }
       return {
-        'success': !outcome.executionFailed,
+        'success': ok,
         'feedback': outcome.feedback,
         'data': outcome.data,
+        'sessionId': session.id,
+        'sessionState':
+            (ok ? NanoActionSessionState.completed : NanoActionSessionState.failed).name,
       };
     } catch (e) {
-      return {'success': false, 'error': 'Error ejecutando $toolName: $e'};
+      tracker.markFailed(session.id, '$e');
+      return {
+        'success': false,
+        'error': 'Error ejecutando $toolName: $e',
+        'sessionId': session.id,
+        'sessionState': NanoActionSessionState.failed.name,
+      };
     }
+  }
+
+  /// Reanuda una acción previamente pausada en `waitingUser` tras confirmación humana.
+  Future<Map<String, dynamic>> resumeWaitingAction(String sessionId) async {
+    final rec = _ref.read(nanoActionSessionTrackerProvider).getSession(sessionId);
+    if (rec == null || rec.state != NanoActionSessionState.waitingUser) {
+      return {'success': false, 'error': 'Sesión $sessionId no está en espera.'};
+    }
+    return executeAction(
+      toolName: rec.toolName,
+      origin: rec.origin,
+      arguments: rec.arguments,
+      userConfirmed: true,
+      sessionId: rec.id,
+    );
   }
 }
 
-final nanoSecureActionGatewayProvider = Provider<NanoSecureActionGateway>((ref) {
-  return NanoSecureActionGateway(ref);
-});
+final nanoSecureActionGatewayProvider = Provider<NanoSecureActionGateway>(
+  (ref) => NanoSecureActionGateway(ref),
+);

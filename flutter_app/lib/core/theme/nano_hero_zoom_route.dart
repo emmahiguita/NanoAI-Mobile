@@ -31,6 +31,10 @@ Route<T> nanoHeroZoomRoute<T>({
     to: navigator.context,
   );
   final theme = Theme.of(originContext);
+  // El tema permite Scaffolds transparentes. La tarjeta expandida necesita un
+  // lienzo opaco para que la pantalla anterior no atraviese la página activa.
+  final surface = theme.colorScheme.surface.withAlpha(255);
+  final canvas = Color.alphaBlend(theme.scaffoldBackgroundColor, surface);
   final reduced = NanoMotion.reduceMotion(originContext);
   return PageRouteBuilder<T>(
     // Mantener la ruta inferior durante toda la expansión impide fondos negros.
@@ -56,7 +60,7 @@ Route<T> nanoHeroZoomRoute<T>({
       ],
     ),
     transitionsBuilder: (context, animation, secondary, child) {
-      if (reduced) return child;
+      if (reduced) return ColoredBox(color: canvas, child: child);
       return LayoutBuilder(
         builder: (context, constraints) {
           final viewport = Offset.zero & constraints.biggest;
@@ -88,11 +92,7 @@ Route<T> nanoHeroZoomRoute<T>({
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(22 * (1 - t)),
                       child: ColoredBox(
-                        color: Color.lerp(
-                          theme.colorScheme.surface,
-                          theme.scaffoldBackgroundColor,
-                          t,
-                        )!,
+                        color: Color.lerp(surface, canvas, t)!,
                         child: OverflowBox(
                           alignment: Alignment.topLeft,
                           minWidth: viewport.width,

@@ -26,20 +26,28 @@ class PdfProductReviewItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
+    final accent = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : scheme.onSurface.withValues(alpha: 0.04),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: item.isSelected ? const Color(0xFF38BDF8) : Colors.white10,
+          color: item.isSelected
+              ? accent
+              : (isDark ? Colors.white10 : scheme.outlineVariant),
         ),
       ),
       child: Row(
         children: [
           Checkbox(
             value: item.isSelected,
-            activeColor: const Color(0xFF38BDF8),
+            activeColor: accent,
             onChanged: (val) => onToggle(val ?? false),
           ),
           const SizedBox(width: 8),
@@ -49,19 +57,25 @@ class PdfProductReviewItemTile extends StatelessWidget {
               children: [
                 Text(
                   item.suggestedName,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 Text(
                   item.suggestedDetails,
-                  style: const TextStyle(color: Colors.white54, fontSize: 11),
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 11,
+                  ),
                 ),
               ],
             ),
           ),
           Text(
             '\$${item.suggestedPrice}',
-            style: const TextStyle(
-              color: Color(0xFF38BDF8),
+            style: TextStyle(
+              color: accent,
               fontWeight: FontWeight.bold,
               fontSize: 15,
             ),

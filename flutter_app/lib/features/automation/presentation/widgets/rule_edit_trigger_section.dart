@@ -119,11 +119,11 @@ class RuleEditTriggerSection extends StatelessWidget {
               filled: true,
               fillColor: visual.inputFill,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.zero,
                 borderSide: BorderSide(color: visual.outline),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.zero,
                 borderSide: BorderSide(color: visual.outline),
               ),
             ),

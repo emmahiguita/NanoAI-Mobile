@@ -25,7 +25,7 @@ class PersonalAgentToneCard extends ConsumerWidget {
     return SettingsCard(
       children: [
         SettingsRow(
-          imageAsset: 'assets/automation/icons/icon_respuestas_wpp.png',
+          imageAsset: 'assets/automation/icons/icon_respuestas_wpp.webp',
           title: 'Estilo automático de respuestas',
           subtitle: tone.enabled
               ? 'Activo: guía la calidez, extensión y emojis'
@@ -38,7 +38,7 @@ class PersonalAgentToneCard extends ConsumerWidget {
         ),
         if (tone.enabled) ...[
           SettingsRow(
-            imageAsset: 'assets/automation/icons/icon_trato_cliente.png',
+            imageAsset: 'assets/automation/icons/icon_trato_cliente.webp',
             title: 'Trato y calidez',
             subtitle: tone.warmth == ToneWarmth.cercano
                 ? 'Cercano: tuteo amistoso y cercano'
@@ -55,7 +55,7 @@ class PersonalAgentToneCard extends ConsumerWidget {
             ),
           ),
           SettingsRow(
-            imageAsset: 'assets/automation/icons/icon_extension.png',
+            imageAsset: 'assets/automation/icons/icon_extension.webp',
             title: 'Extensión de mensajes',
             subtitle: switch (tone.verbosity) {
               ToneVerbosity.breve => 'Breve: respuestas directas y al grano',
@@ -71,7 +71,7 @@ class PersonalAgentToneCard extends ConsumerWidget {
             },
           ),
           SettingsRow(
-            imageAsset: 'assets/automation/icons/icon_emoji.png',
+            imageAsset: 'assets/automation/icons/icon_emoji.webp',
             title: 'Uso de emojis',
             subtitle: tone.emojis
                 ? 'Con moderación en mensajes casuales'

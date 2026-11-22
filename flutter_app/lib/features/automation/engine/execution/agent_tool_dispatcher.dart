@@ -52,6 +52,7 @@ class AgentToolDispatcher extends _AgentDispatcherBase
     super.semanticLinuxHandler,
     super.mcpHandler,
     super.webHandler,
+    super.browserDomHandler,
     super.browserAgentHandler,
     super.browserAiAdapter,
     super.whatsAppHandler,
@@ -61,7 +62,9 @@ class AgentToolDispatcher extends _AgentDispatcherBase
     super.diagnosticsHandler,
     super.adbHandler,
     super.benchmarkHandler,
+    super.documentIntelligenceHandler,
     super.dynamicRegistry,
+    super.formalToolBridge,
   });
 
   static bool isToolCommand(String text) {

@@ -94,4 +94,20 @@ const _catalogEntries6 = <LmCatalogEntry>[
     tier: ModelTier.interactive,
     backendType: ModelBackendType.litertlm,
   ),
+
+  // Cactus Compute Needle 3: micro-fundación ultra-ligera (35 MB) de Tool Calling nativo.
+  LmCatalogEntry(
+    'Needle-3 (Cactus Compute Tool Calling)',
+    '100M',
+    '2-bit Monarch',
+    0.035,
+    0.08,
+    'needle3.cact',
+    'https://huggingface.co/Cactus-Compute/needle3/resolve/main/needle3.cact',
+    'c9d915eca282ed42d1a09b143b592adb4cc6744ffe2d294adf5cfc5548170c38',
+    template: ChatTemplate.qwen,
+    tier: ModelTier.interactive,
+    kind: ModelKind.llm,
+    backendType: ModelBackendType.cactus,
+  ),
 ];

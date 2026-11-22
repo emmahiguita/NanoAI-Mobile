@@ -14,7 +14,9 @@ BusinessProductReply buildMatchedProductReply({
   BusinessResponseTemplates? templates,
 }) {
   final visible = products.take(limit).toList(growable: false);
-  final list = visible.map(_productLine).join(', ');
+  final list = visible
+      .map((p) => _productLine(p, includeDetails: visible.length <= 2))
+      .join(', ');
   final hasConfirmedStock = visible.any((p) => (p.stock ?? 0) > 0);
   final hasUnknownStock = visible.any((p) => p.stock == null);
   final suggestion = hasConfirmedStock
@@ -51,12 +53,25 @@ String buildCatalogReply({
       defaultReply;
 }
 
-String _productLine(BusinessProduct product) {
+/// Construye la línea descriptiva del producto o servicio diferenciando precios planos
+/// de valores fijos iniciales sujetos a cotización según la complejidad del proyecto.
+String _productLine(BusinessProduct product, {bool includeDetails = false}) {
   final stock = product.stock;
   final status = stock == null
       ? 'disponibilidad por confirmar'
       : stock > 0
       ? '$stock unidades disponibles'
       : 'agotado';
-  return '${product.name} por ${product.priceLabel} ($status)';
+  final cleanDetails = product.details.trim();
+  final detailsSuffix = includeDetails && cleanDetails.isNotEmpty
+      ? ' — $cleanDetails'
+      : '';
+  final isBaseQuote =
+      (product.sku ?? '').toUpperCase().startsWith('EMM-') ||
+      cleanDetails.toUpperCase().contains('VALOR BASE INICIAL');
+  if (isBaseQuote) {
+    return '${product.name} con valor base inicial desde ${product.priceLabel} '
+        '(cotización final según dificultad del proyecto · $status)$detailsSuffix';
+  }
+  return '${product.name} por ${product.priceLabel} ($status)$detailsSuffix';
 }

@@ -54,8 +54,10 @@ class NanoThemeExtension extends ThemeExtension<NanoThemeExtension> {
   static NanoThemeExtension of(BuildContext context) =>
       Theme.of(context).extension<NanoThemeExtension>() ??
       (Theme.of(context).brightness == Brightness.dark
-          ? NanoThemeExtension(colors: const NanoDarkColors())
-          : NanoThemeExtension(colors: const NanoLightColors()));
+          ? NanoThemeExtension(colors: const NanoBlueDarkColors())
+          : NanoThemeExtension(colors: const NanoClassicLightColors()));
+
+  static NanoColors colorsOf(BuildContext context) => of(context).colors;
 
   static NanoThemeExtension? maybeOf(BuildContext context) =>
       Theme.of(context).extension<NanoThemeExtension>();
@@ -78,18 +80,32 @@ abstract final class NanoTextColors {
   }
 
   /// Devuelve [accent] optimizado para lectura sobre [colors.backgroundPrimary].
-  static Color forText(Color accent, NanoColors colors) {
-    final bg = colors.backgroundPrimary;
-    if (_contrast(accent, bg) >= 4.5) return accent;
-    final target = NanoPaletteBrightness.isDark(colors)
+  static Color forText(Color accent, NanoColors colors) =>
+      forSurface(accent, colors.backgroundPrimary, colors: colors);
+
+  /// Ajusta [foreground] para garantizar ratio WCAG AA (>= [minContrast]) sobre
+  /// cualquier fondo [surface] arbitrario (chips, badges, tarjetas de color).
+  static Color forSurface(
+    Color foreground,
+    Color surface, {
+    NanoColors? colors,
+    double minContrast = 4.5,
+  }) {
+    if (_contrast(foreground, surface) >= minContrast) return foreground;
+    final darkSurface = colors != null
+        ? NanoPaletteBrightness.isDark(colors)
+        : ThemeData.estimateBrightnessForColor(surface) == Brightness.dark;
+    final target = darkSurface
         ? const Color(0xFFFFFFFF)
         : const Color(0xFF0B1220);
-    var t = 0.15;
-    while (t < 1.0) {
-      final candidate = Color.lerp(accent, target, t)!;
-      if (_contrast(candidate, bg) >= 4.5) return candidate;
-      t += 0.15;
+    for (var t = 0.15; t < 1.0; t += 0.15) {
+      final candidate = Color.lerp(foreground, target, t)!;
+      if (_contrast(candidate, surface) >= minContrast) return candidate;
     }
     return target;
   }
+
+  /// Devuelve blanco o negro pizarra de máximo contraste sobre [background].
+  static Color adaptiveOn(Color background) =>
+      NanoPaletteBrightness.foreground(background);
 }

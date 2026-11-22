@@ -4,15 +4,19 @@
 part of 'model_catalog_types.dart';
 
 extension ModelItemRuntime on UnifiedModelItem {
-  /// Estado de integración comprobable en el runtime actual de Nano.
+  /// QUÉ: determina si el modelo (de catálogo o detectado en SD/SAF) puede cargarse en Nano.
+  /// CÓMO: acepta GGUF válidos de almacenamiento local (`detected?.usable == true`) y modelos de
+  ///       catálogo con runtime conectado (`gguf`, `litertlm`, `mnn`, `whisper`).
+  /// POR QUÉ: habilita el botón "Cargar" en modelos `.gguf` importados de tarjeta SD o storage.
   bool get runtimeReady {
-    if (!isCatalog) return false;
+    if (!isCatalog) return detected?.usable == true;
     final cat = catalog!;
     final n = cat.name.toLowerCase();
     if (cat.kind == ModelKind.llm) {
       return cat.backendType == ModelBackendType.gguf ||
           cat.backendType == ModelBackendType.litertlm ||
-          cat.backendType == ModelBackendType.mnn;
+          cat.backendType == ModelBackendType.mnn ||
+          cat.backendType == ModelBackendType.cactus;
     }
     if (cat.kind == ModelKind.voiceStt) {
       return cat.backendType == ModelBackendType.gguf && n.contains('whisper');
@@ -24,6 +28,7 @@ extension ModelItemRuntime on UnifiedModelItem {
 
   String get runtimeLabel {
     if (runtimeReady) {
+      if (!isCatalog) return 'GGUF local · listo para cargar';
       return catalog!.isVoiceStt
           ? 'Ruta de transcripción conectada'
           : 'Ruta de texto conectada · requiere carga';

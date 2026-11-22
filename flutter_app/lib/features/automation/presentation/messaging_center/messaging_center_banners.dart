@@ -125,7 +125,7 @@ class MessagingSectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final defaultAccent = isDark ? const Color(0xFF00FF88) : colors.primary;
+    final defaultAccent = colors.accent;
 
     return Row(
       children: [

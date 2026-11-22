@@ -43,6 +43,7 @@ class _NanoMetallicButtonState extends State<NanoMetallicButton> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isEnabled = widget.onPressed != null && !widget.isLoading;
 
@@ -81,13 +82,14 @@ class _NanoMetallicButtonState extends State<NanoMetallicButton> {
         LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: isDark
-              ? [const Color(0xFF2563EB), const Color(0xFF1D4ED8)]
-              : [const Color(0xFF3B82F6), const Color(0xFF2563EB)],
+          colors: [
+            scheme.primary,
+            Color.lerp(scheme.primary, scheme.secondary, 0.35) ?? scheme.primary,
+          ],
         ),
-        Colors.white.withValues(alpha: isDark ? 0.40 : 0.60),
-        Colors.white,
-        Colors.white,
+        scheme.onPrimary.withValues(alpha: isDark ? 0.35 : 0.45),
+        scheme.onPrimary,
+        scheme.onPrimary,
       ),
     };
 

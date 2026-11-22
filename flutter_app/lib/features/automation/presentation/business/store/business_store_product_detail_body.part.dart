@@ -9,25 +9,60 @@ class _ProductDetailBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final media = BusinessStoreMediaView(
-        mediaPath: product.imagePath,
-        height: (MediaQuery.sizeOf(context).height * .3).clamp(160.0, 280.0),
-        fit: BoxFit.contain,
-        borderRadius: BorderRadius.circular(16),
+      final isVideo = isStoreVideoMedia(product.imagePath);
+      final mediaPreview = Hero(
+        tag: 'store_product_${identityHashCode(product)}',
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: BusinessStoreMediaView(
+            mediaPath: product.imagePath,
+            height: (MediaQuery.sizeOf(context).height * .3).clamp(160.0, 280.0),
+            fit: BoxFit.contain,
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
       );
+      final media = isVideo && (product.imagePath?.isNotEmpty ?? false)
+          ? InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => launchUrl(
+                Uri.file(product.imagePath!),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: mediaPreview,
+            )
+          : mediaPreview;
       final information = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _ProductDetailHeader(product: product),
           const SizedBox(height: 12),
           _ProductDetailStockRow(product: product),
+          if (product.contact?.trim().isNotEmpty ?? false) ...[
+            const SizedBox(height: 16),
+            _ProductDetailContactCard(contact: product.contact!),
+          ],
+          if (product.mediaPaths.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _ProductDetailMediaGallery(paths: product.mediaPaths),
+          ],
           if (product.details.trim().isNotEmpty) ...[
             const SizedBox(height: 24),
             _ProductDetailDescription(details: product.details),
           ],
           if (product.variants.isNotEmpty) ...[
             const SizedBox(height: 24),
-            _ProductDetailVariants(variants: product.variants),
+            _ProductDetailVariants(
+              variants: product.variants,
+              isBaseQuote: product.isBaseQuotePrice,
+            ),
+          ],
+          if (product.attachmentPaths.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            _ProductDetailAttachments(paths: product.attachmentPaths),
           ],
         ],
       );

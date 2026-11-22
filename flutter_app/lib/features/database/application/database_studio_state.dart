@@ -23,8 +23,8 @@ class DatabaseStudioState {
   final bool isLoading;
   final String? errorMessage;
   final String? statusMessage;
-  final bool isShellConnected;
   final String? databasePath;
+  final bool isLocalWorkspace;
   final bool isLiveSyncActive;
   final DateTime? lastSyncedAt;
 
@@ -37,14 +37,22 @@ class DatabaseStudioState {
     this.isLoading = false,
     this.errorMessage,
     this.statusMessage,
-    this.isShellConnected = true,
     this.databasePath,
+    this.isLocalWorkspace = false,
     this.isLiveSyncActive = false,
     this.lastSyncedAt,
   });
 
   DataTable? get currentTable => tables[selectedTableName];
   DataTable? get activeDisplayTable => queryResult?.table ?? currentTable;
+
+  /// Las filas de una consulta pueden estar filtradas o reordenadas.
+  DataTable? get editableDisplayTable {
+    if (isLoading || queryResult != null) return null;
+    final table = currentTable;
+    return isLocalWorkspace || table?.syncEndpointUrl != null ? table : null;
+  }
+
   String get selectedTableSql => databasePath == null
       ? selectedTableName
       : '"${selectedTableName.replaceAll('"', '""')}"';
@@ -53,18 +61,19 @@ class DatabaseStudioState {
     DataTable table,
     String message, {
     bool isLiveSync = false,
-  }) =>
-      copyWith(
-        tables: {table.name: table},
-        selectedTableName: table.name,
-        currentQuery: 'SELECT * FROM ${table.name} LIMIT 50;',
-        isLoading: false,
-        statusMessage: '$message · ${table.rowCount} filas',
-        clearDatabasePath: true,
-        clearError: true,
-        isLiveSyncActive: isLiveSync || table.isGoogleSheet,
-        lastSyncedAt: DateTime.now(),
-      );
+  }) => copyWith(
+    tables: {table.name: table},
+    selectedTableName: table.name,
+    currentQuery: 'SELECT * FROM ${table.name};',
+    isLoading: false,
+    statusMessage: '$message · ${table.rowCount} filas',
+    clearDatabasePath: true,
+    clearQueryResult: true,
+    clearError: true,
+    isLocalWorkspace: false,
+    isLiveSyncActive: isLiveSync || table.isGoogleSheet,
+    lastSyncedAt: DateTime.now(),
+  );
 
   DatabaseStudioState copyWith({
     Map<String, DataTable>? tables,
@@ -75,8 +84,8 @@ class DatabaseStudioState {
     bool? isLoading,
     String? errorMessage,
     String? statusMessage,
-    bool? isShellConnected,
     String? databasePath,
+    bool? isLocalWorkspace,
     bool? isLiveSyncActive,
     DateTime? lastSyncedAt,
     bool clearDatabasePath = false,
@@ -91,11 +100,11 @@ class DatabaseStudioState {
       queryHistory: queryHistory ?? this.queryHistory,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
-      statusMessage: statusMessage,
-      isShellConnected: isShellConnected ?? this.isShellConnected,
+      statusMessage: statusMessage ?? this.statusMessage,
       databasePath: clearDatabasePath
           ? null
           : databasePath ?? this.databasePath,
+      isLocalWorkspace: isLocalWorkspace ?? this.isLocalWorkspace,
       isLiveSyncActive: isLiveSyncActive ?? this.isLiveSyncActive,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
     );

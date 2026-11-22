@@ -1,50 +1,81 @@
 import 'package:flutter/material.dart';
-import '../automation_visual_theme.dart';
+import 'nano_personal_liquid_theme.dart';
 
-/// Encabezado adaptable del perfil. El estado corresponde a la regla guardada,
-/// no promete permisos del sistema ni entrega de mensajes comprobada.
+/// Encabezado adaptable del perfil con jerarquía tipográfica Liquid Glass.
+/// El estado corresponde a la regla guardada sin prometer permisos del sistema.
 class NanoPersonalHeader extends StatelessWidget {
   const NanoPersonalHeader({
     super.key,
     this.isActive = false,
-    this.activeChannels = const [],
-    this.compact = false,
+    this.usesWhatsAppWeb = false,
   });
-  final bool isActive, compact;
-  final List<String> activeChannels;
+  final bool isActive, usesWhatsAppWeb;
 
   @override
-  /// Mantiene identidad legible con la misma escala de encabezado que Negocios.
+  /// Informa la vía disponible para WhatsApp según la plataforma con espaciado M3.
   Widget build(BuildContext context) {
-    final visual = AutomationVisual.of(context);
+    final theme = Theme.of(context);
+    final liquid = NanoPersonalLiquidPalette.of(context);
+    final statusColor = usesWhatsAppWeb || isActive
+        ? liquid.successDot
+        : liquid.secondaryText;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, compact ? 0 : 4, 16, compact ? 6 : 8),
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Nano Personal',
-            style: TextStyle(
-              color: visual.text,
-              fontSize: compact ? 20 : 22,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: liquid.primaryText,
               fontWeight: FontWeight.w700,
-              letterSpacing: -.5,
+              letterSpacing: -0.45,
+              height: 1.18,
             ),
           ),
-          if (!compact) ...[
-            const SizedBox(height: 5),
-            Text(
-              'Tu identidad, agenda y forma de responder.',
-              style: TextStyle(color: visual.textMuted, fontSize: 14),
+          const SizedBox(height: 5),
+          Text(
+            'Tu identidad, agenda y forma de responder.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: liquid.secondaryText,
+              height: 1.35,
             ),
-            const SizedBox(height: 10),
-            Text(
-              isActive
-                  ? 'WhatsApp · regla habilitada'
-                  : 'WhatsApp · regla desactivada',
-              style: TextStyle(color: visual.textMuted, fontSize: 13),
-            ),
-          ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: statusColor,
+                  shape: BoxShape.circle,
+                  boxShadow: usesWhatsAppWeb || isActive
+                      ? [
+                          BoxShadow(
+                            color: statusColor.withValues(alpha: 0.45),
+                            blurRadius: 6,
+                          ),
+                        ]
+                      : null,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  usesWhatsAppWeb
+                      ? 'WhatsApp Web · disponible en Supervisión'
+                      : isActive
+                      ? 'WhatsApp · regla habilitada'
+                      : 'WhatsApp · regla desactivada',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: liquid.secondaryText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

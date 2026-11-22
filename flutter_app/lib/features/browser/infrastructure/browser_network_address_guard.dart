@@ -45,13 +45,26 @@ class BrowserNetworkAddressGuard {
   const BrowserNetworkAddressGuard._();
 
   static const Set<int> blockedInternalPorts = {
-    8080,
+    7788,
+    8765,
     8800,
     5900,
     5901,
     22,
     2222,
     5037,
+  };
+
+  /// Puertos estándar de microservicios de desarrollo permitidos en localhost/LAN.
+  static const Set<int> devMicroservicePorts = {
+    3000,
+    4200,
+    5000,
+    5173,
+    8000,
+    8080,
+    8888,
+    9000,
   };
 
   /// Evalúa un host y puerto HTTP/HTTPS contra las reglas anti-SSRF.
@@ -64,25 +77,26 @@ class BrowserNetworkAddressGuard {
         reason: 'Host vacío no permitido.',
       );
     }
-    if (isLoopbackHost(host)) {
+    if (uri.hasPort && blockedInternalPorts.contains(uri.port)) {
+      return const FirewallEvaluation(
+        code: FirewallSecurityCode.unsafePortBlocked,
+        isAllowed: false,
+        reason: 'Puerto interno sensible bloqueado por seguridad.',
+      );
+    }
+    final isDevPort = uri.hasPort && devMicroservicePorts.contains(uri.port);
+    if (isLoopbackHost(host) && !isDevPort) {
       return const FirewallEvaluation(
         code: FirewallSecurityCode.loopbackBlocked,
         isAllowed: false,
         reason: 'Dirección loopback local bloqueada por seguridad.',
       );
     }
-    if (isPrivateNetworkHost(host)) {
+    if (isPrivateNetworkHost(host) && !isDevPort) {
       return const FirewallEvaluation(
         code: FirewallSecurityCode.privateNetworkBlocked,
         isAllowed: false,
         reason: 'Dirección de red privada bloqueada por seguridad (SSRF).',
-      );
-    }
-    if (uri.hasPort && blockedInternalPorts.contains(uri.port)) {
-      return const FirewallEvaluation(
-        code: FirewallSecurityCode.unsafePortBlocked,
-        isAllowed: false,
-        reason: 'Puerto interno sensible bloqueado por seguridad.',
       );
     }
     return const FirewallEvaluation(

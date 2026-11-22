@@ -3,9 +3,10 @@ part of 'conversation_detail_sheet.dart';
 /// [ConversationDetailComposerButtons] — Botones auxiliares conectados al tema real del sistema (< 195 líneas).
 extension ConversationDetailComposerButtons on _ConversationDetailSheetState {
   /// Botón oficial con el emblema de búho Nano AI para sugerencias inteligentes.
-  Widget _buildOwlAiButton(AutomationVisualPalette visual) {
+  Widget _buildOwlAiButton(AutomationVisualPalette visual, {double size = 36}) {
     final isDark = visual.isDark;
     final colors = visual.resolvedColors;
+    final iconDim = (size * 0.64).roundToDouble();
 
     return Semantics(
       key: const ValueKey('ai_suggest'),
@@ -19,8 +20,8 @@ extension ConversationDetailComposerButtons on _ConversationDetailSheetState {
                 _generateAiSuggestion();
               },
         child: Container(
-          width: 36,
-          height: 36,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: isDark
@@ -32,38 +33,32 @@ extension ConversationDetailComposerButtons on _ConversationDetailSheetState {
             ),
             boxShadow: [
               BoxShadow(
-                color: visual.accent.withValues(
-                  alpha: isDark ? 0.28 : 0.16,
-                ),
+                color: visual.accent.withValues(alpha: isDark ? 0.28 : 0.16),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
             ],
           ),
           child: Center(
-            child: _busy
-                ? SizedBox(
-                    width: 16,
-                    height: 16,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                if (_busy)
+                  SizedBox(
+                    width: size - 4,
+                    height: size - 4,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2,
+                      strokeWidth: 1.8,
                       color: visual.accent,
                     ),
-                  )
-                : ClipOval(
-                    child: Image.asset(
-                      'assets/nano/nano_owl.png',
-                      width: 24,
-                      height: 24,
-                      fit: BoxFit.contain,
-                      filterQuality: FilterQuality.medium,
-                      errorBuilder: (_, __, ___) => Icon(
-                        CupertinoIcons.sparkles,
-                        size: 18,
-                        color: visual.accent,
-                      ),
-                    ),
                   ),
+                NanoOwlVectorIcon(
+                  width: iconDim,
+                  height: (iconDim * 0.84).roundToDouble(),
+                  color: isDark ? Colors.white : Colors.black,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -71,9 +66,10 @@ extension ConversationDetailComposerButtons on _ConversationDetailSheetState {
   }
 
   /// Botón para grabar o enviar notas de voz con el micrófono del sistema.
-  Widget _buildVoiceNoteButton(AutomationVisualPalette visual) {
+  Widget _buildVoiceNoteButton(AutomationVisualPalette visual, {double size = 36}) {
     final colors = visual.resolvedColors;
     final isRec = _isRecordingVoiceNote;
+    final iconDim = (size * 0.50).roundToDouble();
 
     return Semantics(
       key: const ValueKey('voice_note_button'),
@@ -82,15 +78,15 @@ extension ConversationDetailComposerButtons on _ConversationDetailSheetState {
       child: GestureDetector(
         onTap: _busy ? null : _handleVoiceNoteTap,
         child: Container(
-          width: 36,
-          height: 36,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: isRec
                 ? const Color(0xFFEF4444)
                 : (visual.isDark
-                    ? colors.surfaceVariant.withValues(alpha: 0.60)
-                    : colors.surface.withValues(alpha: 0.90)),
+                      ? colors.surfaceVariant.withValues(alpha: 0.60)
+                      : colors.surface.withValues(alpha: 0.90)),
             border: Border.all(
               color: isRec
                   ? Colors.white.withValues(alpha: 0.80)
@@ -112,7 +108,7 @@ extension ConversationDetailComposerButtons on _ConversationDetailSheetState {
           child: Center(
             child: Icon(
               isRec ? CupertinoIcons.arrow_up : CupertinoIcons.mic_fill,
-              size: 18,
+              size: iconDim,
               color: isRec ? Colors.white : visual.accent,
             ),
           ),
@@ -147,55 +143,14 @@ extension ConversationDetailComposerButtons on _ConversationDetailSheetState {
     );
   }
 
-  Widget _buildIosSendButton(AutomationVisualPalette visual) {
-    final colors = visual.resolvedColors;
-    return Semantics(
-      key: const ValueKey('send_active'),
-      label: 'Enviar',
-      button: true,
-      child: GestureDetector(
-        onTap: _busy
-            ? null
-            : () {
-                HapticFeedback.lightImpact();
-                _sendReply();
-              },
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [visual.accent, colors.primary],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: visual.accent.withValues(alpha: 0.35),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Center(
-            child: _busy
-                ? SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: visual.onAccent,
-                    ),
-                  )
-                : Icon(
-                    CupertinoIcons.arrow_up,
-                    size: 19,
-                    color: visual.onAccent,
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
+  /// Envía la respuesta con la acción compartida del chat.
+  Widget _buildIosSendButton({double size = 36}) => MessagingChatSendButton(
+    key: const ValueKey('send_active'),
+    busy: _busy,
+    size: size,
+    onSend: () {
+      HapticFeedback.lightImpact();
+      _sendReply();
+    },
+  );
 }

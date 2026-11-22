@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../engine/mcp/mcp_client_port.dart';
 import '../../../engine/mcp/mcp_schema_validator.dart';
+import '../../automation_visual_theme.dart';
 
-/// Prepara argumentos comprobados y copia un comando para el agente.
-/// No ejecuta herramientas: la llamada posterior conserva la gobernanza existente.
+part 'mcp_tool_preparation_content.part.dart';
+
+/// Prepara argumentos comprobados y copia un comando para el agente con interfaz limpia.
 Future<void> showMcpToolPreparation(BuildContext context, McpRemoteTool tool) =>
     showDialog<void>(
       context: context,
@@ -23,13 +25,26 @@ class _McpToolPreparationState extends State<_McpToolPreparation> {
   final _arguments = TextEditingController(text: '{}');
   String? _feedback;
   bool _busy = false;
+
   @override
   void dispose() {
     _arguments.dispose();
     super.dispose();
   }
 
-  /// Valida fuera del hilo de dibujo antes de copiar. Nunca inventa valores obligatorios.
+  void _formatJson() {
+    try {
+      final decoded = jsonDecode(_arguments.text);
+      final formatted = const JsonEncoder.withIndent('  ').convert(decoded);
+      setState(() {
+        _arguments.text = formatted;
+        _feedback = null;
+      });
+    } on FormatException {
+      setState(() => _feedback = 'JSON no válido para formatear.');
+    }
+  }
+
   Future<void> _copy() async {
     setState(() {
       _busy = true;
@@ -53,83 +68,62 @@ class _McpToolPreparationState extends State<_McpToolPreparation> {
         ),
       );
       if (mounted) {
-        setState(
-          () => _feedback =
-              'Comando copiado. Pégalo en el agente; allí se revisará su autorización.',
-        );
+        setState(() => _feedback = 'Comando copiado al portapapeles.');
       }
     } on FormatException {
-      if (mounted) {
-        setState(() => _feedback = 'Escribe un objeto JSON completo y válido.');
-      }
+      if (mounted) setState(() => _feedback = 'Escribe un objeto JSON completo y válido.');
     } on Object {
-      if (mounted) {
-        setState(() => _feedback = 'No se pudo preparar el comando.');
-      }
+      if (mounted) setState(() => _feedback = 'No se pudo preparar el comando.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Preparar llamada'),
-    content: SizedBox(
-      width: 480,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SelectableText(widget.tool.qualifiedName),
-            const SizedBox(height: 12),
-            Text(widget.tool.description),
-            const SizedBox(height: 12),
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('Ver contrato de argumentos'),
-              children: [
-                SelectableText(
-                  const JsonEncoder.withIndent(
-                    '  ',
-                  ).convert(widget.tool.inputSchema),
-                ),
-              ],
-            ),
-            TextField(
-              controller: _arguments,
-              minLines: 4,
-              maxLines: 10,
-              enabled: !_busy,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: const InputDecoration(
-                labelText: 'Argumentos JSON',
-                alignLabelWithHint: true,
+  Widget build(BuildContext context) {
+    final visual = AutomationVisual.of(context);
+    final isDark = visual.isDark;
+    final editorBg = isDark
+        ? Colors.white.withValues(alpha: 0.05)
+        : const Color(0xFFF7F8FA);
+    final editorBorder = isDark
+        ? Colors.white.withValues(alpha: 0.12)
+        : Colors.black.withValues(alpha: 0.10);
+
+    return AlertDialog(
+      backgroundColor: visual.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      title: Row(
+        children: [
+          Icon(Icons.terminal_rounded, size: 22, color: visual.accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Preparar llamada',
+              style: TextStyle(
+                color: visual.text,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 12),
-            const Text(
-              'Copiar no ejecuta. Enviar el comando al agente autoriza esa llamada concreta; los planes propuestos por el modelo requieren confirmación para efectos sensibles.',
-            ),
-            if (_feedback != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(_feedback!),
-              ),
-          ],
+          ),
+        ],
+      ),
+      content: _buildContent(context, visual, editorBg, editorBorder),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          style: TextButton.styleFrom(foregroundColor: visual.textMuted),
+          child: const Text('Cerrar'),
         ),
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cerrar'),
-      ),
-      FilledButton(
-        onPressed: _busy ? null : _copy,
-        child: Text(_busy ? 'Validando…' : 'Validar y copiar'),
-      ),
-    ],
-  );
+        FilledButton(
+          onPressed: _busy ? null : _copy,
+          child: Text(_busy ? 'Validando…' : 'Validar y copiar'),
+        ),
+      ],
+    );
+  }
 }

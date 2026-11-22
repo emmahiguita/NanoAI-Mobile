@@ -37,15 +37,10 @@ final class DatabaseSessionLoader {
         tables[name] = result.table!.copyWith(name: name);
       }
     }
-    // Prioridad: dashboard_servicios (vista KPI principal del portafolio).
-    // Si no existe, toma la primera tabla/vista disponible.
-    // BUG CORREGIDO: antes priorizaba 'dashboard_ventas' de la demo antigua.
-    final selected = names.contains('dashboard_servicios')
-        ? 'dashboard_servicios'
-        : names.firstOrNull ?? '';
-    final query = selected.isEmpty
-        ? 'SELECT name FROM sqlite_master WHERE type = \'table\';'
-        : 'SELECT * FROM "$selected" LIMIT 50;';
+    // El selector solo abre tablas que se pudieron leer.
+    final selected = tables.keys.firstOrNull ?? '';
+    final safeName = selected.replaceAll('"', '""');
+    final query = selected.isEmpty ? '' : 'SELECT * FROM "$safeName";';
     return DatabaseSessionSnapshot(path, tables, selected, query);
   }
 }

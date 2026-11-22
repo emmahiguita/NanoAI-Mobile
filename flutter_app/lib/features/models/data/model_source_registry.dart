@@ -1,9 +1,10 @@
 // model_source_registry.dart — Registro canónico unificado de metadatos de modelos.
 // QUÉ HACE: Centraliza la resolución de fuentes, licencias y benchmarks verificados por modelo.
-// CÓMO FUNCIONA: Combina registros modulares (DeepSeek, Qwen, LFM, etc.) y provee búsqueda exacta y difusa.
+// CÓMO FUNCIONA: Combina registros modulares (DeepSeek, Qwen, Cactus Needle, LFM, etc.) y provee búsqueda.
 // POR QUÉ: Asegura Clean Architecture y modularidad sin exceder el límite de 200 líneas (SOLID).
 library;
 
+import 'registry/cactus_needle_definitions.dart';
 import 'registry/deepseek_source_definitions.dart';
 import 'registry/edge_other_definitions.dart';
 import 'registry/litert_2026_definitions.dart';
@@ -28,6 +29,7 @@ abstract final class ModelSourceRegistry {
     ...qwenLiteRtDefinition,
     ...qwenOmniDefinition,
     ...edgeOtherDefinitions,
+    ...cactusNeedleDefinitions,
   };
 
   /// QUÉ HACE: Resuelve los metadatos canónicos de un modelo por nombre exacto o parcial.

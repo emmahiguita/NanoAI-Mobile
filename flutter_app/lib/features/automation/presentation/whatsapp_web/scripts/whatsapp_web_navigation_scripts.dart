@@ -39,6 +39,7 @@ class WhatsAppWebNavigationScripts {
   static String buildRestoreOriginalScript() {
     final railAdapter = WhatsAppWebRailScripts.buildRailAdapterScript();
     final touchScroller = WhatsAppWebTouchScripts.buildTouchScrollerScript();
+    final attachGuard = WhatsAppWebTouchScripts.buildAttachMenuGuardScript();
     return '''
     var vp = document.querySelector('meta[name="viewport"]');
     var wasChat = document.body.classList.contains('nano-view-chat') && !!document.getElementById('main');
@@ -59,7 +60,7 @@ class WhatsAppWebNavigationScripts {
       vp.name = 'viewport';
       document.head.appendChild(vp);
     }
-    vp.setAttribute('content', 'width=device-width, initial-scale=0.88, minimum-scale=0.5, maximum-scale=5, user-scalable=yes');
+    vp.setAttribute('content', 'width=device-width, initial-scale=0.88, minimum-scale=0.5, maximum-scale=5, user-scalable=yes, viewport-fit=cover');
     $railAdapter
     document.querySelectorAll('*').forEach(function(el) { if (el.scrollLeft > 0) el.scrollLeft = 0; });
     window.scrollTo(0, 0);
@@ -85,6 +86,7 @@ class WhatsAppWebNavigationScripts {
     };
     appEl.addEventListener('click', window.__nanoWebClickHandler, true);
     $touchScroller
+    $attachGuard
     ''';
   }
 

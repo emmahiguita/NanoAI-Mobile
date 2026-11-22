@@ -27,8 +27,18 @@ class DatabaseSqlConsole extends StatelessWidget {
     controller.updateQueryText(queryController.text);
   }
 
+  /// Conserva SQL accesible sin quitar espacio a la tabla cuando está cerrado.
   @override
   Widget build(BuildContext context) {
+    return ExpansionTile(
+      title: const Text('Consulta SQL'),
+      leading: const Icon(Icons.code_rounded),
+      children: [_editor(context)],
+    );
+  }
+
+  /// Presenta el editor y accesos a consultas compatibles con la fuente activa.
+  Widget _editor(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
       decoration: BoxDecoration(
@@ -45,17 +55,6 @@ class DatabaseSqlConsole extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                'SQL / SHELL',
-                style: TextStyle(
-                  fontFamily: 'JetBrainsMono',
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
-                  color: colors.accent,
-                ),
-              ),
-              const SizedBox(width: 8),
               Expanded(
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -117,7 +116,7 @@ class DatabaseSqlConsole extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: colors.background,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.zero,
                     border: Border.all(
                       color: colors.outlineVariant.withValues(alpha: 0.5),
                     ),
@@ -133,9 +132,7 @@ class DatabaseSqlConsole extends StatelessWidget {
                     maxLines: 2,
                     minLines: 1,
                     decoration: const InputDecoration(
-                      // Hint muestra un ejemplo real de las tablas del portafolio
-                      hintText:
-                          'Ej: SELECT * FROM servicios_programacion WHERE precio_cop > 1500000;',
+                      hintText: 'Escribe una consulta SQL',
                       border: InputBorder.none,
                       isDense: true,
                       contentPadding: EdgeInsets.symmetric(vertical: 8),
@@ -146,14 +143,9 @@ class DatabaseSqlConsole extends StatelessWidget {
               const SizedBox(width: 8),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
                 icon: state.isLoading

@@ -2,7 +2,10 @@ part of 'nano_owl_avatar.dart';
 
 /// Dibujo sin relojes propios; el State controla visibilidad y vida útil.
 extension _NanoOwlAvatarStateView on _NanoOwlAvatarState {
+  /// Conserva la activación accesible y limita el efecto táctil a movimiento permitido.
   Widget buildView(BuildContext context) {
+    final onTap = widget.onTap;
+    final animatePress = onTap != null && _foreground && _motionAllowed;
     final glowColor = switch (widget.state) {
       NanoOwlState.thinking => const Color(0xFF00E5FF),
       NanoOwlState.listening => const Color(0xFF10B981),
@@ -13,12 +16,10 @@ extension _NanoOwlAvatarStateView on _NanoOwlAvatarState {
 
     return RepaintBoundary(
       child: GestureDetector(
-        onTapDown: (_) => _pressController.forward(),
-        onTapUp: (_) {
-          _pressController.reverse();
-          widget.onTap?.call();
-        },
-        onTapCancel: () => _pressController.reverse(),
+        onTap: onTap,
+        onTapDown: animatePress ? (_) => _pressController.forward() : null,
+        onTapUp: animatePress ? (_) => _pressController.reverse() : null,
+        onTapCancel: animatePress ? () => _pressController.reverse() : null,
         child: AnimatedBuilder(
           animation: Listenable.merge([
             _spriteController,
@@ -56,7 +57,6 @@ extension _NanoOwlAvatarStateView on _NanoOwlAvatarState {
                       : null,
                   child: Image.asset(
                     _currentAsset(),
-                    key: ValueKey(_currentAsset()),
                     fit: BoxFit.contain,
                     gaplessPlayback: true,
                     filterQuality: FilterQuality.medium,

@@ -1,3 +1,5 @@
+import '../scheduling/whatsapp_compliance_stores.dart';
+import '../scheduling/whatsapp_safety_layer.dart';
 import 'meta_templates_api.dart';
 
 /// Resultado que diferencia apertura local de aceptación real de Cloud API.
@@ -34,6 +36,27 @@ class ConfiguredWhatsAppMessageProvider implements WhatsAppMessageProvider {
   /// Cloud devuelve ID de Meta; canal local informa explícitamente que no verifica entrega.
   @override
   Future<WhatsAppSendReceipt> send(String phone, String text) async {
+    final safety = WhatsAppSafetyLayer.instance;
+    const audit = SafetyAuditLog();
+    await safety.ensureLoaded();
+    if (safety.isKillSwitchActive) {
+      await audit.recordDecision(
+        action: 'provider_send',
+        target: phone,
+        allowed: false,
+        reason: 'kill_switch_active',
+      );
+      throw StateError('Interruptor de emergencia (Kill Switch) activado.');
+    }
+    if (safety.isOptedOut(phone)) {
+      await audit.recordDecision(
+        action: 'provider_send',
+        target: phone,
+        allowed: false,
+        reason: 'opt_out',
+      );
+      throw StateError('Contacto excluido en lista Opt-Out.');
+    }
     final config = await _cloudApi.connection();
     if (config.agentUsesCloud) {
       if (!config.ready) {
@@ -42,11 +65,23 @@ class ConfiguredWhatsAppMessageProvider implements WhatsAppMessageProvider {
         );
       }
       final id = await _cloudApi.sendText(phone, text);
+      await audit.recordDecision(
+        action: 'cloud_send',
+        target: phone,
+        allowed: true,
+        reason: 'accepted',
+      );
       return WhatsAppSendReceipt(message: 'accepted', cloudMessageId: id);
     }
     if (!await _sendLocally(phone, text)) {
       throw Exception('No se pudo abrir el flujo local de WhatsApp.');
     }
+    await audit.recordDecision(
+      action: 'local_send',
+      target: phone,
+      allowed: true,
+      reason: 'local_unverified',
+    );
     return const WhatsAppSendReceipt(message: 'local_unverified');
   }
 }

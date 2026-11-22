@@ -16,19 +16,14 @@
 import 'dart:io';
 
 /// Tipo de contenido multimedia soportado por el compositor de Nano.
-enum NanoMediaType {
-  text,
-  photo,
-  video,
-  audio,
-  document,
-}
+enum NanoMediaType { text, photo, video, audio, document }
 
 /// Modelo inmutable que encapsula un borrador listo para envío o previsualización.
 class NanoMultimediaDraft {
   /// Constructor principal inmutable.
   const NanoMultimediaDraft({
     this.text = '',
+    this.headline = '',
     this.file,
     this.mediaType = NanoMediaType.text,
     this.fileName,
@@ -42,6 +37,20 @@ class NanoMultimediaDraft {
 
   /// Texto complementario o mensaje redactado por el usuario.
   final String text;
+
+  /// Título opcional de difusión, separado del cuerpo editable.
+  final String headline;
+
+  /// WhatsApp usa asteriscos para la negrita, también al enviar pies de archivo.
+  String get whatsAppText {
+    final title = headline.trim();
+    if (title.isEmpty) return text;
+    final cleanTitle = title.replaceAll('*', '').trim();
+    return [
+      if (cleanTitle.isNotEmpty) '*$cleanTitle*',
+      if (text.trim().isNotEmpty) text.trim(),
+    ].join('\n\n');
+  }
 
   /// Archivo físico preparado en el almacenamiento local seguro.
   final File? file;
@@ -65,13 +74,26 @@ class NanoMultimediaDraft {
   bool get hasAttachment => file != null && mediaType != NanoMediaType.text;
 
   /// Indica si el borrador está completamente vacío (sin texto ni archivo).
-  bool get isEmpty => text.trim().isEmpty && !hasAttachment;
+  bool get isEmpty => !canDispatch;
 
   /// Indica si el borrador tiene contenido válido para ser enviado.
-  bool get canDispatch => text.trim().isNotEmpty || hasAttachment;
+  bool get canDispatch => whatsAppText.trim().isNotEmpty || hasAttachment;
 
   /// Ruta absoluta del archivo local, si existe.
   String? get filePath => file?.path;
+
+  /// Reemplaza todos los metadatos del adjunto sin heredar el MIME anterior.
+  NanoMultimediaDraft withAttachment(NanoMultimediaDraft attachment) =>
+      NanoMultimediaDraft(
+        text: text,
+        headline: headline,
+        recipients: recipients,
+        file: attachment.file,
+        mediaType: attachment.mediaType,
+        fileName: attachment.fileName,
+        fileSizeBytes: attachment.fileSizeBytes,
+        mimeType: attachment.mimeType,
+      );
 
   /// Representación formateada del tamaño en KB o MB.
   String get formattedSize {
@@ -88,6 +110,7 @@ class NanoMultimediaDraft {
   /// Crea una copia inmutable del borrador reemplazando únicamente los campos provistos.
   NanoMultimediaDraft copyWith({
     String? text,
+    String? headline,
     File? file,
     NanoMediaType? mediaType,
     String? fileName,
@@ -98,6 +121,7 @@ class NanoMultimediaDraft {
   }) {
     return NanoMultimediaDraft(
       text: text ?? this.text,
+      headline: headline ?? this.headline,
       file: clearAttachment ? null : (file ?? this.file),
       mediaType: clearAttachment
           ? NanoMediaType.text

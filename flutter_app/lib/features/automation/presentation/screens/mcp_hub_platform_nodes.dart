@@ -1,6 +1,6 @@
 part of 'mcp_skills_hub_screen.dart';
 
-/// Presentación MCP: platform nodes; no ejecuta herramientas.
+/// Presentación MCP: nodos base de plataforma usando exclusivamente la paleta Nano.
 extension _McpHubPlatformNodes on _McpSkillsHubScreenState {
   List<McpGraphNode> _platformNodes(
     AutomationVisualPalette visual,
@@ -8,6 +8,9 @@ extension _McpHubPlatformNodes on _McpSkillsHubScreenState {
     String deviceModel,
     int? appsCount,
   ) {
+    final colors = visual.resolvedColors;
+    final heroAccent =
+        colors.accent == colors.secondary ? colors.nanoTurquoise : colors.accent;
     final mcpRegistry = ref.watch(mcpConnectionRegistryProvider);
     final connectedServerIds = mcpRegistry.connectedServerIds;
     final mcpTools = mcpRegistry.lastTools;
@@ -21,7 +24,7 @@ extension _McpHubPlatformNodes on _McpSkillsHubScreenState {
         type: McpGraphNodeType.core,
         offset: centerOffset,
         icon: Icons.psychology_rounded,
-        statusColor: visual.accent,
+        statusColor: heroAccent,
         metadata: {
           'status': mcpRegistry.lastSnapshot == null
               ? 'SIN CONSULTAR'
@@ -40,23 +43,26 @@ extension _McpHubPlatformNodes on _McpSkillsHubScreenState {
         id: 'plat.accessibility',
         title: 'Accesibilidad',
         subtitle: accessibility == null
-            ? 'Estado sin verificar'
+            ? 'Sin verificar'
             : accessibility
-            ? 'Servicio conectado'
-            : 'Servicio desconectado',
+            ? 'Conectado'
+            : 'Desconectado',
         type: McpGraphNodeType.platform,
         offset: centerOffset + const Offset(-240, -120),
         icon: Icons.accessibility_new_rounded,
-        // No se deduce el permiso a partir de la presencia de un nodo.
-        statusColor: visual.accent,
+        statusColor: accessibility == true
+            ? colors.success
+            : accessibility == false
+            ? colors.warning
+            : visual.textMuted,
         metadata: {
-          'service': 'AgentAccessibilityService',
+          'service': 'Accesibilidad de Android',
           'status': accessibility == null
               ? 'DESCONOCIDO'
               : accessibility
               ? 'CONECTADO'
               : 'DESCONECTADO',
-          'features': 'ViewTree, Semantics, Taps, Gestures',
+          'features': 'Lectura de pantalla, toques y gestos',
         },
       ),
       McpGraphNode(
@@ -66,10 +72,10 @@ extension _McpHubPlatformNodes on _McpSkillsHubScreenState {
         type: McpGraphNodeType.platform,
         offset: centerOffset + const Offset(-270, 0),
         icon: Icons.terminal_rounded,
-        statusColor: const Color(0xFFEC4899),
+        statusColor: colors.accentLavender,
         metadata: const {
           'backend': 'pty_session_registry (C/JNI)',
-          'safety': 'Non-blocking WNOHANG cleanup',
+          'safety': 'Limpieza no bloqueante WNOHANG',
         },
       ),
       McpGraphNode(
@@ -79,10 +85,10 @@ extension _McpHubPlatformNodes on _McpSkillsHubScreenState {
         type: McpGraphNodeType.platform,
         offset: centerOffset + const Offset(-240, 120),
         icon: Icons.mark_chat_read_rounded,
-        statusColor: const Color(0xFF14B8A6),
+        statusColor: colors.nanoCyan,
         metadata: const {
           'service': 'AgentNotificationListenerService',
-          'replies': 'Direct Quick Reply Inline',
+          'replies': 'Respuesta rápida directa en línea',
         },
       ),
       // 3. Skills Nativas del Dispositivo
@@ -93,10 +99,10 @@ extension _McpHubPlatformNodes on _McpSkillsHubScreenState {
         type: McpGraphNodeType.skill,
         offset: centerOffset + const Offset(190, 120),
         icon: Icons.launch_rounded,
-        statusColor: const Color(0xFF8B5CF6),
+        statusColor: colors.nanoViolet,
         metadata: const {
           'id': 'open_app',
-          'grounded': 'InstalledAppCatalog',
+          'grounded': 'Catálogo de apps instaladas',
           'type': 'CandidateProvider',
         },
       ),
@@ -107,10 +113,10 @@ extension _McpHubPlatformNodes on _McpSkillsHubScreenState {
         type: McpGraphNodeType.skill,
         offset: centerOffset + const Offset(290, 190),
         icon: Icons.settings_suggest_rounded,
-        statusColor: const Color(0xFF8B5CF6),
+        statusColor: colors.nanoViolet,
         metadata: const {
           'id': 'system_navigation',
-          'grounded': 'SystemIntentCatalog',
+          'grounded': 'Catálogo de intents del sistema',
           'type': 'CandidateProvider',
         },
       ),
@@ -121,10 +127,10 @@ extension _McpHubPlatformNodes on _McpSkillsHubScreenState {
         type: McpGraphNodeType.skill,
         offset: centerOffset + const Offset(160, 230),
         icon: Icons.notifications_active_outlined,
-        statusColor: const Color(0xFF8B5CF6),
+        statusColor: colors.nanoViolet,
         metadata: const {
           'id': 'read_notifications',
-          'grounded': 'NotificationListenerService',
+          'grounded': 'Servicio de notificaciones',
           'type': 'CandidateProvider',
         },
       ),

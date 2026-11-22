@@ -6,15 +6,8 @@ import '../../domain/browser_zoom_range.dart';
 import 'browser_zoom_quick_scales.dart';
 import 'browser_floating_panel.dart';
 
-/// QUÉ HACE:
-/// Control Material de escala libre por pestaña para Nano Browser.
-///
-/// CÓMO FUNCIONA:
-/// Slider continuo libre desde 5% hasta 500% sin divisiones rígidas, permitiendo
-/// reducción extrema (menor de 30%, 20%, 10%, 5%) y previsualización en tiempo real.
-///
-/// POR QUÉ:
-/// Ofrece ajuste milimétrico libre para adaptar páginas web de cualquier tamaño (< 175 líneas).
+/// Control Material 3 Expressive de escala libre por pestaña (5%–500%).
+/// Previsualiza en vivo al arrastrar, permite tocar para 100% y adapta a móvil/pantalla.
 class BrowserZoomSheet extends StatefulWidget {
   const BrowserZoomSheet({
     super.key,
@@ -52,6 +45,7 @@ class BrowserZoomSheet extends StatefulWidget {
 class _BrowserZoomSheetState extends State<BrowserZoomSheet> {
   late double _zoom;
   bool _adapting = false;
+  int _zoomRevision = 0;
 
   @override
   void initState() {
@@ -62,15 +56,25 @@ class _BrowserZoomSheetState extends State<BrowserZoomSheet> {
   /// Aplica a la pestaña la escala elegida, con los límites del motor.
   void _applyZoom(double value) {
     if (!mounted) return;
+    ++_zoomRevision;
     final scale = BrowserZoomRange.normalize(value);
     setState(() => _zoom = scale);
     widget.onZoomChanged(scale);
   }
 
-  /// Comprobar mounted después del puente nativo evita setState tras cerrar el modal.
+  /// Aplica la medición solo si el usuario no eligió otro zoom mientras esperaba.
   Future<void> _adapt({bool mobile = false}) async {
     final controller = widget.controller;
-    if (controller == null || _adapting) return;
+    if (controller == null) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text('Abre una página web para adaptar la vista.')),
+        );
+      }
+      return;
+    }
+    if (_adapting) return;
+    final revision = _zoomRevision;
     setState(() => _adapting = true);
     try {
       final result = await controller.evaluateJavascript(
@@ -78,7 +82,7 @@ class _BrowserZoomSheetState extends State<BrowserZoomSheet> {
             ? BrowserScripts.mobileViewportAdapterScript
             : BrowserScripts.fitToScreenOverviewScript,
       );
-      if (!mounted) return;
+      if (!mounted || revision != _zoomRevision) return;
       if (!mobile && result is num && result.isFinite) {
         _applyZoom(result.toDouble());
       }
@@ -118,10 +122,31 @@ class _BrowserZoomSheetState extends State<BrowserZoomSheet> {
               ),
             ),
             Expanded(
-              child: Text(
-                '${(_zoom * 100).round()}%',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: (_zoom - 1.0).abs() > 0.01 ? () => _applyZoom(1.0) : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${(_zoom * 100).round()}%',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if ((_zoom - 1.0).abs() > 0.01)
+                        Text(
+                          'Toca para 100%',
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
             Semantics(
@@ -141,7 +166,17 @@ class _BrowserZoomSheetState extends State<BrowserZoomSheet> {
           min: BrowserZoomRange.minimum,
           max: BrowserZoomRange.maximum,
           label: '${(_zoom * 100).round()}%',
-          onChanged: (value) => setState(() => _zoom = value),
+          // Previsualización en tiempo real suavizada (evita inundar el WebView
+          // en cada píxel mientras garantiza respuesta inmediata al arrastrar).
+          onChanged: (value) {
+            final normalized = BrowserZoomRange.normalize(value);
+            final delta = (normalized - _zoom).abs();
+            setState(() {
+              ++_zoomRevision;
+              _zoom = normalized;
+            });
+            if (delta >= 0.02) widget.onZoomChanged(normalized);
+          },
           onChangeEnd: _applyZoom,
         ),
         IgnorePointer(

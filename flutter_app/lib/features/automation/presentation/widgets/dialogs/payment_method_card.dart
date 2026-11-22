@@ -94,36 +94,57 @@ class PaymentMethodField extends StatelessWidget {
   final String hint;
 
   @override
-  /// Edita el dato del método sin heredar el borde morado global de foco.
+  /// Edita el dato del método con etiqueta superior clara y alto contraste de lectura.
   Widget build(BuildContext context) {
+    final fillColor = visual.isDark
+        ? const Color(0xFF1E293B)
+        : Colors.white;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: TextFormField(
-        initialValue: initialValue,
-        onChanged: onChanged,
-        style: TextStyle(color: visual.text, fontSize: 12),
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: TextStyle(fontSize: 10.5, color: visual.textMuted),
-          hintText: hint,
-          hintStyle: TextStyle(
-            fontSize: 10,
-            color: visual.textMuted.withValues(alpha: 0.5),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: visual.text,
+            ),
           ),
-          filled: true,
-          fillColor: visual.inputFill,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 8,
+          const SizedBox(height: 4),
+          TextFormField(
+            initialValue: initialValue,
+            onChanged: onChanged,
+            cursorColor: visual.accent,
+            style: TextStyle(
+              color: visual.text,
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              height: 1.35,
+            ),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: TextStyle(
+                fontSize: 13,
+                color: visual.textMuted.withValues(alpha: 0.55),
+              ),
+              filled: true,
+              fillColor: fillColor,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+              enabledBorder: _fieldBorder(
+                visual.outline.withValues(alpha: 0.55),
+              ),
+              focusedBorder: _fieldBorder(visual.accent, width: 1.5),
+              border: _fieldBorder(visual.outline.withValues(alpha: 0.55)),
+            ),
           ),
-          enabledBorder: _fieldBorder(visual.outline.withValues(alpha: 0.35)),
-          focusedBorder: _fieldBorder(visual.textMuted, width: 1.5),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide.none,
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -131,7 +152,7 @@ class PaymentMethodField extends StatelessWidget {
   /// Mantiene el radio del campo y diferencia el foco mediante un borde neutro.
   OutlineInputBorder _fieldBorder(Color color, {double width = 0.6}) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.zero,
         borderSide: BorderSide(color: color, width: width),
       );
 }

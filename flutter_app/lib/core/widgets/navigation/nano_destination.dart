@@ -33,4 +33,8 @@ enum NanoDestination {
     }
     return values.first;
   }
+
+  /// Devuelve `null` para ramas externas al dock principal (como `/browser`).
+  static NanoDestination? maybeFromIndex(int index) =>
+      index >= 0 && index < values.length ? values[index] : null;
 }

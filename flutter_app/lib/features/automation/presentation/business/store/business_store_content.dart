@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import '../../../engine/business/business_product.dart';
+import 'business_store_catalog_summary.dart';
 import 'business_store_category_filters.dart';
 import 'business_store_empty_state.dart';
-import 'business_store_product_grid.dart';
 import 'business_store_product_detail_sheet.dart';
+import 'business_store_product_grid.dart';
 import 'business_store_product_list_row.dart';
-import 'business_store_projects.dart';
-import 'business_store_samples.dart';
 import 'business_store_search.dart';
-import 'business_store_showcase.dart';
 import 'business_store_toolbar.dart';
 
 part 'business_store_queries.part.dart';
 
-/// Separa la vitrina editorial del inventario que puede editarse o compartirse.
+/// Catálogo real de Nano Tienda: búsqueda, orden, filtros, edición y envío.
+/// Elimina vitrinas editoriales ficticias para que el conteo y cada ficha
+/// correspondan al 100% con el inventario real del usuario.
 class BusinessStoreContent extends StatefulWidget {
   const BusinessStoreContent({
     super.key,
@@ -21,105 +23,57 @@ class BusinessStoreContent extends StatefulWidget {
     required this.onAddProduct,
     required this.onEditProduct,
     required this.onShareProduct,
-    this.isPicker = false,
   });
 
   final List<BusinessProduct> products;
   final VoidCallback onAddProduct;
   final ValueChanged<BusinessProduct> onEditProduct, onShareProduct;
-  final bool isPicker;
 
-  /// Los filtros viven en la tienda y se pueden restablecer sin tocar el inventario.
   @override
   State<BusinessStoreContent> createState() => _BusinessStoreContentState();
 }
 
 class _BusinessStoreContentState extends State<BusinessStoreContent> {
   String _query = '', _selectedCategory = '', _sortBy = 'name';
-  bool _isGridView = false;
-  late bool _catalogSelected = widget.products.isNotEmpty;
+  bool _isGridView = true;
+  bool _detailOpen = false;
 
-  /// Lleva al catálogo después de añadir una ficha desde la vitrina.
-  @override
-  void didUpdateWidget(covariant BusinessStoreContent oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.products.length > oldWidget.products.length) {
-      _catalogSelected = true;
-      _query = '';
-      _selectedCategory = '';
-    }
-  }
-
-  /// La ficha devuelve la acción; su ruta se cierra una sola vez.
-  void _showDetail(BusinessProduct product) =>
-      BusinessStoreProductDetailSheet.show(
+  /// Una pulsación doble no debe apilar dos fichas sobre el catálogo.
+  Future<void> _showDetail(BusinessProduct product) async {
+    if (_detailOpen) return;
+    _detailOpen = true;
+    try {
+      await BusinessStoreProductDetailSheet.show(
         context,
         product: product,
         onEdit: widget.onEditProduct,
         onShare: widget.onShareProduct,
       );
+    } finally {
+      _detailOpen = false;
+    }
+  }
 
-  /// Conserva la búsqueda al cambiar de área y elimina el filtro anterior.
-  void _selectCatalog(bool selected) => setState(() {
-    _catalogSelected = selected;
-    _selectedCategory = '';
-  });
-
-  /// Presenta una sola lista desplazable para no cruzar cabecera, filtros y fichas.
+  /// La página contenedora administra el área segura. El catálogo añade solo
+  /// espacio entre el último producto y el borde del contenido.
   @override
   Widget build(BuildContext context) {
-    final catalog = widget.isPicker || _catalogSelected;
-    final categories = catalog
-        ? _categories
-        : [for (final kind in StoreSampleKind.values) kind.label];
+    final categories = _categories;
     final category = categories.contains(_selectedCategory)
         ? _selectedCategory
         : '';
-    final products = catalog
-        ? _filteredProducts(category)
-        : <BusinessProduct>[];
-    final samples = catalog
-        ? <StoreSample>[]
-        : BusinessStoreShowcase.matches(_query, category);
-    final showProjects =
-        !catalog &&
-        (category.isEmpty || category == StoreSampleKind.project.label) &&
-        BusinessStoreProjects.hasMatches(_query);
+    final products = _filteredProducts(category);
     final filtering = _query.trim().isNotEmpty || category.isNotEmpty;
-    final empty = catalog ? products.isEmpty : samples.isEmpty && !showProjects;
-    final theme = Theme.of(context);
 
     return CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
-        if (!widget.isPicker)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  ChoiceChip(
-                    label: const Text('Vitrina'),
-                    selected: !catalog,
-                    onSelected: (_) => _selectCatalog(false),
-                  ),
-                  ChoiceChip(
-                    label: const Text('Mi catálogo'),
-                    selected: catalog,
-                    onSelected: (_) => _selectCatalog(true),
-                  ),
-                ],
-              ),
-            ),
-          ),
         SliverToBoxAdapter(
           child: BusinessStoreToolbar(
             query: _query,
             sortBy: _sortBy,
             isGridView: _isGridView,
-            showCatalogControls: catalog && widget.products.isNotEmpty,
+            showCatalogControls: widget.products.isNotEmpty,
             onQueryChanged: (q) => setState(() => _query = q),
             onSortChanged: (s) => setState(() => _sortBy = s),
             onToggleView: () => setState(() => _isGridView = !_isGridView),
@@ -134,21 +88,14 @@ class _BusinessStoreContentState extends State<BusinessStoreContent> {
                   setState(() => _selectedCategory = value),
             ),
           ),
-        if (samples.isNotEmpty)
-          SliverToBoxAdapter(child: BusinessStoreShowcase(samples: samples)),
-        if (showProjects)
-          SliverToBoxAdapter(child: BusinessStoreProjects(query: _query)),
-        if (catalog && products.isNotEmpty)
+        if (products.isNotEmpty)
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-              child: Text(
-                '${products.length} ${products.length == 1 ? 'ficha' : 'fichas'}',
-                style: theme.textTheme.titleMedium,
-              ),
+            child: BusinessStoreCatalogSummary(
+              count: products.length,
+              isFiltered: filtering,
             ),
           ),
-        if (empty)
+        if (products.isEmpty)
           SliverToBoxAdapter(
             child: BusinessStoreEmptyState(
               isSearchOrFilter: filtering,
@@ -160,14 +107,14 @@ class _BusinessStoreContentState extends State<BusinessStoreContent> {
                   : widget.onAddProduct,
             ),
           )
-        else if (catalog && _isGridView)
+        else if (_isGridView)
           BusinessStoreProductGrid(
             products: products,
             onTap: _showDetail,
             onEdit: widget.onEditProduct,
             onShare: widget.onShareProduct,
           )
-        else if (catalog)
+        else
           SliverList.separated(
             itemCount: products.length,
             separatorBuilder: (_, _) =>
@@ -180,7 +127,13 @@ class _BusinessStoreContentState extends State<BusinessStoreContent> {
               onShare: widget.onShareProduct,
             ),
           ),
-        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: MediaQuery.orientationOf(context) == Orientation.landscape
+                ? kNanoBarScrollReserveLandscape
+                : kNanoBarScrollReserve,
+          ),
+        ),
       ],
     );
   }

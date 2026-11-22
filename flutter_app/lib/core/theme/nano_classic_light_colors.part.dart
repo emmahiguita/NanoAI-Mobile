@@ -1,14 +1,11 @@
 part of 'design_tokens.dart';
 
 /// Identidad Modo Clásico Claro: Blanco y Azul profesional.
-///
 /// - QUÉ HACE: Provee una alternativa clara con tonos azules tradicionales corporativos.
-/// - CÓMO FUNCIONA: Asigna primario azul royal (#1D6FE8) sobre canvas blanco (#FFFFFF)
-///   y fondos secundarios (#EFF6FF), manteniendo contraste AA en todos los textos.
+/// - CÓMO FUNCIONA: Asigna primario azul royal (#1D6FE8) sobre canvas blanco (#FFFFFF).
 /// - POR QUÉ: Ofrece una identidad visual clásica para entornos empresariales tradicionales.
 class NanoClassicLightColors implements NanoColors {
   const NanoClassicLightColors();
-
   @override
   final primary = const Color(0xFF1D6FE8); // Azul profesional de alto contraste
   @override
@@ -62,7 +59,7 @@ class NanoClassicLightColors implements NanoColors {
   @override
   final glassSurface = const Color(0xEEFFFFFF);
   @override
-  final glassBorder = const Color(0x401D6FE8);
+  final glassBorder = const Color(0x1F000000);
   @override
   final glassOverlay = const Color(0x0D1D6FE8);
 
@@ -164,7 +161,7 @@ class NanoClassicLightColors implements NanoColors {
   @override
   final textSecondary = const Color(0xFF475569);
   @override
-  final textTertiary = const Color(0xFF64748B);
+  final textTertiary = const Color(0xFF52637A);
   @override
   final textDisabled = const Color(0xFF94A3B8);
 

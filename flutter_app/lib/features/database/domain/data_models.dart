@@ -32,21 +32,26 @@ class DataTable {
   bool get isNotEmpty => rows.isNotEmpty;
   bool get isGoogleSheet => sourceUrl?.contains('spreadsheets') ?? false;
 
-  /// Actualiza el valor de una celda específica en memoria
+  /// Copia una fila y completa posiciones vacías cuando la fuente es irregular.
   DataTable updateCell({
     required int rowIndex,
     required int columnIndex,
     required dynamic newValue,
   }) {
-    if (rowIndex < 0 || rowIndex >= rows.length) return this;
-    final newRows = List<List<dynamic>>.generate(rows.length, (i) {
-      if (i != rowIndex) return rows[i];
-      final newRow = List<dynamic>.from(rows[i]);
-      if (columnIndex >= 0 && columnIndex < newRow.length) {
-        newRow[columnIndex] = newValue;
-      }
-      return newRow;
-    });
+    if (rowIndex < 0 ||
+        rowIndex >= rows.length ||
+        columnIndex < 0 ||
+        columnIndex >= columns.length) {
+      return this;
+    }
+    final row = rows[rowIndex];
+    final newRows = List<List<dynamic>>.of(rows);
+    newRows[rowIndex] = List<dynamic>.generate(
+      columns.length,
+      (index) => index == columnIndex
+          ? newValue
+          : (index < row.length ? row[index] : null),
+    );
     return copyWith(rows: newRows);
   }
 

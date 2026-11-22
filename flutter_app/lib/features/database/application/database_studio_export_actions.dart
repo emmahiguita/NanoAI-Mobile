@@ -11,6 +11,9 @@ import 'database_studio_state.dart';
 mixin DatabaseStudioExportActions on StateNotifier<DatabaseStudioState> {
   DatabaseReportCoordinator get reports;
 
+  /// Exporta la tabla o resultado visible a un libro .xlsx.
+  Future<String?> exportExcel() => _export(reports.excel);
+
   Future<String?> exportDelimited({bool tsv = false}) =>
       _export((table) => reports.delimited(table, tsv: tsv));
 
@@ -60,16 +63,20 @@ mixin DatabaseStudioExportActions on StateNotifier<DatabaseStudioState> {
 
   Future<String?> _export(Future<String> Function(DataTable) operation) async {
     final table = state.activeDisplayTable;
-    if (table == null) return null;
+    if (table == null || table.columns.isEmpty) return null;
     try {
       final path = await operation(table);
-      state = state.copyWith(
-        statusMessage: 'Archivo real creado: $path',
-        clearError: true,
-      );
+      if (mounted && identical(table, state.activeDisplayTable)) {
+        state = state.copyWith(
+          statusMessage: 'Archivo exportado',
+          clearError: true,
+        );
+      }
       return path;
     } catch (error) {
-      state = state.copyWith(errorMessage: 'Falló la exportación: $error');
+      if (mounted && identical(table, state.activeDisplayTable)) {
+        state = state.copyWith(errorMessage: 'Falló la exportación: $error');
+      }
       return null;
     }
   }

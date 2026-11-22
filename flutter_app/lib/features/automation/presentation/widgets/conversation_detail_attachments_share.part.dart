@@ -5,6 +5,9 @@ part of 'conversation_detail_sheet.dart';
 /// CÓMO FUNCIONA: Usa FilePicker y registra la salida en ConversationMemoryStore.
 /// POR QUÉ: Permite seleccionar y enviar fotos, videos, PDFs y notas de voz sin bloqueos (< 110 líneas).
 extension ConversationDetailAttachmentsShare on _ConversationDetailSheetState {
+  /// Selecciona uno o varios archivos del sistema y los despacha secuencialmente.
+  /// Usa `allowMultiple: true` para no descartar imágenes adicionales y espera
+  /// la confirmación de `WhatsAppSendMonitor` entre cada envío.
   Future<void> _pickAndShareMedia({
     required FileType type,
     List<String>? allowedExtensions,
@@ -17,26 +20,12 @@ extension ConversationDetailAttachmentsShare on _ConversationDetailSheetState {
       final picked = await FilePicker.pickFiles(
         type: type,
         allowedExtensions: allowedExtensions,
+        allowMultiple: true,
       );
-      final file = picked?.files.single;
-      if (!mounted || file == null || file.path == null) return;
+      final files =
+          picked?.files.where((f) => f.path != null).toList() ?? const [];
+      if (!mounted || files.isEmpty) return;
 
-      _safeSetState(() {
-        _busy = true;
-        _statusText = 'Preparando $label para compartir...';
-      });
-
-      final stablePath = await share.copyToCatalog(
-        file.path!,
-        category: NanoMediaCategory.forFileName(file.name),
-      );
-      if (stablePath == null) {
-        _safeSetState(
-          () => _statusText = 'No se pudo preparar el archivo para WhatsApp.',
-        );
-        return;
-      }
-      if (!mounted) return;
       final recipient = _verifiedAttachmentRecipient();
       if (recipient == null) {
         _safeSetState(
@@ -46,14 +35,36 @@ extension ConversationDetailAttachmentsShare on _ConversationDetailSheetState {
         return;
       }
 
-      await _shareChatAttachment(
-        path: stablePath,
-        caption: _inputController.text.trim(),
-        contact: recipient.contact,
-        name: recipient.name,
-        kind: recipient.kind,
-        verified: recipient.verified,
-      );
+      final caption = _inputController.text.trim();
+      for (var i = 0; i < files.length; i++) {
+        if (!mounted) return;
+        final file = files[i];
+        _safeSetState(
+          () => _statusText = files.length == 1
+              ? 'Preparando $label para compartir...'
+              : 'Preparando $label ${i + 1} de ${files.length}...',
+        );
+        final stablePath = await share.copyToCatalog(
+          file.path!,
+          category: NanoMediaCategory.forFileName(file.name),
+        );
+        if (stablePath == null) {
+          _safeSetState(
+            () => _statusText = 'No se pudo preparar el archivo para WhatsApp.',
+          );
+          return;
+        }
+        if (!mounted) return;
+        final ok = await _shareChatAttachment(
+          path: stablePath,
+          caption: i == 0 ? caption : '',
+          contact: recipient.contact,
+          name: recipient.name,
+          kind: recipient.kind,
+          verified: recipient.verified,
+        );
+        if (!ok) return;
+      }
     } catch (e) {
       _safeSetState(() => _statusText = 'Error al adjuntar $label: $e');
     } finally {

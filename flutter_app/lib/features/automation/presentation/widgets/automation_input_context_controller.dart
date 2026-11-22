@@ -19,7 +19,7 @@ class AutomationInputContextController
   int? _operationId;
   bool _returned = false;
 
-  static const _asset = 'assets/automation/whatsapp_personal_icon.png';
+  static const _asset = 'assets/automation/whatsapp_personal_icon.webp';
 
   /// Previsualiza únicamente gramáticas existentes; no cambia el texto enviado.
   void updateDraft(String text) {
@@ -104,7 +104,7 @@ class AutomationInputContextController
     };
     value = NanoInputToolContext(
       name: business ? 'WhatsApp Business' : 'WhatsApp',
-      asset: business ? 'assets/automation/whatsapp_business_icon.png' : _asset,
+      asset: business ? 'assets/automation/whatsapp_business_icon.webp' : _asset,
       target: AutomationInputPreview.identity(event.recipient),
       action: event.action,
       status: status,

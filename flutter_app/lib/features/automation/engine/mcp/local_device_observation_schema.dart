@@ -85,4 +85,43 @@ const _observationTools = <McpRemoteTool>[
       openWorldHint: false,
     ),
   ),
+  McpRemoteTool(
+    serverId: 'device',
+    name: 'browser_inspect_dom',
+    description:
+        'Inspecciona el árbol DOM interactivo de la pestaña activa en Nano Browser.',
+    inputSchema: {'type': 'object', 'properties': {}},
+    annotations: McpToolAnnotations(
+      readOnlyHint: true,
+      idempotentHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    ),
+  ),
+  McpRemoteTool(
+    serverId: 'device',
+    name: 'browser_list_tabs',
+    description:
+        'Lista las pestañas abiertas y la pestaña activa de Nano Browser.',
+    inputSchema: {'type': 'object', 'properties': {}},
+    annotations: McpToolAnnotations(
+      readOnlyHint: true,
+      idempotentHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    ),
+  ),
+  McpRemoteTool(
+    serverId: 'device',
+    name: 'browser_inspect_services',
+    description:
+        'Inspecciona en tiempo real llamadas a microservicios (fetch/XHR con método y status HTTP), errores de consola JS y Service Workers.',
+    inputSchema: {'type': 'object', 'properties': {}},
+    annotations: McpToolAnnotations(
+      readOnlyHint: true,
+      idempotentHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    ),
+  ),
 ];

@@ -9,6 +9,8 @@ import '../../personal_agent/domain/personal_agenda_day.dart';
 import 'nano_personal_agenda_dialog.dart';
 import 'nano_personal_agenda_view.dart';
 
+part 'nano_personal_agenda_actions.part.dart';
+
 /// Calendario editable por fecha que alimenta el contexto vivo existente.
 class NanoPersonalAgendaCard extends ConsumerStatefulWidget {
   const NanoPersonalAgendaCard({super.key});
@@ -48,12 +50,9 @@ class _NanoPersonalAgendaCardState
       _loadFailed = false;
     });
     try {
-      final rows = await PersonaRepository.instance.listPersonas(
-        rethrowFailures: true,
-      );
+      final facts = await _loadOwnerAgendaFacts();
       if (!mounted) return;
-      _facts =
-          rows.where((p) => p.personaKey == 'owner').firstOrNull?.facts ?? {};
+      _facts = facts;
       setState(() {
         _selectDay();
         _loading = false;
@@ -82,40 +81,15 @@ class _NanoPersonalAgendaCardState
 
   Future<void> _pickDate([DateTime? selected]) async {
     if (_dirty) {
-      final discard = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Cambios sin guardar'),
-          content: const Text(
-            'Guarda la agenda antes de cambiar de fecha o descarta estos cambios.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Volver'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Descartar'),
-            ),
-          ],
-        ),
-      );
+      final discard = await _confirmDiscardAgendaChanges(context);
       if (!mounted) return;
-      if (discard != true) {
+      if (!discard) {
         setState(() => _calendarRevision++);
         return;
       }
     }
     final picked =
-        selected ??
-        await showDatePicker(
-          context: context,
-          initialDate: _date,
-          firstDate: DateTime(2020),
-          lastDate: DateTime(2100),
-          helpText: 'Fecha de la agenda',
-        );
+        selected ?? await _pickAgendaDateFromCalendar(context, _date);
     if (picked == null || !mounted) return;
     setState(() {
       _date = picked;
@@ -128,26 +102,15 @@ class _NanoPersonalAgendaCardState
       setState(() => _status = 'Puedes añadir hasta 24 actividades por fecha.');
       return;
     }
-    final entry = await showPersonalAgendaEntryDialog(
-      context,
-      existing: index == null ? null : _entries[index],
-      others: [
-        for (var i = 0; i < _entries.length; i++)
-          if (i != index) _entries[i],
-      ],
-    );
-    if (entry == null || !mounted) return;
-    final others = [..._entries];
-    if (index != null) others.removeAt(index);
-    if (others.any(entry.conflictsWith)) {
-      setState(
-        () => _status =
-            'Ese horario se cruza con otra actividad. Edita las horas.',
-      );
+    final result = await _promptAndUpsertAgendaEntry(context, _entries, index);
+    if (!mounted) return;
+    if (result.error != null) {
+      setState(() => _status = result.error);
       return;
     }
+    if (result.entries == null) return;
     setState(() {
-      _entries = [...others, entry]..sort((a, b) => a.start.compareTo(b.start));
+      _entries = result.entries!;
       _dirty = true;
       _status = null;
     });
@@ -166,25 +129,14 @@ class _NanoPersonalAgendaCardState
       _status = null;
     });
     try {
-      await PersonalOwnerProfileEditor.updateAgendaDay(
-        _key,
-        day,
+      _facts = await _persistAgendaDay(
+        facts: _facts,
+        key: _key,
+        date: _date,
+        day: day,
         repeatWeekly: _repeatWeekly,
+        refreshContext: store.refresh,
       );
-      // Conserva las otras fechas y las notas del perfil original al navegar.
-      final calendar = PersonalAgendaDay.calendar(_facts)
-        ..[_key] = day.toJson();
-      _facts = {..._facts, 'agendaCalendar': jsonEncode(calendar)};
-      final weekly = Map<String, dynamic>.from(
-        jsonDecode(_facts['agendaWeekly'] ?? '{}') as Map,
-      );
-      if (_repeatWeekly) {
-        weekly[_date.weekday.toString()] = day.toJson();
-      } else {
-        weekly.remove(_date.weekday.toString());
-      }
-      _facts['agendaWeekly'] = jsonEncode(weekly);
-      await store.refresh();
       if (mounted) {
         setState(() {
           _dirty = false;
@@ -196,7 +148,7 @@ class _NanoPersonalAgendaCardState
         setState(
           () => _status = error is StateError
               ? error.message.toString()
-              : 'No se pudo guardar o actualizar la agenda. Intenta de nuevo.',
+              : 'No se pudo guardar la agenda. Intenta de nuevo.',
         );
       }
     } finally {
@@ -208,14 +160,10 @@ class _NanoPersonalAgendaCardState
   Widget build(BuildContext context) {
     if (_loading) return const LinearProgressIndicator();
     if (_loadFailed) {
-      return Card(
-        child: ListTile(
-          title: const Text('No se pudo cargar la agenda.'),
-          trailing: TextButton(
-            onPressed: _load,
-            child: const Text('Reintentar'),
-          ),
-        ),
+      return ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+        title: const Text('No se pudo cargar la agenda.'),
+        trailing: TextButton(onPressed: _load, child: const Text('Reintentar')),
       );
     }
     return NanoPersonalAgendaView(

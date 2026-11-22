@@ -146,6 +146,7 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
                     input: input,
                     audioLevel: widget.audioLevel,
                     onVoice: widget.onVoice,
+                    voice: widget.voice,
                     onSpeak: widget.onSpeak,
                     onCollapse: _collapsePanel,
                   ),

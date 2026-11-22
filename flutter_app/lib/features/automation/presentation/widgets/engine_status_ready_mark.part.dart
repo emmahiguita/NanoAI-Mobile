@@ -41,6 +41,7 @@ class _SystemReadyMarkState extends State<_SystemReadyMark>
     final canAnimate =
         widget.ready &&
         !isTest &&
+        NanoDevicePerformanceTier.instance.allowIdleContinuousOwlLoop &&
         !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.of(context);
     if (canAnimate && !_pulse.isAnimating) {

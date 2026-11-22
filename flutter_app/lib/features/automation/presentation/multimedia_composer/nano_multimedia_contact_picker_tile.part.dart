@@ -33,7 +33,8 @@ class _RecipientPickerTile extends StatelessWidget {
     if (parts.length >= 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
       final first = parts[0][0].toUpperCase();
       final second = parts[1][0].toUpperCase();
-      if (RegExp(r'[A-Z]').hasMatch(first) && RegExp(r'[A-Z]').hasMatch(second)) {
+      if (RegExp(r'[A-Z]').hasMatch(first) &&
+          RegExp(r'[A-Z]').hasMatch(second)) {
         return '$first$second';
       }
     }
@@ -76,31 +77,29 @@ class _RecipientPickerTile extends StatelessWidget {
                       ? const [Color(0xFF0284C7), Color(0xFF38BDF8)]
                       : const [Color(0xFF059669), Color(0xFF10B981)],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: (contact.isGroup
-                            ? const Color(0xFF0284C7)
-                            : const Color(0xFF059669))
-                        .withValues(alpha: 0.25),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
               ),
               child: Center(
                 child: contact.isGroup
-                    ? const Icon(CupertinoIcons.person_3_fill, size: 17, color: Colors.white)
+                    ? const Icon(
+                        CupertinoIcons.person_3_fill,
+                        size: 17,
+                        color: Colors.white,
+                      )
                     : (initials.isNotEmpty
-                        ? Text(
-                            initials,
-                            style: const TextStyle(
+                          ? Text(
+                              initials,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: -0.2,
+                              ),
+                            )
+                          : const Icon(
+                              CupertinoIcons.person_fill,
+                              size: 17,
                               color: Colors.white,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: -0.2,
-                            ),
-                          )
-                        : const Icon(CupertinoIcons.person_fill, size: 17, color: Colors.white)),
+                            )),
               ),
             ),
             const SizedBox(width: 12),
@@ -125,11 +124,13 @@ class _RecipientPickerTile extends StatelessWidget {
                   Text(
                     contact.isGroup
                         ? 'Grupo de WhatsApp'
-                        : (contact.number.isNotEmpty ? contact.number : 'WhatsApp verificado'),
+                        : (contact.number.isNotEmpty
+                              ? '${contact.number} · ${contact.detectionLabel}'
+                              : contact.detectionLabel),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w400,
                       color: isDark ? Colors.white54 : Colors.black54,
                     ),

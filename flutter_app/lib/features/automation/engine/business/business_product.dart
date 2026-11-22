@@ -29,6 +29,9 @@ final class BusinessProduct {
   final bool isAvailable;
   final List<String> variants;
   final String? imagePath;
+  final String? contact;
+  final List<String> mediaPaths;
+  final List<String> attachmentPaths;
   final bool isManualEdit;
 
   const BusinessProduct({
@@ -42,11 +45,24 @@ final class BusinessProduct {
     this.isAvailable = true,
     this.variants = const [],
     this.imagePath,
+    this.contact,
+    this.mediaPaths = const [],
+    this.attachmentPaths = const [],
     this.isManualEdit = false,
   });
 
   /// Etiqueta de precio formateada con separadores de miles ($XX.XXX).
   String get priceLabel => _formatThousands(price);
+
+  /// Indica si la ficha representa un servicio de ingeniería o código fuente con
+  /// Valor Fijo Inicial (Precio Base Desde) sujeto a cotización según dificultad.
+  bool get isBaseQuotePrice =>
+      (sku ?? '').toUpperCase().startsWith('EMM-') ||
+      details.toUpperCase().contains('VALOR BASE INICIAL');
+
+  /// Etiqueta comercial para vitrina que muestra "Desde $X" en servicios/códigos cotizables.
+  String get displayPriceLabel =>
+      isBaseQuotePrice ? 'Desde $priceLabel' : priceLabel;
 
   BusinessProduct copyWith({
     String? id,
@@ -59,6 +75,9 @@ final class BusinessProduct {
     bool? isAvailable,
     List<String>? variants,
     String? imagePath,
+    String? contact,
+    List<String>? mediaPaths,
+    List<String>? attachmentPaths,
     bool? isManualEdit,
   }) {
     return BusinessProduct(
@@ -72,6 +91,9 @@ final class BusinessProduct {
       isAvailable: isAvailable ?? this.isAvailable,
       variants: variants ?? this.variants,
       imagePath: imagePath ?? this.imagePath,
+      contact: contact ?? this.contact,
+      mediaPaths: mediaPaths ?? this.mediaPaths,
+      attachmentPaths: attachmentPaths ?? this.attachmentPaths,
       isManualEdit: isManualEdit ?? this.isManualEdit,
     );
   }
@@ -90,6 +112,15 @@ final class BusinessProduct {
             (json['variants'] as List?)?.map((e) => e.toString()).toList() ??
             const [],
         imagePath: json['imagePath'] as String?,
+        contact: json['contact'] as String?,
+        mediaPaths:
+            (json['mediaPaths'] as List?)?.map((e) => e.toString()).toList() ??
+            const [],
+        attachmentPaths:
+            (json['attachmentPaths'] as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
         isManualEdit: json['isManualEdit'] == true,
       );
 
@@ -104,6 +135,9 @@ final class BusinessProduct {
     'isAvailable': isAvailable,
     if (variants.isNotEmpty) 'variants': variants,
     if (imagePath != null && imagePath!.isNotEmpty) 'imagePath': imagePath,
+    if (contact != null && contact!.isNotEmpty) 'contact': contact,
+    if (mediaPaths.isNotEmpty) 'mediaPaths': mediaPaths,
+    if (attachmentPaths.isNotEmpty) 'attachmentPaths': attachmentPaths,
     if (isManualEdit) 'isManualEdit': true,
   };
 
@@ -148,4 +182,10 @@ final class BusinessProduct {
     }
     return '\$$buffer';
   }
+}
+
+/// Determina si una ruta multimedia corresponde a un formato de video soportado.
+bool isStoreVideoMedia(String? path) {
+  final clean = Uri.tryParse(path ?? '')?.path.toLowerCase() ?? '';
+  return const ['.mp4', '.mov', '.mkv', '.webm', '.m4v', '.3gp'].any(clean.endsWith);
 }

@@ -40,7 +40,7 @@ ${WhatsAppWebHistoryScripts.domHelpers}
     return {account:account, chat:chat, phone:phone[1], title:header(), main:main};
   }
   function hasActivePreview() {
-    return Boolean(document.querySelector('[data-testid="media-editor"], [data-animate-modal-body="true"] span[data-icon="send"]'));
+    return Boolean(document.querySelector('[data-testid="media-editor"], [data-animate-modal-body="true"] span[data-icon="send"], [data-animate-modal-body="true"] span[data-icon="wds-ic-send-filled"]'));
   }
 ''';
 
@@ -138,7 +138,7 @@ $_identity
         document.execCommand('insertText', false, captionText);
       }
     }
-    var sendIcons = editor.querySelectorAll('button[data-testid="media-send"], span[data-icon="send"]');
+    var sendIcons = editor.querySelectorAll('button[data-testid="media-send"], span[data-icon="send"], span[data-icon="wds-ic-send-filled"]');
     var buttons = Array.from(new Set(Array.from(sendIcons).map(function(n) { return n.closest('button') || n.closest('[role="button"]') || n; })));
     if (buttons.length !== 1 || !buttons[0].getClientRects().length)
       return result('waiting', 'Botón de confirmación multimedia aún no disponible');

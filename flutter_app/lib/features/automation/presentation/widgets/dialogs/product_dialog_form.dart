@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import '../../automation_visual_theme.dart';
-import 'product_media_picker.dart';
-import 'product_category_selector.dart';
+import 'package:nanoai/core/theme/design_tokens.dart';
 
-class ProductDialogForm extends StatelessWidget {
+import '../../automation_visual_theme.dart';
+import 'product_category_selector.dart';
+import 'product_dialog_attachments_list.dart';
+import 'product_form_fields.dart';
+import 'product_media_picker.dart';
+
+part 'product_dialog_media_section.part.dart';
+part 'product_dialog_form_sections.part.dart';
+
+/// Organiza la ficha comercial y mantiene sus campos accesibles con teclado.
+class ProductDialogForm extends StatefulWidget {
   const ProductDialogForm({
     super.key,
     required this.name,
@@ -14,12 +21,22 @@ class ProductDialogForm extends StatelessWidget {
     required this.sku,
     required this.category,
     required this.variants,
+    required this.contact,
     required this.isAvailable,
     required this.onAvailabilityChanged,
     this.imagePath,
+    this.mediaPaths = const [],
+    this.attachmentPaths = const [],
     required this.onPickMedia,
     required this.onRemoveMedia,
+    required this.onAddExtraMedia,
+    required this.onRemoveExtraMedia,
+    required this.onAddAttachments,
+    required this.onRemoveAttachment,
     this.error,
+    this.errorField,
+    this.isSaving = false,
+    this.scrollable = true,
   });
 
   final TextEditingController name,
@@ -28,95 +45,123 @@ class ProductDialogForm extends StatelessWidget {
       stock,
       sku,
       category,
-      variants;
-  final bool isAvailable;
+      variants,
+      contact;
+  final bool isAvailable, isSaving, scrollable;
   final ValueChanged<bool> onAvailabilityChanged;
-  final String? imagePath;
-  final VoidCallback onPickMedia, onRemoveMedia;
-  final String? error;
+  final String? imagePath, error, errorField;
+  final List<String> mediaPaths, attachmentPaths;
+  final VoidCallback onPickMedia,
+      onRemoveMedia,
+      onAddExtraMedia,
+      onAddAttachments;
+  final ValueChanged<String> onRemoveExtraMedia, onRemoveAttachment;
 
-  /// Prioriza nombre, categoria y precio. Los campos opcionales conservan
-  /// sus controladores al plegarse y se guardan con el contrato existente.
+  @override
+  State<ProductDialogForm> createState() => _ProductDialogFormState();
+}
+
+class _ProductDialogFormState extends State<ProductDialogForm> {
+  final _focus = {
+    'name': FocusNode(debugLabel: 'Nombre del producto'),
+    'price': FocusNode(debugLabel: 'Precio del producto'),
+    'stock': FocusNode(debugLabel: 'Stock del producto'),
+  };
+  final _saveError = GlobalKey();
+
+  /// Lleva la validación al campo correspondiente o al aviso de persistencia.
+  @override
+  void didUpdateWidget(covariant ProductDialogForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.error == null ||
+        (oldWidget.error == widget.error &&
+            oldWidget.errorField == widget.errorField)) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.error == null || widget.isSaving) return;
+      final field = _focus[widget.errorField];
+      final target = field?.context ?? _saveError.currentContext;
+      if (target != null) Scrollable.ensureVisible(target, alignment: 0.18);
+      field?.requestFocus();
+    });
+  }
+
+  /// Libera el foco al cerrar el editor o volver a la tienda.
+  @override
+  void dispose() {
+    for (final field in _focus.values) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  /// Agrupa los campos por tarea y usa el scroll de la página si ya existe.
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
-    final colors = Theme.of(context).colorScheme;
-    return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(error!, style: TextStyle(color: colors.error)),
-              ),
-            ),
-          _field(name, 'Nombre de la ficha *', 'Ej. Buen Tiempo'),
-          const SizedBox(height: 12),
-          ProductCategorySelector(controller: category),
-          const SizedBox(height: 12),
-          _field(price, 'Precio *', '0', numeric: true, prefix: r'$ '),
-          const SizedBox(height: 8),
-          _field(
-            details,
-            'Descripción',
-            'Ej. Qué ofrece, para quién y qué incluye',
-            maxLines: 3,
-          ),
-          const SizedBox(height: 8),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: const Text('Detalles opcionales'),
+    final enabled = !widget.isSaving;
+    final content = Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        NanoSpacing.md,
+        NanoSpacing.md,
+        NanoSpacing.md,
+        NanoSpacing.lg,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _field(sku, 'Referencia', 'Ej. BT-01'),
-              const SizedBox(height: 12),
-              _field(stock, 'Stock', 'Ej. 10', numeric: true),
-              const SizedBox(height: 12),
-              _field(variants, 'Variantes', 'Ej. S, M, L'),
-              const SizedBox(height: 12),
-              ProductMediaPicker(
-                imagePath: imagePath,
-                onPickMedia: onPickMedia,
-                onRemoveMedia: onRemoveMedia,
+              if (widget.error != null &&
+                  !_focus.containsKey(widget.errorField))
+                ProductFormError(key: _saveError, message: widget.error!),
+              ...buildProductInfoPriceContactSections(
+                name: widget.name,
+                category: widget.category,
+                details: widget.details,
+                price: widget.price,
+                stock: widget.stock,
+                sku: widget.sku,
+                variants: widget.variants,
+                contact: widget.contact,
+                enabled: enabled,
+                nameFocus: _focus['name'],
+                priceFocus: _focus['price'],
+                stockFocus: _focus['stock'],
+                nameError: _errorFor('name'),
+                priceError: _errorFor('price'),
+                stockError: _errorFor('stock'),
+              ),
+              const SizedBox(height: 20),
+              buildProductMediaVisibilitySection(
                 visual: visual,
-                isDark: visual.isDark,
+                enabled: enabled,
+                imagePath: widget.imagePath,
+                mediaPaths: widget.mediaPaths,
+                attachmentPaths: widget.attachmentPaths,
+                isAvailable: widget.isAvailable,
+                onPickMedia: widget.onPickMedia,
+                onRemoveMedia: widget.onRemoveMedia,
+                onAddExtraMedia: widget.onAddExtraMedia,
+                onRemoveExtraMedia: widget.onRemoveExtraMedia,
+                onAddAttachments: widget.onAddAttachments,
+                onRemoveAttachment: widget.onRemoveAttachment,
+                onAvailabilityChanged: widget.onAvailabilityChanged,
               ),
             ],
           ),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Disponible en el catálogo'),
-            value: isAvailable,
-            onChanged: onAvailabilityChanged,
-          ),
-        ],
+        ),
       ),
+    );
+    if (!widget.scrollable) return content;
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      child: content,
     );
   }
 
-  /// Usa el estilo del tema y mantiene la entrada numerica de precio e inventario.
-  Widget _field(
-    TextEditingController controller,
-    String label,
-    String hint, {
-    int maxLines = 1,
-    bool numeric = false,
-    String? prefix,
-  }) => TextField(
-    controller: controller,
-    maxLines: maxLines,
-    keyboardType: numeric
-        ? TextInputType.number
-        : (maxLines > 1 ? TextInputType.multiline : TextInputType.text),
-    inputFormatters: numeric ? [FilteringTextInputFormatter.digitsOnly] : null,
-    decoration: InputDecoration(
-      labelText: label,
-      hintText: hint,
-      prefixText: prefix,
-    ),
-  );
+  String? _errorFor(String field) =>
+      widget.errorField == field ? widget.error : null;
 }

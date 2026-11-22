@@ -1,6 +1,7 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../performance/nano_device_performance_tier.dart';
 import '../services/device_metrics.dart';
 import '../services/runtime_engine.dart';
 import 'chat_provider.dart';
@@ -88,21 +89,46 @@ class DashboardState {
 // Dashboard Notifier
 // ================================================================
 
-class DashboardNotifier extends StateNotifier<DashboardState> {
+class DashboardNotifier extends StateNotifier<DashboardState>
+    with WidgetsBindingObserver {
   Timer? _timer;
   final Ref _ref;
+  bool _foreground = true;
 
   DashboardNotifier(this._ref) : super(const DashboardState()) {
-    _startPolling();
+    WidgetsBinding.instance.addObserver(this);
+    _foreground =
+        WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    if (_foreground) _startPolling();
   }
 
   /// Test-only: emits a fixed state without timers or IO.
   @visibleForTesting
   DashboardNotifier.fixed(Ref ref, super.initial) : _ref = ref;
 
+  /// Inicia el sondeo periódico con una cadencia adaptada al perfil de RAM
+  /// para reducir lecturas nativas y reconstrucciones innecesarias en gama baja.
   void _startPolling() {
+    _timer?.cancel();
     _fetch();
-    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _fetch());
+    _timer = Timer.periodic(
+      NanoDevicePerformanceTier.instance.dashboardPollInterval,
+      (_) => _fetch(),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final active = state == AppLifecycleState.resumed;
+    if (active == _foreground) return;
+    _foreground = active;
+    if (active) {
+      _startPolling();
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
   }
 
   Future<void> _fetch() async {
@@ -133,12 +159,16 @@ class DashboardNotifier extends StateNotifier<DashboardState> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
 }
 
+/// Provider con liberación automática (`autoDispose`): detiene el sondeo de
+/// métricas nativas (RAM/CPU/batería) en cuanto el usuario sale del Dashboard,
+/// evitando consumo innecesario de CPU e I/O en Chat, Mensajería o Terminal.
 final dashboardProvider =
-    StateNotifierProvider<DashboardNotifier, DashboardState>(
+    StateNotifierProvider.autoDispose<DashboardNotifier, DashboardState>(
       (ref) => DashboardNotifier(ref),
     );

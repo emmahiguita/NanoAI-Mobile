@@ -10,8 +10,9 @@ import '../widgets/google_sign_in_sheet.dart';
 import '../widgets/register_country_picker.dart';
 import '../widgets/register_form_fields.dart';
 
-/// QUÉ HACE:
-/// Pantalla de registro completa y profesional para Nano Mobile.
+part 'register_actions.part.dart';
+
+/// Presenta el formulario de registro y el acceso con Google.
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
@@ -44,58 +45,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  Future<void> _handleRegister() async {
-    if (!_acceptTerms) {
-      setState(() {
-        _errorMessage =
-            'Debes aceptar los Términos y Condiciones para continuar.';
-      });
-      return;
-    }
-
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    final firstName = _firstNameController.text.trim();
-    final lastName = _lastNameController.text.trim();
-    final fullPhone =
-        '${_selectedCountry.dialCode} ${_phoneController.text.trim()}';
-    final displayName = '$firstName $lastName'.trim();
-
-    final error = await ref
-        .read(authControllerProvider.notifier)
-        .register(
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
-          displayName: displayName,
-          firstName: firstName,
-          lastName: lastName,
-          phone: fullPhone,
-          country: _selectedCountry.name,
-        );
-
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-        _errorMessage = error;
-      });
-      if (error == null) {
-        context.go('/auth/verify-email');
-      }
-    }
-  }
-
-  void _handleGoogle() async {
-    final success = await GoogleSignInSheet.show(context);
-    if (success == true && mounted) {
-      context.go('/dashboard');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
@@ -107,18 +56,36 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_rounded, color: colors.onSurface),
-          onPressed: () => context.pop(),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/auth/login'),
         ),
       ),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: NanoSpacing.lg,
-              vertical: NanoSpacing.sm,
-            ),
-            child: Form(
-              key: _formKey,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isLandscape =
+                constraints.maxWidth > constraints.maxHeight &&
+                constraints.maxWidth >= 600;
+            return SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.symmetric(
+                horizontal: NanoSpacing.lg,
+                vertical: NanoSpacing.sm,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - NanoSpacing.sm * 2).clamp(
+                    0.0,
+                    double.infinity,
+                  ),
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: isLandscape ? 540 : 420,
+                    ),
+                    child: Form(
+                      key: _formKey,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -198,7 +165,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ],
               ),
             ),
-          ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

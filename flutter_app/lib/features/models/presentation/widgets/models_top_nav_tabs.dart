@@ -6,18 +6,15 @@ library;
 
 import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/theme/nano_icons.dart';
 import 'model_catalog_surface.dart';
 
 /// Pestaña activa del módulo de modelos.
 enum ModelsCatalogTab {
-  explorar('Explorar', Icons.explore_outlined, Icons.explore_rounded),
-  instalados(
-    'Instalados',
-    Icons.inventory_2_outlined,
-    Icons.inventory_2_rounded,
-  ),
-  favoritos('Favoritos', Icons.favorite_border_rounded, Icons.favorite_rounded),
-  descargas('Descargas', Icons.download_outlined, Icons.download_rounded);
+  explorar('Explorar', NanoIcons.explore, NanoIcons.exploreFilled),
+  instalados('Instalados', NanoIcons.models, NanoIcons.modelsFilled),
+  favoritos('Favoritos', NanoIcons.favorite, NanoIcons.favoriteFilled),
+  descargas('Descargas', NanoIcons.download, NanoIcons.sdCard);
 
   final String label;
   final IconData unselectedIcon;
@@ -44,97 +41,101 @@ class ModelsTopNavTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
 
-    return Container(
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: ModelsCatalogTab.values.map((tab) {
           final isSelected = activeTab == tab;
           final countBadge = _getBadgeCount(tab);
+          final selectedColor = tab == ModelsCatalogTab.favoritos
+              ? colors.error
+              : colors.accent;
 
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Semantics(
+              button: true,
+              selected: isSelected,
+              label: countBadge > 0 ? '${tab.label} ($countBadge)' : tab.label,
               child: InkWell(
                 onTap: () => onTabSelected(tab),
-                borderRadius: BorderRadius.circular(NanoRadius.medium),
+                borderRadius: BorderRadius.circular(999),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
+                  duration: duration,
                   curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.symmetric(
-                    vertical: 9,
-                    horizontal: 4,
+                    horizontal: 10,
+                    vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    // La superficie y el peso tipográfico indican selección sin verde.
                     color: isSelected
-                        ? modelCatalogSurface(context)
-                        : colors.surface,
-                    borderRadius: BorderRadius.circular(NanoRadius.medium),
+                        ? selectedColor.withValues(alpha: 0.12)
+                        : modelCatalogSurface(context).withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(999),
                     border: Border.all(
-                      color: colors.outlineVariant,
+                      color: colors.outlineVariant.withValues(
+                        alpha: isSelected ? 0.35 : 0.25,
+                      ),
                       width: 0.8,
                     ),
                   ),
-                  child: Column(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Icon(
-                            isSelected ? tab.selectedIcon : tab.unselectedIcon,
-                            size: 19,
-                            color: tab == ModelsCatalogTab.favoritos
-                                ? const Color(0xFFEF4444)
-                                : (isSelected
-                                    ? colors.onSurface
-                                    : colors.onSurfaceVariant),
-                          ),
-                          if (countBadge > 0 && !isSelected)
-                            Positioned(
-                              top: -4,
-                              right: -8,
-                              child: Container(
-                                padding: const EdgeInsets.all(2.5),
-                                decoration: BoxDecoration(
-                                  color: modelCatalogSurface(context),
-                                  shape: BoxShape.circle,
-                                ),
-                                constraints: const BoxConstraints(
-                                  minWidth: 14,
-                                  minHeight: 14,
-                                ),
-                                child: Text(
-                                  '$countBadge',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 8.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: colors.onSurface,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
+                      Icon(
+                        isSelected ? tab.selectedIcon : tab.unselectedIcon,
+                        size: 15,
+                        color: isSelected
+                            ? selectedColor
+                            : colors.onSurfaceVariant,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(width: 5),
                       Text(
                         tab.label,
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: isSelected
                               ? FontWeight.w700
                               : FontWeight.w500,
-                          color: isSelected
-                              ? colors.onSurface
-                              : colors.onSurfaceVariant,
+                          color: (isSelected && tab != ModelsCatalogTab.favoritos)
+                              ? selectedColor
+                              : colors.onSurface,
                         ),
                       ),
+                      if (countBadge > 0) ...[
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5.5,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? selectedColor.withValues(alpha: 0.20)
+                                : colors.onSurface.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '$countBadge',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: isSelected
+                                  ? selectedColor
+                                  : colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

@@ -6,6 +6,7 @@ import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import '../../../../core/performance/nano_device_performance_tier.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_display_mode.dart';
 import 'browser_icon_button.dart';
@@ -20,7 +21,7 @@ class BrowserWindowTopBar extends StatefulWidget {
   final InAppWebViewController? controller;
   final VoidCallback onBack, onForward, onReload;
   final ValueChanged<BuildContext> onOpenOptionsMenu;
-  final VoidCallback? onExit, onMinimize, onMaximize, onClose;
+  final VoidCallback? onExit, onMinimize, onMaximize, onClose, onStop;
   final ValueChanged<String> onNavigate;
   final ValueChanged<BrowserDisplayMode> onDisplayMode;
 
@@ -40,6 +41,7 @@ class BrowserWindowTopBar extends StatefulWidget {
     this.onMinimize,
     this.onMaximize,
     this.onClose,
+    this.onStop,
   });
 
   @override
@@ -57,69 +59,69 @@ class _BrowserWindowTopBarState extends State<BrowserWindowTopBar> {
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
 
+    final useBlur = NanoDevicePerformanceTier.instance.allowDockBackdropBlur;
     final bg = isDark
-        ? theme.colorScheme.surface.withValues(alpha: 0.90)
-        : theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.92);
-    final border = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : theme.colorScheme.outlineVariant.withValues(alpha: 0.35);
+        ? theme.colorScheme.surface.withValues(alpha: useBlur ? 0.62 : 0.96)
+        : theme.colorScheme.surfaceContainerHigh.withValues(
+            alpha: useBlur ? 0.72 : 0.96,
+          );
 
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
-          decoration: BoxDecoration(
-            color: bg,
-            border: Border(bottom: BorderSide(color: border, width: 0.7)),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final isWide = constraints.maxWidth >= 520;
-                final showForward = isWide || widget.activeTab.canGoForward;
-                final backAction = widget.activeTab.canGoBack
-                    ? widget.onBack
-                    : (widget.onExit ?? widget.onBack);
+    final barContent = ColoredBox(
+      color: bg,
+      child: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 520;
+            final showForward = isWide || widget.activeTab.canGoForward;
+            final backAction = widget.activeTab.canGoBack
+                ? widget.onBack
+                : (widget.onExit ?? widget.onBack);
 
-                final address = BrowserWindowOmnibox(
-                  url: widget.activeTab.url,
-                  title: widget.activeTab.title,
-                  siteColor: theme.colorScheme.primary,
-                  isLandscape: isWide,
-                  isLoading: widget.activeTab.isLoading,
-                  progress: widget.activeTab.progress,
-                  onSubmitted: widget.onNavigate,
-                  onReload: widget.onReload,
-                  onEditingChanged: (editing) {
-                    if (mounted && _isEditingAddress != editing) {
-                      setState(() => _isEditingAddress = editing);
-                    }
-                  },
-                  onStop: widget.controller == null
-                      ? null
-                      : () => widget.controller!.stopLoading(),
-                );
-
-                return Padding(
-                  padding: EdgeInsets.only(
-                    left: 8,
-                    right: 8,
-                    top: isLandscape ? 2 : 5,
-                    bottom: isLandscape ? 2 : 5,
-                  ),
-                  child: _buildAddressRow(
-                    address: address,
-                    backAction: backAction,
-                    showForward: showForward,
-                    isWide: isWide,
-                  ),
-                );
+            final address = BrowserWindowOmnibox(
+              url: widget.activeTab.url,
+              title: widget.activeTab.title,
+              siteColor: theme.colorScheme.primary,
+              isLandscape: isWide,
+              isLoading: widget.activeTab.isLoading,
+              progress: widget.activeTab.progress,
+              onSubmitted: widget.onNavigate,
+              onReload: widget.onReload,
+              onEditingChanged: (editing) {
+                if (mounted && _isEditingAddress != editing) {
+                  setState(() => _isEditingAddress = editing);
+                }
               },
-            ),
-          ),
+              onStop: widget.controller == null ? null : widget.onStop,
+            );
+
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 4,
+                right: 4,
+                top: isLandscape ? 2 : 4,
+                bottom: isLandscape ? 2 : 4,
+              ),
+              child: _buildAddressRow(
+                address: address,
+                backAction: backAction,
+                showForward: showForward,
+                isWide: isWide,
+              ),
+            );
+          },
         ),
       ),
+    );
+
+    // En Android ≤ 8 GB evita BackdropFilter sigma=24 sobre la superficie de WebView.
+    return ClipRect(
+      child: useBlur
+          ? BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+              child: barContent,
+            )
+          : barContent,
     );
   }
 
@@ -160,6 +162,13 @@ class _BrowserWindowTopBarState extends State<BrowserWindowTopBar> {
           )
         else ...[
           SizedBox(width: isWide ? 4 : 2),
+          if (isWide)
+            BrowserIconButton(
+              icon: Icons.vertical_split_rounded,
+              label: 'Vista dividida (2 pestañas)',
+              onPressed: () =>
+                  widget.onDisplayMode(BrowserDisplayMode.splitView),
+            ),
           BrowserViewModeButton(
             mode: widget.displayMode,
             tabCount: widget.tabCount,

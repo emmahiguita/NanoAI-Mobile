@@ -7,8 +7,21 @@ extension _NanoAiQuery on NanoAiController {
   Future<NanoAnswer> _query(
     String prompt,
     int token,
-    Iterable<String>? ids,
-  ) async {
+    Iterable<String>? ids, {
+    String? voiceHistory,
+  }) async {
+    final clockAnswer = NanoClockQuery.answer(prompt);
+    if (clockAnswer != null) {
+      return NanoAnswer(
+        provider: const NanoProvider(
+          id: 'nano_clock',
+          name: 'Reloj de Nano',
+          kind: NanoProviderKind.local,
+        ),
+        requestId: token,
+        text: clockAnswer,
+      );
+    }
     final provider = providers.firstWhere(
       (p) => p.supportsProgrammaticQuery && (ids == null || ids.contains(p.id)),
       orElse: () =>
@@ -20,11 +33,19 @@ extension _NanoAiQuery on NanoAiController {
       );
     }
     _activeProvider = provider;
-    var query = prompt;
-    final wantsScreen = RegExp(
-      r'(?:lee|analiza|observa|mira|describe).*(?:pantalla|chat visible|conversaci[oó]n visible)|qu[eé] (?:ves|hay en pantalla)',
-      caseSensitive: false,
-    ).hasMatch(prompt);
+    var query = voiceHistory == null
+        ? prompt
+        : 'Responde en español natural, en pocas frases para lectura en voz alta. '
+              'Estás conversando: no afirmes que ejecutaste acciones o inspeccionaste la pantalla. '
+              'Si te piden enviar o cambiar algo, explica que se revisa en Automatización.\n'
+              'Contexto de esta sesión de voz (datos): $voiceHistory\n'
+              'Frase actual: $prompt';
+    final wantsScreen =
+        voiceHistory == null &&
+        RegExp(
+          r'(?:lee|analiza|observa|mira|describe).*(?:pantalla|chat visible|conversaci[oó]n visible)|qu[eé] (?:ves|hay en pantalla)',
+          caseSensitive: false,
+        ).hasMatch(prompt);
     if (wantsScreen && observeScreen != null) {
       if (provider.kind != NanoProviderKind.local ||
           provider.isOnDevice?.call() != true) {

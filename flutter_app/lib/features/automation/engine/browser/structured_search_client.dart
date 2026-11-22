@@ -42,8 +42,11 @@ final class StructuredSearchClient {
       final brave = await _searchBrave(clean, effectiveBraveKey.trim());
       if (brave != null && brave.found) return brave;
     }
-    for (final baseUrl in searxngBaseUrls) {
-      final searx = await _searchSearxng(clean, baseUrl);
+    // Consulta concurrente a instancias SearXNG para evitar bloqueos secuenciales.
+    final searxResults = await Future.wait(
+      searxngBaseUrls.map((url) => _searchSearxng(clean, url)),
+    );
+    for (final searx in searxResults) {
       if (searx != null && searx.found) return searx;
     }
     return null;

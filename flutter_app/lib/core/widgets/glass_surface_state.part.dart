@@ -45,8 +45,18 @@ class _GlassSurfaceState extends State<GlassSurface>
       TickerMode.of(context) &&
       _resumed;
 
+  /// Lee el tema para detener el reloj también cuando se desactiva el vidrio.
+  bool get _reflects =>
+      NanoThemeExtension.of(context).glassEnabled && widget.intensity > 0;
+
+  /// Activa el reflejo ambiental solo en equipos de gama alta para evitar bucles
+  /// continuos de repintado durante el reposo en Android de ≤ 8 GB.
   void _syncReflection() {
-    final needed = widget.autoReflect && widget.reflectionController == null;
+    final needed =
+        _reflects &&
+        widget.autoReflect &&
+        widget.reflectionController == null &&
+        NanoDevicePerformanceTier.instance.allowGlassPointerTilt;
     if (needed && _motion) {
       _ambient ??= AnimationController(
         vsync: this,
@@ -60,8 +70,13 @@ class _GlassSurfaceState extends State<GlassSurface>
 
   /// El puntero cambia únicamente la luz y una inclinación pequeña; no consume
   /// gestos del hijo ni ejecuta acciones al arrastrar una lista.
+  /// En Android ≤ 8 GB se omite para no disparar setState durante el scroll.
   void _track(PointerEvent event) {
-    if (!widget.interactive || !_motion) return;
+    if (!widget.interactive ||
+        !_motion ||
+        !NanoDevicePerformanceTier.instance.allowGlassPointerTilt) {
+      return;
+    }
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize || box.size.isEmpty) return;
     final p = box.globalToLocal(event.position);
@@ -95,7 +110,7 @@ class _GlassSurfaceState extends State<GlassSurface>
   Widget build(BuildContext context) {
     final animation = widget.reflectionController ?? _ambient;
     final content = _GlassSurfaceBody(widget: widget, light: _pointer);
-    Widget surface = animation != null && _motion
+    Widget surface = animation != null && _reflects && _motion
         ? AnimatedBuilder(
             animation: animation,
             child: widget.child,

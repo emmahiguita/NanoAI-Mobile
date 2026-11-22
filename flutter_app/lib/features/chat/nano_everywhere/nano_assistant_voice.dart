@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../core/services/nano_runtime_api.dart';
 import '../../automation/engine/voice/voice_runtime.dart';
 import 'nano_ai_controller.dart';
+import 'nano_assistant_conversation.dart';
 import 'nano_ai_models.dart';
 
 /// Dictado y lectura del búho usan la misma sesión de Nano en producción.
@@ -20,13 +21,15 @@ class NanoAssistantVoice with WidgetsBindingObserver {
   final NanoRuntimeApi _api;
   final VoiceSessionManager? _session;
   final Object _voiceOwner = Object();
+  late final conversation = NanoAssistantConversation(current, _session);
+  bool _startingConversation = false;
   bool _capturing = false, _speaking = false, _disposed = false;
   int _generation = 0;
 
   /// Escucha una frase. Segunda pulsación detiene únicamente su propia captura;
   /// otro módulo que tome la sesión invalida el resultado antes de publicarlo.
   Future<void> toggle() async {
-    if (_disposed) return;
+    if (_disposed || _startingConversation || conversation.isActive) return;
     if (_capturing) {
       await stop();
       return;
@@ -44,7 +47,10 @@ class NanoAssistantVoice with WidgetsBindingObserver {
           ? await _api.startVoiceRecognition().timeout(
               const Duration(seconds: 35),
             )
-          : (await session.pushToTalk(owner: _voiceOwner))?.transcript;
+          : (await session.pushToTalk(
+              owner: _voiceOwner,
+              resolveGoal: false,
+            ))?.transcript;
       if (_disposed ||
           token != _generation ||
           !identical(owner, current()) ||
@@ -92,6 +98,24 @@ class NanoAssistantVoice with WidgetsBindingObserver {
     if (session.isOwnedBy(_voiceOwner)) await session.stop(owner: _voiceOwner);
   }
 
+  /// Cede la locución anterior antes de abrir el modo conversacional explícito.
+  Future<void> startConversation() async {
+    if (_disposed ||
+        _capturing ||
+        _startingConversation ||
+        conversation.isActive) {
+      return;
+    }
+    _startingConversation = true;
+    final token = _generation;
+    try {
+      await stopReading();
+      if (!_disposed && token == _generation) await conversation.start();
+    } finally {
+      _startingConversation = false;
+    }
+  }
+
   /// Alterna lectura explícita. No interpreta su contenido como acciones.
   Future<void> read(String text) async {
     if (_speaking &&
@@ -104,7 +128,12 @@ class NanoAssistantVoice with WidgetsBindingObserver {
 
   /// Entrada para Flutter y overlay nativo: devuelve aceptación, no fin de audio.
   Future<bool> startReading(String text) async {
-    if (_disposed || text.trim().isEmpty || _capturing) return false;
+    if (_disposed ||
+        text.trim().isEmpty ||
+        _capturing ||
+        conversation.isActive) {
+      return false;
+    }
     final session = _session;
     if (session == null) {
       _speaking = await _api.speak(text);
@@ -126,7 +155,7 @@ class NanoAssistantVoice with WidgetsBindingObserver {
     _speaking = false;
     final session = _session;
     if (session == null) {
-      await _api.stopSpeech();
+      await _api.stopVoicePlayback();
       return;
     }
     if (session.isOwnedBy(_voiceOwner)) await session.stop(owner: _voiceOwner);
@@ -135,6 +164,7 @@ class NanoAssistantVoice with WidgetsBindingObserver {
   /// Invalida primero los resultados y después solicita liberar audio propio.
   Future<void> stop() async {
     ++_generation;
+    await conversation.stop();
     if (_capturing) {
       _capturing = false;
       await _releaseCapture();
@@ -146,10 +176,12 @@ class NanoAssistantVoice with WidgetsBindingObserver {
     await stopReading();
   }
 
-  /// El dictado Flutter no permanece abierto al abandonar primer plano.
+  /// Conserva la conversación continua en primer plano (ForegroundService) al salir de Nano.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) unawaited(stop());
+    if (state != AppLifecycleState.resumed && !conversation.isActive) {
+      unawaited(stop());
+    }
   }
 
   /// No destruye la sesión global: solo el observador y operaciones de este búho.
@@ -157,6 +189,6 @@ class NanoAssistantVoice with WidgetsBindingObserver {
     if (_disposed) return;
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
-    unawaited(stop());
+    unawaited(stop().whenComplete(conversation.dispose));
   }
 }

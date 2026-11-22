@@ -9,6 +9,11 @@ Future<Map<String, dynamic>> _requestMetaGateway(
   Map<String, String>? query,
 }) async {
   if (api._disposed) throw StateError('Conexión de Nano cerrada.');
+  if (MetaCircuitBreaker.isOpen(api.lineId)) {
+    throw Exception(
+      'Circuit breaker activo en Meta Cloud API; espera unos segundos.',
+    );
+  }
   final credential = await _metaGatewayCredential(api, method, path);
   final base = Uri.parse(credential.endpoint);
   if (base.scheme != 'https' ||
@@ -19,10 +24,15 @@ Future<Map<String, dynamic>> _requestMetaGateway(
     throw const FormatException('La conexión guardada no es HTTPS válida.');
   }
   final uri = base.replace(path: '${base.path}$path', queryParameters: query);
+  final encodedBody = body != null ? jsonEncode(body) : null;
+  final String? idempotencyKey = (method == 'POST' && encodedBody != null)
+      ? sha256.convert(utf8.encode('${api.lineId}:$path:$encodedBody')).toString()
+      : null;
   final headers = {
     'X-Nano-API-Key': credential.key,
     'Accept': 'application/json',
     if (api.lineId != 'default') 'X-Nano-Line-ID': api.lineId,
+    if (idempotencyKey != null) 'X-Idempotency-Key': idempotencyKey,
   };
   if (api._disposed) throw StateError('Conexión de Nano cerrada.');
   final abort = Completer<void>();
@@ -40,7 +50,7 @@ Future<Map<String, dynamic>> _requestMetaGateway(
           ..headers.addAll(headers);
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode(body);
+      request.body = encodedBody!;
     }
     final streamed = await api._client
         .send(request)
@@ -52,6 +62,9 @@ Future<Map<String, dynamic>> _requestMetaGateway(
         ? <String, dynamic>{}
         : jsonDecode(response.body);
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      if (response.statusCode == 429 || response.statusCode >= 500) {
+        MetaCircuitBreaker.recordTransientFailure(api.lineId);
+      }
       final remoteError = decoded is Map ? decoded['error'] : null;
       final detail = decoded is Map
           ? decoded['detail'] ??
@@ -67,6 +80,7 @@ Future<Map<String, dynamic>> _requestMetaGateway(
         'El servidor devolvió un objeto JSON inválido.',
       );
     }
+    MetaCircuitBreaker.recordSuccess(api.lineId);
     return decoded;
   } on http.RequestAbortedException {
     throw Exception(
@@ -75,8 +89,10 @@ Future<Map<String, dynamic>> _requestMetaGateway(
           : 'Consulta cancelada.',
     );
   } on http.ClientException {
+    MetaCircuitBreaker.recordTransientFailure(api.lineId);
     throw Exception('No fue posible conectar con el servidor de Nano.');
   } on TimeoutException {
+    MetaCircuitBreaker.recordTransientFailure(api.lineId);
     throw Exception('El servidor de Nano no respondió a tiempo.');
   } on FormatException {
     rethrow;

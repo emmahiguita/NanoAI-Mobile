@@ -18,6 +18,7 @@ abstract final class NanoBreakpoints {
   static const double mediumMax = 900;
   static const double expandedMax = 1280;
   static const double largeMax = 1920;
+  static const double compactHeight = 520;
 
   /// Cota máxima de ancho del contenido principal. `compact` usa el ancho
   /// completo (mobile first); medium+ acota para evitar el "estirar una
@@ -38,7 +39,10 @@ abstract final class NanoBreakpoints {
   /// ORTOGONAL a [of] — un phone girado tiene width grande pero height
   /// pequeña; la composición debe reaccionar a ambos ejes.
   static bool isCompactLandscape(Size size) =>
-      size.width > size.height && size.height < 520;
+      size.width > size.height && isShort(size.height);
+
+  /// Usa el alto asignado al contenido después de los insets y del teclado.
+  static bool isShort(double height) => height < compactHeight;
 
   /// `true` para [NanoBreakpoint.medium]+: donde los botones primarios
   /// full-width se vuelven botones estirados sin propósito.

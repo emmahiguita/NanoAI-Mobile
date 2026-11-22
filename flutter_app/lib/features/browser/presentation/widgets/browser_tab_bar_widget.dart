@@ -36,15 +36,16 @@ class BrowserTabBarWidget extends ConsumerWidget {
     final state = ref.watch(browserTabProvider);
     final notifier = ref.read(browserTabProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final text = isDark ? Colors.white : const Color(0xFF0F172A);
-    final muted = isDark ? Colors.white60 : const Color(0xFF64748B);
+    final scheme = Theme.of(context).colorScheme;
+    final text = scheme.onSurface;
+    final muted = scheme.onSurfaceVariant;
 
     return Container(
       height: 42,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF080D17) : const Color(0xFFF1F5F9),
-        border: Border(bottom: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0))),
+        color: scheme.surfaceContainer,
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))),
       ),
       child: Row(
         children: [
@@ -71,19 +72,19 @@ class BrowserTabBarWidget extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 9),
                         decoration: BoxDecoration(
                           color: active
-                              ? (isDark ? const Color(0xFF1E293B) : Colors.white)
-                              : (isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03)),
+                              ? scheme.surfaceContainerHigh
+                              : scheme.surfaceContainerLow,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: active
-                                ? (isDark ? Colors.white.withValues(alpha: 0.16) : Colors.black.withValues(alpha: 0.12))
-                                : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04)),
+                                ? scheme.outline.withValues(alpha: 0.5)
+                                : scheme.outlineVariant.withValues(alpha: 0.4),
                             width: active ? 1.0 : 0.8,
                           ),
                           boxShadow: active
                               ? [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
+                                    color: scheme.shadow.withValues(alpha: 0.15),
                                     blurRadius: 4,
                                     offset: const Offset(0, 1),
                                   ),
@@ -145,7 +146,7 @@ class _StripAction extends StatelessWidget {
         onTap: onTap, borderRadius: BorderRadius.circular(10),
         child: SizedBox(
           width: 30, height: 30,
-          child: Icon(icon, size: 14, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF2563EB)),
+          child: Icon(icon, size: 14, color: Theme.of(context).colorScheme.primary),
         ),
       ),
     ),

@@ -1,34 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/theme/design_tokens.dart';
+
 import '../../../engine/business/business_product.dart';
 import 'business_store_media_view.dart';
 import 'business_store_product_menu.dart';
 import 'business_store_stock_status.dart';
 
-/// Tarjeta del catálogo: fotografía, categoría, nombre, precio y disponibilidad.
-/// El menú conserva las acciones reales; toda la tarjeta abre la misma ficha.
+/// Abre la ficha desde la tarjeta y concentra sus acciones en un solo menú.
 class BusinessStoreProductCard extends StatelessWidget {
   const BusinessStoreProductCard({
     super.key,
     required this.product,
+    required this.mediaHeight,
     required this.onTap,
     required this.onEdit,
     required this.onShare,
   });
+
   final BusinessProduct product;
+  final double mediaHeight;
   final ValueChanged<BusinessProduct> onTap, onEdit, onShare;
 
-  /// Presenta la ficha con colores del tema y una accion de apertura comun.
+  /// Coloca etiquetas fuera de la imagen para que el menú y el texto no se tapen.
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final category = product.category?.trim() ?? '';
-    final cardBg = colors.surfaceContainerLow;
-    final cardBorder = colors.outlineVariant;
+    final description = product.details.trim();
     return Material(
-      color: cardBg,
+      color: colors.surfaceContainerLow,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: cardBorder, width: 0.85),
+        borderRadius: BorderRadius.circular(NanoRadius.medium),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -36,86 +39,89 @@ class BusinessStoreProductCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            LayoutBuilder(
-              builder: (context, constraints) => SizedBox(
-                height: (constraints.maxWidth * .75).clamp(110.0, 240.0),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    BusinessStoreMediaView(
-                      mediaPath: product.imagePath,
-                      fit: BoxFit.contain,
-                    ),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: BusinessStoreProductMenu(
-                        product: product,
-                        onOpen: onTap,
-                        onEdit: onEdit,
-                        onShare: onShare,
+            SizedBox(
+              height: mediaHeight,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(NanoSpacing.xs),
+                    child: Hero(
+                      tag: 'store_product_${identityHashCode(product)}',
+                      child: BusinessStoreMediaView(
+                        mediaPath: product.imagePath,
+                        fit: BoxFit.contain,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  PositionedDirectional(
+                    top: NanoSpacing.xs,
+                    end: NanoSpacing.xs,
+                    child: BusinessStoreProductMenu(
+                      product: product,
+                      onOpen: onTap,
+                      onEdit: onEdit,
+                      onShare: onShare,
+                    ),
+                  ),
+                ],
               ),
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(NanoSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      category.isEmpty ? 'Sin categoría' : category,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        height: 1.25,
-                        color: colors.onSurfaceVariant,
+                    if (category.isNotEmpty) ...[
+                      Text(
+                        category,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 11,
+                          height: 1.2,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 5),
+                      const SizedBox(height: NanoSpacing.xs),
+                    ],
                     Text(
                       product.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: theme.textTheme.titleSmall?.copyWith(
                         fontSize: 14,
-                        height: 1.3,
-                        fontWeight: FontWeight.w600,
-                        color: colors.onSurface,
+                        height: 1.25,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (product.details.trim().isNotEmpty) ...[
-                      const SizedBox(height: 4),
+                    if (description.isNotEmpty) ...[
+                      const SizedBox(height: NanoSpacing.xs),
                       Text(
-                        product.details.trim(),
+                        description,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: theme.textTheme.bodySmall?.copyWith(
                           fontSize: 12,
                           height: 1.25,
                           color: colors.onSurfaceVariant,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 8),
+                    const Spacer(),
                     Text(
-                      product.priceLabel,
+                      product.displayPriceLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 17,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: 15.5,
                         height: 1.2,
                         fontWeight: FontWeight.w700,
-                        color: colors.onSurface,
                       ),
                     ),
-                    const Spacer(),
-                    const SizedBox(height: 8),
-                    BusinessStoreStockStatus(product: product, compact: true),
+                    const SizedBox(height: NanoSpacing.xs),
+                    BusinessStoreStockStatus(product: product),
                   ],
                 ),
               ),

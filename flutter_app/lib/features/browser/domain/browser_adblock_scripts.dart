@@ -14,7 +14,8 @@ abstract final class BrowserAdblockScripts {
   static String buildShieldScript({
     required bool antiFingerprinting,
     bool dataSaver = false,
-  }) => '''
+  }) =>
+      '''
 (function() {
   if (window.__nanoShieldActive) return;
   window.__nanoShieldActive = true;
@@ -56,16 +57,15 @@ abstract final class BrowserAdblockScripts {
     if (navigator.getBattery) { delete Navigator.prototype.getBattery; }
   } catch (_) {}
   ''' : ''}
-  ${dataSaver ? '''
-  try {
-    if (navigator.connection)
-      Object.defineProperty(navigator.connection, 'saveData', { value: true, configurable: false });
-  } catch (_) {}
-  ''' : ''}
 })();
 ''';
 
-  /// Skip ultrarrápido v4 — delega a BrowserAdblockYtSkipper (Trusted-Types-safe, 4 capas).
-  static String buildYouTubeAdSkipperScript({bool dataSaver = false}) =>
-      BrowserAdblockYtSkipper.buildScript(dataSaver: dataSaver);
+  /// Delega audio y salto al controlador YouTube, separado del bloqueo de red.
+  static String buildYouTubeAdSkipperScript({
+    bool dataSaver = false,
+    bool rewritePlayerData = true,
+  }) => BrowserAdblockYtSkipper.buildScript(
+    dataSaver: dataSaver,
+    rewritePlayerData: rewritePlayerData,
+  );
 }

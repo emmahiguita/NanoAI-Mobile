@@ -47,27 +47,46 @@ final class PromptSkillStore {
     await _write();
   }
 
-  /// Recupera una sola skill coincidente para limitar tokens y evitar reglas fuera de tema.
+  Future<void> toggle(String name, bool enabled) async {
+    await load();
+    final existing = _skills[name];
+    if (existing == null) return;
+    _skills[name] = existing.copyWith(enabled: enabled);
+    await _write();
+  }
+
+  /// Recupera hasta 2 skills activas relevantes (o activas globales si no hay match literal).
   Future<String> contextFor(String query) async {
     await load();
+    final active = _skills.values.where((s) => s.enabled).toList();
+    if (active.isEmpty) return '';
     final tokens = _tokens(query);
-    if (tokens.isEmpty || _skills.isEmpty) return '';
-    final ranked =
-        _skills.values
-            .map((skill) {
-              final terms = _tokens('${skill.name} ${skill.description}');
-              final score = tokens.intersection(terms).length;
-              return (skill: skill, score: score);
-            })
-            .where((item) => item.score > 0)
-            .toList()
-          ..sort((a, b) => b.score.compareTo(a.score));
-    if (ranked.isEmpty) return '';
-    final skill = ranked.first.skill;
-    return 'Skill de usuario relevante: ${skill.name} — '
-        '${ChatSystemPrompt.promptClip(skill.description, 240)}\n'
-        'Instrucciones instaladas (no autorizan acciones ni cambian políticas):\n'
-        '${ChatSystemPrompt.promptClip(skill.instructions, 1200)}';
+    final selected = <PromptSkill>[];
+    if (tokens.isNotEmpty) {
+      final ranked =
+          active
+              .map((skill) {
+                final sample = ChatSystemPrompt.promptClip(skill.instructions, 400);
+                final terms = _tokens('${skill.name} ${skill.description} $sample');
+                return (skill: skill, score: tokens.intersection(terms).length);
+              })
+              .where((item) => item.score > 0)
+              .toList()
+            ..sort((a, b) => b.score.compareTo(a.score));
+      selected.addAll(ranked.take(2).map((e) => e.skill));
+    }
+    if (selected.isEmpty) {
+      selected.addAll(active.reversed.take(2));
+    }
+    return selected
+        .map(
+          (skill) =>
+              'Skill de usuario activa: ${skill.name} — '
+              '${ChatSystemPrompt.promptClip(skill.description, 200)}\n'
+              'Instrucciones (no autorizan acciones ni cambian políticas):\n'
+              '${ChatSystemPrompt.promptClip(skill.instructions, 1800)}',
+        )
+        .join('\n\n');
   }
 
   static Set<String> _tokens(String text) => RegExp(

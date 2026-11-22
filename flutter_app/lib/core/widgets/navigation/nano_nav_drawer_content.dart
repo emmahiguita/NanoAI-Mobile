@@ -9,6 +9,7 @@ import 'nano_drawer_menu_tile.dart';
 import 'nano_drawer_profile.dart';
 import 'nano_drawer_layout.dart';
 import 'nano_library_navigation.dart';
+import 'nano_search_dispatcher.dart';
 
 /// Menú lateral con búsqueda local, rutas canónicas y perfil de la sesión real.
 class NanoNavDrawerContent extends ConsumerStatefulWidget {
@@ -32,7 +33,6 @@ class NanoNavDrawerContent extends ConsumerStatefulWidget {
 
 class _NanoNavDrawerContentState extends ConsumerState<NanoNavDrawerContent> {
   String _query = '';
-  final _library = NanoLibraryNavigation();
 
   /// Cierra el menú y deja la navegación en el enrutador ya usado por el shell.
   void _pushRoute(String route) {
@@ -40,11 +40,9 @@ class _NanoNavDrawerContentState extends ConsumerState<NanoNavDrawerContent> {
     AppRouter.router.push(route);
   }
 
-  /// Carga los datos comerciales antes de abrir tienda o documentos reales.
-  /// Si se cierra el menú durante la carga, descarta el resultado de presentación.
-  Future<void> _openLibrary(BusinessLibrarySection section) => _library.open(
-    ownerContext: context,
-    ref: ref,
+  /// Cierra el drawer y abre el catálogo en el historial de navegación.
+  void _openLibrary(BusinessLibrarySection section) => NanoLibraryNavigation.open(
+    router: AppRouter.router,
     closeMenu: widget.onCloseMenu,
     section: section,
   );
@@ -56,7 +54,6 @@ class _NanoNavDrawerContentState extends ConsumerState<NanoNavDrawerContent> {
   /// Construye destinos filtrables con secciones visibles solo al explorar.
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final entries = <(String, IconData, VoidCallback, bool)>[
       (
         'Inicio',
@@ -89,21 +86,9 @@ class _NanoNavDrawerContentState extends ConsumerState<NanoNavDrawerContent> {
         _isOn('/business'),
       ),
       (
-        'Promociones y Avisos',
-        CupertinoIcons.bell,
-        () => _pushRoute('/promotions'),
-        _isOn('/promotions'),
-      ),
-      (
-        'Tienda',
+        'Tienda y Biblioteca',
         CupertinoIcons.bag,
         () => _openLibrary(BusinessLibrarySection.store),
-        false,
-      ),
-      (
-        'Biblioteca',
-        CupertinoIcons.book,
-        () => _openLibrary(BusinessLibrarySection.documents),
         false,
       ),
       (
@@ -119,27 +104,27 @@ class _NanoNavDrawerContentState extends ConsumerState<NanoNavDrawerContent> {
         _isOn('/browser'),
       ),
       (
-        'Escritorio Linux',
-        CupertinoIcons.device_laptop,
-        () => _pushRoute('/desktop'),
-        _isOn('/desktop'),
-      ),
-      (
         'Configuración',
         CupertinoIcons.gear,
         () => widget.onDestinationSelected(NanoDestination.settings),
         widget.selected == NanoDestination.settings,
       ),
-      (
-        'Ayuda y soporte',
-        CupertinoIcons.question_circle,
-        () => _pushRoute('/account/support'),
-        _isOn('/account/support'),
-      ),
     ];
-    final visible = entries.where(
-      (entry) => entry.$1.toLowerCase().contains(_query),
-    );
+    final visible = entries
+        .where((entry) => entry.$1.toLowerCase().contains(_query))
+        .toList(growable: false);
+
+    void submitDrawerQuery(String raw) {
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty) return;
+      if (visible.length == 1) {
+        visible.first.$3();
+        return;
+      }
+      widget.onCloseMenu();
+      NanoSearchDispatcher.dispatch(context, trimmed, ref: ref);
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         NanoDrawerLayout.indicatorInset,
@@ -153,6 +138,7 @@ class _NanoNavDrawerContentState extends ConsumerState<NanoNavDrawerContent> {
           NanoDrawerSearchField(
             onChanged: (value) =>
                 setState(() => _query = value.trim().toLowerCase()),
+            onSubmitted: submitDrawerQuery,
           ),
           const SizedBox(height: 8),
           for (final entry in visible) ...[
@@ -170,12 +156,11 @@ class _NanoNavDrawerContentState extends ConsumerState<NanoNavDrawerContent> {
             ),
           ],
           if (visible.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                'Sin destinos para esta búsqueda.',
-                style: TextStyle(color: colors.onSurfaceVariant),
-              ),
+            NanoDrawerMenuTile(
+              title: 'Buscar «$_query» en Nano',
+              icon: CupertinoIcons.search,
+              onTap: () => submitDrawerQuery(_query),
+              selected: false,
             ),
           const SizedBox(height: 16),
           NanoDrawerProfile(onTap: () => _pushRoute('/account')),

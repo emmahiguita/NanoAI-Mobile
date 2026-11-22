@@ -20,7 +20,7 @@ class _AppTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white.withValues(alpha: 0.05),
+      color: colors.borderSecondaryColor.withValues(alpha: 0.14),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -45,11 +45,11 @@ class _AppTile extends StatelessWidget {
                   children: [
                     Text(
                       name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -57,8 +57,8 @@ class _AppTile extends StatelessWidget {
                       desc,
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 11,
-                        color: Colors.white.withValues(alpha: 0.6),
+                        fontSize: 11.5,
+                        color: colors.textSecondary,
                       ),
                     ),
                   ],
@@ -67,7 +67,7 @@ class _AppTile extends StatelessWidget {
               Icon(
                 Icons.arrow_forward_ios_rounded,
                 size: 14,
-                color: Colors.white.withValues(alpha: 0.4),
+                color: colors.textTertiary,
               ),
             ],
           ),

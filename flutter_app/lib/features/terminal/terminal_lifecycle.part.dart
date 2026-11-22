@@ -2,16 +2,17 @@ part of 'terminal_core.dart';
 
 /// Componente lifecycle: mantiene las operaciones existentes y el dueño de sesión.
 mixin _TerminalLifecycle on _TerminalStateBase {
+  /// Añade salida solo durante la vida de la sesión y agrupa el desplazamiento.
   @override
   void _out(String t, Ln ty) {
     if (t.isEmpty && ty == Ln.stdout) return;
-    if (!mounted) return;
+    if (!_alive || !mounted) return;
     _controller.out(t, ty);
     if (!_scrollPending) {
       _scrollPending = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _scrollPending = false;
-        if (_sc.hasClients) _sc.jumpTo(_sc.position.maxScrollExtent);
+        if (_alive && _sc.hasClients) _sc.jumpTo(_sc.position.maxScrollExtent);
       });
     }
   }
@@ -26,9 +27,12 @@ mixin _TerminalLifecycle on _TerminalStateBase {
     _timers.add(t);
   }
 
+  /// Inicializa recursos por pestaña cuando la consola se monta por primera vez.
   @override
   void initState() {
     super.initState();
+    final state = WidgetsBinding.instance.lifecycleState;
+    _lifecycleAllowsPty = state == null || state == AppLifecycleState.resumed;
     _engine = widget.engine ?? LLMEngineClient();
     _ctx.cwd = widget.initialCwd;
     _realFs = RealFsShell(
@@ -40,59 +44,85 @@ mixin _TerminalLifecycle on _TerminalStateBase {
     _fetchDeviceIdentity(); // async: uid, uname, hostname reales del device
     _initShell(); // async: extrae bash/toybox + verifica rootfs (crea ShellExecutor + RootfsManager compartidos)
     _noar.load(); // async: carga librería de comandos guardados
-    _out('NanoTerminal  rootfs ARM64', Ln.header);
-    _out('Modo: auto-PTY (bash interactivo real)', Ln.info);
+    _out(
+      Platform.isIOS
+          ? 'NanoTerminal  iOS Sandbox Shell'
+          : 'NanoTerminal  rootfs ARM64',
+      Ln.header,
+    );
+    _out(
+      Platform.isIOS
+          ? 'Modo: Dart-POSIX Shell (fs real + pipes + HTTP)'
+          : 'Modo: auto-PTY (bash interactivo real)',
+      Ln.info,
+    );
     _out('', Ln.stdout);
     _loadHistory();
     HardwareKeyboard.instance.addHandler(_onKey);
   }
 
+  /// La ruta y el primer plano son condiciones acumulativas para leer el PTY.
   @override
   void handleLifecycleState(AppLifecycleState state) {
-    _ptyManager?.handleLifecycleState(state);
+    _lifecycleAllowsPty = state == AppLifecycleState.resumed;
+    if (state == AppLifecycleState.detached) {
+      _ptyManager?.dispose();
+      return;
+    }
+    _syncPtyVisibility();
   }
 
+  /// Seleccionar una pestaña vuelve a evaluar su visibilidad efectiva.
   @override
   void didUpdateWidget(covariant NanoTerminal oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.visible != oldWidget.visible) {
-      final pm = _ptyManager;
-      if (pm != null) {
-        if (widget.visible) {
-          pm.resumePolling();
-        } else {
-          pm.pausePolling();
-        }
-      }
-      // TER-27: lazy open — el tab nace oculto en el IndexedStack y
-      // visible NUNCA cambia desde false, así que el auto-open del init
-      // gateado por visible deja el PTY sin abrir para siempre. Abrirlo
-      // aquí, en la transición false→true, una sola vez.
-      if (widget.visible &&
-          !_autoPtyDone &&
-          widget.initialCommand == null &&
-          _shell?.initialized == true) {
-        _autoOpenBash();
-      }
+    if (widget.visible != oldWidget.visible) _syncPtyVisibility();
+  }
+
+  /// Pausa lecturas sin cerrar el proceso interactivo de la pestaña.
+  void _syncPtyVisibility() {
+    if (_ptyVisible) {
+      _ptyManager?.resumePolling();
+      _autoOpenBash();
+    } else {
+      _ptyManager?.pausePolling();
+    }
+    syncContextualCliDrawer();
+  }
+
+  /// Abre bash solo con un gestor listo y una pestaña visible.
+  /// Si la apertura falla, la sesión podrá intentarlo al volver al primer plano.
+  @override
+  void _autoOpenBash() {
+    if (!_ptyVisible ||
+        _ptyManager == null ||
+        _autoPtyDone ||
+        _ptyActive ||
+        widget.initialCommand?.trim().isNotEmpty == true) {
+      return;
+    }
+    _autoPtyDone = true;
+    unawaited(_openAutomaticBash());
+  }
+
+  /// Sincroniza el directorio real del prompt y prepara el bridge/CLI antes de abrir bash.
+  Future<void> _openAutomaticBash() async {
+    try {
+      await _ensureAgyBridgeReady();
+      if (!_alive || !mounted) return;
+      await _ptyOpen(
+        ['bash'],
+        env: {'PROMPT_COMMAND': r'printf "\033]7;file://%s\033\\" "$PWD"'},
+      );
+    } finally {
+      if (!_ptyActive) _autoPtyDone = false;
     }
   }
 
-  /// TER-21/TER-27: auto bash PTY con PROMPT_COMMAND OSC 7 (cwd real).
-  /// Un solo punto de apertura — init (si visible) y transición a visible.
-  @override
-  void _autoOpenBash() {
-    _autoPtyDone = true;
-    _after(
-      const Duration(milliseconds: 500),
-      () => _ptyOpen(
-        ['bash'],
-        env: {'PROMPT_COMMAND': r'printf "\033]7;file://%s\033\\" "$PWD"'},
-      ),
-    );
-  }
-
+  /// Libera recursos propios al cerrar la pestaña. El entorno Linux es compartido.
   @override
   void dispose() {
+    NanoContextualDrawerRegistry.instance.unregister(this);
     _saveHistory();
     _alive = false;
 
@@ -114,9 +144,11 @@ mixin _TerminalLifecycle on _TerminalStateBase {
     // (singleton compartido entre pestañas). Cerrar UNA pestaña no debe
     // matar los workers FFI ni el runtime de las demás sesiones: el dueño
     // único los libera en TerminalDependencies.dispose() (vida de la app).
-    _localIn.dispose();
+    if (widget.engine == null) _engine?.dispose();
+    _controller.dispose();
+    _localIn?.dispose();
     _sc.dispose();
-    _localFn.dispose();
+    _localFn?.dispose();
     HardwareKeyboard.instance.removeHandler(_onKey);
     super.dispose();
   }

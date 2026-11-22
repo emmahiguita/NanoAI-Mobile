@@ -12,7 +12,7 @@ Future<({bool saved, String message})> _connectStoreServer({
   required String token,
   required bool Function() isActive,
 }) async {
-  HttpMcpClient? client;
+  McpClientPort? client;
   var saved = false;
   try {
     if (registry.client(serverId) != null) {
@@ -25,10 +25,12 @@ Future<({bool saved, String message})> _connectStoreServer({
       credentialRef: persistence.credentialRefFor(serverId),
     );
     persistence.validateDescriptor(descriptor);
-    client = HttpMcpClient(
-      descriptor: descriptor,
-      credentialToken: token.isEmpty ? null : token,
-    );
+    client = descriptor.transport == McpTransportKind.stdio
+        ? StdioMcpClient(descriptor: descriptor)
+        : HttpMcpClient(
+            descriptor: descriptor,
+            credentialToken: token.isEmpty ? null : token,
+          );
     final connection = await client.connect();
     if (!connection.success) {
       await client.disconnect();

@@ -50,7 +50,7 @@ extension ConversationDetailLibrary on _ConversationDetailSheetState {
       lastMessage: widget.item.lastMessage,
       store: ref.read(conversationMemoryStoreProvider),
       personaContext: ref.read(personaContextProvider),
-      deviceContacts: ref.read(allWhatsAppContactsProvider).value,
+      deviceContacts: ref.read(allWhatsAppContactsProvider).valueOrNull,
     );
     if (phone != null && phone.length >= 7) {
       return (contact: phone, name: name, kind: 'direct', verified: true);
@@ -117,31 +117,32 @@ extension ConversationDetailLibrary on _ConversationDetailSheetState {
         );
         return;
       }
-      const share = WhatsAppMediaShare();
-      final returnsToNano = await share.isAccessibilityEnabled();
       bool ok = true;
-      for (final doc in docs) {
-        // No inicia el siguiente envío desde una pantalla desmontada.
+      for (var i = 0; i < docs.length; i++) {
+        // Espera el retorno de cada archivo en WhatsApp antes de lanzar el siguiente,
+        // evitando que el segundo intent sobrescriba al primero.
         if (!mounted) return;
-        final success = await share.shareFile(
-          path: doc.file.path,
+        _safeSetState(() {
+          _statusText = docs.length == 1
+              ? 'Enviando ${docs[i].name}...'
+              : 'Enviando archivo ${i + 1} de ${docs.length}...';
+        });
+        final success = await _shareChatAttachment(
+          path: docs[i].file.path,
+          caption: i == 0 ? caption : '',
           contact: recipient.contact,
-          caption: caption,
-          packageName: widget.item.packageName,
-          autoSend: true,
-          recipientName: recipient.name,
-          recipientKind: recipient.kind,
-          recipientVerified: recipient.verified,
+          name: recipient.name,
+          kind: recipient.kind,
+          verified: recipient.verified,
         );
-        if (!success) ok = false;
+        if (!success) {
+          ok = false;
+          break;
+        }
       }
-      _safeSetState(
-        () => _statusText = !ok
-            ? 'No se pudieron enviar algunos archivos.'
-            : returnsToNano
-            ? 'Automatización iniciada. Nano regresará tras pulsar Enviar.'
-            : 'Archivo(s) abierto(s) en WhatsApp. Confirma Enviar allí para completar.',
-      );
+      if (!ok) {
+        _safeSetState(() => _statusText = 'No se pudieron enviar algunos archivos.');
+      }
     } catch (_) {
       _safeSetState(
         () => _statusText =

@@ -9,7 +9,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show debugPrint, debugPrintStack;
 
 import '../domain/persona_example.dart';
-import '../domain/personal_memory.dart';
+import '../domain/personal_memory.dart' show personalizationScope;
 import 'conversation_decision_guards.dart';
 import 'persona_repository.dart';
 import 'personal_learning_text.dart';
@@ -28,8 +28,6 @@ final class PersonalReplyLearningService {
     : _repository = repository ?? PersonaRepository.instance;
 
   static final instance = PersonalReplyLearningService();
-  static const _observationScope = 'learning_observation';
-  static const _observationTtlMs = 14 * 24 * 60 * 60 * 1000; // 14 días
   static const _automaticSources = {
     'whatsapp_manual_learned',
     'messaging_center_learning',
@@ -39,12 +37,13 @@ final class PersonalReplyLearningService {
 
   final PersonaRepository _repository;
 
-  /// Guarda sólo evidencia humana real verificada; separa Observation != ConsolidatedMemory.
+  /// Guarda ejemplos humanos por ámbito y exige dos coincidencias para aprendizaje pasivo.
   Future<PersonalReplyLearningResult> learnVerifiedReply({
     required String incomingText,
     required String replyText,
     required String source,
     String? correctedFrom,
+    String conversationId = '',
   }) async {
     final provenance = ReplyProvenance.fromSource(
       source,
@@ -71,7 +70,9 @@ final class PersonalReplyLearningService {
       return PersonalReplyLearningResult.rejected;
     }
 
-    final all = await _allExamples('owner');
+    final scope = personalizationScope(conversationId);
+    final observationKey = '$scope\n$key';
+    final all = await _allExamples(scope);
     final matches = all
         .where(
           (example) =>
@@ -88,11 +89,8 @@ final class PersonalReplyLearningService {
       // Persona permanente (ConsolidatedMemory); se persiste con TTL de 14 días.
       if (provenance == ReplyProvenance.humanPassiveObservation) {
         final count = await _recordPersistentObservation(
-          patternFingerprint: key,
+          patternFingerprint: observationKey,
           responseFingerprint: normalizedReply,
-          incoming: incoming,
-          reply: reply,
-          source: source,
         );
         if (count < 2) {
           return PersonalReplyLearningResult.unchanged;
@@ -101,7 +99,7 @@ final class PersonalReplyLearningService {
       }
 
       final created = await _repository.addExample(
-        personaKey: 'owner',
+        personaKey: scope,
         incomingText: incoming,
         body: reply,
         source: source,
@@ -123,7 +121,7 @@ final class PersonalReplyLearningService {
         );
       }
       if (created && provenance == ReplyProvenance.humanPassiveObservation) {
-        await _clearPersistentObservation(key);
+        await _clearPersistentObservation(observationKey);
       }
       return created
           ? PersonalReplyLearningResult.created
@@ -138,7 +136,7 @@ final class PersonalReplyLearningService {
       correctedFrom: correctedFrom,
     );
     if (provenance == ReplyProvenance.humanPassiveObservation) {
-      await _clearPersistentObservation(key);
+      await _clearPersistentObservation(observationKey);
     }
     if (correctedFrom != null) {
       await PersonalReplyCorrectionMemory(_repository).remember(

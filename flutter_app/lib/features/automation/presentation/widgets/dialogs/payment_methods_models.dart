@@ -65,7 +65,7 @@ class PaymentMethodsData {
     final clean = rawText.trim();
     if (clean.isEmpty) return data;
 
-    final sentences = clean.split(RegExp(r'\.\s+'));
+    final sentences = clean.split(RegExp(r'\r?\n|\.\s+'));
     final otherNotes = <String>[];
 
     for (final s in sentences) {
@@ -82,6 +82,8 @@ class PaymentMethodsData {
           data.bankName = mBank.group(1)?.trim() ?? data.bankName;
           data.accountType = mBank.group(2)?.trim() ?? data.accountType;
           data.accountNumber = mBank.group(3)?.trim() ?? '';
+        } else {
+          otherNotes.add(s.trim());
         }
         final mHolder = RegExp(
           r'a nombre de\s+([a-záéíóúñ\s]+?)(?:\s*\(|\.|$)',
@@ -109,6 +111,8 @@ class PaymentMethodsData {
         if (mWall != null) {
           data.walletName = mWall.group(1)?.trim() ?? data.walletName;
           data.walletNumber = mWall.group(2)?.trim() ?? '';
+        } else {
+          otherNotes.add(s.trim());
         }
       } else if (lower.contains('enlace de pago') ||
           lower.contains('link') ||
@@ -123,6 +127,8 @@ class PaymentMethodsData {
         if (mLink != null) {
           data.linkProvider = mLink.group(1)?.trim() ?? data.linkProvider;
           data.linkUrl = mLink.group(2)?.trim() ?? '';
+        } else {
+          otherNotes.add(s.trim());
         }
       } else if (lower.contains('contra entrega') ||
           lower.contains('contraentrega') ||

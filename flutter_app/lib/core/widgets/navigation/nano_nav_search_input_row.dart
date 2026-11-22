@@ -18,6 +18,8 @@ class NanoNavSearchInputRow extends StatelessWidget {
     required this.onSubmitted,
     required this.onClear,
     required this.onVoice,
+    this.onVoiceConversation,
+    this.voiceConversationActive = false,
     required this.listening,
     required this.compact,
     this.transparent = false,
@@ -40,7 +42,9 @@ class NanoNavSearchInputRow extends StatelessWidget {
   final bool processing;
   final VoidCallback? onAttach;
   final VoidCallback? onVoice;
+  final VoidCallback? onVoiceConversation;
   final VoidCallback? onStop;
+  final bool voiceConversationActive;
   final ValueChanged<String>? onSubmitted;
   final VoidCallback onClear;
 
@@ -76,14 +80,17 @@ class NanoNavSearchInputRow extends StatelessWidget {
             ),
           if (toolControls case final tools? when tools.selected)
             NanoInputToolButton(controls: tools, enabled: !processing),
+          // Conserva el campo cuando los controles de adjuntos y envío cambian.
           Expanded(
+            key: const ValueKey('nano-writing-field'),
             child: TextField(
               controller: controller,
-              autofocus: toolControls != null,
               readOnly: processing,
               focusNode: focusNode,
               onSubmitted: processing ? null : onSubmitted,
-              textInputAction: TextInputAction.send,
+              textInputAction: toolControls != null
+                  ? TextInputAction.send
+                  : TextInputAction.search,
               minLines: 1,
               maxLines: compact ? 2 : 5,
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -121,13 +128,23 @@ class NanoNavSearchInputRow extends StatelessWidget {
               submitLabel,
               onSubmitted == null ? null : () => onSubmitted!(controller.text),
             )
-          else
+          else ...[
             _action(
               context,
               listening ? Icons.stop_rounded : Icons.mic_rounded,
               listening ? 'Detener voz' : 'Dictar por voz',
               onVoice,
             ),
+            if (onVoiceConversation != null)
+              _action(
+                context,
+                voiceConversationActive
+                    ? Icons.stop_rounded
+                    : Icons.graphic_eq_rounded,
+                voiceConversationActive ? 'Detener modo voz' : 'Modo voz',
+                onVoiceConversation,
+              ),
+          ],
         ],
       ),
     );

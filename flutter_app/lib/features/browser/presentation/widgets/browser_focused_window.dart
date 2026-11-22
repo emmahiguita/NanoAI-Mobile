@@ -1,8 +1,8 @@
 // QUÉ: Presenta la pestaña activa o carrusel 3D preservando la sesión nativa con InAppWebViewKeepAlive.
 // CÓMO: Conecta BrowserWindowTopBar, BrowserWindowTabsStrip y vista activa respetando la barra universal.
-// POR QUÉ: Previene lienzos negros de PlatformViews en IndexedStack y garantiza 60 FPS (< 180 líneas).
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import '../../../../core/widgets/navigation/nano_drawer_header.dart';
@@ -16,6 +16,9 @@ import 'browser_find_in_page_widget.dart';
 import 'browser_window_tabs_strip.dart';
 import 'browser_window_top_bar.dart';
 import 'single_browser_instance_widget.dart';
+
+part 'browser_focused_window_actions.part.dart';
+part 'browser_focused_window_header.part.dart';
 
 class BrowserFocusedWindow extends ConsumerWidget {
   final BrowserTabState tabState;
@@ -67,14 +70,55 @@ class BrowserFocusedWindow extends ConsumerWidget {
     final topBar = BrowserWindowTopBar(
       activeTab: active,
       tabCount: tabState.tabs.length,
-      displayMode: displayMode, controller: registry.controllerFor(active.id),
-      onExit: onExit, onBack: () => _nav(registry, active, false),
+      displayMode: displayMode,
+      controller: registry.controllerFor(active.id),
+      onExit: onExit,
+      onBack: () => _nav(registry, active, false),
       onForward: () => _nav(registry, active, true),
       onReload: () => registry.controllerFor(active.id)?.reload(),
+      onStop: () => _stop(ref, registry, active.id),
       onMinimize: () => onToggleMinimize(active.id),
-      onMaximize: () => onToggleMaximize(active.id), onClose: () => onCloseTab(active.id),
-      onOpenOptionsMenu: onOpenOptions, onNavigate: (url) => onNavigate(active.id, url),
+      onMaximize: () => onToggleMaximize(active.id),
+      onClose: () => onCloseTab(active.id),
+      onOpenOptionsMenu: onOpenOptions,
+      onNavigate: (url) => onNavigate(active.id, url),
       onDisplayMode: onDisplayMode,
+    );
+
+    final viewport = NanoViewportColumn(
+      header: _buildBrowserWindowHeader(
+        context: context,
+        topBar: topBar,
+        registry: registry,
+        active: active,
+        carousel: carousel,
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          IndexedStack(
+            index: tabState.tabs
+                .indexWhere((t) => t.id == active.id)
+                .clamp(
+                  0,
+                  tabState.tabs.isNotEmpty ? tabState.tabs.length - 1 : 0,
+                ),
+            children: [
+              for (final tab in tabState.tabs)
+                _page(context, ref, tab, isActive: tab.id == active.id),
+            ],
+          ),
+          if (carousel)
+            Positioned.fill(
+              child: Container(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFF090D16)
+                    : const Color(0xFFF1F5F9),
+                child: _carousel(context, ref),
+              ),
+            ),
+        ],
+      ),
     );
 
     return Container(
@@ -85,78 +129,42 @@ class BrowserFocusedWindow extends ConsumerWidget {
             ? Border.all(color: Theme.of(context).colorScheme.outlineVariant)
             : null,
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: NanoViewportColumn(
-          header: Column(
-            children: [
-              if (isEmbedded) topBar else NanoDrawerHeader(child: topBar),
-              if (!carousel)
-                BrowserWindowTabsStrip(
-                  tabs: tabState.tabs,
-                  activeTabId: tabState.activeTabId,
-                  onCloseTab: onCloseTab,
-                  onAddTab: onAddTab,
-                  onSelectTab: onSelectFocusedTab,
-                ),
-              if (showFindInPage)
-                BrowserFindInPageWidget(
-                  controller: registry.controllerFor(active.id),
-                  onClose: onCloseFindInPage,
-                ),
-            ],
-          ),
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              IndexedStack(
-                index: tabState.tabs
-                    .indexWhere((t) => t.id == active.id)
-                    .clamp(0, tabState.tabs.isNotEmpty ? tabState.tabs.length - 1 : 0),
-                children: [
-                  for (final tab in tabState.tabs)
-                    _page(context, ref, tab, isActive: tab.id == active.id),
-                ],
-              ),
-              if (carousel)
-                Positioned.fill(
-                  child: Container(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF090D16)
-                        : const Color(0xFFF1F5F9),
-                    child: _carousel(context, ref),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
+      // Evita ClipRRect sobre PlatformView en pantalla completa (rompe capas de video en Skia/Android).
+      child: isEmbedded
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(radius),
+              child: viewport,
+            )
+          : viewport,
     );
   }
 
-  Widget _carousel(BuildContext context, WidgetRef ref) => Browser3DCarouselView(
-        tabs: tabState.tabs,
-        activeTabId: tabState.activeTabId,
-        currentZoom: tabState.activeTab.zoomLevel,
-        isDesktopMode: isDesktopMode,
-        isDarkModeWeb: isDarkModeWeb,
-        minimizedWindowIds: minimizedWindowIds,
-        maximizedWindowId: maximizedWindowId,
-        instanceKeyForTab: instanceKeyForTab,
-        screenshotProvider: (id) =>
-            ref.read(browserWebViewRegistryProvider).screenshotFor(id),
-        onSelectTab: onSelectTab,
-        onOpenFocused: () => onDisplayMode(BrowserDisplayMode.focused),
-        onCloseTab: onCloseTab,
-        onToggleMaximize: onToggleMaximize,
-        onToggleMinimize: onToggleMinimize,
-        onControllerCreated: (id, c) =>
-            ref.read(browserWebViewRegistryProvider).attachController(id, c),
-        onNavigate: (input, [id]) =>
-            onNavigate(id ?? tabState.activeTabId, input),
-        onExternalPrompt: (url) =>
-            BrowserDialogHelper.promptExternalApp(context, url),
-      );
+  /// Usa el registro de sesiones también para las miniaturas del carrusel.
+  Widget _carousel(BuildContext context, WidgetRef ref) {
+    final registry = ref.read(browserWebViewRegistryProvider);
+    return Browser3DCarouselView(
+      tabs: tabState.tabs,
+      activeTabId: tabState.activeTabId,
+      currentZoom: tabState.activeTab.zoomLevel,
+      isDesktopMode: isDesktopMode,
+      isDarkModeWeb: isDarkModeWeb,
+      minimizedWindowIds: minimizedWindowIds,
+      maximizedWindowId: maximizedWindowId,
+      instanceKeyForTab: instanceKeyForTab,
+      screenshotProvider: registry.screenshotFor,
+      thumbnailListenable: registry.thumbnailRevision,
+      onSelectTab: onSelectTab,
+      onOpenFocused: () => onDisplayMode(BrowserDisplayMode.focused),
+      onCloseTab: onCloseTab,
+      onToggleMaximize: onToggleMaximize,
+      onToggleMinimize: onToggleMinimize,
+      onControllerCreated: registry.attachController,
+      onNavigate: (input, [id]) =>
+          onNavigate(id ?? tabState.activeTabId, input),
+      onExternalPrompt: (url) =>
+          BrowserDialogHelper.promptExternalApp(context, url),
+    );
+  }
 
   Widget _page(
     BuildContext context,
@@ -177,15 +185,10 @@ class BrowserFocusedWindow extends ConsumerWidget {
     onToggleMinimize: () => onToggleMinimize(tab.id),
     onToggleMaximize: () => onToggleMaximize(tab.id),
     onClose: () => onCloseTab(tab.id),
-    onControllerCreated: (c) => ref.read(browserWebViewRegistryProvider).attachController(tab.id, c),
+    onControllerCreated: (c) =>
+        ref.read(browserWebViewRegistryProvider).attachController(tab.id, c),
     onNavigate: (url) => onNavigate(tab.id, url),
-    onExternalPrompt: (url) => BrowserDialogHelper.promptExternalApp(context, url),
+    onExternalPrompt: (url) =>
+        BrowserDialogHelper.promptExternalApp(context, url),
   );
-
-  Future<void> _nav(BrowserWebViewRegistry r, BrowserTabModel t, bool fwd) async {
-    final c = r.controllerFor(t.id);
-    if (c != null && (fwd ? await c.canGoForward() : await c.canGoBack())) {
-      fwd ? await c.goForward() : await c.goBack();
-    }
-  }
 }

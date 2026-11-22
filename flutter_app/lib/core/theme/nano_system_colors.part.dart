@@ -38,7 +38,7 @@ class NanoSystemLightColors extends NanoClassicLightColors {
   @override
   Color get onAccent => const Color(0xFFFFFFFF); // Blanco sobre acento
   @override
-  Color get glassBorder => const Color(0x331D6FE8); // Borde reflectivo azul
+  Color get glassBorder => const Color(0x1F000000); // Borde neutro sutil sin tinte fluorescente
   @override
   Color get glassOverlay => const Color(0x0A1D6FE8); // Aura azul ultra sutil
   @override

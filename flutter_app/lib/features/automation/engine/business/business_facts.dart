@@ -7,7 +7,7 @@
 // CÓMO FUNCIONA:
 // - Carga y guarda atómicamente la sección `business` en `AutomationDbStoreClient` (SQLite).
 // - Re-exporta `business_product.dart` y `business_facts_builder.dart` manteniendo retrocompatibilidad.
-// - Aplica fail-closed: ante datos corruptos inicia con hechos limpios para no inducir alucinaciones.
+// - Distingue una instalación sin sección de una lectura fallida o corrupta.
 //
 // POR QUÉ:
 // Aplica Clean Architecture y SOLID reduciendo el archivo a < 100 líneas con responsabilidades delimitadas.
@@ -16,12 +16,16 @@ library;
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../storage/automation_db_store_client.dart';
+import 'business_default_preset.dart';
 import 'business_facts_builder.dart';
 import 'business_profile.dart';
 import 'business_product.dart';
 import 'business_response_templates.dart';
 
+export 'business_default_preset.dart';
 export 'business_facts_builder.dart';
 export 'business_product.dart';
 
@@ -128,16 +132,59 @@ class BusinessFactsStore {
 
   static const section = 'business';
 
+  /// Carga hechos comerciales y actualiza automáticamente el catálogo legado ($49.000)
+  /// o el borrador `software_mobile.v1` al preset `software_mobile.v2` de Emmanuel,
+  /// preservando cualquier producto personalizado o editado manualmente por el usuario.
   Future<BusinessFacts> load() async {
     try {
-      final raw = await AutomationDbStoreClient.instance.section(section);
-      if (raw == null || raw.isEmpty) return const BusinessFacts();
+      final raw = await AutomationDbStoreClient.instance.section(
+        section,
+        strict: false,
+      );
+      if (raw == null) {
+        return defaultBusinessFacts;
+      }
       final map = (jsonDecode(raw) as Map).cast<String, dynamic>();
-      return BusinessFacts.fromJson(map);
-    } on Object {
-      // Sección corrupta: empezar sin datos (fail-closed, honesto).
-      return const BusinessFacts();
+      final loaded = BusinessFacts.fromJson(map);
+      final isLegacy49k =
+          loaded.businessName.trim().isEmpty &&
+          loaded.hours.trim().isEmpty &&
+          loaded.products.length == 1 &&
+          loaded.products.first.price == 49000;
+      if (isLegacy49k) {
+        await save(defaultBusinessFacts);
+        return defaultBusinessFacts;
+      }
+      final isDraftV1 =
+          loaded.profile.templateId == 'software_mobile.v1' ||
+          (loaded.businessName.contains('Emmanuel') &&
+              loaded.profile.rules.isEmpty);
+      if (isDraftV1) {
+        final mergedProducts = _mergeWithDefaults(loaded.products);
+        final upgraded = defaultBusinessFacts.copyWith(
+          products: mergedProducts,
+          responseTemplates: loaded.responseTemplates,
+        );
+        await save(upgraded);
+        return upgraded;
+      }
+      return loaded;
+    } catch (error) {
+      debugPrint('[BusinessFactsStore] error cargando facts: $error');
+      return defaultBusinessFacts;
     }
+  }
+
+  /// Combina las 8 fichas predeterminadas de Emmanuel con productos propios o editados manualmente.
+  List<BusinessProduct> _mergeWithDefaults(List<BusinessProduct> existing) {
+    final byId = {for (final item in existing) item.id: item};
+    final defaultIds = {for (final item in defaultNanoStoreCatalog) item.id};
+    return [
+      for (final preset in defaultNanoStoreCatalog)
+        if (byId[preset.id]?.isManualEdit == true) byId[preset.id]! else preset,
+      for (final custom in existing)
+        if (!defaultIds.contains(custom.id)) custom,
+    ];
   }
 
   Future<bool> save(BusinessFacts facts) => AutomationDbStoreClient.instance

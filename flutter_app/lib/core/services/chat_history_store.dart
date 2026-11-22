@@ -17,6 +17,7 @@ import '../models/chat_models.dart';
 class ChatHistoryStore {
   static const String _legacyPrefsKey = 'nanoai_chat_history';
   static const String _fileName = 'chat_history.json';
+  static const String _archiveFileName = 'chat_archive.json';
 
   File _file;
 
@@ -26,6 +27,11 @@ class ChatHistoryStore {
   Future<void> _ensureFile() async {
     final dir = await getApplicationDocumentsDirectory();
     _file = File('${dir.path}/$_fileName');
+  }
+
+  Future<File> _archiveFile() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File('${dir.path}/$_archiveFileName');
   }
 
   Future<List<ChatMessage>> restore() async {
@@ -88,6 +94,57 @@ class ChatHistoryStore {
       await prefs.remove(_legacyPrefsKey);
     } catch (error) {
       debugPrint('[chat_history] Error de persistencia: $error');
+    }
+  }
+
+  /// Archiva una conversación terminada para listarla y restaurarla desde el Drawer.
+  Future<void> archiveConversation(List<ChatMessage> messages) async {
+    if (messages.isEmpty) return;
+    try {
+      final file = await _archiveFile();
+      final existing = await restoreArchive();
+      final firstUser = messages.firstWhere(
+        (m) => m.sender == MessageSender.user,
+        orElse: () => messages.first,
+      );
+      final entry = <String, dynamic>{
+        'id': '${firstUser.id}_${messages.length}',
+        'title': firstUser.text.trim().isNotEmpty
+            ? firstUser.text.trim()
+            : 'Conversación (${messages.length})',
+        'savedAt': DateTime.now().toIso8601String(),
+        'messages': messages.map((m) => m.toJson()).toList(),
+      };
+      final filtered = existing.where((e) => e['id'] != entry['id']).toList();
+      final next = [entry, ...filtered].take(30).toList();
+      file.writeAsStringSync(jsonEncode(next), flush: true);
+    } catch (error) {
+      debugPrint('[chat_history] Error al archivar: $error');
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> restoreArchive() async {
+    try {
+      final file = await _archiveFile();
+      if (!await file.exists()) return const [];
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! List) return const [];
+      return decoded
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(growable: false);
+    } catch (error) {
+      debugPrint('[chat_history] Error leyendo archivo: $error');
+      return const [];
+    }
+  }
+
+  Future<void> clearArchive() async {
+    try {
+      final file = await _archiveFile();
+      if (await file.exists()) await file.delete();
+    } catch (error) {
+      debugPrint('[chat_history] Error limpiando archivo: $error');
     }
   }
 }

@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../engine/business/business_facts_providers.dart';
 import '../../engine/business/business_response_templates.dart';
+import '../automation_visual_theme.dart';
 import 'business_sales_message_fields.dart';
+import 'nano_business_sections.dart';
 
 /// Editor móvil de frases reales que consume BusinessConversationResolver.
+/// Presenta casillas de texto de alto contraste con etiquetas claras y sin tarjetas pesadas.
 class BusinessSalesMessagesEditor extends ConsumerStatefulWidget {
   const BusinessSalesMessagesEditor({super.key});
 
@@ -17,7 +20,7 @@ class BusinessSalesMessagesEditor extends ConsumerStatefulWidget {
 class _BusinessSalesMessagesEditorState
     extends ConsumerState<BusinessSalesMessagesEditor> {
   static const _fields = businessSalesMessageFields;
-  bool _loading = true, _saving = false;
+  bool _loading = true, _saving = false, _loadFailed = false;
 
   final Map<String, TextEditingController> _controllers = {};
 
@@ -34,7 +37,17 @@ class _BusinessSalesMessagesEditorState
   /// Espera SQLite antes de permitir editar: el estado inicial del provider
   /// todavía puede estar vacío aunque existan frases guardadas del propietario.
   Future<void> _hydrate() async {
-    await ref.read(businessFactsNotifierProvider.notifier).ready;
+    try {
+      await ref.read(businessFactsNotifierProvider.notifier).requireReady();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadFailed = true;
+        });
+      }
+      return;
+    }
     if (!mounted) return;
     final saved = ref
         .read(businessFactsNotifierProvider)
@@ -46,7 +59,10 @@ class _BusinessSalesMessagesEditorState
           BusinessResponseTemplates.editorDefaults[field.key] ??
           '';
     }
-    setState(() => _loading = false);
+    setState(() {
+      _loading = false;
+      _loadFailed = false;
+    });
   }
 
   /// Libera los controladores cuando se abandona el editor.
@@ -60,7 +76,7 @@ class _BusinessSalesMessagesEditorState
 
   /// Valida variables conocidas y guarda en la sección SQLite del negocio.
   Future<void> _save() async {
-    if (_loading || _saving) return;
+    if (_loading || _saving || _loadFailed) return;
     final phrases = {
       for (final field in _fields)
         field.key: _controllers[field.key]!.text.trim(),
@@ -95,74 +111,65 @@ class _BusinessSalesMessagesEditorState
     context,
   ).showSnackBar(SnackBar(content: Text(message)));
 
-  /// Organiza las frases como campos multilinea legibles en vertical u horizontal.
+  /// Organiza las frases como campos multilinea legibles con tema visual coherente.
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Frases del agente de ventas'),
-        actions: [
-          TextButton.icon(
-            onPressed: _loading || _saving ? null : _save,
-            icon: const Icon(Icons.save_outlined),
-            label: Text(_saving ? 'Guardando…' : 'Guardar'),
-          ),
-        ],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 820),
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Text(
-                      'Personaliza cómo habla Nano. Los datos de productos, precios y operación siguen viniendo del negocio; aquí solo cambias la redacción.',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 16),
-                    for (final field in _fields) ...[
-                      Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                field.title,
-                                style: theme.textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Variable disponible: ${field.help}',
-                                style: theme.textTheme.bodySmall,
-                              ),
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: _controllers[field.key],
-                                minLines: 2,
-                                maxLines: 5,
-                                textCapitalization:
-                                    TextCapitalization.sentences,
-                                style: theme.textTheme.bodyLarge,
-                                decoration: const InputDecoration(
-                                  border: OutlineInputBorder(),
-                                  alignLabelWithHint: true,
-                                  labelText: 'Texto que usará el agente',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+    return Theme(
+      data: AutomationVisual.theme(context),
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          title: const Text('Mensajes de ventas'),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: FilledButton.icon(
+                onPressed: _loading || _saving || _loadFailed ? null : _save,
+                icon: const Icon(Icons.save_outlined, size: 17),
+                label: Text(_saving ? 'Guardando…' : 'Guardar'),
               ),
             ),
+          ],
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _loadFailed
+            ? Center(
+                child: TextButton(
+                  onPressed: () async {
+                    setState(() => _loading = true);
+                    await ref
+                        .read(businessFactsNotifierProvider.notifier)
+                        .reload();
+                    if (mounted) await _hydrate();
+                  },
+                  child: const Text(
+                    'No se pudieron cargar los mensajes. Reintentar',
+                  ),
+                ),
+              )
+            : NanoBusinessList(
+                children: [
+                  for (final field in _fields)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 14, 12, 2),
+                      child: TextField(
+                        controller: _controllers[field.key],
+                        minLines: 2,
+                        maxLines: 5,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          labelText: field.title,
+                          helperText: 'Variables: ${field.help}',
+                          helperMaxLines: 4,
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+      ),
     );
   }
 }

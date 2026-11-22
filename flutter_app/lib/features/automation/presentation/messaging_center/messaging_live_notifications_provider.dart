@@ -7,6 +7,8 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -102,37 +104,45 @@ class LiveNotificationsNotifier
   // cuando el provider se reconstruye con las mismas 50 notificaciones activas.
   final Map<String, String> _persistedSignatures = <String, String>{};
 
+  /// Deduplica el lote real y omite identidades que solo tienen nombre visible.
   void _schedulePersistIfChanged(
     DeviceNotification notif,
     ConversationSummaryItem summary,
   ) {
-    final key = notif.key.isNotEmpty ? notif.key : summary.conversationId;
-    final signature =
-        '${notif.messageTimestamp}|${notif.rawMessages.length}|${summary.lastAtMs}|${summary.lastMessage}';
+    final identity = resolveConversationIdentity(notif.toNotificationObject());
+    if (!identity.safeToWrite) return;
+    final conversationId = canonicalConversationId(summary.conversationId);
+    final messages = NotificationCanonicalMapper.map(notif, conversationId);
+    if (messages.isEmpty) return;
+    final key = '${notif.key}|$conversationId';
+    final signature = sha256
+        .convert(
+          utf8.encode(
+            jsonEncode([
+              for (final message in messages)
+                [message.id, message.rawMetadata['messageAttachments']],
+            ]),
+          ),
+        )
+        .toString();
     if (_persistedSignatures[key] == signature) return;
     _persistedSignatures.remove(key);
     _persistedSignatures[key] = signature;
     if (_persistedSignatures.length > 256) {
       _persistedSignatures.remove(_persistedSignatures.keys.first);
     }
-    unawaited(_persistNotification(notif, summary, key, signature));
+    unawaited(_persistNotification(messages, conversationId, key, signature));
   }
 
+  /// Publica cobertura solo para los eventos que SQLite aceptó.
   Future<void> _persistNotification(
-    DeviceNotification notification,
-    ConversationSummaryItem summary,
+    List<CanonicalMessage> messages,
+    String conversationId,
     String cacheKey,
     String signature,
   ) async {
     try {
-      // `live:` identifica la tarjeta, no el chat persistente leído por el modelo.
-      final conversationId = canonicalConversationId(summary.conversationId);
-      // Guarda cada mensaje individual: una notificación puede contener varios
-      // entrantes y salientes. La clave Android solo es metadato del contenedor.
-      for (final message in NotificationCanonicalMapper.map(
-        notification,
-        conversationId,
-      )) {
+      for (final message in messages) {
         final inserted = await canonicalMessageStore.upsert(message);
         if (!inserted) continue; // Replay ya persistido: evita otra escritura.
         await canonicalMessageStore.recordCoverage(

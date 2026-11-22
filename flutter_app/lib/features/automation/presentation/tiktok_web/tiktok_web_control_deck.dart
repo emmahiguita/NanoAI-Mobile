@@ -151,16 +151,16 @@ class TikTokWebControlDeck extends StatelessWidget {
                       final clean = text.trim();
                       if (clean.isNotEmpty) onSend(clean);
                     },
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       isDense: true,
                       hintText: 'Responder en TikTok…',
-                      hintStyle: const TextStyle(fontSize: 13),
-                      contentPadding: const EdgeInsets.symmetric(
+                      hintStyle: TextStyle(fontSize: 13),
+                      contentPadding: EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 10,
                       ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.zero,
                       ),
                     ),
                   ),

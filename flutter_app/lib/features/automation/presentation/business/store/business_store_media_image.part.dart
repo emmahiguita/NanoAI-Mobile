@@ -44,7 +44,39 @@ class _StoreMediaImage extends StatelessWidget {
       );
       Widget content;
       if (isVideo) {
-        content = placeholder('Vídeo adjunto', Icons.videocam_outlined);
+        final fileName = path.split(RegExp(r'[/\\]')).last;
+        content = ColoredBox(
+          color: colors.surfaceContainerHighest,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.play_circle_filled_rounded,
+                    size: small ? 30 : 44,
+                    color: colors.primary,
+                  ),
+                  if (!small && showVideoLabel) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      fileName.isEmpty ? 'VIDEO' : fileName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
       } else if (path.isEmpty) {
         content = placeholder('Sin imagen', Icons.image_outlined);
       } else if (path.startsWith('assets/')) {

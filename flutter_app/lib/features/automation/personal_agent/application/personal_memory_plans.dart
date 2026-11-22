@@ -4,13 +4,13 @@
 part of 'personal_memory_fact_resolver.dart';
 
 extension _PersonalMemoryPlans on PersonalMemoryFactResolver {
+  /// Resuelve un plan con hechos vigentes. El compositor recibe el historial
+  /// si faltan hechos, ya que mencionar una cita no demuestra su confirmación.
   Future<PersonalTurnReply?> _resolveAppointmentOrProject(
     String userText,
     String conversationId,
-    ConversationMemory? memory,
-    HybridIntentPrediction pred, {
-    required bool isAppointment,
-  }) async {
+    HybridIntentPrediction pred,
+  ) async {
     final matched = await PersonalMemoryFactHelpers.findMatchingMemories(
       memorySource: _memorySource,
       conversationId: conversationId,
@@ -18,33 +18,6 @@ extension _PersonalMemoryPlans on PersonalMemoryFactResolver {
       topics: pred.extractedTopics,
       minScore: 0.25,
     );
-    if (matched.isNotEmpty) return _composeFromMemory(matched.first, userText);
-
-    final evidence = PersonalMemoryFactHelpers.findEvidenceInConversation(
-      memory,
-      pred.extractedTopics,
-    );
-    if (evidence != null) {
-      final opts = PersonalMemoryFactHelpers.buildDynamicOptions(
-        userText: userText,
-        topics: pred.extractedTopics,
-        memorySummary: evidence,
-      );
-      return PersonalTurnReply(
-        text: opts.first,
-        understanding: ConversationUnderstanding(
-          intent: 'personal_memory_verified',
-          relation: 'responde',
-          reply: opts.first,
-          options: opts,
-        ),
-        suggestions: opts,
-        isFast: true,
-      );
-    }
-
-    // Sin hechos de agenda/proyecto, no se promete verificar ni se inventa avance.
-    // null devuelve el turno al compositor y al modelo con su historial real.
-    return null;
+    return matched.isEmpty ? null : _composeFromMemory(matched.first, userText);
   }
 }

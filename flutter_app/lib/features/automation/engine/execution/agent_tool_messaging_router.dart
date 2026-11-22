@@ -64,6 +64,31 @@ extension _AgentMessagingRouter on AgentToolDispatcher {
           defaultPackage: 'com.facebook.orca',
           appName: 'Messenger',
         );
+      case 'instagram.open_chat' ||
+          'instagram_open' ||
+          'ig_open' ||
+          'instagram.direct':
+        return _universalMessagingHandler.openChat(
+          call,
+          defaultPackage: 'com.instagram.android',
+          appName: 'Instagram',
+        );
+      case 'instagram.send_message' ||
+          'instagram_send' ||
+          'ig_send':
+        return _universalMessagingHandler.sendMessage(
+          call,
+          defaultPackage: 'com.instagram.android',
+          appName: 'Instagram',
+        );
+      case 'instagram.share_file' ||
+          'instagram_share' ||
+          'ig_share':
+        return _universalMessagingHandler.shareFile(
+          call,
+          defaultPackage: 'com.instagram.android',
+          appName: 'Instagram',
+        );
       case 'device.set_alarm' || 'set_alarm' || 'alarma' || 'alarm':
         return _alarmHandler.execute(call);
       default:
@@ -107,6 +132,16 @@ const _agentMessagingAliases = {
   'messenger_share',
   'fb_share',
   'facebook_share',
+  'instagram.open_chat',
+  'instagram_open',
+  'ig_open',
+  'instagram.direct',
+  'instagram.send_message',
+  'instagram_send',
+  'ig_send',
+  'instagram.share_file',
+  'instagram_share',
+  'ig_share',
   'device.set_alarm',
   'set_alarm',
   'alarma',

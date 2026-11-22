@@ -10,18 +10,25 @@ extension _LibraryProductActions on _BusinessDocumentLibraryDialogState {
 
   /// Persiste cambios por el dueño del inventario y refleja errores al operador.
   Future<void> _saveProduct([BusinessProduct? initial]) async {
-    final product = await showDialog<BusinessProduct>(
-      context: context,
-      useRootNavigator: true,
-      builder: (_) => ProductDialog(initial: initial),
-    );
+    final product = await ProductDialog.show(context, initial: initial);
     if (product == null || !mounted) return;
-    final saved = await ref
+    final result = await ref
         .read(businessFactsNotifierProvider.notifier)
-        .upsertProduct(product);
+        .upsertProduct(product, editing: initial != null);
     if (!mounted) return;
-    if (!saved) {
-      _msg('No se pudo guardar la ficha. Revisa que el nombre sea único.');
+    if (result != BusinessProductSaveResult.saved) {
+      final msg = switch (result) {
+        BusinessProductSaveResult.duplicateName =>
+          'Ya existe otro producto con ese nombre.',
+        BusinessProductSaveResult.invalid =>
+          'Revisa los datos del producto antes de guardar.',
+        BusinessProductSaveResult.missing =>
+          'La ficha ya no existe en el catálogo.',
+        BusinessProductSaveResult.unavailable ||
+        BusinessProductSaveResult.saved =>
+          'No se pudo guardar la ficha. Inténtalo de nuevo.',
+      };
+      _msg(msg);
       return;
     }
     setState(() => _facts = ref.read(businessFactsNotifierProvider));

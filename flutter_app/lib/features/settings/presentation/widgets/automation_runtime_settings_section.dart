@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../../../automation/presentation/automation_visual_theme.dart';
@@ -29,11 +29,10 @@ class AutomationRuntimeSettingsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AutomationSectionLabel('Automatización'),
         SettingsCard(
           children: [
             SettingsRow(
-              icon: Icons.shield_outlined,
+              icon: CupertinoIcons.lock_shield,
               title: 'Modo de ejecución',
               subtitle: settings.agentAutomationMode.description,
               trailing: ValueBadge(label: settings.agentAutomationMode.label),

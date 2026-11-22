@@ -38,17 +38,22 @@ class AiWebSessionTile extends StatelessWidget {
     // Verifica el dominio del servicio; un proveedor personalizado llamado Qwen no basta.
     final isQwen = AiWebProviderIcon.isQwenUrl(url);
 
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface.withValues(alpha: 0.65),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : Colors.white.withValues(alpha: 0.75),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isPreferred
-              ? accentColor.withValues(alpha: 0.60)
-              : theme.colorScheme.outline.withValues(alpha: 0.15),
-          width: isPreferred ? 1.5 : 1.0,
+              ? accentColor.withValues(alpha: 0.35)
+              : (isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : const Color(0xFFCBD5E1).withValues(alpha: 0.65)),
+          width: 0.8,
         ),
       ),
       child: Row(
@@ -86,7 +91,7 @@ class AiWebSessionTile extends StatelessWidget {
                 NanoStatusBadge(
                   label: isConnected ? 'Conectado' : 'Sin conectar',
                   indicatorColor: isConnected
-                      ? theme.colorScheme.tertiary
+                      ? accentColor
                       : null,
                   compact: true,
                 ),

@@ -11,6 +11,9 @@ final class DatabaseReportCoordinator {
   final DataExportService exporter;
   const DatabaseReportCoordinator({this.exporter = const DataExportService()});
 
+  /// Envía la tabla visible al exportador Excel.
+  Future<String> excel(DataTable table) => exporter.exportExcel(table);
+
   Future<String> delimited(DataTable table, {bool tsv = false}) =>
       exporter.exportDelimited(table, tsv: tsv);
 

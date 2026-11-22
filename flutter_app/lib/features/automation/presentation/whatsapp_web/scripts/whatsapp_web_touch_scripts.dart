@@ -92,6 +92,77 @@ class WhatsAppWebTouchScripts {
     ''';
   }
 
+  /// Coordina con Flutter el cierre nativo del teclado antes de abrir el menú `+` sin `window.resize`.
+  static String buildAttachMenuGuardScript() {
+    return '''
+    (function() {
+      function isEditable(el) {
+        return !!(el && (el.isContentEditable || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'));
+      }
+      function findAttachBtn(node) {
+        var el = node && node.closest && node.closest('#main footer button, #main footer [role="button"]');
+        if (!el) return null;
+        if (el.querySelector('[data-icon*="plus"], [data-icon*="attach"], [data-icon*="clip"]')) return el;
+        var lbl = (el.getAttribute('aria-label') || el.getAttribute('title') || '').toLowerCase();
+        if (lbl.indexOf('adjuntar') !== -1 || lbl.indexOf('attach') !== -1 || lbl.indexOf('anexar') !== -1 || lbl.indexOf('plus') !== -1) return el;
+        var svgTitle = (el.querySelector('svg title')?.textContent || '').toLowerCase();
+        if (svgTitle.indexOf('plus') !== -1 || svgTitle.indexOf('attach') !== -1) return el;
+        var r = el.getBoundingClientRect();
+        return (r.width > 0 && r.left < 80) ? el : null;
+      }
+      window.__nanoOpenAttachMenu = function() {
+        var all = document.querySelectorAll('#main footer button, #main footer [role="button"]');
+        for (var i = 0; i < all.length; i++) {
+          var live = findAttachBtn(all[i]);
+          if (live) {
+            try {
+              if (typeof PointerEvent === 'function') {
+                live.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+                live.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
+              }
+            } catch (_) {}
+            live.click();
+            return true;
+          }
+        }
+        return false;
+      };
+      if (window.__nanoAttachGuardBound) return;
+      window.__nanoAttachGuardBound = true;
+      var waitingKb = false;
+      document.addEventListener('pointerdown', function(ev) {
+        if (waitingKb || !ev.isTrusted) return;
+        var btn = findAttachBtn(ev.target);
+        if (!btn) return;
+        if (!window.__nanoKbOpen && !isEditable(document.activeElement)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        waitingKb = true;
+        try { if (document.activeElement) document.activeElement.blur(); } catch (_) {}
+        if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
+          window.flutter_inappwebview.callHandler('WhatsAppHideKeyboardAndAttach');
+        }
+        setTimeout(function() { waitingKb = false; }, 600);
+      }, true);
+      document.addEventListener('click', function(ev) {
+        if (!waitingKb || !ev.isTrusted) return;
+        if (findAttachBtn(ev.target)) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+      }, true);
+      // Garantiza foco nativo en iOS WKWebView al tocar la barra de escritura (Lexical).
+      document.addEventListener('touchend', function(ev) {
+        if (!ev.isTrusted || !ev.target || !ev.target.closest) return;
+        var footer = ev.target.closest('#main footer');
+        if (!footer || ev.target.closest('button, [role="button"]')) return;
+        var ed = footer.querySelector('[contenteditable="true"]');
+        if (ed && document.activeElement !== ed) { try { ed.focus(); } catch (_) {} }
+      }, { passive: true, capture: true });
+    })();
+    ''';
+  }
+
   /// Limpia los observadores y controladores táctiles al suspender la pantalla.
   static String buildSuspendTouchScript() {
     return '''

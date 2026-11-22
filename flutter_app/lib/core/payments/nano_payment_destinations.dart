@@ -3,7 +3,7 @@
 abstract final class NanoPaymentDestinations {
   static const breBKey = '3115238899';
   static const breBInstitution = 'Nu';
-  static const breBQrAsset = 'assets/nano/bre_b_nu.png';
+  static const breBQrAsset = 'assets/nano/bre_b_nu.webp';
   static const paypalUrl = String.fromEnvironment(
     'NANO_PAYPAL_PAYMENT_URL',
     defaultValue: 'https://www.paypal.me/AIemmaDev',

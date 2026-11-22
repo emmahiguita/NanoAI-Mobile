@@ -5,26 +5,16 @@ import 'dart:typed_data';
 import 'nano_runtime_api.dart';
 import 'terminal_audit_logger.dart';
 
-/// Interfaz PTY para terminales interactivos (vim, htop, python, bash -i).
+part 'pty_session_poller.part.dart';
+
+/// Sesión interactiva sobre el canal nativo `com.nanoai/pty` (`libnanoshell.so`).
 ///
-/// Envuelve el MethodChannel `com.nanoai/pty` que habla con libnanoshell.so
-/// vía JNI (NanoshellBridge.kt). El C hace openpty + fork + dlopen del binario
-/// en el hijo (bypass SELinux igual que nanoshell.c), pero con un pseudo-tty
-/// real: isatty()==true, raw mode, control de jobs, resize y señales.
-///
-/// Uso:
-/// ```dart
-/// final ses = await PtySession.open(
-///   argv: [bashPath, '-i'],
-///   env: {'NANO_ROOTFS': '...'},
-///   ldPreload: 'libnanoroot.so',
-///   rows: 24, cols: 80,
-/// );
-/// ses.output.listen((bytes) => pintarTerminal(bytes));
-/// ses.write('ls\n');
-/// ses.resize(30, 100);
-/// ses.close();
-/// ```
+/// QUÉ HACE: encapsula apertura, escritura, resize, señales y cierre de un
+/// pseudo-terminal POSIX real (`isatty() == true`) en Android.
+/// CÓMO FUNCIONA: delega el ciclo de lectura en `_PtySessionPoller` y mantiene
+/// los streams broadcast `output` y `done` con limpieza idempotente.
+/// POR QUÉ: separa el contrato público del bucle de polling (< 200 líneas) y
+/// evita fugas de slots nativos en `pty_session_registry.c`.
 class PtySession {
   static NanoRuntimeApi get _runtime => NanoRuntimeApi.instance;
 
@@ -35,16 +25,13 @@ class PtySession {
   bool _closed = false;
   bool _inFlight = false;
   int _lastAlive = 1;
+  int _pollTicks = 0;
   final TerminalAuditLogger? _logger;
   final String? _traceId;
 
   PtySession._(this._id, this._logger, this._traceId);
 
-  /// Apertura de una sesión PTY ejecutando `argv[0]` como binario.
-  ///
-  /// [env] opcional: pares clave→valor. [ldPreload] opcional:
-  /// "libnanoroot.so" para activar fakechroot en el hijo.
-  /// [rows]/[cols] tamaño inicial (24x80 por defecto).
+  /// Abre una sesión PTY ejecutando `argv[0]` con entorno y dimensiones iniciales.
   static Future<PtySession> open({
     required List<String> argv,
     Map<String, String>? env,
@@ -84,8 +71,6 @@ class PtySession {
     try {
       s._startPolling();
     } catch (_) {
-      // _startPolling may fail (Timer.periodic in OOM edge case).
-      // Close controllers to avoid leak, then rethrow.
       logger?.event(
         'pty.poll.start_error',
         layer: 'pty',
@@ -98,12 +83,13 @@ class PtySession {
     return s;
   }
 
+  /// Valida rango de filas y columnas alineado con `_valid_pty_size` en C.
   static void _validateSize(int rows, int cols) {
-    if (rows < 1 || rows > 200) {
-      throw RangeError.range(rows, 1, 200, 'rows');
+    if (rows < 2 || rows > 200) {
+      throw RangeError.range(rows, 2, 200, 'rows');
     }
-    if (cols < 1 || cols > 400) {
-      throw RangeError.range(cols, 1, 400, 'cols');
+    if (cols < 10 || cols > 400) {
+      throw RangeError.range(cols, 10, 400, 'cols');
     }
   }
 
@@ -112,122 +98,22 @@ class PtySession {
   Stream<void> get done => _done.stream;
   bool get isClosed => _closed;
 
-  void _startPolling() {
-    // 50ms → 20 polls/sec/session. Reducido de 20ms (50/sec) para bajar
-    // overhead de MethodChannel. PTY interactivo con 50ms sigue siendo
-    // responsivo (<1 frame a 60fps). Ver auditoría 2026-08-08.
-    const interval = Duration(milliseconds: 50);
-    _poll ??= Timer.periodic(interval, (_) => _pollOnce());
-  }
-
-  /// Pausa el polling — pestaña no visible (rate limiting).
-  ///
-  /// N pestañas abiertas = N × 20 MethodChannel calls/sec aunque el usuario
-  /// solo vea una. Cancelar el timer de las ocultas reduce el overhead a
-  /// 20/sec en la activa + 1 `ptyRead` residual por pestaña al re-activar.
-  /// Idempotente.
+  /// Pausa el polling cuando la pestaña queda oculta o la app pasa a segundo plano.
   void pausePolling() {
     _poll?.cancel();
     _poll = null;
   }
 
-  /// Reanuda el polling tras pausar (pestaña visible de nuevo).
-  /// Idempotente — no crea timers duplicados.
+  /// Reanuda el polling de forma idempotente al volver la pestaña a primer plano.
   void resumePolling() {
     if (_closed || _poll != null) return;
     _startPolling();
   }
 
-  /// Polling serializado: flag _inFlight evita que dos invocaciones async
-  /// del timer se solapen y escriban en stream controllers ya cerrados.
-  Future<void> _pollOnce() async {
-    if (_closed || _inFlight) return;
-    _inFlight = true;
-    try {
-      // Lectura en batch hasta vaciar el buffer PTY (max 8 leídas por tic).
-      for (var i = 0; i < 8; i++) {
-        if (_closed) break;
-        try {
-          final data = await _runtime.ptyRead(_id);
-          if (_closed) break;
-          if (data == null || data.isEmpty) break;
-          if (!_out.isClosed) _out.add(data);
-          _logger?.event(
-            'pty.read.bytes',
-            layer: 'pty',
-            traceId: _traceId,
-            byteCount: data.length,
-            data: {'sessionId': _id},
-          );
-        } catch (e, st) {
-          _logger?.event(
-            'pty.read.error',
-            layer: 'pty',
-            traceId: _traceId,
-            error: e,
-            stackTrace: st,
-            data: {'sessionId': _id},
-          );
-          break;
-        }
-      }
-      // Detección de final: el proceso hijo terminó.
-      if (_closed) return;
-      if (_lastAlive == 1) {
-        try {
-          final alive = await _runtime.ptyIsAlive(_id);
-          if (_closed) return;
-          _lastAlive = alive;
-          if (alive == 0) {
-            _logger?.event(
-              'pty.done',
-              layer: 'pty',
-              traceId: _traceId,
-              data: {'sessionId': _id},
-            );
-            _closed = true;
-            _poll?.cancel();
-            // TER-24: fin natural de sesión (exit/Ctrl-D) debe liberar el
-            // slot nativo del registry (máx 8) y el master fd — antes solo
-            // se cerraban los controllers Dart y cada sesión terminada
-            // filtraba un slot; tras ~7 exits todo pty nuevo fallaba.
-            try {
-              await _runtime.ptyClose(_id);
-            } catch (e, st) {
-              _logger?.event(
-                'pty.close.error',
-                layer: 'pty',
-                traceId: _traceId,
-                error: e,
-                stackTrace: st,
-                data: {'sessionId': _id},
-              );
-            }
-            if (!_out.isClosed) _out.close();
-            if (!_done.isClosed) {
-              _done.add(null);
-              _done.close();
-            }
-          }
-        } catch (e, st) {
-          _logger?.event(
-            'pty.alive.error',
-            layer: 'pty',
-            traceId: _traceId,
-            error: e,
-            stackTrace: st,
-            data: {'sessionId': _id},
-          );
-        }
-      }
-    } finally {
-      _inFlight = false;
-    }
-  }
-
-  /// Envía bytes (input del usuario) al PTY.
+  /// Envía texto UTF-8 como entrada interactiva al master PTY.
   Future<int> write(String text) => writeBytes(utf8.encode(text));
 
+  /// Envía bytes crudos (teclas, secuencias ANSI) al master PTY.
   Future<int> writeBytes(List<int> bytes) async {
     if (_closed) return 0;
     _logger?.event(
@@ -248,7 +134,7 @@ class PtySession {
     return written;
   }
 
-  /// Cambia el tamaño de la ventana del PTY.
+  /// Actualiza filas y columnas del PTY y dispara SIGWINCH al proceso hijo.
   Future<void> resize(int rows, int cols) async {
     if (_closed) return;
     _validateSize(rows, cols);
@@ -261,7 +147,7 @@ class PtySession {
     );
   }
 
-  /// Envía una señal (por defecto SIGINT) al proceso hijo.
+  /// Envía una señal POSIX al grupo de procesos del hijo (por defecto SIGINT=2).
   Future<void> signal([int sig = 2]) async {
     if (_closed) return;
     await _runtime.ptyKill(_id, signal: sig);
@@ -273,29 +159,26 @@ class PtySession {
     );
   }
 
-  /// Synchronous cleanup of Dart-side controllers. Used when _startPolling()
-  /// fails — the native PTY session was already created (we have the id) but
-  /// polling never started. Calls ptyClose so the native registry slot is freed.
+  /// Limpieza síncrona de emergencia si falla el arranque del polling tras ptySpawn.
   void _closeSync() {
     if (_closed) return;
     _closed = true;
     _poll?.cancel();
+    _poll = null;
     if (!_out.isClosed) _out.close();
     if (!_done.isClosed) {
       _done.add(null);
       _done.close();
     }
-    // Free the native PTY registry slot that was allocated before polling
-    // started. Without this the slot stays in_use=1 forever, leaking one
-    // of the fixed-size slots in pty_session_registry.c.
     _runtime.ptyClose(_id).ignore();
   }
 
-  /// Cierra la sesión PTY y libera el fd master.
+  /// Cierra la sesión PTY, libera el descriptor master y completa los streams.
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
     _poll?.cancel();
+    _poll = null;
     try {
       await _runtime.ptyClose(_id);
       _logger?.event(
@@ -314,11 +197,7 @@ class PtySession {
         data: {'sessionId': _id},
       );
     }
-    if (!_out.isClosed) {
-      _out.close();
-    }
-    // Signal completion and clean up _done stream — must match _pollOnce behavior.
-    // Without this, manual close() leaks the broadcast controller and its listeners.
+    if (!_out.isClosed) _out.close();
     if (!_done.isClosed) {
       _done.add(null);
       _done.close();

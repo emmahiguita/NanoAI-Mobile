@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import '../../../../core/theme/nano_transitions.dart';
 import '../../../automation/presentation/automation_visual_theme.dart';
 import '../../../automation/presentation/widgets/settings_tile_components.dart';
@@ -19,7 +19,47 @@ class AutomationToolsSettingsSection extends StatelessWidget {
       SettingsCard(
         children: [
           SettingsRow(
-            icon: Icons.hub_outlined,
+            icon: CupertinoIcons.wrench,
+            title: 'Modo Desarrollador y Consola',
+            subtitle: 'Activar opciones de desarrollador, permisos y diagnóstico',
+            onTap: () => Navigator.of(context).push(
+              nanoGlassPageRoute<void>(
+                builder: (_) => const AutomationDevScreen(),
+              ),
+            ),
+          ),
+          SettingsRow(
+            icon: CupertinoIcons.bolt_horizontal_circle,
+            title: 'Flasheador y Sistema',
+            subtitle: 'Sideload APK, particiones A/B, bootloader y Shizuku-ADB',
+            onTap: () => Navigator.of(context).push(
+              nanoGlassPageRoute<void>(
+                builder: (_) => const NanoFlasherToolsScreen(),
+              ),
+            ),
+          ),
+          SettingsRow(
+            icon: CupertinoIcons.doc_text_search,
+            title: 'Estudio Documental',
+            subtitle: 'Escáner PDF/Office, RAG, lógica y calculadora',
+            onTap: () => Navigator.of(context).push(
+              nanoGlassPageRoute<void>(
+                builder: (_) => const DocumentStudioScreen(),
+              ),
+            ),
+          ),
+          SettingsRow(
+            icon: CupertinoIcons.square_stack_3d_up,
+            title: 'Gestor de Skills',
+            subtitle: 'Importar SKILL.md, plantillas y automatizaciones',
+            onTap: () => Navigator.of(context).push(
+              nanoGlassPageRoute<void>(
+                builder: (_) => const SkillManagerScreen(),
+              ),
+            ),
+          ),
+          SettingsRow(
+            icon: CupertinoIcons.cube_box,
             title: 'Conexiones y herramientas',
             subtitle: 'MCP, skills y capacidades disponibles',
             onTap: () => Navigator.of(context).push(
@@ -29,21 +69,11 @@ class AutomationToolsSettingsSection extends StatelessWidget {
             ),
           ),
           SettingsRow(
-            icon: Icons.smart_toy_outlined,
+            icon: CupertinoIcons.sparkles,
             title: 'Agentes personalizados',
             subtitle: 'Administrar bots especializados',
             onTap: () => Navigator.of(context).push(
               nanoGlassPageRoute<void>(builder: (_) => const BotStudioScreen()),
-            ),
-          ),
-          SettingsRow(
-            icon: Icons.terminal_rounded,
-            title: 'Consola de desarrollo',
-            subtitle: 'Inspección de interfaz y diagnóstico',
-            onTap: () => Navigator.of(context).push(
-              nanoGlassPageRoute<void>(
-                builder: (_) => const AutomationDevScreen(),
-              ),
             ),
           ),
         ],

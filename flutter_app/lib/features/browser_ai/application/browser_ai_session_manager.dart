@@ -1,10 +1,12 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/router/app_router.dart';
 import '../../browser/application/browser_tab_notifier.dart';
 import '../../browser/application/browser_webview_registry.dart';
 import '../domain/browser_ai_provider.dart';
 import '../domain/browser_ai_session.dart';
 import '../infrastructure/browser_ai_session_prefs.dart';
+import 'browser_ai_headless_pool.dart';
 
 /// QUÉ HACE:
 /// Administra sesiones de chat AI: persiste el tabId en disco, reutiliza pestañas
@@ -26,7 +28,12 @@ class BrowserAiSessionManager {
   // Prompts pendientes por proveedor (para reintento post-login)
   final Map<String, String> _pendingPrompts = {};
 
+  final BrowserAiHeadlessPool _headlessPool = BrowserAiHeadlessPool();
+
   BrowserAiSessionManager(this._ref);
+
+  /// Libera los WebViews ocultos al destruir el provider.
+  Future<void> dispose() => _headlessPool.disposeAll();
 
   /// Retorna el estado actual de la sesión para un proveedor.
   BrowserAiSession? getSession(String providerId) => _sessions[providerId];
@@ -46,9 +53,12 @@ class BrowserAiSessionManager {
   Future<InAppWebViewController?> getOrCreateController(
     BrowserAiProvider provider,
   ) async {
-    final tabNotifier = _ref.read(browserTabProvider.notifier);
     final tabState = _ref.read(browserTabProvider);
     final registry = _ref.read(browserWebViewRegistryProvider);
+
+    // 0. WebView persistente oculto ya vivo en segundo plano
+    final headlessCtrl = _headlessPool.controllerFor(provider.id);
+    if (headlessCtrl != null) return headlessCtrl;
 
     // 1. Tab vivo en memoria
     final session = _sessions[provider.id];
@@ -85,21 +95,31 @@ class BrowserAiSessionManager {
       }
     }
 
-    // 4. Crear pestaña nueva dedicada (sin pisar la activa)
+    // 4. Iniciar WebView oculto persistente sin cambiar la pantalla del usuario
+    return _headlessPool.getOrCreate(provider);
+  }
+
+  /// Abre la pestaña visible en `/browser` solo cuando se requiere login o CAPTCHA.
+  Future<void> openVisibleLoginTab(BrowserAiProvider provider) async {
+    final tabNotifier = _ref.read(browserTabProvider.notifier);
+    final tabState = _ref.read(browserTabProvider);
+    for (final tab in tabState.tabs) {
+      final uri = Uri.tryParse(tab.url);
+      if (uri != null && provider.canHandle(uri)) {
+        tabNotifier.selectTab(tab.id);
+        _updateSession(provider.id, tabId: tab.id);
+        await BrowserAiSessionPrefs.saveTabId(provider.id, tab.id);
+        AppRouter.router.go('/browser');
+        return;
+      }
+    }
     final newTabId = tabNotifier.addTab(
       initialUrl: provider.defaultUrl.toString(),
     );
+    tabNotifier.selectTab(newTabId);
     _updateSession(provider.id, tabId: newTabId);
     await BrowserAiSessionPrefs.saveTabId(provider.id, newTabId);
-
-    // Esperar a que el WebView registre su controlador (máx 3s)
-    for (int i = 0; i < 15; i++) {
-      await Future.delayed(const Duration(milliseconds: 200));
-      final ctrl = registry.controllerFor(newTabId);
-      if (ctrl != null) return ctrl;
-    }
-
-    return null;
+    AppRouter.router.go('/browser');
   }
 
   /// Actualiza los metadatos de sesión de un proveedor.
@@ -137,5 +157,7 @@ class BrowserAiSessionManager {
 
 /// Provider global de Riverpod para BrowserAiSessionManager.
 final browserAiSessionManagerProvider = Provider<BrowserAiSessionManager>((ref) {
-  return BrowserAiSessionManager(ref);
+  final manager = BrowserAiSessionManager(ref);
+  ref.onDispose(() => manager.dispose());
+  return manager;
 });

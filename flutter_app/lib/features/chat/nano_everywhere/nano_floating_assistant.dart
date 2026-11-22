@@ -1,5 +1,3 @@
-// Flotante dentro de Nano: posee editor, posicion, acople y apertura del panel.
-// Comparte el controlador de acciones; no crea otro motor de automatizacion.
 library;
 
 import 'dart:async';
@@ -10,18 +8,21 @@ import 'package:flutter/services.dart';
 import 'nano_3d_flip_transition.dart';
 import 'nano_ai_controller.dart';
 import 'nano_assistant_panel.dart';
+import 'nano_assistant_voice.dart';
 import 'nano_floating_orb.dart';
 import 'nano_animation_policy.dart';
 import 'nano_floating_system.dart';
 part 'nano_floating_assistant_policy.dart';
 part 'nano_floating_assistant_view.dart';
 
+/// Superficie del Búho dentro de Nano, con editor y sesión compartidos.
 class NanoFloatingAssistant extends StatefulWidget {
   const NanoFloatingAssistant({
     super.key,
     required this.controller,
     required this.audioLevel,
     this.onVoice,
+    this.voice,
     this.onSpeak,
     this.onStopVoice,
     this.initiallyExpanded = false,
@@ -32,6 +33,7 @@ class NanoFloatingAssistant extends StatefulWidget {
   final NanoAiController controller;
   final ValueListenable<double> audioLevel;
   final VoidCallback? onVoice;
+  final NanoAssistantVoice? voice;
   final VoidCallback? onStopVoice;
   final ValueChanged<String>? onSpeak;
   final bool initiallyExpanded;

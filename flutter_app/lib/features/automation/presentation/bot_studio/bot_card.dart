@@ -144,7 +144,7 @@ class BotCard extends StatelessWidget {
                             child: Text(
                               bot.role.label.toUpperCase(),
                               style: TextStyle(
-                                fontSize: 9,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: colorScheme.primary,
                                 letterSpacing: 0.3,
@@ -155,7 +155,7 @@ class BotCard extends StatelessWidget {
                           Text(
                             "• ${bot.tone.warmth.name}",
                             style: TextStyle(
-                              fontSize: 10.5,
+                              fontSize: 12,
                               color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
                             ),
                           ),
@@ -217,7 +217,7 @@ class BotCard extends StatelessWidget {
                       fontFamily: 'Inter',
                       color: colorScheme.onSurface.withValues(alpha: 0.80),
                       fontWeight: FontWeight.w500,
-                      fontSize: 10,
+                      fontSize: 12,
                     ),
                   ),
                 );
@@ -230,8 +230,8 @@ class BotCard extends StatelessWidget {
                 if (onDelete != null && bot.role != BotRole.personal)
                   IconButton(
                     icon: const Icon(Icons.delete_outline_rounded, size: 17),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                    padding: const EdgeInsets.all(4),
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                     color: colorScheme.error.withValues(alpha: 0.80),
                     tooltip: 'Eliminar bot',
                     onPressed: onDelete,
@@ -258,7 +258,7 @@ class BotCard extends StatelessWidget {
                           'Configurar',
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: colorScheme.primary,
                           ),

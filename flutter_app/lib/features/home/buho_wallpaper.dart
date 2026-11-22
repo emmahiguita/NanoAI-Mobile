@@ -11,7 +11,7 @@ import 'package:nanoai/core/widgets/nano_ambient_background.dart';
 /// CÓMO FUNCIONA:
 /// 1. Detecta la relación de aspecto real de la pantalla (`size.width > size.height`).
 /// 2. En vertical (portrait), utiliza la imagen única oficial canónica
-///    (`assets/buho/portrait/buho_portrait_main.jpg`), sin rotaciones ni
+///    (`assets/buho/portrait/buho_portrait_main.webp`), sin rotaciones ni
 ///    desincronizaciones visuales.
 /// 3. En horizontal (landscape), selecciona el asset panorámico según el tema.
 /// 4. `BoxFit.cover`: ajusta la imagen de extremo a extremo sin deformación.
@@ -30,7 +30,7 @@ class BuhoWallpaper extends StatelessWidget {
 
   /// Ruta oficial de la imagen única vertical solicitada por el usuario cuando se activa el modo wallpaper.
   static const String portraitImagePath =
-      'assets/buho/portrait/buho_portrait_main.jpg';
+      'assets/buho/portrait/buho_portrait_main.webp';
 
   /// Opacidad del velo oscuro sobre la imagen (0 = sin velo).
   final double? scrimOpacity;
@@ -74,8 +74,8 @@ class BuhoWallpaper extends StatelessWidget {
 
     final path = landscape
         ? (dark
-            ? 'assets/buho/horizontal/buho_h_dark.jpg'
-            : 'assets/buho/horizontal/buho_h_light.jpg')
+            ? 'assets/buho/horizontal/buho_h_dark.webp'
+            : 'assets/buho/horizontal/buho_h_light.webp')
         : portraitImagePath;
 
     return Stack(

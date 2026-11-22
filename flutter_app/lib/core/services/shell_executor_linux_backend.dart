@@ -8,6 +8,7 @@ library;
 
 import '../../features/terminal/terminal_types.dart' show ShellResult;
 import 'linux_execution_backend.dart';
+import 'linux_worker_command.dart';
 import 'shell_executor.dart';
 
 class ShellExecutorLinuxBackend implements LinuxExecutionBackend {
@@ -62,7 +63,9 @@ class ShellExecutorLinuxBackend implements LinuxExecutionBackend {
     // cwd post-fork: el worker (:nanoshell) ejecuta tareas en procesos hijos
     // forkeados. NANO_CWD es interpretado en nanoshell.c post-fork de forma
     // segura y aislada (sin colisión entre hilos ni alteración global).
-    final Map<String, String> env = Map<String, String>.from(request.environment);
+    final Map<String, String> env = Map<String, String>.from(
+      request.environment,
+    );
     if (request.cwd != null && request.cwd!.isNotEmpty) {
       env['NANO_CWD'] = request.cwd!;
       env['PWD'] = request.cwd!;
@@ -75,10 +78,11 @@ class ShellExecutorLinuxBackend implements LinuxExecutionBackend {
             extraEnv: effectiveEnv,
             timeout: request.timeout,
           )
-        : await _executor.execRootfs(
+        : await LinuxWorkerCommand.run(
+            _executor,
             request.executable,
             request.arguments,
-            env: effectiveEnv,
+            environment: effectiveEnv,
             timeout: request.timeout,
           );
     return LinuxExecutionResult(

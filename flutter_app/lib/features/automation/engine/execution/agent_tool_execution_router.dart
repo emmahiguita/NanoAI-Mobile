@@ -1,6 +1,6 @@
 part of 'agent_tool_dispatcher.dart';
 
-/// [AgentToolExecutionRouter] — Despacho y ejecución de llamadas de herramientas (< 200 líneas).
+/// [AgentToolExecutionRouter] — Despacho y ejecución de llamadas de herramientas (< 199 líneas).
 extension AgentToolExecutionRouter on AgentToolDispatcher {
   /// Propaga el token propietario hasta mensajería; cerrar la UI no basta
   /// para cancelar un intento de envío ya preparado por el mismo run.
@@ -41,11 +41,7 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
       case 'recents':
         return _uiHandler.navigate(call, 'Recientes', 'recents');
       case 'open_notifications':
-        return _uiHandler.navigate(
-          call,
-          'Sombra de notificaciones',
-          'notifications',
-        );
+        return _uiHandler.navigate(call, 'Sombra de notificaciones', 'notifications');
       case 'open_quick_settings':
         return _uiHandler.navigate(call, 'Ajustes rápidos', 'quick_settings');
       case 'swipe':
@@ -56,14 +52,15 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
         return _uiHandler.doLongPress(call);
       case 'open_system':
         return _uiHandler.openSystem(call);
-      case 'open_url':
+      case 'open_url' || 'browser.open' || 'browser.navigate':
         final urlArg = (call.textArg ?? call.selectorArg ?? '').trim();
         if (urlArg.isEmpty) return '[tool] open_url requiere <url>.';
         return _webHandler.openUrl(
           urlArg,
           packageName: (call.args?['packageName'] as String?)?.trim(),
+          agentProfile: (call.args?['agentProfile'] ?? call.args?['profile'])?.toString().trim(),
         );
-      case 'fetch_web' || 'web_fetch' || 'http_get':
+      case 'fetch_web' || 'web_fetch' || 'http_get' || 'browser.extract' || 'browser.read_page':
         final urlArg =
             (call.textArg ??
                     call.selectorArg ??
@@ -72,7 +69,7 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
                 .trim();
         if (urlArg.isEmpty) return '[tool] fetch_web requiere <url>.';
         return _webHandler.fetchWeb(urlArg);
-      case 'search_knowledge' || 'search_web':
+      case 'search_knowledge' || 'search_web' || 'browser.search':
         final q =
             (call.textArg ??
                     call.selectorArg ??
@@ -83,6 +80,18 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
           return '[tool] search_knowledge requiere "query" o texto.';
         }
         return _webHandler.searchKnowledge(q);
+      case 'browser.inspect_dom' || 'inspect_dom' || 'dom':
+        return _browserDomHandler.inspectDom();
+      case 'browser.wait_for' || 'wait_for':
+        return _browserDomHandler.waitFor(call);
+      case 'browser.fill_form' || 'fill_form':
+        return _browserDomHandler.fillForm(call);
+      case 'browser.click' || 'browser_click':
+        return _browserDomHandler.clickElement(call);
+      case 'browser.download':
+        return _browserDomHandler.downloadUrl(call);
+      case 'browser.list_tabs' || 'tabs':
+        return _browserDomHandler.listTabs();
       case 'browser_ai_query' || 'reverse_agent_query':
         final provider =
             (call.args?['provider'] as String?)?.trim() ?? 'gemini';
@@ -147,18 +156,36 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
         return _adbHandler.execute(call);
       case 'dev.run_benchmark' || 'run_benchmark' || 'benchmark':
         return _benchmarkHandler.execute(call);
+      case 'doc.analyze' || 'doc.summarize' || 'doc.draft' || 'doc.query' || 'doc.library_query' || 'doc.compare' || 'math.evaluate' || 'logic.evaluate':
+        return _documentIntelligenceHandler.execute(call);
       case 'linux.list' ||
           'linux.readFile' ||
           'linux.readfile' ||
+          'linux.file.read' ||
           'linux.writeFile' ||
           'linux.writefile' ||
-          'linux.run':
+          'linux.file.write' ||
+          'linux.run' ||
+          'linux.exec' ||
+          'linux.script.run' ||
+          'linux.agy' ||
+          'agy' ||
+          'agy.run':
         return _linuxHandler.executeLinuxTool(call, registry);
       case 'mcp.read' ||
           'mcp.device' ||
           'mcp.externalWrite' ||
           'mcp.privileged':
         return _mcpHandler.executeMcpTool(call);
+      case 'personal.getStyle' ||
+          'personal.findExamples' ||
+          'conversation.classify' ||
+          'conversation.composePersonal':
+        final bridge = _formalToolBridge;
+        if (bridge == null) {
+          return '[tool] Puente formalToolRouter no configurado.';
+        }
+        return bridge(call);
       default:
         if (call.tool.toLowerCase().startsWith('nano.linux.')) {
           return _semanticLinuxHandler.handleToolCall(call);

@@ -9,9 +9,9 @@ import '../../automation/engine/voice/voice_runtime.dart';
 import 'browser_ai_login_sheet.dart';
 import 'nano_ai_controller.dart';
 import 'nano_ai_models.dart';
-import 'nano_android_native_ai_port.dart';
 import 'nano_floating_assistant.dart';
 import 'nano_floating_system.dart';
+import 'nano_native_ai_port_resolver.dart';
 import 'nano_overlay_runtime.dart';
 import 'nano_assistant_voice.dart';
 part 'nano_floating_wrapper_entry.dart';
@@ -99,7 +99,7 @@ class _NanoFloatingWrapperState extends State<NanoFloatingWrapper>
   /// después de pausar el engine: espera solo la retirada Android de la ventana.
   NanoAiController _makeController() => NanoAiController(
     providers: widget.webProviders,
-    nativeApps: const NanoAndroidNativeAiPort(),
+    nativeApps: NanoNativeAiPortResolver.create(),
     actions: widget.actions,
     observeScreen: () async {
       try {

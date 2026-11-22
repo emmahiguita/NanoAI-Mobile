@@ -6,7 +6,11 @@ final class ConversationMediaSource {
 
   const ConversationMediaSource(String value) : raw = value;
 
-  String get value => raw.trim();
+  /// Convierte enlaces abreviados detectados en el chat en URLs navegables.
+  String get value {
+    final value = raw.trim();
+    return value.toLowerCase().startsWith('www.') ? 'https://$value' : value;
+  }
 
   bool get isRemote {
     final scheme = Uri.tryParse(value)?.scheme.toLowerCase();

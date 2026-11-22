@@ -1,7 +1,11 @@
 import 'dart:io';
+import 'package:flutter/services.dart';
+import '../../../../core/services/nano_runtime_api.dart'
+    show NanoRuntimeChannels;
 import '../../../../core/services/whisper_stt_service.dart';
 import '../../../../core/services/shared_gemini_media_reader.dart';
 import '../../domain/incoming_attachment.dart';
+import 'attachment_document_evidence_reader.dart';
 import 'message_document_reader.dart';
 
 /// Resultado de percepción: texto real y cobertura, nunca una respuesta al chat.
@@ -30,15 +34,28 @@ final class AttachmentContentReader {
     AudioFileTranscriber? transcribe,
     DocumentFileReader? document,
     CloudFileReader? cloud,
-  }) : _transcribe =
-           transcribe ??
-           ((file) =>
-               WhisperSttService.instance.transcribeAudio(audioFile: file)),
+  }) : _transcribe = transcribe ?? _transcribeLocalAudio,
        _document = document ?? MessageDocumentReader().read,
        _cloud = cloud ?? SharedGeminiMediaReader().read;
   final AudioFileTranscriber _transcribe;
   final DocumentFileReader _document;
   final CloudFileReader _cloud;
+
+  /// Selecciona el lector local real de cada sistema y deja el rescate en la nube al flujo autorizado.
+  static Future<String?> _transcribeLocalAudio(File file) async {
+    if (!Platform.isIOS) {
+      return WhisperSttService.instance.transcribeAudio(audioFile: file);
+    }
+    try {
+      return await const MethodChannel(
+        NanoRuntimeChannels.speech,
+      ).invokeMethod<String>('transcribeAudioFile', {'path': file.path});
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
 
   Future<AttachmentReadEvidence> read(
     IncomingAttachment attachment, {
@@ -117,36 +134,13 @@ final class AttachmentContentReader {
           ].join('\n'),
         );
       case AttachmentType.document:
-        if (attachment.mimeType != 'application/pdf') {
-          return const AttachmentReadEvidence(
-            'Documento recibido con formato sin lector integrado.',
-            available: false,
-          );
-        }
-        final raw = await _localDocument(path, image: false);
-        final pages = (raw['pages'] as List? ?? const [])
-            .whereType<Map>()
-            .toList();
-        final lines = [
-          for (final page in pages)
-            if ('${page['text'] ?? ''}'.trim().isNotEmpty)
-              'Página ${page['page']}${page['ocr'] == true ? ' (OCR)' : ''}: ${page['text']}',
-        ];
-        if (lines.isEmpty && allowCloud) {
-          final remote = await _cloud(file, attachment.mimeType, allowed: true);
-          if (remote != null) {
-            return AttachmentReadEvidence(
-              'Lectura del PDF con Gemini configurado:\n$remote',
-            );
-          }
-        }
-        return AttachmentReadEvidence(
-          lines.isEmpty
-              ? 'PDF sin texto legible en las páginas procesadas.'
-              : 'PDF: procesadas ${pages.length} de ${raw['totalPages']} páginas; '
-                    '${raw['partial'] == true ? 'lectura parcial' : 'páginas procesadas'}; '
-                    'no supongas contenido omitido.\n${lines.join('\n')}',
-          available: lines.isNotEmpty,
+        return AttachmentDocumentEvidenceReader.readDocument(
+          attachment: attachment,
+          file: file,
+          path: path,
+          allowCloud: allowCloud,
+          localDocument: _localDocument,
+          cloud: _cloud,
         );
       case AttachmentType.video:
         return const AttachmentReadEvidence(

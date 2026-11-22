@@ -1,24 +1,13 @@
 part of 'personalization_studio_screen.dart';
 
-// personalization_studio_example_dialog.dart
-//
-// QUÉ HACE:
-// Diálogo de edición de frases aprendidas, variantes equivalentes y respuestas múltiples.
-//
-// CÓMO FUNCIONA:
-// - Detecta orientación landscape/portrait para ajustar márgenes y paddings dinámicos.
-// - Presenta campos compactos con Material Expressive (fondos translúcidos y acentos cromáticos).
-// - Scroll vertical seguro con ConstrainedBox para garantizar cero RenderFlex overflows con teclado.
-//
-// POR QUÉ:
-// Asegura que las intenciones y respuestas sean editables cómodamente en móviles apaisados (< 200 líneas).
-
+/// PERSONALIZATION-STUDIO-EXAMPLE-DIALOG — Diálogo de edición de frases e intenciones.
+/// - QUÉ HACE: Permite crear o editar frases recibidas, variantes equivalentes y respuestas posibles.
+/// - CÓMO FUNCIONA: Gestiona controladores y delega secciones a `_ExampleEditDialogFields`.
 class _ExampleEditDialog extends StatefulWidget {
   final PersonaExample? example;
-  final bool isTemplate;
+  final bool isTemplate, busy;
   final String initialScope;
   final Map<String, _Scope> scopes;
-  final bool busy;
 
   const _ExampleEditDialog({
     this.example,
@@ -55,14 +44,11 @@ class _ExampleEditDialogState extends State<_ExampleEditDialog> {
         : inVars.map((v) => TextEditingController(text: v)).toList();
     final opts = ex?.responseOptions ?? [];
     if (opts.isNotEmpty) {
-      _respCtrls = opts
-          .map((o) => TextEditingController(text: o.text))
-          .toList();
+      _respCtrls = opts.map((o) => TextEditingController(text: o.text)).toList();
       _respTones = opts.map((o) => o.tone).toList();
       _respActives = opts.map((o) => o.enabled).toList();
     } else {
-      final vars = ex?.variants ?? [];
-      final list = vars.isNotEmpty ? vars : [''];
+      final list = (ex?.variants.isNotEmpty ?? false) ? ex!.variants : [''];
       _respCtrls = list.map((v) => TextEditingController(text: v)).toList();
       _respTones = List.filled(list.length, 'cotidiana');
       _respActives = List.filled(list.length, true);
@@ -71,11 +57,7 @@ class _ExampleEditDialogState extends State<_ExampleEditDialog> {
 
   @override
   void dispose() {
-    _triggerCtrl.dispose();
-    for (final c in _inVarCtrls) {
-      c.dispose();
-    }
-    for (final c in _respCtrls) {
+    for (final c in [_triggerCtrl, ..._inVarCtrls, ..._respCtrls]) {
       c.dispose();
     }
     super.dispose();
@@ -85,7 +67,11 @@ class _ExampleEditDialogState extends State<_ExampleEditDialog> {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final isLandscape = size.width > size.height;
-    final title = widget.example != null ? widget.example!.displayTrigger : 'Nueva Frase / Intención';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = NanoThemeExtension.of(context).colors;
+    final green = NanoTextColors.forText(const Color(0xFF00E676), colors);
+    final cyan = NanoTextColors.forText(const Color(0xFF00D2FF), colors);
+    final title = widget.example?.displayTrigger ?? 'Nueva Frase / Intención';
 
     return AlertDialog(
       insetPadding: EdgeInsets.symmetric(horizontal: 14, vertical: isLandscape ? 6 : 16),
@@ -94,7 +80,7 @@ class _ExampleEditDialogState extends State<_ExampleEditDialog> {
       actionsPadding: EdgeInsets.symmetric(horizontal: 12, vertical: isLandscape ? 4 : 8),
       title: Row(
         children: [
-          const Icon(Icons.forum_outlined, size: 15, color: Color(0xFF00E676)),
+          Icon(Icons.forum_outlined, size: 15, color: green),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -118,7 +104,10 @@ class _ExampleEditDialogState extends State<_ExampleEditDialog> {
               _label('TEXTO / INTENCIÓN RECIBIDA'),
               TextField(
                 controller: _triggerCtrl,
-                style: const TextStyle(fontSize: 11),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: isDark ? Colors.white : colors.onSurface,
+                ),
                 decoration: _dec('Ej: ¿Qué haces?, ¿Cómo estás?'),
               ),
               const SizedBox(height: 6),
@@ -126,8 +115,12 @@ class _ExampleEditDialogState extends State<_ExampleEditDialog> {
                 initialValue: _semanticTag,
                 isExpanded: true,
                 decoration: _dec('Etiqueta del diálogo'),
-                dropdownColor: const Color(0xFF162036),
-                style: const TextStyle(fontSize: 10.5, color: Colors.white),
+                dropdownColor: isDark ? const Color(0xFF162036) : colors.surface,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 10.5,
+                  color: isDark ? Colors.white : colors.onSurface,
+                ),
                 items: [
                   for (final tag in ConversationSemanticTag.values)
                     DropdownMenuItem(value: tag, child: Text(tag.label)),
@@ -137,60 +130,9 @@ class _ExampleEditDialogState extends State<_ExampleEditDialog> {
                 },
               ),
               const SizedBox(height: 7),
-              Row(
-                children: [
-                  _label('VARIANTES EQUIVALENTES'),
-                  const Spacer(),
-                  InkWell(
-                    onTap: () => setState(() => _inVarCtrls.add(TextEditingController())),
-                    child: const Text(
-                      '+ Variante',
-                      style: TextStyle(fontSize: 9.5, color: Color(0xFF00D2FF), fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-              for (int i = 0; i < _inVarCtrls.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 2.5),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _inVarCtrls[i],
-                          style: const TextStyle(fontSize: 10),
-                          decoration: _dec('Variante #${i + 1}'),
-                        ),
-                      ),
-                      if (_inVarCtrls.length > 1)
-                        IconButton(
-                          icon: const Icon(Icons.close, size: 12, color: Colors.white54),
-                          onPressed: () => setState(() => _inVarCtrls.removeAt(i).dispose()),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                        ),
-                    ],
-                  ),
-                ),
+              _buildIncomingVariantsSection(cyan, isDark, colors),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  _label('RESPUESTAS POSIBLES'),
-                  const Spacer(),
-                  InkWell(
-                    onTap: () => setState(() {
-                      _respCtrls.add(TextEditingController());
-                      _respTones.add('cotidiana');
-                      _respActives.add(true);
-                    }),
-                    child: const Text(
-                      '+ Respuesta',
-                      style: TextStyle(fontSize: 9.5, color: Color(0xFF00E676), fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-              for (int i = 0; i < _respCtrls.length; i++) _respItem(i),
+              _buildResponsesSection(green),
             ],
           ),
         ),
@@ -201,10 +143,8 @@ class _ExampleEditDialogState extends State<_ExampleEditDialog> {
           child: const Text('Cancelar', style: TextStyle(fontSize: 11)),
         ),
         FilledButton(
-          onPressed: widget.busy ? null : _save,
+          onPressed: widget.busy ? null : _saveExampleDialog,
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF00E676),
-            foregroundColor: Colors.black,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           ),
           child: const Text('Guardar frase', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
@@ -213,25 +153,14 @@ class _ExampleEditDialogState extends State<_ExampleEditDialog> {
     );
   }
 
-  void _save() {
+  void _saveExampleDialog() {
     final trigger = _triggerCtrl.text.trim();
-    final inVars = _inVarCtrls
-        .map((c) => c.text.trim())
-        .where((t) => t.isNotEmpty)
-        .toList();
-    final responses = <PersonaResponseOption>[];
-    for (int i = 0; i < _respCtrls.length; i++) {
-      final t = _respCtrls[i].text.trim();
-      if (t.isNotEmpty) {
-        responses.add(
-          PersonaResponseOption(
-            text: t,
-            enabled: _respActives[i],
-            tone: _respTones[i],
-          ),
-        );
-      }
-    }
+    final inVars = [for (final c in _inVarCtrls) if (c.text.trim().isNotEmpty) c.text.trim()];
+    final responses = [
+      for (int i = 0; i < _respCtrls.length; i++)
+        if (_respCtrls[i].text.trim().isNotEmpty)
+          PersonaResponseOption(text: _respCtrls[i].text.trim(), enabled: _respActives[i], tone: _respTones[i]),
+    ];
     if (responses.isEmpty) return;
 
     final semantic = _semanticTag == ConversationSemanticTag.conversation
@@ -242,7 +171,9 @@ class _ExampleEditDialogState extends State<_ExampleEditDialog> {
       context,
       _ExampleResult(
         scope: _scope,
-        input: trigger.isNotEmpty ? trigger : (inVars.isNotEmpty ? inVars.first : ''),
+        input: trigger.isNotEmpty
+            ? trigger
+            : (inVars.isNotEmpty ? inVars.first : ''),
         body: responses.first.text,
         verified: true,
         enabled: true,
@@ -251,7 +182,7 @@ class _ExampleEditDialogState extends State<_ExampleEditDialog> {
         category: semantic.label,
         intent: semantic.storageKey,
         incomingVariants: inVars,
-        variants: responses.map((r) => r.text).toList(),
+        variants: [for (final r in responses) r.text],
         responses: responses,
       ),
     );

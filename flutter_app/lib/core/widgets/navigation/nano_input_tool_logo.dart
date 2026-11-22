@@ -8,14 +8,24 @@ class NanoInputToolLogo extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: size,
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(size * .28),
-      child: Transform.scale(
-        scale: 1.17,
-        child: Image.asset(asset, fit: BoxFit.cover),
+  Widget build(BuildContext context) {
+    final cachePx = (size * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(48, 192);
+    return SizedBox.square(
+      dimension: size,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * .28),
+        child: Transform.scale(
+          scale: 1.17,
+          child: Image.asset(
+            asset,
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.medium,
+            cacheWidth: cachePx,
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

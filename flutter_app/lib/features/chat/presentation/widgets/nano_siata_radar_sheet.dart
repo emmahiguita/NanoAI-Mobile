@@ -1,28 +1,32 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:nanoai/core/services/device_location_service.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
 
-import '../../../browser/infrastructure/browser_security_firewall.dart';
+import '../../domain/nano_map_target.dart';
 import 'nano_siata_floating_window.dart';
-import 'nano_siata_injection.dart';
+import 'nano_siata_map_components.dart';
+import 'nano_siata_web_surface.dart';
 
 part 'nano_siata_radar_sheet_controls.part.dart';
 
-/// Ventana flotante de alta fidelidad estilo iOS Frosted Glass para el radar SIATA.
-/// Soporta zoom infinito, selector de capas en vivo, GPS y desacople a ventana flotante.
+/// Visor modal Glass interactivo de mapas (explorador de lugares y radar climático).
+///
+/// Reutiliza `NanoSiataMapController`, `NanoSiataLayerBar`, `NanoSiataZoomHud`
+/// y `NanoSiataWebSurface`, permitiendo buscar lugares, saltar a ventana flotante
+/// PiP (`NanoSiataFloatingOverlay`) o abrir la ruta en Maps externo.
 class NanoSiataRadarSheet extends StatefulWidget {
-  const NanoSiataRadarSheet({super.key});
+  const NanoSiataRadarSheet({super.key, this.target});
 
-  static const portalUrl = 'https://geoportal.siata.gov.co/';
+  final NanoMapTarget? target;
 
-  static Future<void> show(BuildContext context) {
+  static const portalUrl = NanoSiataMapController.portalUrl;
+
+  /// Abre el visor de mapa dentro de la ventana modal translúcida de Nano.
+  static Future<void> show(BuildContext context, {NanoMapTarget? target}) {
     return showNanoGlassWindow(
       context: context,
-      builder: (_) => const NanoSiataRadarSheet(),
+      builder: (_) => NanoSiataRadarSheet(target: target),
     );
   }
 
@@ -31,63 +35,56 @@ class NanoSiataRadarSheet extends StatefulWidget {
 }
 
 class _NanoSiataRadarSheetState extends State<NanoSiataRadarSheet> {
-  InAppWebViewController? _controller;
+  final NanoSiataMapController _map = NanoSiataMapController();
+  final TextEditingController _searchController = TextEditingController();
   SiataLayer _selectedLayer = SiataLayer.radar;
   int _progress = 0;
   bool _locationShared = false;
 
-  void _zoomIn() {
-    _controller?.evaluateJavascript(
-      source:
-          'if (window.map && window.map.zoomIn) { window.map.zoomIn(); } else { const el = document.querySelector(".leaflet-control-zoom-in") || document.querySelector(".ol-zoom-in"); if(el) el.click(); }',
-    );
-  }
-
-  void _zoomOut() {
-    _controller?.evaluateJavascript(
-      source:
-          'if (window.map && window.map.zoomOut) { window.map.zoomOut(); } else { const el = document.querySelector(".leaflet-control-zoom-out") || document.querySelector(".ol-zoom-out"); if(el) el.click(); }',
-    );
-  }
-
-  void _locateUser() async {
-    final loc = await DeviceLocationService.instance.locateOnce();
-    if (loc != null) {
-      _controller?.evaluateJavascript(
-        source:
-            'if (window.map && window.map.setView) { window.map.setView([${loc.latitude}, ${loc.longitude}], 14); } else if (window.map && window.map.locate) { window.map.locate({setView: true, maxZoom: 14}); }',
-      );
-      if (mounted) setState(() => _locationShared = true);
+  @override
+  void initState() {
+    super.initState();
+    _map.lastTarget = widget.target;
+    final initialQuery = widget.target?.query;
+    if (initialQuery != null && initialQuery.isNotEmpty) {
+      _searchController.text = initialQuery;
     }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _locateUser() async {
+    final ok = await _map.locateUser();
+    if (ok && mounted) setState(() => _locationShared = true);
   }
 
   void _selectLayer(SiataLayer layer) {
     setState(() => _selectedLayer = layer);
-    _controller?.evaluateJavascript(
-      source:
-          '''
-      (function() {
-        const triggers = Array.from(document.querySelectorAll('a, button, span, div')).filter(el => {
-          const txt = (el.innerText || el.textContent || '').toLowerCase();
-          return txt.includes('${layer.id}') || txt.includes('${layer.label.toLowerCase()}');
-        });
-        if (triggers.length > 0) {
-          triggers[0].click();
-        }
-      })();
-      ''',
-    );
+    _map.selectLayer(layer);
   }
 
-  void _detachToFloatingWindow() {
+  void _submitSearch() {
+    final q = _searchController.text.trim();
+    if (q.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    _map.searchPlace(q);
+  }
+
+  void _openFloatingPip() {
+    final hostContext = Navigator.of(context, rootNavigator: true).context;
     Navigator.of(context).pop();
-    NanoSiataFloatingOverlay.show(context);
+    NanoSiataFloatingOverlay.show(hostContext, target: widget.target);
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = NanoThemeExtension.of(context).colors;
+    final scheme = Theme.of(context).colorScheme;
     final height = MediaQuery.sizeOf(context).height * 0.84;
 
     return SizedBox(
@@ -95,12 +92,17 @@ class _NanoSiataRadarSheetState extends State<NanoSiataRadarSheet> {
       child: Column(
         children: [
           _buildHeader(context, isDark, colors),
-          _buildLayerSelector(isDark),
+          _buildSearchBar(scheme),
+          NanoSiataLayerBar(
+            selectedLayer: _selectedLayer,
+            onSelect: _selectLayer,
+            isDark: isDark,
+          ),
           if (_progress < 100)
             LinearProgressIndicator(
               value: _progress == 0 ? null : _progress / 100,
-              minHeight: 2.5,
-              color: const Color(0xFF38BDF8),
+              minHeight: 2,
+              color: isDark ? Colors.white54 : Colors.black54,
               backgroundColor: Colors.transparent,
             ),
           Expanded(
@@ -109,38 +111,29 @@ class _NanoSiataRadarSheetState extends State<NanoSiataRadarSheet> {
                 bottom: Radius.circular(24),
               ),
               child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  InAppWebView(
-                    initialUrlRequest: URLRequest(
-                      url: WebUri(NanoSiataRadarSheet.portalUrl),
-                    ),
-                    initialSettings: () {
-                      final s = BrowserSecurityFirewall.createWebViewSettings(
-                        enableGeolocation: true,
-                      );
-                      s.mixedContentMode =
-                          MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW;
-                      return s;
-                    }(),
-                    gestureRecognizers: {
-                      Factory<OneSequenceGestureRecognizer>(
-                        () => EagerGestureRecognizer(),
-                      ),
-                      Factory<ScaleGestureRecognizer>(
-                        () => ScaleGestureRecognizer(),
-                      ),
-                      Factory<PanGestureRecognizer>(
-                        () => PanGestureRecognizer(),
-                      ),
+                  NanoSiataWebSurface(
+                    mapController: _map,
+                    target: widget.target,
+                    onLocationChanged: (ok) {
+                      if (mounted) setState(() => _locationShared = ok);
                     },
-                    onWebViewCreated: (c) => _controller = c,
-                    onProgressChanged: (c, p) {
+                    onProgressChanged: (p) {
                       if (mounted) setState(() => _progress = p);
-                      if (p > 40) NanoSiataInjection.inject(c);
                     },
-                    onLoadStop: (c, _) => NanoSiataInjection.inject(c),
                   ),
-                  _buildFloatingZoomHud(isDark, colors),
+                  Positioned(
+                    bottom: 16,
+                    right: 14,
+                    child: NanoSiataZoomHud(
+                      isDark: isDark,
+                      locationShared: _locationShared,
+                      onZoomIn: _map.zoomIn,
+                      onZoomOut: _map.zoomOut,
+                      onLocate: _locateUser,
+                    ),
+                  ),
                 ],
               ),
             ),

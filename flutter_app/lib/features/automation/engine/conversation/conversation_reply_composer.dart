@@ -119,44 +119,14 @@ final class RuntimeConversationReplyComposer
 
   @override
   // Vista previa manual: no consume el evento ni altera el inbox automático.
-  // Reutiliza inferencia y validación; nunca fabrica variantes para llenar la UI.
+  // Reutiliza percepción documental/PDF, inferencia y respaldo factual/MCP.
   Future<List<String>> composeSuggestions(
     NotificationObject notif, {
     int maxSuggestions = 3,
     ConversationDecisionContext? decisionContext,
-  }) async {
-    if (maxSuggestions <= 0) return const [];
-    ExecutionBudget.current?.check();
-    final thermal = await _thermalStatus?.call();
-    // CRITICAL+ suprime; SEVERE degrada y la puerta nativa decide por peso del modelo.
-    if (thermal != null && thermal >= 4) return const [];
-    final initialContext =
-        decisionContext ??
-        _decisionContext?.call(notif) ??
-        const ConversationDecisionContext();
-    final enrichment = await ConversationMediaEnricher.enrich(
-      notif,
-      allowCloudMedia: initialContext.allowCloudMedia,
-    );
-    final notification = enrichment.notification;
-    final context =
-        decisionContext ??
-        _decisionContext?.call(notification) ??
-        const ConversationDecisionContext();
-    final draft = await _draftSource(notification);
-    if (draft == null || !draft.hasReply) return const [];
-    final result = _packReply(
-      draft.reply,
-      draft.understanding,
-      draft.understanding.options,
-      context,
-      resolveConversationIdentity(notification).key.id,
-      false,
-      userText: notification.interpretableText,
-      recordTurn: false,
-    );
-    return result.hasReply
-        ? result.suggestions.take(maxSuggestions).toList()
-        : const [];
-  }
+  }) => _composePreviewSuggestions(
+    notif,
+    maxSuggestions: maxSuggestions,
+    decisionContext: decisionContext,
+  );
 }

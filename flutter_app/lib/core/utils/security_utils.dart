@@ -56,6 +56,12 @@ class SecurityUtils {
       r'$1=<redacted>',
     );
 
+    // Redactar números telefónicos completos para privacidad en logs
+    s = s.replaceAllMapped(
+      RegExp(r'(\+?\d{2,4})(\d{4,})(\d{3})'),
+      (m) => '${m[1]}****${m[3]}',
+    );
+
     // Truncar strings largos
     if (s.length > 500) s = '${s.substring(0, 500)}...';
 
@@ -75,5 +81,17 @@ class SecurityUtils {
     }
 
     return cmd;
+  }
+
+  /// Detecta si un comando intenta eliminar directorios de datos críticos de Nano.
+  static bool isDangerousAppCommand(String cmd) {
+    final lower = cmd.toLowerCase();
+    if (lower.contains('rm ') &&
+        (lower.contains('dev.nanoai.mobile') ||
+            lower.contains('databases') ||
+            lower.contains('shared_prefs'))) {
+      return true;
+    }
+    return false;
   }
 }

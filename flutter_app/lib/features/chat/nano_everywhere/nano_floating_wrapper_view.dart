@@ -17,6 +17,7 @@ extension _NanoFloatingWrapperView on _NanoFloatingWrapperState {
               audioLevel: widget.audioLevel,
               showCollapsedOrb: widget.showCollapsedOrb,
               onVoice: widget.onVoice ?? voice.toggle,
+              voice: voice,
               onSpeak: voice.read,
               onStopVoice: voice.stop,
             ),

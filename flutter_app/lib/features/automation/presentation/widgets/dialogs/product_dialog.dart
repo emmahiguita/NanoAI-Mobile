@@ -18,31 +18,42 @@ import 'package:flutter/material.dart';
 
 import '../../../engine/business/business_facts.dart';
 import '../../automation_visual_theme.dart';
-import 'dialog_container_shell.dart';
 import 'product_dialog_footer.dart';
 import 'product_dialog_form.dart';
 import 'product_dialog_header.dart';
+
+part 'product_dialog_actions.part.dart';
 
 class ProductDialog extends StatefulWidget {
   const ProductDialog({super.key, this.initial});
 
   final BusinessProduct? initial;
 
+  /// Abre el editor de producto en pantalla completa sobre la navegación raíz.
+  static Future<BusinessProduct?> show(
+    BuildContext context, {
+    BusinessProduct? initial,
+  }) => Navigator.of(context, rootNavigator: true).push<BusinessProduct>(
+    MaterialPageRoute(builder: (_) => ProductDialog(initial: initial)),
+  );
+
   @override
   State<ProductDialog> createState() => _ProductDialogState();
 }
 
 class _ProductDialogState extends State<ProductDialog> {
-  late final TextEditingController _name;
-  late final TextEditingController _details;
-  late final TextEditingController _price;
-  late final TextEditingController _stock;
-  late final TextEditingController _sku;
-  late final TextEditingController _category;
-  late final TextEditingController _variants;
+  late final TextEditingController _name,
+      _details,
+      _price,
+      _stock,
+      _sku,
+      _category,
+      _variants,
+      _contact;
   late bool _isAvailable;
-  String? _imagePath;
-  String? _error;
+  bool _isSaving = false;
+  String? _imagePath, _error, _errorField;
+  late List<String> _mediaPaths, _attachmentPaths;
 
   /// Precarga los datos guardados, incluido el precio, para editar sin volver a ingresarlos.
   @override
@@ -56,8 +67,11 @@ class _ProductDialogState extends State<ProductDialog> {
     _sku = TextEditingController(text: p?.sku ?? '');
     _category = TextEditingController(text: p?.category ?? '');
     _variants = TextEditingController(text: p?.variants.join(', ') ?? '');
+    _contact = TextEditingController(text: p?.contact ?? '');
     _isAvailable = p?.isAvailable ?? true;
     _imagePath = p?.imagePath;
+    _mediaPaths = List<String>.from(p?.mediaPaths ?? const []);
+    _attachmentPaths = List<String>.from(p?.attachmentPaths ?? const []);
   }
 
   @override
@@ -70,116 +84,107 @@ class _ProductDialogState extends State<ProductDialog> {
       _sku,
       _category,
       _variants,
+      _contact,
     ]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  /// Actualiza el borrador solo si el diálogo sigue abierto al volver del selector.
   Future<void> _pickMedia() async {
-    final res = await FilePicker.pickFiles(type: FileType.media);
-    if (mounted &&
-        res != null &&
-        res.files.isNotEmpty &&
-        res.files.single.path != null) {
-      setState(() => _imagePath = res.files.single.path);
+    final path = await _pickProductMediaFile();
+    if (mounted && path != null) setState(() => _imagePath = path);
+  }
+
+  Future<void> _pickExtraMedia() async {
+    final paths = await _pickExtraProductMediaFiles();
+    if (mounted && paths.isNotEmpty) {
+      setState(() => _appendUnique(_mediaPaths, paths));
     }
   }
 
-  /// Distingue stock sin confirmar de cero y admite una oferta gratuita explícita.
+  Future<void> _pickAttachments() async {
+    final paths = await _pickProductAttachmentFiles();
+    if (mounted && paths.isNotEmpty) {
+      setState(() => _appendUnique(_attachmentPaths, paths));
+    }
+  }
+
+  Future<void> _confirmRemoveMedia() async {
+    if (await _confirmRemoveProductMedia(context) && mounted) {
+      setState(() => _imagePath = null);
+    }
+  }
+
   void _save() {
-    final name = _name.text.trim();
-    final price = int.tryParse(_price.text.trim());
-    final stockText = _stock.text.trim();
-    final stock = int.tryParse(stockText);
-    if (name.isEmpty ||
-        price == null ||
-        price < 0 ||
-        (stockText.isNotEmpty && (stock == null || stock < 0))) {
+    if (_isSaving) return;
+    final res = _validateAndBuildProduct(
+      initial: widget.initial, name: _name.text, details: _details.text,
+      priceText: _price.text, stockText: _stock.text, skuText: _sku.text,
+      categoryText: _category.text, variantsText: _variants.text,
+      contactText: _contact.text, isAvailable: _isAvailable,
+      imagePath: _imagePath, mediaPaths: _mediaPaths,
+      attachmentPaths: _attachmentPaths,
+    );
+    if (res.product == null) {
       setState(() {
-        _error = name.isEmpty
-            ? 'El nombre del producto es obligatorio.'
-            : price == null || price < 0
-            ? 'Ingresa un precio válido de 0 o más.'
-            : 'Ingresa un stock válido o deja el campo vacío.';
+        _error = res.error;
+        _errorField = res.errorField;
       });
       return;
     }
-    final sku = _sku.text.trim();
-    final category = _category.text.trim();
-    Navigator.of(context).pop(
-      BusinessProduct(
-        id:
-            widget.initial?.id ??
-            DateTime.now().microsecondsSinceEpoch.toString(),
-        name: name,
-        details: _details.text.trim(),
-        price: price,
-        stock: stock,
-        sku: sku.isEmpty ? null : sku,
-        category: category.isEmpty ? null : category,
-        variants: _variants.text
-            .split(',')
-            .map((v) => v.trim())
-            .where((v) => v.isNotEmpty)
-            .toList(),
-        isAvailable: _isAvailable,
-        imagePath: _imagePath,
-        isManualEdit: true,
-      ),
-    );
+    setState(() {
+      _error = null;
+      _errorField = null;
+      _isSaving = true;
+    });
+    Navigator.of(context).pop(res.product);
   }
 
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
-    final isDark = visual.isDark;
-    final isEditing = widget.initial != null;
-
-    return DialogContainerShell(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ProductDialogHeader(
-            isEditing: isEditing,
-            onClose: () => Navigator.of(context).pop(),
+    final dividerColor = visual.isDark
+        ? Colors.white12
+        : Colors.black.withValues(alpha: 0.08);
+    return Theme(
+      data: AutomationVisual.theme(context),
+      child: Scaffold(
+        backgroundColor: visual.canvas,
+        resizeToAvoidBottomInset: true,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ProductDialogHeader(
+                isEditing: widget.initial != null, isSaving: _isSaving,
+                onClose: () => Navigator.of(context).pop(), onSave: _save,
+              ),
+              Divider(height: 1, color: dividerColor),
+              Expanded(
+                child: ProductDialogForm(
+                  name: _name, details: _details, price: _price, stock: _stock,
+                  sku: _sku, category: _category, variants: _variants, contact: _contact,
+                  isAvailable: _isAvailable, imagePath: _imagePath,
+                  mediaPaths: _mediaPaths, attachmentPaths: _attachmentPaths,
+                  error: _error, errorField: _errorField, isSaving: _isSaving,
+                  onAvailabilityChanged: (v) => setState(() => _isAvailable = v),
+                  onPickMedia: _pickMedia, onRemoveMedia: _confirmRemoveMedia,
+                  onAddExtraMedia: _pickExtraMedia,
+                  onRemoveExtraMedia: (p) => setState(() => _mediaPaths.remove(p)),
+                  onAddAttachments: _pickAttachments,
+                  onRemoveAttachment: (p) => setState(() => _attachmentPaths.remove(p)),
+                ),
+              ),
+              Divider(height: 1, color: dividerColor),
+              ProductDialogFooter(
+                isEditing: widget.initial != null, isSaving: _isSaving,
+                onCancel: () => Navigator.of(context).pop(), onSave: _save,
+              ),
+            ],
           ),
-          Divider(
-            height: 1,
-            color: isDark
-                ? Colors.white12
-                : Colors.black.withValues(alpha: 0.06),
-          ),
-          Expanded(
-            child: ProductDialogForm(
-              name: _name,
-              details: _details,
-              price: _price,
-              stock: _stock,
-              sku: _sku,
-              category: _category,
-              variants: _variants,
-              isAvailable: _isAvailable,
-              imagePath: _imagePath,
-              error: _error,
-              onAvailabilityChanged: (v) => setState(() => _isAvailable = v),
-              onPickMedia: _pickMedia,
-              onRemoveMedia: () => setState(() => _imagePath = null),
-            ),
-          ),
-          Divider(
-            height: 1,
-            color: isDark
-                ? Colors.white12
-                : Colors.black.withValues(alpha: 0.06),
-          ),
-          ProductDialogFooter(
-            isEditing: isEditing,
-            onCancel: () => Navigator.of(context).pop(),
-            onSave: _save,
-          ),
-        ],
+        ),
       ),
     );
   }

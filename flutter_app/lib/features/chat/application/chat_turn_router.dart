@@ -1,14 +1,14 @@
 /// QUÉ HACE:
 /// Enruta deterministamente turnos de usuario evaluando herramientas locales,
-/// comandos Linux, flujos cacheados y el Cerebro Universal de instrucciones compuestas.
+/// comandos Linux, flujos cacheados, orquestación Needle 3 y el Cerebro Universal.
 ///
 /// CÓMO FUNCIONA:
-/// Prioriza cancelaciones, llamadas `@`, comandos Linux, descomposición semántica universal
-/// (Data Studio, Catálogo, Alertas) y flujos nativos antes de invocar la inferencia generativa.
+/// Prioriza cancelaciones, llamadas `@`, comandos Linux, orquestación Needle 3 (Cactus),
+/// mensajería nativa, descomposición semántica y flujos cacheados antes del LLM generativo.
 ///
 /// POR QUÉ:
-/// Reserva las respuestas generativas al modelo seleccionado y conserva las
-/// operaciones locales verificables sin atribuirlas al motor de inferencia.
+/// Reserva las respuestas generativas al modelo seleccionado y despacha las
+/// operaciones de herramientas y mensajería de forma verificable y soberana.
 library;
 
 import 'package:nanoai/features/automation/application/automation_coordinator.dart';
@@ -19,14 +19,17 @@ import 'package:nanoai/features/automation/engine/universal/universal_instructio
 import 'package:nanoai/features/automation/engine/universal/universal_instruction_parser.dart';
 
 import '../../browser_ai/application/browser_ai_gateway.dart';
+import 'chat_commercial_fast_path.dart';
 import 'chat_control_intent.dart';
 import 'chat_messaging_turn_router.dart';
+import 'chat_needle_turn_router.dart';
 import 'chat_turn_pipeline_executor.dart';
 import 'web_ai_turn_router.dart';
 import '../domain/chat_context_builder.dart';
 import '../domain/chat_memory_tools.dart';
 
 import '../../../core/models/chat_models.dart';
+import '../../../core/services/llm_engine_client.dart';
 import '../../database/application/data_chat_command_router.dart';
 import '../domain/chat_turn_route_result.dart';
 
@@ -45,6 +48,7 @@ class ChatTurnRouter {
     bool hasAttachments = false,
     List<ChatMessage> chatHistory = const [],
     BrowserAiGateway? browserAiGateway,
+    LLMEngineClient? engine,
   }) async {
     // 0. Consultas directas a Web AI (ChatGPT, DeepSeek, etc.)
     if (browserAiGateway != null) {
@@ -63,6 +67,12 @@ class ChatTurnRouter {
     // 1.1 Datos locales: solo responde cuando una operación SQLite real coincide.
     final dataCommand = await const DataChatCommandRouter().tryRoute(text);
     if (dataCommand != null) return dataCommand;
+
+    // 1.2 Fast Path Comercial: resuelve catálogo, precios, stock, horarios y políticas sin invocar LLM
+    try {
+      final commercialRes = await const ChatCommercialFastPath().tryRoute(text);
+      if (commercialRes != null) return commercialRes;
+    } catch (_) {}
 
     const chatMemory = ChatMemoryTools();
     if (chatMemory.isMemoryCommand(text)) {
@@ -87,7 +97,15 @@ class ChatTurnRouter {
       return _pipeline.executeLinux(text: text, linuxCmd: linuxCmd, coordinator: coordinator, lastLinuxFilePath: lastLinuxFilePath);
     }
 
-    // 3.1 Mensajería determinista real (WhatsApp, Telegram, Messenger)
+    // 3.1 Orquestación Real Needle 3 + Safety Gateway (WhatsApp, Telegram, Instagram, Browser)
+    final needleRes = await const ChatNeedleTurnRouter().tryRoute(
+      text: text,
+      coordinator: coordinator,
+      engine: engine,
+    );
+    if (needleRes != null) return needleRes;
+
+    // 3.2 Mensajería determinista de respaldo
     final messagingRes = await const ChatMessagingTurnRouter().tryRoute(
       text: text,
       coordinator: coordinator,

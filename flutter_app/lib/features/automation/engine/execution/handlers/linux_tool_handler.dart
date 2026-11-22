@@ -1,10 +1,20 @@
+// linux_tool_handler.dart — Manejador gobernado del subsistema Linux y CLI Antigravity (agy).
+// QUÉ HACE: Ejecuta operaciones estructuradas de archivo, comandos Linux y el agente autónomo
+//   Antigravity CLI (linux.agy) en modo headless JSON sobre el proceso aislado :nanoshell.
+// CÓMO: conserva argumentos estructurados y delega la sintaxis de shell al backend.
+// POR QUÉ: chat, bots y planes ejecutan comandos gobernados sin una sesión interactiva.
+library;
+
+import 'dart:convert';
+import '../../../../../core/services/linux_command_line.dart';
 import '../../platform/linux_tool_adapter.dart';
 import '../platform_verification.dart';
 import '../tool_call.dart';
 import '../tool_registry.dart';
 
-/// Manejador del subsistema Linux (C9).
-/// Cumple SRP: ejecución segura y estructurada de comandos y operaciones de archivo en Linux.
+part 'linux_agy_headless.part.dart';
+
+/// Manejador del subsistema Linux (C9) y puente headless hacia Antigravity CLI (`agy`).
 class LinuxToolHandler {
   final LinuxToolAdapter? _adapter;
   final PlatformStateReader? _platformStateReader;
@@ -15,27 +25,20 @@ class LinuxToolHandler {
   }) : _adapter = adapter,
        _platformStateReader = platformStateReader;
 
-  /// TER-AUT-02: true si [command] contiene operadores que solo bash puede
-  /// interpretar (pipe, semicolon, AND/OR, subshell, redirect, heredoc).
-  static bool hasShellOperators(String command) {
-    return command.contains('|') ||
-        command.contains(';') ||
-        command.contains('&&') ||
-        command.contains('||') ||
-        command.contains(r'$(') ||
-        command.contains('`') ||
-        command.contains('>') ||
-        command.contains('<') ||
-        command.contains('\n');
-  }
-
-  /// Ejecuta un tool del subsistema Linux con resultado estructurado.
+  /// Ejecuta un tool del subsistema Linux o `linux.agy` con resultado estructurado.
   Future<String> executeLinuxTool(ToolCall call, ToolRegistry registry) async {
     final adapter = _adapter;
     if (adapter == null) {
       return '[linuxOff] Subsistema Linux no disponible: sin distribución '
           'registrada o sin adaptador configurado.';
     }
+    final toolLower = call.tool.toLowerCase().trim();
+    if (toolLower == 'linux.agy' ||
+        toolLower == 'agy' ||
+        toolLower == 'agy.run') {
+      return _executeAgyHeadless(call, adapter);
+    }
+
     final pathArg = (call.args?['path'] as String?)?.trim();
     final commandArg = (call.args?['command'] as String?)?.trim();
     final arg = (pathArg != null && pathArg.isNotEmpty)
@@ -44,22 +47,16 @@ class LinuxToolHandler {
         ? commandArg
         : (call.textArg ?? call.selectorArg ?? '').trim();
     if (arg.isEmpty) {
-      return '[tool] ${call.tool} requiere "path", "command", "text" o "selector" con el '
-          'argumento.';
+      return '[tool] ${call.tool} requiere "path", "command", "text" o "selector" con el argumento.';
     }
 
     final def = registry.lookup(call.tool);
-    final rawTimeout = call.args?['timeout'] is num
-        ? (call.args!['timeout'] as num).toInt()
-        : int.tryParse('${call.args?['timeout']}');
+    final rawTimeout = int.tryParse('${call.args?['timeout']}');
     final Duration? timeout;
-    if (call.tool.toLowerCase() == 'linux.run' &&
+    if ((toolLower == 'linux.run' || toolLower == 'linux.exec') &&
         rawTimeout != null &&
         rawTimeout > 0) {
-      final seconds = rawTimeout > 1000
-          ? (rawTimeout / 1000).round()
-          : rawTimeout;
-      timeout = Duration(seconds: seconds.clamp(1, 600));
+      timeout = Duration(seconds: rawTimeout.clamp(1, 600));
     } else {
       timeout = def?.timeout;
     }
@@ -70,7 +67,7 @@ class LinuxToolHandler {
         ? envRaw.map((k, v) => MapEntry(k, '$v'))
         : null;
     final LinuxCommandResult result;
-    switch (call.tool.toLowerCase()) {
+    switch (toolLower) {
       case 'linux.list':
         result = await adapter.list(
           arg,
@@ -78,14 +75,14 @@ class LinuxToolHandler {
           environment: environment,
           timeout: timeout,
         );
-      case 'linux.readfile':
+      case 'linux.readfile' || 'linux.file.read':
         result = await adapter.readFile(
           arg,
           cwd: cwd,
           environment: environment,
           timeout: timeout,
         );
-      case 'linux.writefile':
+      case 'linux.writefile' || 'linux.file.write':
         final content = (call.args?['content'] as String?) ?? call.text ?? '';
         result = await adapter.writeFile(
           arg,
@@ -96,61 +93,72 @@ class LinuxToolHandler {
         );
       default:
         final extraArgs = call.args?['arguments'] ?? call.args?['args'];
-        if (extraArgs is List && extraArgs.isNotEmpty) {
-          final typedArgs = extraArgs.map((a) => a.toString()).toList();
-          result = await adapter.runStructured(
-            arg,
-            typedArgs,
-            cwd: cwd,
-            environment: environment,
-            timeout: timeout,
-          );
-        } else if (hasShellOperators(arg)) {
-          result = await adapter.runCommand(
-            arg,
-            cwd: cwd,
-            environment: environment,
-            timeout: timeout,
-          );
-        } else {
-          result = await adapter.runStructured(
-            arg,
-            const [],
-            cwd: cwd,
-            environment: environment,
-            timeout: timeout,
-          );
+        try {
+          if (extraArgs != null && extraArgs is! List) {
+            return '[linux] arguments debe ser una lista.';
+          }
+          if (extraArgs is List) {
+            result = await adapter.runStructured(
+              arg,
+              extraArgs.map((value) => '$value').toList(),
+              cwd: cwd,
+              environment: environment,
+              timeout: timeout,
+            );
+          } else if (LinuxCommandLine.requiresShell(arg)) {
+            result = await adapter.runCommand(
+              arg,
+              cwd: cwd,
+              environment: environment,
+              timeout: timeout,
+            );
+          } else {
+            final words = LinuxCommandLine.words(arg);
+            if (words.isEmpty || words.first.isEmpty) {
+              return '[linux] Falta el ejecutable.';
+            }
+            result = await adapter.runStructured(
+              words.first,
+              words.sublist(1),
+              cwd: cwd,
+              environment: environment,
+              timeout: timeout,
+            );
+          }
+        } on FormatException catch (error) {
+          return '[linux] ${error.message}';
         }
     }
-    if (!result.ok) {
-      final err = (result.infrastructureError ?? result.stderr).trim();
-      if (call.tool.toLowerCase() == 'linux.run' &&
-          (err.contains('cancellation unconfirmed') ||
-              (result.exitCode == -1 && err.contains('worker timeout')))) {
-        return '[timeoutOutcomeUnknown] linux.run excedió el tiempo límite y su cancelación '
-            'no pudo confirmarse de inmediato; resultado desconocido: $err';
-      }
-      return '[linux] ${result.infrastructureError}';
-    }
-    if (result.exitCode != null && result.exitCode != 0) {
-      final err = result.stderr.trim();
-      if (call.tool.toLowerCase() == 'linux.run' &&
-          (err.contains('cancellation unconfirmed') ||
-              (result.exitCode == -1 && err.contains('worker timeout')))) {
-        return '[timeoutOutcomeUnknown] linux.run excedió el tiempo límite y su cancelación '
-            'no pudo confirmarse de inmediato; resultado desconocido: $err';
-      }
-      return '[linux] comando terminó con exitCode=${result.exitCode}'
-          '${err.isNotEmpty ? ': $err' : ''}';
-    }
-    if (call.tool == 'linux.writeFile' && _platformStateReader != null) {
+    final failure = _failure(result, call.tool);
+    if (failure != null) return failure;
+    if ((call.tool == 'linux.writeFile' || toolLower == 'linux.file.write') &&
+        _platformStateReader != null) {
       final r = await _platformStateReader.evaluate(FileExists(arg));
       if (r is PlatformPredicateSatisfied) {
         return 'Archivo escrito y verificado en "$arg".';
       }
     }
     final out = result.stdout.trim();
-    final tail = out.length > 800 ? '${out.substring(0, 800)}…' : out;
-    return 'Linux ${call.tool} →\n${tail.isEmpty ? '(sin salida)' : tail}';
+    final stderr = result.stderr.trim();
+    return 'Linux ${call.tool} →\n${out.isEmpty ? '(sin salida)' : _bounded(out)}'
+        '${stderr.isEmpty ? '' : '\nstderr: ${_bounded(stderr)}'}';
   }
+
+  /// Conserva el estado real del worker incluso si el CLI escribió en stdout.
+  static String? _failure(LinuxCommandResult result, String tool) {
+    if (result.ok && result.exitCode == 0) return null;
+    final error = (result.infrastructureError ?? result.stderr).trim();
+    final detail = error.isEmpty ? result.stdout.trim() : error;
+    if (error.contains('cancellation unconfirmed') ||
+        result.exitCode == null && result.ok) {
+      return '[timeoutOutcomeUnknown] $tool: resultado incierto. ${_bounded(detail)}';
+    }
+    return '[linux] $tool · código ${result.exitCode ?? 'sin salida'}'
+        '${detail.isEmpty ? '' : ': ${_bounded(detail)}'}';
+  }
+
+  /// Limita la salida que entra al turno del agente y señala el recorte.
+  static String _bounded(String value) => value.length > 2400
+      ? '${value.substring(0, 2400)}… (salida recortada)'
+      : value;
 }

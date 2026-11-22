@@ -67,6 +67,11 @@ class BrowserGoogleIdentityProbe {
         }
       }
 
+      if (!email && document.body) {
+        var bodyMatches = (document.body.innerText || '').match(emailRe);
+        if (bodyMatches && bodyMatches.length > 0) email = bodyMatches[0];
+      }
+
       if (!email) {
         var inputEl = document.querySelector('input[type="email"], input[name="identifier"]');
         if (inputEl && inputEl.value && emailRe.test(inputEl.value)) {
@@ -74,7 +79,7 @@ class BrowserGoogleIdentityProbe {
         }
       }
 
-      var imgEl = document.querySelector('a[aria-label*="@"] img[src*="googleusercontent.com"], img[src*="googleusercontent.com"][alt]');
+      var imgEl = document.querySelector('a[aria-label*="@"] img, img[src*="googleusercontent.com"]');
       if (imgEl && imgEl.src) {
         avatar = imgEl.src;
       }
@@ -127,7 +132,8 @@ class BrowserGoogleIdentityProbe {
       );
       final req = await client.getUrl(uri).timeout(const Duration(seconds: 4));
       // Las cookies de esta consulta quedan limitadas al origen de Google.
-      req.followRedirects = false;
+      req.followRedirects = true;
+      req.maxRedirects = 5;
       req.headers.set(HttpHeaders.cookieHeader, cookieHeader);
       req.headers.set(
         HttpHeaders.userAgentHeader,

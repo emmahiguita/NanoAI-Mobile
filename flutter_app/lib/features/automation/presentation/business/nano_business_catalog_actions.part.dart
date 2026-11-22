@@ -8,63 +8,57 @@ extension _NanoBusinessCatalogActions on NanoBusinessCatalogTab {
     BusinessFactsNotifier notifier, [
     BusinessProduct? initial,
   ]) async {
-    final product = await showDialog<BusinessProduct>(
-      context: context,
-      useRootNavigator: true,
-      builder: (_) => ProductDialog(initial: initial),
-    );
+    final product = await ProductDialog.show(context, initial: initial);
     if (product == null || !context.mounted) return;
-    final saved = await notifier.upsertProduct(product);
-    if (!saved && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo guardar. Revisa que el nombre sea único.'),
-        ),
-      );
+    final result = await notifier.upsertProduct(
+      product,
+      editing: initial != null,
+    );
+    if (result != BusinessProductSaveResult.saved && context.mounted) {
+      final msg = switch (result) {
+        BusinessProductSaveResult.duplicateName =>
+          'Ya existe otro producto con ese nombre.',
+        BusinessProductSaveResult.invalid =>
+          'Revisa los datos del producto antes de guardar.',
+        BusinessProductSaveResult.missing =>
+          'La ficha ya no existe en el catálogo.',
+        BusinessProductSaveResult.unavailable ||
+        BusinessProductSaveResult.saved =>
+          'No se pudo guardar. Inténtalo de nuevo.',
+      };
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
   }
 
-  /// Usa la misma edición validada desde el botón de alta.
-  Widget _buildAddButton(
+  /// Pide confirmar el borrado de una ficha y muestra el resultado persistido.
+  Future<void> _removeCatalogProduct(
     BuildContext context,
-    AutomationVisualPalette visual,
     BusinessFactsNotifier notifier,
-  ) => FilledButton.icon(
-    onPressed: () => _editCatalogProduct(context, notifier),
-    icon: const Icon(Icons.add_shopping_cart_rounded, size: 16),
-    label: const Text('Agregar manual', style: TextStyle(fontSize: 12)),
-    style: FilledButton.styleFrom(
-      backgroundColor: visual.accent,
-      foregroundColor: visual.isDark ? Colors.black : Colors.white,
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ),
-  );
-
-  Widget _buildConnectButton(
-    BuildContext context,
-    AutomationVisualPalette visual,
-  ) => OutlinedButton.icon(
-    onPressed: () => BusinessConnectorsSheet.show(context),
-    icon: const Icon(Icons.hub_rounded, size: 16),
-    label: const Text('Conectar datos', style: TextStyle(fontSize: 12)),
-    style: OutlinedButton.styleFrom(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      side: BorderSide(color: visual.accent.withValues(alpha: 0.6)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ),
-  );
-
-  Widget _buildPdfButton(BuildContext context, BusinessFacts facts) =>
-      FilledButton.tonalIcon(
-        onPressed: () => CatalogPdfPreviewDialog.show(context, facts),
-        icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-        label: const Text('Catálogo en PDF', style: TextStyle(fontSize: 12)),
-        style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+    BusinessProduct product,
+  ) async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar ficha'),
+        content: Text('¿Quitar «${product.name}» del catálogo?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
           ),
-        ),
-      );
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true || !context.mounted) return;
+    final saved = await notifier.removeProduct(product.id);
+    if (!context.mounted) return;
+    showBusinessNotice(
+      context,
+      saved ? 'Ficha eliminada.' : 'No se pudo eliminar la ficha.',
+    );
+  }
 }

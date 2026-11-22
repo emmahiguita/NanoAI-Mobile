@@ -13,10 +13,14 @@
 /// otorgando control y transparencia total al usuario sobre sus datos.
 library;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'nano_personal_tab_padding.dart';
+import 'nano_personal_liquid_controls.dart';
 import '../../personal_agent/application/persona_repository.dart';
 import '../../personal_agent/domain/personal_memory.dart';
 import '../automation_visual_theme.dart';
+import '../widgets/nano_corner_menu.dart';
 import 'nano_personal_memory_dialog.dart';
 
 part 'nano_personal_memory_tab_view.part.dart';

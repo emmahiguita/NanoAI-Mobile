@@ -35,8 +35,9 @@ class _CredentialsListView extends StatelessWidget {
       );
     }
 
+    /// Usa renderizado perezoso dentro del área acotada por NanoViewportColumn,
+    /// evitando el cuello de botella de shrinkWrap cuando hay muchas credenciales.
     return ListView.separated(
-      shrinkWrap: true,
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       itemCount: filtered.length,

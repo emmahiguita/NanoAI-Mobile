@@ -59,7 +59,7 @@ class ModelsLifecycleDelegate {
           path: item.localPath,
           confirmedExtreme: confirmedExtreme,
         );
-    return false;
+    return true;
   }
 
   // QUÉ HACE: Descarga el modelo activo del motor de inferencia liberando memoria RAM.
@@ -86,7 +86,7 @@ class ModelsLifecycleDelegate {
         !await runtime.stop()) {
       return false;
     }
-    if (chatPath == item.localPath) unloadModel(ref);
+    if (chatPath == item.localPath) await unloadModel(ref);
     if (!await ModelFileManager.deletePhysicalFile(item.localPath)) {
       return false;
     }
@@ -108,7 +108,7 @@ class ModelsLifecycleDelegate {
       return false;
     }
     if (deletePhysicalFile && activePath != null && activePath == model.path) {
-      unloadModel(ref);
+      await unloadModel(ref);
     }
     if (deletePhysicalFile &&
         !await ModelFileManager.deletePhysicalFile(model.path)) {

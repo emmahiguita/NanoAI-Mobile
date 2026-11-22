@@ -62,7 +62,7 @@ class ContactsSideSheet extends ConsumerWidget {
     final nanoColors = NanoThemeExtension.of(context).colors;
     final isDark = theme.brightness == Brightness.dark;
     final totalContacts =
-        ref.watch(allWhatsAppContactsProvider).value?.length ?? 0;
+        ref.watch(allWhatsAppContactsProvider).valueOrNull?.length ?? 0;
     final navState = ref.watch(nanoNavModeProvider);
     final dockReserve = navState.isBottomBarMode
         ? (isLandscape ? kNanoBarScrollReserveLandscape : kNanoBarScrollReserve)
@@ -83,7 +83,9 @@ class ContactsSideSheet extends ConsumerWidget {
           width: sheetWidth,
           height: screenSize.height,
           child: Material(
-            color: isDark ? nanoColors.surface : colorScheme.surfaceContainerLow,
+            color: isDark
+                ? nanoColors.surface
+                : colorScheme.surfaceContainerLow,
             elevation: 8,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(

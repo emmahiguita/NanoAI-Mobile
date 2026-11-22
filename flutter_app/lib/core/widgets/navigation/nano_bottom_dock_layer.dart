@@ -1,11 +1,9 @@
-// nano_bottom_dock_layer.dart — Posicionamiento de la barra de navegación flotante.
-// QUÉ HACE: Sitúa la barra flotante centrada a 14dp sobre el área segura inferior.
-// CÓMO FUNCIONA: Aloja Positioned + NanoKeyboardDockGate y delega la renderización a NanoBottomDock.
-// POR QUÉ: Permite que la barra flote visiblemente sobre el contenido (< 110 líneas).
+// QUÉ: Aloja la cápsula y limita su altura al espacio disponible.
+// CÓMO: Mantiene fijo el árbol del editor y permite desplazar el dock en ventanas bajas.
+// POR QUÉ: Cambiar la geometría del teclado no debe reiniciar la sesión de texto.
 library;
 
 import 'package:flutter/material.dart';
-import 'nano_nav_constants.dart';
 import 'nano_nav_bar_arrival.dart';
 import 'nano_bottom_dock.dart';
 import 'nano_destination.dart';
@@ -16,8 +14,8 @@ import 'nano_dock_size_reporter.dart';
 class NanoBottomDockLayer extends StatelessWidget {
   const NanoBottomDockLayer({
     super.key,
-    this.inFlow = false,
     required this.navigationVisible,
+    required this.writingVisible,
     required this.onHeight,
     required this.keyboardVisible,
     required this.landscape,
@@ -44,12 +42,12 @@ class NanoBottomDockLayer extends StatelessWidget {
   });
 
   final bool navigationVisible;
-  final bool inFlow;
+  final bool writingVisible;
   final ValueChanged<double> onHeight;
   final bool keyboardVisible, landscape, minimized, searchExpanded, transparent;
   final MediaQueryData media;
   final Offset dragOffset;
-  final NanoDestination destination;
+  final NanoDestination? destination;
   final NanoUniversalInputConfig inputConfig;
   final String searchHint;
   final ValueChanged<String>? onSearch;
@@ -60,58 +58,49 @@ class NanoBottomDockLayer extends StatelessWidget {
   final ValueChanged<DragUpdateDetails> onDragUpdate;
   final ValueChanged<NanoDestination> onDestinationSelected;
 
+  /// Mide el dock visible y conserva la fila inferior accesible en ventanas bajas.
   @override
-  /// Comparte la cápsula entre páginas con reserva física y páginas de fondo continuo.
   Widget build(BuildContext context) {
-    final gap = keyboardVisible
-        ? 8.0
-        : media.padding.bottom +
-              (landscape ? kNanoDockGapLandscape : kNanoDockGapPortrait);
-    final dock = Center(
+    return NanoDockSizeReporter(
+      onHeight: onHeight,
       child: NanoKeyboardDockGate(
-        child: NanoDockSizeReporter(
-          onHeight: onHeight,
-          child: NanoBottomDock(
-            navigationVisible: navigationVisible,
-            minimized: minimized,
-            searchExpanded: searchExpanded,
-            landscape: landscape,
-            keyboardVisible: keyboardVisible,
-            screenWidth: media.size.width,
-            dragOffset: dragOffset,
-            destination: destination,
-            inputConfig: inputConfig,
-            transparent: transparent,
-            searchHint: searchHint,
-            onSearch: onSearch,
-            onVoice: onVoice,
-            onOpenInput: onOpenInput,
-            onShowNavigation: onShowNavigation,
-            onConvertToDrawer: onConvertToDrawer,
-            onToggleSearch: onToggleSearch,
-            onPointerDown: onPointerDown,
-            onDragStart: onDragStart,
-            onDragUpdate: onDragUpdate,
-            onDragEnd: onDragEnd,
-            onDragCancel: onDragCancel,
-            onDestinationSelected: onDestinationSelected,
+        child: SingleChildScrollView(
+          primary: false,
+          reverse: true,
+          hitTestBehavior: HitTestBehavior.deferToChild,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
+          child: NanoNavBarArrival(
+            child: Center(
+              child: NanoBottomDock(
+                navigationVisible: navigationVisible,
+                writingVisible: writingVisible,
+                minimized: minimized,
+                searchExpanded: searchExpanded,
+                landscape: landscape,
+                keyboardVisible: keyboardVisible,
+                screenWidth: media.size.width,
+                dragOffset: dragOffset,
+                destination: destination,
+                inputConfig: inputConfig,
+                transparent: transparent,
+                searchHint: searchHint,
+                onSearch: onSearch,
+                onVoice: onVoice,
+                onOpenInput: onOpenInput,
+                onShowNavigation: onShowNavigation,
+                onConvertToDrawer: onConvertToDrawer,
+                onToggleSearch: onToggleSearch,
+                onPointerDown: onPointerDown,
+                onDragStart: onDragStart,
+                onDragUpdate: onDragUpdate,
+                onDragEnd: onDragEnd,
+                onDragCancel: onDragCancel,
+                onDestinationSelected: onDestinationSelected,
+              ),
+            ),
           ),
         ),
       ),
-    );
-    if (inFlow) {
-      return ClipRect(
-        child: Padding(
-          padding: EdgeInsets.only(top: 8, bottom: gap),
-          child: NanoNavBarArrival(child: dock),
-        ),
-      );
-    }
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: gap + (keyboardVisible ? media.viewInsets.bottom : 0),
-      child: NanoNavBarArrival(child: dock),
     );
   }
 }

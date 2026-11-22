@@ -61,17 +61,36 @@ class ToolRegistry {
       'ajustes_rapidos': 'open_quick_settings',
       'linux.readfile': 'linux.readFile',
       'linux.writefile': 'linux.writeFile',
+      'linux.exec': 'linux.run',
+      'linux.script.run': 'linux.run',
+      'linux.file.read': 'linux.readFile',
+      'linux.file.write': 'linux.writeFile',
+      'agy': 'linux.agy',
+      'antigravity': 'linux.agy',
+      'agy.run': 'linux.agy',
       'estado_dispositivo': 'device_state',
       'abrir': 'launch_app',
       'abrir_app': 'launch_app',
       'url': 'open_url',
+      'browser.open': 'open_url',
+      'browser.navigate': 'open_url',
       'web': 'fetch_web',
       'fetch': 'fetch_web',
+      'browser.extract': 'fetch_web',
+      'browser.read_page': 'fetch_web',
       'buscar': 'search_knowledge',
       'search': 'search_knowledge',
       'search_web': 'search_knowledge',
+      'browser.search': 'search_knowledge',
       'google': 'search_knowledge',
       'conocimiento': 'search_knowledge',
+      'dom': 'browser.inspect_dom',
+      'inspect_dom': 'browser.inspect_dom',
+      'wait_for': 'browser.wait_for',
+      'tabs': 'browser.list_tabs',
+      'pestanas': 'browser.list_tabs',
+      'fill_form': 'browser.fill_form',
+      'browser_click': 'browser.click',
       'gemini': 'browser_ai_query',
       'chatgpt': 'browser_ai_query',
       'gpt': 'browser_ai_query',
@@ -95,9 +114,21 @@ class ToolRegistry {
       'inspect_app': 'dev.inspect_app',
       'diagnostico': 'dev.diagnostics',
       'diagnostics': 'dev.diagnostics',
+      'device_diagnostics': 'dev.diagnostics',
+      'device.diagnostics': 'dev.diagnostics',
       'adb': 'dev.adb',
       'benchmark': 'dev.run_benchmark',
       'run_benchmark': 'dev.run_benchmark',
+      'analizar_documento': 'doc.analyze',
+      'escanear_documento': 'doc.analyze',
+      'resumir_documento': 'doc.summarize',
+      'redactar_documento': 'doc.draft',
+      'consultar_documento': 'doc.query',
+      'buscar_biblioteca': 'doc.library_query',
+      'comparar_documentos': 'doc.compare',
+      'calcular': 'math.evaluate',
+      'matematica': 'math.evaluate',
+      'logica': 'logic.evaluate',
     },
   );
 
@@ -131,6 +162,22 @@ class ToolRegistry {
   bool isKnown(String name) => lookup(name) != null;
 
   Iterable<ToolDefinition> get all => _byName.values;
-}
 
-/// Veredicto de la política para una llamada a herramienta.
+  /// Perfil de permiso mínimo (solo lectura) para subagentes auxiliares sin mutaciones.
+  static ToolRegistry readOnlyScoped({Set<String> allowExtra = const {}}) {
+    final scoped = <String, ToolDefinition>{};
+    for (final entry in builtin._byName.entries) {
+      final def = entry.value;
+      if (def.risk == ToolRisk.none ||
+          def.risk == ToolRisk.read ||
+          allowExtra.contains(def.name)) {
+        scoped[entry.key] = def;
+      }
+    }
+    final aliases = <String, String>{
+      for (final entry in builtin._aliases.entries)
+        if (scoped.containsKey(entry.value)) entry.key: entry.value,
+    };
+    return ToolRegistry(scoped, aliases: aliases);
+  }
+}

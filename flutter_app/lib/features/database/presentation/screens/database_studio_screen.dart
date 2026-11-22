@@ -1,23 +1,28 @@
 // database_studio_screen.dart
 //
 // QUÉ HACE:
-// Pantalla principal del Estudio de Base de Datos y SQL con soporte responsivo y Material Expressive 3.
+// Pantalla principal del Estudio de Base de Datos y SQL en Terminal con diseño
+// tabular rectilíneo (sin tarjetas redondeadas) y soporte de zoom con dos dedos.
 //
 // CÓMO FUNCIONA:
-// - Usa el Overlay del Navigator raíz, evitando entradas que conserven estado antiguo.
-// - Utiliza `OrientationBuilder` para alternar entre vista vertical y horizontal.
-// - Provee acciones en la AppBar para conectar hojas Shell, exportar datos y generar informes PDF.
+// - Sobrescribe localmente CardTheme y ChipTheme con bordes rectos (BorderRadius.zero)
+//   para evitar que PaginatedDataTable y tarjetas de datos muestren esquinas curvas.
+// - Envuelve el área de trabajo en DatabaseZoomViewport para ampliar o reducir
+//   el zoom con dos dedos como en el navegador, más botón rápido en la AppBar.
 //
 // POR QUÉ:
-// Aplica SOLID y Clean Architecture reemplazando un monolito de 705 líneas por una estructura modular (< 170 líneas).
+// Aplica SOLID y Clean Architecture manteniendo cada responsabilidad bajo 199 líneas.
 
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
+import 'package:nanoai/core/theme/nano_breakpoint.dart';
 import '../../application/database_studio_controller.dart';
 import '../widgets/database_studio_actions.dart';
+import '../widgets/database_zoom_controller.dart';
+import '../widgets/database_zoom_viewport.dart';
 import 'database_studio_landscape_view.dart';
 import 'database_studio_portrait_view.dart';
 
@@ -31,29 +36,60 @@ class DatabaseStudioScreen extends ConsumerStatefulWidget {
 
 class _DatabaseStudioScreenState extends ConsumerState<DatabaseStudioScreen> {
   late final TextEditingController _queryController;
+  late final DatabaseStudioController _controller;
+  late final DatabaseZoomController _zoomController;
+  late final AppLifecycleListener _lifecycle;
+  bool _routeVisible = false;
 
+  /// Vincula el editor, el controlador de zoom y el sondeo de Sheets a la pantalla.
   @override
   void initState() {
     super.initState();
-    final initialQuery = ref
-        .read(databaseStudioControllerProvider)
-        .currentQuery;
-    _queryController = TextEditingController(text: initialQuery);
+    _controller = ref.read(databaseStudioControllerProvider.notifier);
+    _zoomController = DatabaseZoomController();
+    _queryController = TextEditingController(
+      text: _controller.currentState.currentQuery,
+    );
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (_) => _updateSheetsVisibility(),
+    );
   }
 
+  /// Lee la visibilidad de la rama de navegación antes de programar el sondeo.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _routeVisible = TickerMode.of(context);
+    _updateSheetsVisibility();
+  }
+
+  /// Combina la rama activa con el estado de primer plano de la app.
+  void _updateSheetsVisibility() {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _controller.setSheetsVisible(
+      _routeVisible &&
+          (lifecycle == null || lifecycle == AppLifecycleState.resumed),
+    );
+  }
+
+  /// Libera el editor, el controlador de zoom y detiene sondeos al desmontar.
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _controller.setSheetsVisible(false);
+    _zoomController.dispose();
     _queryController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final baseTheme = Theme.of(context);
     final colors = NanoThemeExtension.of(context).colors;
     final state = ref.watch(databaseStudioControllerProvider);
     final controller = ref.read(databaseStudioControllerProvider.notifier);
+    final outline = colors.outlineVariant.withValues(alpha: 0.45);
 
-    // Sincroniza cambios externos (tabla/fuente) sin escribir al controlador en build.
     ref.listen<DatabaseStudioState>(databaseStudioControllerProvider, (
       _,
       next,
@@ -65,80 +101,65 @@ class _DatabaseStudioScreenState extends ConsumerState<DatabaseStudioScreen> {
       );
     });
 
-    // GoRouter ya aporta el Overlay; Scaffold conserva la reactividad de Riverpod.
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        backgroundColor: colors.surface.withValues(alpha: 0.95),
-        elevation: 0,
-        titleSpacing: 12,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                Icons.table_chart_rounded,
-                color: colors.primary,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 10),
-            // Flexible evita el desbordamiento de píxeles en pantallas móviles
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Data Studio & SQL',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  Text(
-                    'Emmanuel Higuita Gómez · Portafolio',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 11,
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+    return Theme(
+      data: baseTheme.copyWith(
+        cardTheme: baseTheme.cardTheme.copyWith(
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          color: colors.surface,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.zero,
+            side: BorderSide(color: outline, width: 1),
+          ),
+        ),
+        chipTheme: baseTheme.chipTheme.copyWith(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.zero,
+            side: BorderSide(color: outline, width: 1),
+          ),
+        ),
+      ),
+      child: Scaffold(
+        backgroundColor: colors.background,
+        appBar: AppBar(
+          backgroundColor: colors.surface.withValues(alpha: 0.95),
+          elevation: 0,
+          titleSpacing: 12,
+          title: const Text('Base de datos'),
+          actions: [
+            DatabaseZoomButton(controller: _zoomController, colors: colors),
+            DatabaseStudioActions(
+              controller: controller,
+              state: state,
+              colors: colors,
             ),
           ],
         ),
-        actions: [
-          DatabaseStudioActions(controller: controller, colors: colors),
-        ],
-      ),
-      body: OrientationBuilder(
-        builder: (context, orientation) {
-          if (orientation == Orientation.landscape) {
-            return DatabaseStudioLandscapeView(
-              state: state,
-              controller: controller,
-              queryController: _queryController,
-              colors: colors,
-            );
-          }
-          return DatabaseStudioPortraitView(
-            state: state,
-            controller: controller,
-            queryController: _queryController,
-            colors: colors,
-          );
-        },
+        body: DatabaseZoomViewport(
+          controller: _zoomController,
+          colors: colors,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+              if (constraints.maxWidth >= NanoBreakpoints.compactMax * scale) {
+                return DatabaseStudioLandscapeView(
+                  state: state,
+                  controller: controller,
+                  queryController: _queryController,
+                  colors: colors,
+                );
+              }
+              return DatabaseStudioPortraitView(
+                state: state,
+                controller: controller,
+                queryController: _queryController,
+                colors: colors,
+              );
+            },
+          ),
+        ),
       ),
     );
   }

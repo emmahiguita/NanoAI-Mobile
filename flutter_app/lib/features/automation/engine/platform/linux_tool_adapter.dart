@@ -42,8 +42,8 @@ class LinuxCommandResult {
 /// Adapter de alto nivel: operaciones estructuradas sobre el subsistema.
 /// T1.2: consume el contrato core [LinuxExecutionBackend] (compartido con el
 /// Terminal), NO el runner PTY legacy. Operaciones estructuradas usan
-/// `executable + arguments`; solo writeFile/runCommand usan shell (heredoc/
-/// comando libre), y esa semántica shell queda gobernada aguas arriba.
+/// `executable + arguments`; solo writeFile/runCommand usan sintaxis shell,
+/// bajo la autorización del dispatcher.
 class LinuxToolAdapter {
   LinuxToolAdapter({required LinuxExecutionBackend backend})
     : _backend = backend;
@@ -79,6 +79,7 @@ class LinuxToolAdapter {
     timeout: timeout,
   );
 
+  /// Escribe exactamente el texto solicitado, incluidos saltos de línea y vacíos.
   Future<LinuxCommandResult> writeFile(
     String path,
     String content, {
@@ -86,13 +87,11 @@ class LinuxToolAdapter {
     Map<String, String>? environment,
     Duration? timeout,
   }) {
-    // Heredoc con delimitador aleatorio: contenido arbitrario sin escapes.
-    final marker = 'NANOEOF${DateTime.now().microsecondsSinceEpoch}';
-    final script = 'cat > ${_quote(path)} << "$marker"\n$content\n$marker';
+    final script = 'printf %s ${_quote(content)} > ${_quote(path)}';
     return _shell(script, cwd: cwd, environment: environment, timeout: timeout);
   }
 
-  /// Comando libre (p.ej. git, python) — la política del dispatcher decide
+  /// Línea con sintaxis de shell; la política del dispatcher decide
   /// si es seguro; el adapter no valida contenido.
   Future<LinuxCommandResult> runCommand(
     String command, {
@@ -163,30 +162,13 @@ class LinuxToolAdapter {
     String? cwd,
     Map<String, String>? environment,
     Duration? timeout,
-  }) async {
-    try {
-      final r = await _backend.execute(
-        LinuxExecutionRequest(
-          executable: 'bash',
-          arguments: ['-c', script],
-          cwd: cwd,
-          environment: environment ?? const {},
-          timeout: timeout ?? const Duration(seconds: 30),
-        ),
-      );
-      return LinuxCommandResult(
-        stdout: r.stdout,
-        stderr: r.stderr,
-        exitCode: r.exitCode,
-        duration: r.duration,
-      );
-    } catch (e) {
-      return LinuxCommandResult(
-        duration: Duration.zero,
-        infrastructureError: '$e',
-      );
-    }
-  }
+  }) => _exec(
+    'bash',
+    ['-c', script],
+    cwd: cwd,
+    environment: environment,
+    timeout: timeout,
+  );
 
   static String _quote(String s) => "'${s.replaceAll("'", r"'\''")}'";
 }

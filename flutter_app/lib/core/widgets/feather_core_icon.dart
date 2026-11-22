@@ -3,11 +3,10 @@ import 'package:flutter/material.dart';
 import 'navigation/nano_glyph.dart';
 import 'feather_core_tile.dart';
 part 'feather_core_symbol.dart';
-part 'feather_core_assets.part.dart';
 part 'feather_core_mapping.part.dart';
 
-/// Compatibilidad para componentes antiguos: el dibujo real vive en NanoGlyph.
-/// Así cada significado tiene un único icono y no se duplican familias visuales.
+/// Iconografía vectorial unificada de Nano sin fondos ni cajas decorativas por defecto.
+/// Cada significado resuelve a un único glifo limpio (FeatherCoreSymbol o NanoGlyph).
 enum FeatherCoreType {
   whatsappBusiness,
   notifications,
@@ -49,30 +48,30 @@ class FeatherCoreIcon extends StatelessWidget {
   const FeatherCoreIcon({
     super.key,
     required this.type,
-    this.size = 42,
+    this.size = 28,
     this.accentColor,
     this.glow = false,
-    this.framed = true,
+    this.framed = false,
   }) : icon = null,
        customChild = null;
 
   const FeatherCoreIcon.custom({
     super.key,
     required this.icon,
-    this.size = 42,
+    this.size = 28,
     this.accentColor,
     this.glow = false,
-    this.framed = true,
+    this.framed = false,
   }) : type = null,
        customChild = null;
 
   const FeatherCoreIcon.builder({
     super.key,
     required this.customChild,
-    this.size = 42,
+    this.size = 28,
     this.accentColor,
     this.glow = false,
-    this.framed = true,
+    this.framed = false,
   }) : type = null,
        icon = null;
 
@@ -84,50 +83,17 @@ class FeatherCoreIcon extends StatelessWidget {
   final bool glow;
   final bool framed;
 
+  /// Renderiza el glifo vectorial limpio sin contenedores ni fondos por defecto.
   @override
   Widget build(BuildContext context) {
-    final accent = accentColor ?? const Color(0xFF1769C2);
+    final accent = accentColor ?? Theme.of(context).colorScheme.onSurface;
     if (customChild != null) {
       return _tile(context, customChild!, accent);
     }
     if (icon != null) {
       return _tile(
         context,
-        Icon(icon, color: accent, size: size * .52),
-        accent,
-      );
-    }
-    // Recurso propio FeatherCore con alfa real; no añade otro fondo a la tarjeta.
-    final asset = _featherCoreAssets[type];
-    if (asset != null) {
-      return _tile(
-        context,
-        Image.asset(
-          asset,
-          width: size * (framed ? .75 : 1),
-          height: size * (framed ? .75 : 1),
-          cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
-          filterQuality: FilterQuality.medium,
-        ),
-        accent,
-      );
-    }
-    if (type == FeatherCoreType.whatsappBusiness ||
-        type == FeatherCoreType.personalAgent) {
-      final asset = type == FeatherCoreType.whatsappBusiness
-          ? 'assets/automation/whatsapp_business_icon.png'
-          : 'assets/automation/whatsapp_personal_icon.png';
-      return _tile(
-        context,
-        ClipRRect(
-          borderRadius: BorderRadius.circular(size * .2),
-          child: Image.asset(
-            asset,
-            width: size * .62,
-            height: size * .62,
-            fit: BoxFit.cover,
-          ),
-        ),
+        Icon(icon, color: accent, size: framed ? size * .52 : size * .72),
         accent,
       );
     }
@@ -136,7 +102,7 @@ class FeatherCoreIcon extends StatelessWidget {
         context,
         FeatherCoreSymbol(
           type: type!,
-          size: framed ? size * .58 : size * .88,
+          size: framed ? size * .58 : size * .72,
           color: accent,
         ),
         accent,
@@ -146,9 +112,9 @@ class FeatherCoreIcon extends StatelessWidget {
       context,
       NanoGlyph(
         type: _glyphFor(type!),
-        size: size * (framed ? .58 : .82),
+        size: size * (framed ? .58 : .72),
         color: accent,
-        strokeWidth: size < 32 ? 1.55 : 1.8,
+        strokeWidth: size < 32 ? 1.6 : 1.75,
       ),
       accent,
     );

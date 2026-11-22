@@ -15,6 +15,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../../../core/widgets/navigation/nano_drawer_header.dart';
 import '../../../domain/whatsapp_media_payload.dart';
 
 class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -65,17 +66,17 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
     };
 
+    final colors = Theme.of(context).colorScheme;
     return Container(
       padding: EdgeInsets.only(
         top: MediaQuery.paddingOf(context).top,
         left: 4,
         right: 8,
       ),
-      color: isDark
-          ? const Color(0xFF1E293B).withValues(alpha: 0.92)
-          : Colors.white.withValues(alpha: 0.95),
-      child: Row(
-        children: [
+      color: colors.surface,
+      child: NanoDrawerHeader(
+        child: Row(
+          children: [
           IconButton(
             constraints: const BoxConstraints.tightFor(width: 44, height: 44),
             padding: EdgeInsets.zero,
@@ -84,7 +85,7 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
                   ? Icons.arrow_back
                   : Icons.arrow_back_ios_new_rounded,
               size: 19,
-              color: isDark ? Colors.white70 : const Color(0xFF334155),
+              color: colors.onSurfaceVariant,
             ),
             tooltip: isConversationActive ? 'Volver a chats' : 'Volver a Nano',
             onPressed: onBack,
@@ -100,7 +101,7 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: colors.onSurface,
                     letterSpacing: -0.3,
                   ),
                   maxLines: 1,
@@ -124,9 +125,7 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
-                        color: isDark
-                            ? Colors.white54
-                            : const Color(0xFF64748B),
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -140,7 +139,7 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
                   ? Icons.phone_android_rounded
                   : Icons.desktop_windows_outlined,
               size: 20,
-              color: isDark ? Colors.white70 : const Color(0xFF475569),
+              color: colors.onSurfaceVariant,
             ),
             tooltip: isOriginalMode
                 ? 'Activar vista móvil'
@@ -151,12 +150,13 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
             icon: Icon(
               Icons.refresh_rounded,
               size: 20,
-              color: isDark ? Colors.white70 : const Color(0xFF475569),
+              color: colors.onSurfaceVariant,
             ),
             tooltip: 'Recargar página',
             onPressed: onReload,
           ),
         ],
+        ),
       ),
     );
   }

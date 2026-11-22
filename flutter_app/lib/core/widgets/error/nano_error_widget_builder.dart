@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 
 String? _lastBuildError;
 
@@ -18,12 +17,12 @@ String? _lastBuildError;
 // en el componente responsable, nunca declararse solucionada desde ErrorWidget.
 Widget buildNanoErrorWidget(FlutterErrorDetails details) {
   final message = details.exceptionAsString();
-  // Conserva la causa del componente que sustituimos. Limita mensajes iguales
-  // para que una reconstrucción fallida no sature registros ni el teléfono.
-  if (kDebugMode && _lastBuildError != message) {
+  // Conserva la causa del componente que sustituimos también en release (deduplicado)
+  // para poder diagnosticar cualquier fallo visual desde adb logcat.
+  if (_lastBuildError != message) {
     _lastBuildError = message;
     debugPrint('[nano-ui-build-error] $message');
-    debugPrintStack(stackTrace: details.stack, maxFrames: 14);
+    debugPrintStack(stackTrace: details.stack, maxFrames: 10);
   }
   final isOverlayError =
       message.contains('No Overlay') || message.contains('Overlay widget');

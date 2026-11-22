@@ -25,22 +25,33 @@ class BrowserSiteProfile {
     return _mobileHostSuffixes.any((suffix) => _matchesHost(host, suffix));
   }
 
-  /// TikTok móvil usa Chrome Android; el modo escritorio conserva su identidad
-  /// propia y solo adapta el viewport al ancho físico disponible.
+  /// Verifica si la URL pertenece a YouTube o sus subdominios oficiales.
+  static bool isYouTubeUrl(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return false;
+    }
+    final host = uri.host.toLowerCase();
+    return host == 'youtube.com' ||
+        host.endsWith('.youtube.com') ||
+        host == 'youtu.be';
+  }
+
+  /// TikTok y YouTube en móvil requieren identidad móvil táctil y viewport responsive;
+  /// el modo escritorio respeta la preferencia explícita del usuario.
   static bool requiresMobileIdentity(
     String rawUrl, {
     bool userDesktopMode = false,
-  }) => isTikTokWebUrl(rawUrl) && !userDesktopMode;
+  }) => (isTikTokWebUrl(rawUrl) || isYouTubeUrl(rawUrl)) && !userDesktopMode;
 
   static bool usesAdaptiveDesktop({
     required String url,
     required bool userDesktopMode,
   }) => userDesktopMode && isTikTokWebUrl(url);
 
-  /// Ambos perfiles de TikTok usan el ancho del dispositivo. La diferencia
-  /// funcional proviene de la identidad HTTP móvil o desktop, no de encoger un
-  /// canvas fijo de 1280 px.
-  static bool usesDeviceWidthLayout(String rawUrl) => isTikTokWebUrl(rawUrl);
+  /// TikTok y YouTube móvil usan el ancho del dispositivo para un diseño táctil fluido.
+  static bool usesDeviceWidthLayout(String rawUrl) =>
+      isTikTokWebUrl(rawUrl) || isYouTubeUrl(rawUrl);
 
   /// WhatsApp Web solo entrega su aplicación completa con identidad desktop.
   static bool requiresDesktopIdentity(String rawUrl) {
@@ -54,4 +65,33 @@ class BrowserSiteProfile {
     required String url,
     required bool userDesktopMode,
   }) => userDesktopMode || requiresDesktopIdentity(url);
+
+  /// Alinea m.youtube.com <-> www.youtube.com al alternar versión de escritorio
+  /// para evitar el estado híbrido MWEB + UA Windows que rompe la reproducción.
+  static String? alignYouTubeHost(String rawUrl, {required bool desktop}) {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return null;
+    }
+    final host = uri.host.toLowerCase();
+    if (desktop && host == 'm.youtube.com') {
+      final params = Map<String, String>.from(uri.queryParameters)
+        ..remove('app')
+        ..['app'] = 'desktop';
+      return uri
+          .replace(host: 'www.youtube.com', queryParameters: params)
+          .toString();
+    }
+    if (!desktop && (host == 'www.youtube.com' || host == 'youtube.com')) {
+      final params = Map<String, String>.from(uri.queryParameters)
+        ..remove('app');
+      return uri
+          .replace(
+            host: 'm.youtube.com',
+            queryParameters: params.isEmpty ? null : params,
+          )
+          .toString();
+    }
+    return null;
+  }
 }

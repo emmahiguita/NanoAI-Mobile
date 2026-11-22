@@ -73,7 +73,7 @@ class BusinessPresetsSheet extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        '10 contratos versionados, editables y sin datos falsos.',
+                        '${BusinessPresetsCatalog.presets.length} contratos versionados, editables y sin datos falsos.',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: visual.textMuted,
@@ -94,16 +94,15 @@ class BusinessPresetsSheet extends ConsumerWidget {
                 separatorBuilder: (_, _) => const SizedBox(height: 6),
                 itemBuilder: (ctx, i) {
                   final preset = BusinessPresetsCatalog.presets[i];
+                  final scheme = Theme.of(ctx).colorScheme;
                   return Container(
                     decoration: BoxDecoration(
-                      color: visual.isDark
-                          ? Colors.white.withValues(alpha: 0.06)
-                          : Colors.white.withValues(alpha: 0.55),
+                      color: scheme.surfaceContainerHighest.withValues(
+                        alpha: visual.isDark ? 0.22 : 0.55,
+                      ),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: visual.isDark
-                            ? Colors.white.withValues(alpha: 0.10)
-                            : const Color(0xFFE2E8F0),
+                        color: scheme.outlineVariant.withValues(alpha: 0.45),
                       ),
                     ),
                     child: ListTile(

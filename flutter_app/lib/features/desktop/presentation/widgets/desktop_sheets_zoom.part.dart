@@ -1,5 +1,9 @@
 part of 'desktop_sheets.dart';
 
+/// Hoja modal de control de zoom y escala para el escritorio remoto Linux.
+///
+/// Permite al usuario ajustar de forma continua la escala de visualización
+/// de la pantalla VNC o seleccionar rápidamente presets estándar (10% a 500%).
 class _ZoomSheetContent extends StatefulWidget {
   final NanoColors colors;
   final double currentZoom;
@@ -51,7 +55,8 @@ class _ZoomSheetContentState extends State<_ZoomSheetContent> {
           SliderTheme(
             data: SliderThemeData(
               activeTrackColor: widget.colors.chromeActive,
-              inactiveTrackColor: Colors.white.withValues(alpha: 0.12),
+              inactiveTrackColor:
+                  widget.colors.borderSecondaryColor.withValues(alpha: 0.25),
               thumbColor: widget.colors.chromeActive,
               overlayColor: widget.colors.chromeActive.withValues(alpha: 0.20),
             ),
@@ -97,7 +102,7 @@ class _ZoomSheetContentState extends State<_ZoomSheetContent> {
             side: BorderSide(
               color: isSelected
                   ? widget.colors.chromeActive
-                  : Colors.white.withValues(alpha: 0.15),
+                  : widget.colors.borderSecondaryColor.withValues(alpha: 0.25),
               width: isSelected ? 1.4 : 0.8,
             ),
             backgroundColor: isSelected
@@ -115,7 +120,9 @@ class _ZoomSheetContentState extends State<_ZoomSheetContent> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? widget.colors.chromeActive : Colors.white70,
+                color: isSelected
+                    ? widget.colors.chromeActive
+                    : widget.colors.textSecondary,
               ),
             ),
           ),

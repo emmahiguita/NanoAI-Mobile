@@ -74,7 +74,7 @@ class _AnimatedSeriesChartState extends State<AnimatedSeriesChart> {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.surface,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.zero,
                       border: Border.all(
                         color: widget.color.withValues(alpha: 0.45),
                       ),

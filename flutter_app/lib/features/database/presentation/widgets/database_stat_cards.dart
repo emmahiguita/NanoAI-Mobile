@@ -111,8 +111,9 @@ class DatabaseNumericCards extends StatelessWidget {
       value.abs() >= 1000 ? value.toStringAsFixed(0) : value.toStringAsFixed(2);
 }
 
+/// Decoración rectilínea profesional sin esquinas redondeadas para tarjetas de datos.
 BoxDecoration statCardDecoration(NanoColors colors) => BoxDecoration(
   color: colors.surface,
-  borderRadius: BorderRadius.circular(16),
+  borderRadius: BorderRadius.zero,
   border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.45)),
 );

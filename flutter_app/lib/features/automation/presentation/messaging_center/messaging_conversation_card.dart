@@ -7,6 +7,7 @@ import '../../domain/messaging_platform.dart';
 import '../../engine/messaging/conversation_hub_providers.dart';
 import '../../personal_agent/application/conversation_ownership_policy.dart';
 import '../../personal_agent/domain/conversation_owner.dart';
+import '../widgets/nano_corner_menu.dart';
 import 'conversation_hub_action_controller.dart';
 import 'messaging_conversation_avatar.dart';
 import 'local_attachment_history.dart';
@@ -28,7 +29,7 @@ class MessagingConversationCard extends ConsumerWidget {
   final VoidCallback? onMore;
   final bool isLive;
 
-  /// Usa texto del tema y altura flexible para que la fila crezca con su contenido.
+  /// Ancla las opciones al encabezado y da más ancho a la vista previa.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
@@ -53,7 +54,11 @@ class MessagingConversationCard extends ConsumerWidget {
       if (status.isNotEmpty) status,
     ].join(' · ');
 
-    final targetMode = ref.watch(settingsProvider).waTargetContactsMode;
+    // Observa solo waTargetContactsMode para no reconstruir toda la lista
+    // cuando cambia el tema, la voz u otro ajuste ajeno a Mensajería.
+    final targetMode = ref.watch(
+      settingsProvider.select((s) => s.waTargetContactsMode),
+    );
     final ownership = ConversationOwnershipPolicy.ownershipForConversation(
       store: ref.watch(conversationOwnershipStoreProvider),
       conversationId: item.conversationId,
@@ -75,7 +80,7 @@ class MessagingConversationCard extends ConsumerWidget {
             border: Border(bottom: BorderSide(color: colors.outlineVariant)),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsetsDirectional.only(start: 12, bottom: 10),
             child: Row(
               children: [
                 MessagingConversationAvatar(
@@ -85,53 +90,63 @@ class MessagingConversationCard extends ConsumerWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.displayName,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: item.hasPendingReply
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                        ),
+                  child: NanoCornerMenuContent(
+                    title: Text(
+                      item.displayName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: item.hasPendingReply
+                            ? FontWeight.w700
+                            : FontWeight.w600,
                       ),
-                      if (preview.isNotEmpty)
-                        Text(
-                          preview,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium,
+                    ),
+                    menu: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: isBotActive
+                              ? 'Pausar Nano en este chat'
+                              : 'Activar Nano en este chat',
+                          icon: MessagingChatAgentIcon(active: isBotActive),
+                          onPressed: () =>
+                              _toggleAgent(context, ref, isBotActive),
                         ),
-                      const SizedBox(height: 4),
-                      Text(
-                        metadata,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: status.isEmpty
-                              ? colors.onSurfaceVariant
-                              : colors.primary,
-                        ),
+                        if (onMore != null)
+                          IconButton(
+                            tooltip: 'Opciones de conversación',
+                            onPressed: onMore,
+                            icon: const Icon(Icons.more_vert_rounded),
+                          ),
+                      ],
+                    ),
+                    body: Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (preview.isNotEmpty) ...[
+                            Text(
+                              preview,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                            const SizedBox(height: 4),
+                          ],
+                          Text(
+                            metadata,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: status.isEmpty
+                                  ? colors.onSurfaceVariant
+                                  : colors.primary,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-                const SizedBox(width: 4),
-                IconButton(
-                  tooltip: isBotActive
-                      ? 'Pausar Nano en este chat'
-                      : 'Activar Nano en este chat',
-                  icon: MessagingChatAgentIcon(active: isBotActive),
-                  onPressed: () => _toggleAgent(context, ref, isBotActive),
-                ),
-                if (onMore != null)
-                  IconButton(
-                    tooltip: 'Opciones de conversación',
-                    onPressed: onMore,
-                    icon: const Icon(Icons.more_vert_rounded),
-                  ),
               ],
             ),
           ),

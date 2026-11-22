@@ -2,6 +2,8 @@ part of 'terminal_screen.dart';
 
 /// Restaura metadatos y modifica pestañas sin cambiar la identidad del PTY activo.
 extension _TerminalSessions on _TerminalTabScreenState {
+  /// Recupera pestañas antes de habilitar altas y asigna el comando de ruta
+  /// solo a la sesión con la que se abrió la pantalla.
   Future<void> _restoreSessions() async {
     final restored = <TerminalSessionItem>[];
     try {
@@ -47,6 +49,7 @@ extension _TerminalSessions on _TerminalTabScreenState {
         ..addAll(restored);
       if (_active >= _sessions.length) _active = _sessions.length - 1;
       if (_active < 0) _active = 0;
+      _initialSessionId = _sessions[_active].id;
     });
   }
 
@@ -56,7 +59,9 @@ extension _TerminalSessions on _TerminalTabScreenState {
     prefs.setString('terminal_sessions', jsonEncode(list));
   }
 
+  /// Añade una pestaña después de recuperar la lista persistida.
   void _addNewTab() {
+    if (_sessions.isEmpty) return;
     if (_sessions.length >= 16) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Máximo de 16 sesiones de terminal.')),
@@ -79,12 +84,14 @@ extension _TerminalSessions on _TerminalTabScreenState {
     _update(() => _active = _sessions.length - 1);
   }
 
+  /// Libera el borrador al cerrar su sesión y conserva el PTY activo por ID.
   void _closeTab(int id) {
     if (_sessions.length <= 1) return;
     _update(() {
       // Conserva la sesión por identidad aunque cambie de posición.
       final activeId = _sessions[_active].id;
       _sessions.removeWhere((s) => s.id == id);
+      _drafts.remove(id);
       final preserved = _sessions.indexWhere((s) => s.id == activeId);
       _active = preserved >= 0
           ? preserved

@@ -1,24 +1,31 @@
-// QUÉ: filtro de catálogo con selección neutra y accesible.
-// CÓMO: conserva el callback y añade semántica; usa el tema claro u oscuro.
-// POR QUÉ: la selección no necesita un contorno ni texto verde.
+// QUÉ: chip segmentado tipo pill para filtros de familia/categoría en Modelos.
+// CÓMO: acepta un [icon] opcional y resalta la selección con el acento del tema activo.
+// POR QUÉ: respeta la paleta real del usuario en lugar de fijar un azul único.
 import 'package:flutter/material.dart';
+import '../../../../core/theme/design_tokens.dart';
 import 'model_catalog_surface.dart';
 
 class IosSegmentPill extends StatelessWidget {
   final String label;
+  final IconData? icon;
   final bool selected;
   final VoidCallback onTap;
 
   const IosSegmentPill({
     super.key,
     required this.label,
+    this.icon,
     required this.selected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final scheme = Theme.of(context).colorScheme;
+    final activeColor = NanoThemeExtension.of(context).colors.accent;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160);
     return Semantics(
       selected: selected,
       button: true,
@@ -26,21 +33,42 @@ class IosSegmentPill extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
           decoration: BoxDecoration(
-            color: selected ? modelCatalogSurface(context) : Colors.transparent,
+            color: selected
+                ? activeColor.withValues(alpha: 0.16)
+                : modelCatalogSurface(context).withValues(alpha: 0.60),
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: colors.outlineVariant, width: 0.8),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11.5,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? colors.onSurface : colors.onSurfaceVariant,
+            border: Border.all(
+              color: selected
+                  ? activeColor.withValues(alpha: 0.55)
+                  : scheme.outlineVariant.withValues(alpha: 0.50),
+              width: 0.85,
             ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 14,
+                  color: selected ? activeColor : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? activeColor : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
       ),

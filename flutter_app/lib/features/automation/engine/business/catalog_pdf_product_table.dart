@@ -27,7 +27,7 @@ pw.Widget _buildCatalogProductTable(List<BusinessProduct> products) {
       sku.isEmpty ? product.id : sku,
       '${category.isEmpty ? '' : '[$category] '}${product.name}$availability${details.isEmpty ? '' : '\n$details'}',
       stockLabel,
-      product.priceLabel,
+      product.displayPriceLabel,
     ];
   }).toList();
 

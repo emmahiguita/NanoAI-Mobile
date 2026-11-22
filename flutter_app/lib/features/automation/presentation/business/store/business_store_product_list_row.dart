@@ -38,23 +38,39 @@ class BusinessStoreProductListRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
               children: [
-                BusinessStoreMediaView(
-                  mediaPath: product.imagePath,
-                  width: 56,
-                  height: 56,
-                  fit: BoxFit.cover,
-                  borderRadius: BorderRadius.circular(10),
-                  showVideoBadge: false,
+                Hero(
+                  tag: 'store_product_${identityHashCode(product)}',
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: BusinessStoreMediaView(
+                      mediaPath: product.imagePath,
+                      width: 76,
+                      height: 76,
+                      fit: BoxFit.contain,
+                      borderRadius: BorderRadius.circular(12),
+                      showVideoBadge: false,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(product.name, style: theme.textTheme.titleSmall),
+                      Text(
+                        product.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                      ),
                       if (metadata.isNotEmpty)
                         Text(
                           metadata,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -71,20 +87,19 @@ class BusinessStoreProductListRow extends StatelessWidget {
                             ),
                           ),
                         ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
                       Wrap(
                         spacing: 8,
                         runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            product.priceLabel,
-                            style: theme.textTheme.labelLarge,
+                            product.displayPriceLabel,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                          BusinessStoreStockStatus(
-                            product: product,
-                            compact: true,
-                          ),
+                          BusinessStoreStockStatus(product: product),
                         ],
                       ),
                     ],

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 /// Constructor único del entorno Termux-style del rootfs.
 ///
 /// Fuente de verdad única para HOME/PREFIX/PATH/LD_LIBRARY_PATH/TERMUX_* y el
@@ -27,14 +29,20 @@ class RootfsEnv {
     Map<String, String>? extra,
     int? appPid,
   }) {
+    final shellPath = (usr.isNotEmpty && File('$usr/bin/bash').existsSync())
+        ? '$usr/bin/bash'
+        : (base.isNotEmpty && File('$base/bash').existsSync()
+            ? '$base/bash'
+            : '$usr/bin/bash');
     return {
       // ── Termux estándar ──
       'HOME': '$base/home',
       'PREFIX': usr,
-      'PATH': '$usr/bin:$usr/bin/applets:/system/bin:/system/xbin',
+      'PATH':
+          '$base/home/bin:$base/bin:$base:$usr/bin:$usr/bin/applets:/system/bin:/system/xbin',
       'LD_LIBRARY_PATH': '$usr/lib',
       'TMPDIR': '$usr/tmp',
-      'SHELL': '$usr/bin/bash',
+      'SHELL': shellPath,
       'TERM': 'xterm-256color',
       'LANG': 'en_US.UTF-8',
       // ── Identidad Termux (apt/pkg los checan) ──

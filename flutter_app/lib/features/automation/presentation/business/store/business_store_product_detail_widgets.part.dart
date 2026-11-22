@@ -8,32 +8,65 @@ class _ProductDetailHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          product.category?.trim().isNotEmpty == true ? product.category!.trim() : 'Sin categoría',
-          style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+    final colors = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: 0.5),
         ),
-        const SizedBox(height: 6),
-        SelectableText(
-          product.name,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontSize: 22,
-            fontWeight: FontWeight.w600,
-            height: 1.25,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: colors.primaryContainer.withValues(alpha: 0.65),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              product.category?.trim().isNotEmpty == true
+                  ? product.category!.trim()
+                  : 'Sin categoría',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          product.priceLabel,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
-            color: theme.colorScheme.onSurface,
+          const SizedBox(height: 8),
+          SelectableText(
+            product.name,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              height: 1.25,
+            ),
           ),
-        ),
-      ],
+          const SizedBox(height: 6),
+          SelectableText(
+            product.displayPriceLabel,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: colors.onSurface,
+            ),
+          ),
+          if (product.isBaseQuotePrice) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Precio base inicial · Cotización final según alcance e integraciones.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -61,7 +94,7 @@ class _ProductDetailStockRow extends StatelessWidget {
   );
 }
 
-/// Muestra la descripción guardada sin añadir promesas comerciales ni relleno.
+/// Renderiza la descripción con formato Markdown profesional sin añadir relleno.
 class _ProductDetailDescription extends StatelessWidget {
   const _ProductDetailDescription({required this.details});
   final String details;
@@ -72,15 +105,19 @@ class _ProductDetailDescription extends StatelessWidget {
     children: [
       Text('Descripción', style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 8),
-      SelectableText(details.trim(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5)),
+      AdaptiveMarkdownRenderer(data: details.trim()),
     ],
   );
 }
 
-/// Las variantes son información del catálogo: no simulan seleccionar ni comprar.
+/// Las variantes son información del catálogo o niveles de cotización por complejidad.
 class _ProductDetailVariants extends StatelessWidget {
-  const _ProductDetailVariants({required this.variants});
+  const _ProductDetailVariants({
+    required this.variants,
+    this.isBaseQuote = false,
+  });
   final List<String> variants;
+  final bool isBaseQuote;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +125,12 @@ class _ProductDetailVariants extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Opciones del producto', style: theme.textTheme.titleSmall),
+        Text(
+          isBaseQuote
+              ? 'Niveles de cotización según dificultad'
+              : 'Opciones del producto',
+          style: theme.textTheme.titleSmall,
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,

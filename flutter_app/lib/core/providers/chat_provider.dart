@@ -23,11 +23,10 @@ import '../services/llm_engine_client.dart';
 import '../services/runtime_engine.dart';
 
 part '../../features/chat/application/chat_notifier_actions.dart';
+part '../../features/chat/application/chat_notifier_attachments.part.dart';
+part '../../features/chat/application/chat_notifier_voice.part.dart';
 
-/// Fachada del chat: expone estado y compone casos de uso separados.
-///
-/// La lógica secundaria vive en servicios y extensiones para mantener SRP/DIP;
-/// aquí solo se conectan mensajes, modelo, herramientas, visión y voz.
+/// Fachada del chat: expone estado y compone casos de uso separados (< 199 líneas).
 class ChatNotifier extends StateNotifier<ChatState>
     with ChatNotifierListenerMixin
     implements ChatActionListener {
@@ -44,12 +43,10 @@ class ChatNotifier extends StateNotifier<ChatState>
 
   @override
   ChatMessageManager get msgManager => _msgManager;
-
   @visibleForTesting
   String get sessionId => _modelService.sessionId;
   VoiceSessionManager get voiceSession => _voiceCoordinator.voiceSession;
-  bool get isVoiceConversationActive =>
-      _voiceCoordinator.isVoiceConversationActive;
+  bool get isVoiceConversationActive => _voiceCoordinator.isVoiceConversationActive;
 
   ChatNotifier._(
     Ref ref, {
@@ -72,11 +69,7 @@ class ChatNotifier extends StateNotifier<ChatState>
        ),
        super(
          initialState ??
-             ChatState(
-               availableModels: [
-                 for (final m in NeuralCatalog.chatModels) m.name,
-               ],
-             ),
+             ChatState(availableModels: [for (final m in NeuralCatalog.chatModels) m.name]),
        ) {
     if (autoInit) _initAsync();
   }
@@ -132,13 +125,12 @@ class ChatNotifier extends StateNotifier<ChatState>
       activeModel: model ?? state.activeModel,
       expectedRevision: expectedRevision,
       isMounted: () => mounted,
-      onStateUpdated:
-          ({required model, required connection, required online}) =>
-              state = state.copyWith(
-                activeModel: model,
-                connection: connection,
-                engineOnline: online,
-              ),
+      onStateUpdated: ({required model, required connection, required online}) =>
+          state = state.copyWith(
+            activeModel: model,
+            connection: connection,
+            engineOnline: online,
+          ),
     );
   }
 
@@ -185,7 +177,6 @@ class ChatNotifier extends StateNotifier<ChatState>
         listener: this,
       );
     } finally {
-      // El modelo ya terminó (o fue cancelado) antes de liberar sus archivos.
       await _deleteAttachmentMedia(attachments);
     }
   }
@@ -201,6 +192,5 @@ class ChatNotifier extends StateNotifier<ChatState>
 
 final StateNotifierProvider<ChatNotifier, ChatState> chatProvider =
     StateNotifierProvider<ChatNotifier, ChatState>(
-      (ref) =>
-          ChatNotifier(ref, toolDispatcher: ref.watch(agentDispatcherProvider)),
+      (ref) => ChatNotifier(ref, toolDispatcher: ref.watch(agentDispatcherProvider)),
     );

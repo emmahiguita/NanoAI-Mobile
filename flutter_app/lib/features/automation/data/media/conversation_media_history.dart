@@ -9,31 +9,35 @@ import '../../engine/notifications/notification_object.dart';
 /// CÓMO: relee metadatos nativos de mensajes canónicos; jamás interpreta rutas del texto.
 /// POR QUÉ: «ese PDF» debe consultar el archivo observado, no inventar recuerdos.
 abstract final class ConversationMediaHistory {
+  static final _mediaReferenceRegex = RegExp(
+    r'\b(?:esa? |este? |la |el |del |sobre |anterior|mand[eé]|envi[eé]|resum\w*|analiz\w*|revis\w*|le[eé]\w*|explic\w*|dice|contiene|total|suma|precios?|tabla|datos).*(?:foto|imagen|archivo|pdf|documento|audio|factura|cotizaci[oó]n|informe|reporte|cat[aá]logo|contrato|recibo|adjunto|hoja)|\b(?:foto|imagen|archivo|pdf|documento|audio|factura|cotizaci[oó]n|informe|reporte|cat[aá]logo|contrato|recibo|adjunto|tabla|datos)\b.*\b(?:anterior|mandaste|enviaste|dice|resum\w*|analiz\w*|total|precios?)\b',
+  );
+
   static Future<List<IncomingAttachment>> referenced(
     NotificationObject notification,
   ) async {
     final text = notification.interpretableText.toLowerCase();
-    if (!RegExp(
-      r'\b(?:esa? |este? |la |el |del |sobre |anterior|mand[eé]|envi[eé]).*(?:foto|imagen|archivo|pdf|documento|audio)|\b(?:foto|imagen|archivo|pdf|documento|audio)\b.*\b(?:anterior|mandaste|enviaste)\b',
-    ).hasMatch(text)) {
+    if (!_mediaReferenceRegex.hasMatch(text)) {
       return [];
     }
     try {
       final scope = resolveConversationIdentity(notification).key.id;
       final rows = await canonicalMessageStore
-          .list(scope, limit: 12)
+          .list(scope, limit: 16)
           .timeout(const Duration(milliseconds: 1200));
       final stamp = notification.messageTimestamp > 0
           ? notification.messageTimestamp
           : notification.postTime;
-      final wantsPdf = text.contains('pdf') || text.contains('documento');
+      final wantsPdf = RegExp(
+        r'\b(?:pdf|documento|archivo|factura|cotizaci[oó]n|informe|reporte|cat[aá]logo|contrato|recibo|tabla|datos|hoja)\b',
+      ).hasMatch(text);
       final wantsImage = text.contains('foto') || text.contains('imagen');
       for (final row in rows.reversed) {
+        final rowPkg = row.rawMetadata['package'];
         if (row.conversationId != scope ||
-            row.provider != CanonicalMessageProvider.androidNotification ||
             row.direction != CanonicalMessageDirection.inbound ||
-            row.occurredAtMs >= stamp ||
-            row.rawMetadata['package'] != notification.packageName) {
+            (stamp > 0 && row.occurredAtMs >= stamp) ||
+            (rowPkg != null && rowPkg != notification.packageName)) {
           continue;
         }
         final attachments =

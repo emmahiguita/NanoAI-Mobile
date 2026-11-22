@@ -81,23 +81,45 @@ extension _NanoAssistantAttachments on _NanoAssistantPanelState {
     return prepareNanoAttachment(input, widget.controller.attachment);
   }
 
-  /// Muestra nombre y retirada; la ruta privada no forma parte del texto visual.
+  /// Muestra nombre y retirada en píldora limpia; la ruta privada no se expone.
   Widget _attachmentView() {
     final file = widget.controller.attachment;
     if (file == null) return const SizedBox.shrink();
-    return Row(
-      children: [
-        const Icon(Icons.attach_file_rounded, size: 18),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(file.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: 0.55),
+          width: 0.8,
         ),
-        IconButton(
-          tooltip: 'Quitar adjunto',
-          onPressed: _busy ? null : _removeAttachment,
-          icon: const Icon(Icons.close_rounded, size: 18),
-        ),
-      ],
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.attach_file_rounded, size: 16, color: colors.primary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              file.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: 'Quitar adjunto',
+            onPressed: _busy ? null : _removeAttachment,
+            icon: const Icon(Icons.close_rounded, size: 16),
+          ),
+        ],
+      ),
     );
   }
 }

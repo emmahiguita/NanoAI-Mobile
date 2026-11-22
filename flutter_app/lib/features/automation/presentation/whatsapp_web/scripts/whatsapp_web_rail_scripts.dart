@@ -42,7 +42,7 @@ class WhatsAppWebRailScripts {
       max-width: var(--nano-wa-rail-width) !important; flex: 0 0 var(--nano-wa-rail-width) !important;
       height: 100% !important; padding-left: 6px !important; padding-right: 6px !important;
       margin: 0 !important; box-sizing: border-box !important;
-      transform: none !important; zoom: 1 !important; z-index: 20 !important;
+      transform: none !important; zoom: 1 !important; z-index: 5 !important;
       overflow-x: visible !important; overflow-y: hidden !important;
     }
     html.nano-wa-web-mode .nano-wa-rail > div {
@@ -66,18 +66,16 @@ class WhatsAppWebRailScripts {
     }
     html.nano-wa-web-mode .nano-wa-drawer-host > div:nth-child(2) { display: none !important; }
     html.nano-wa-web-mode #side, html.nano-wa-web-mode #main { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
-    html.nano-wa-web-mode #main > header { padding-left: 8px !important; padding-right: 6px !important; box-sizing: border-box !important; }
+    html.nano-wa-web-mode #main > header { padding-left: 8px !important; padding-right: 6px !important; box-sizing: border-box !important; flex: 0 0 auto !important; }
+    html.nano-wa-web-mode #main { display: flex !important; flex-direction: column !important; height: 100% !important; min-height: 0 !important; overflow: hidden !important; }
+    html.nano-wa-web-mode #main footer { position: relative !important; inset: auto !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; flex: 0 0 auto !important; display: block !important; visibility: visible !important; opacity: 1 !important; z-index: 2 !important; padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important; box-sizing: border-box !important; }
+    html.nano-wa-web-mode #app > div > span:has(div, ul), html.nano-wa-web-mode [role="menu"], html.nano-wa-web-mode [role="dialog"], html.nano-wa-web-mode [data-animate-modal-popup="true"], html.nano-wa-web-mode [data-animate-modal-backdrop="true"] { z-index: 10000 !important; pointer-events: auto !important; }
+    html.nano-wa-web-mode #main footer > div, html.nano-wa-web-mode #main footer .copyable-area { width: 100% !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; }
+    html.nano-wa-web-mode #main footer div:has(> [contenteditable="true"]) { flex: 1 1 auto !important; min-width: 0 !important; }
+    html.nano-wa-web-mode #main [contenteditable="true"] { width: 100% !important; min-width: 0 !important; max-height: min(132px, 28vh) !important; overflow-y: auto !important; scroll-margin-bottom: 12px !important; }
     html.nano-wa-web-mode #main div[role="row"] { padding-left: 2px !important; padding-right: 2px !important; box-sizing: border-box !important; }
     html.nano-wa-web-mode #main .focusable-list-item { padding-left: 10px !important; padding-right: 10px !important; box-sizing: border-box !important; }
     html.nano-wa-web-mode #main .focusable-list-item > div { max-width: calc(100vw - var(--nano-wa-rail-width) - 24px) !important; box-sizing: border-box !important; }
-    html.nano-wa-web-mode #main .focusable-list-item div.x121pien {
-      width: 264px !important; max-width: calc(100vw - var(--nano-wa-rail-width) - 36px) !important; box-sizing: border-box !important;
-    }
-    html.nano-wa-web-mode #main .focusable-list-item div.x121pien > div,
-    html.nano-wa-web-mode #main .focusable-list-item div.x15zctf7,
-    html.nano-wa-web-mode #main .focusable-list-item div.x2fvf9 {
-      width: 100% !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important;
-    }
     html.nano-wa-web-mode #nano-wa-header-back-btn {
       width: 36px !important; height: 36px !important; border: none !important; background: transparent !important;
       display: inline-flex !important; align-items: center !important; justify-content: center !important; color: inherit !important;
@@ -130,10 +128,13 @@ class WhatsAppWebRailScripts {
       });
       var drawerHost = null, chatListHost = null, chatMainHost = null;
       siblings.forEach(function(el) {
-        var hasDrawerContent = !!(el.classList.contains('x1o0tod') && el.querySelector(':scope > div:first-child > div > span > div'));
-        if (hasDrawerContent) drawerHost = el;
-        else if (el.querySelector('#side') && !el.classList.contains('x10l6tqk')) chatListHost = el;
-        else if (el.querySelector('#main') && !el.classList.contains('x10l6tqk')) chatMainHost = el;
+        var hasSide = !!el.querySelector('#side');
+        var hasMain = !!el.querySelector('#main');
+        if (hasSide && !chatListHost) chatListHost = el;
+        else if (hasMain && !chatMainHost) chatMainHost = el;
+        else if (!hasSide && !hasMain && el.querySelector(':scope > div > div > span > div') && el.getBoundingClientRect().height > 120) {
+          drawerHost = el;
+        }
       });
 
       var isWebChat = document.body.classList.contains('nano-web-chat') && !!chatMainHost;

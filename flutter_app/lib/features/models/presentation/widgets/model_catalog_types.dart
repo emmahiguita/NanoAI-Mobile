@@ -24,6 +24,8 @@ class UnifiedModelItem {
   const UnifiedModelItem.detected(this.detected) : catalog = null;
 
   bool get isCatalog => catalog != null;
+  String get uniqueKey =>
+      isCatalog ? catalog!.id : (detected!.path ?? detected!.uri);
   String get name => isCatalog ? catalog!.name : detected!.name;
   String get fileName => isCatalog ? catalog!.fileName : detected!.name;
   // Verificar sigue ocupando la descarga: ofrece cancelar, nunca descargar otra vez.
@@ -118,7 +120,8 @@ class ModelFilterHelper {
         'Síntesis de voz' ||
         'Separación de hablantes' ||
         'Memoria y RAG' ||
-        'Agentes y acciones' => item.categoryLabel == filter,
+        'Agentes y acciones' ||
+        'Importados localmente' => item.categoryLabel == filter,
         'Favoritos' => favorites?.contains(item.name) ?? false,
         'Descargas' =>
           item.isDownloading ||

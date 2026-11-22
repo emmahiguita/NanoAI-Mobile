@@ -1,16 +1,12 @@
-// nano_media_downloader.dart — Gestor de descargas organizadas para Nano Media.
-// QUÉ: Descarga archivos multimedia individuales o en lote hacia almacenamiento local.
-// CÓMO: Descarga vía streaming con archivo temporal '.part', reanudación segura y movimiento
-//       atómico al destino final organizado por categoría (/Download/NanoAI/{Videos, Imagenes, Audios}).
-// POR QUÉ: No satura RAM, previene archivos corruptos y cumple Scoped Storage de Android.
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'nano_ai_models.dart';
-import 'nano_media_detector.dart';
+import 'nano_media_format.dart';
 part 'nano_media_download_transfer.dart';
 
+/// Guarda recursos en Android mediante el sistema y conserva el destino inyectado.
 class NanoMediaDownloader {
   NanoMediaDownloader({
     http.Client? client,
@@ -18,18 +14,21 @@ class NanoMediaDownloader {
     MethodChannel? channel,
   }) : _ownsClient = client == null,
        _client = client ?? http.Client(),
-       _basePath = basePath ?? '/storage/emulated/0/Download/NanoAI',
+       _basePath = basePath ?? '${Directory.systemTemp.path}/NanoAI',
+       _preferNative =
+           basePath == null && (channel != null || Platform.isAndroid),
        _channel = channel ?? const MethodChannel('dev.nanoai/floating');
 
   final http.Client _client;
   final bool _ownsClient;
+  final bool _preferNative;
   final String _basePath;
   final MethodChannel _channel;
   final _operations = <_NanoDownloadOperation>{};
+  static int _nextToken = 0;
   bool _disposed = false;
 
-  /// Detiene transferencias Dart y lotes; Android no ofrece cancelación aquí.
-  /// La señal también impide iniciar un fallback tras un resultado incierto.
+  /// Detiene transferencias y evita iniciar otro archivo de un lote cancelado.
   void cancelActive() {
     for (final operation in _operations) {
       operation.cancel();
@@ -52,9 +51,7 @@ class NanoMediaDownloader {
     return operation;
   }
 
-  /// Descarga [resource] hacia la subcarpeta correspondiente según su tipo.
-  /// Si proviene de redes sociales (YouTube, FB, X, Instagram, TikTok),
-  /// delega primero al DownloadManager nativo de Android e indexa en Galería.
+  /// Guarda el recurso en su categoría y devuelve el destino confirmado.
   Future<File> download(
     NanoMediaResource resource, {
     void Function(double progress)? onProgress,
@@ -74,32 +71,50 @@ class NanoMediaDownloader {
     void Function(double progress)? onProgress,
   }) async {
     operation.check();
-    final sourceOrUrl = resource.sourceUrl ?? resource.url;
-    if (NanoMediaDetector.isSocialMediaUrl(sourceOrUrl)) {
-      try {
-        final res = await operation.wait(
-          _channel.invokeMethod<Map<Object?, Object?>>('downloadMedia', {
-            'url': resource.url,
-            'audioOnly': resource.type == NanoMediaType.audio,
-          }),
-        );
-        operation.check();
-        if (res != null && res['ok'] == true) {
-          onProgress?.call(1.0);
-          final nativePath =
-              (res['path'] as String?) ??
-              '$_basePath/${resource.type == NanoMediaType.audio ? "Audios" : "Videos"}/${_sanitizeFilename(resource.title, resource.url, resource.type)}';
-          return File(nativePath);
-        }
-        throw StateError(
-          'Android no confirmó la descarga; revisa su resultado.',
-        );
-      } on MissingPluginException {
-        // No existe receptor nativo: ninguna descarga externa se inició.
-        operation.check();
-      }
+    final uri = Uri.tryParse(resource.url);
+    if (uri == null || !NanoMediaFormat.isWebUri(uri)) {
+      throw const FormatException('El archivo necesita un enlace HTTP válido.');
+    }
+    if (_preferNative) {
+      final file = await _downloadNative(resource, operation);
+      onProgress?.call(1);
+      return file;
     }
     return _downloadHttp(resource, operation, onProgress);
+  }
+
+  /// El token cancela exclusivamente la descarga solicitada por este turno.
+  Future<File> _downloadNative(
+    NanoMediaResource resource,
+    _NanoDownloadOperation operation,
+  ) async {
+    final token = '${DateTime.now().microsecondsSinceEpoch}-${++_nextToken}';
+    try {
+      final result = await operation.wait(
+        _channel.invokeMapMethod<String, Object?>('downloadMedia', {
+          'url': resource.url,
+          'filename': _sanitizeFilename(resource),
+          'category': resource.type.name,
+          'resolved': true,
+          'token': token,
+        }),
+      );
+      operation.check();
+      final path = result?['path'];
+      if (result?['ok'] != true || path is! String || path.isEmpty) {
+        throw StateError('Android no confirmó que se guardara el archivo.');
+      }
+      return File(path);
+    } on _NanoDownloadCancelled {
+      try {
+        await _channel.invokeMethod<bool>('cancelMediaDownload', {
+          'token': token,
+        });
+      } on PlatformException {
+        // El resultado queda sin confirmar cuando falla el puente al cancelar.
+      }
+      rethrow;
+    }
   }
 
   /// Ejecuta un lote secuencial; cancelar impide despachar los archivos restantes.
@@ -128,30 +143,15 @@ class NanoMediaDownloader {
   }
 
   /// Conserva nombres válidos y la extensión resuelta por el tipo del recurso.
-  String _sanitizeFilename(String title, String url, NanoMediaType type) {
-    var name = title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
+  String _sanitizeFilename(NanoMediaResource resource) {
+    var name = resource.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
     if (name.isEmpty || name.length > 50) {
       name = 'nano_${DateTime.now().millisecondsSinceEpoch}';
     }
-    final ext = _resolveExtension(url, type);
+    final ext = NanoMediaFormat.extensionFor(resource);
     if (!name.toLowerCase().endsWith('.$ext')) {
       name = '$name.$ext';
     }
     return name;
-  }
-
-  /// Usa una extensión de URL acotada o el formato canónico del tipo detectado.
-  String _resolveExtension(String url, NanoMediaType type) {
-    final uri = Uri.tryParse(url);
-    if (uri != null && uri.path.contains('.')) {
-      final ext = uri.path.split('.').last.toLowerCase();
-      if (ext.length >= 3 && ext.length <= 4) return ext;
-    }
-    return switch (type) {
-      NanoMediaType.video => 'mp4',
-      NanoMediaType.image => 'jpg',
-      NanoMediaType.audio => 'mp3',
-      NanoMediaType.document => 'pdf',
-    };
   }
 }

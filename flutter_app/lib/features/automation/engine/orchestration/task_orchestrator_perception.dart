@@ -80,4 +80,36 @@ extension _TaskOrchestratorPerception on TaskOrchestrator {
     }
     return (result, currentGraph);
   }
+
+  /// Escalado visual para acción genérica: exige un único control accesible
+  /// clicable y no editable en el ScreenGraph capturado por el owner.
+  Future<(ResolvedSurface, String)?> _perceivedActionSurface(
+    CurrentSituation situation,
+    String concept,
+    _PerceptionStepBudget budget,
+  ) async {
+    final observation = await _observePerceivedTarget(
+      situation,
+      concept,
+      budget,
+    );
+    if (observation == null) return null;
+    final (result, graph) = observation;
+    final grounded = _groundPerceivedObject(graph, result.object);
+    if (grounded == null ||
+        grounded.editable ||
+        grounded.isEditableRole ||
+        _selectedInChain(graph, grounded)) {
+      return null;
+    }
+    final selector = _selectorForPerceivedObject(graph, grounded);
+    if (selector == null) return null;
+    final source = result.evidence.isEmpty
+        ? 'percepción revalidada'
+        : '${result.evidence.last.source.name} revalidado';
+    return (
+      ResolvedSurface(grounded, selector, 'target visual grounded'),
+      source,
+    );
+  }
 }

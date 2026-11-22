@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/services/generative_inference_port.dart';
+import '../automation_visual_theme.dart';
 
 /// Solo el modo del agente: las claves se administran una vez en el Hub.
 class NanoPersonalCloudApiCard extends StatefulWidget {
@@ -57,20 +59,32 @@ class _NanoPersonalCloudApiCardState extends State<NanoPersonalCloudApiCard> {
     }
   }
 
+  /// Construye la sección del motor con jerarquía tipográfica M3 e icono limpio.
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final visual = AutomationVisual.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             'Motor de Nano Personal',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: visual.text,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          const Text(
+          const SizedBox(height: 4),
+          Text(
             'Usa los proveedores y claves guardados en Modelos y conexiones del Hub.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: visual.textMuted,
+              height: 1.35,
+            ),
           ),
+          const SizedBox(height: 12),
           if (_loading)
             const LinearProgressIndicator()
           else
@@ -93,14 +107,28 @@ class _NanoPersonalCloudApiCardState extends State<NanoPersonalCloudApiCard> {
               ],
               onChanged: _saving ? null : _save,
             ),
-          TextButton.icon(
-            onPressed: () => context.push('/automation/skills-mcp'),
-            icon: const Icon(Icons.hub_outlined),
-            label: const Text('Administrar modelos y conexiones'),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => context.push('/automation/skills-mcp'),
+              icon: const Icon(CupertinoIcons.link, size: 17),
+              label: const Text('Administrar modelos y conexiones'),
+            ),
           ),
-          if (_error != null) Text(_error!),
+          if (_error != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              _error!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          const Divider(height: 1),
         ],
       ),
-    ),
-  );
+    );
+  }
 }

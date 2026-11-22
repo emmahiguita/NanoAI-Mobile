@@ -1,16 +1,23 @@
+import 'dart:math' as math;
 import 'package:nanoai/core/widgets/glass_surface.dart';
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/widgets/navigation/nano_drawer_header.dart';
+import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import '../../../../core/widgets/navigation/nano_shell_bar_scope.dart';
+import '../../../../core/widgets/navigation/nano_universal_input.dart';
+import '../../../../core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import '../widgets/mcp/mcp_tools_browser.dart';
-import '../widgets/mcp/mcp_hub_search_field.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/core/providers/settings_provider.dart';
 
 import '../../engine/agent_dependencies.dart';
+import '../../engine/mcp/mcp_connection_registry.dart';
+import '../../engine/mcp/mcp_server_persistence.dart';
 import '../../engine/mcp/mcp_store_catalog.dart';
 import '../../engine/orchestration/execution_journal.dart';
 import '../automation_visual_theme.dart';
-import '../widgets/mcp/api_provider_settings_card.dart';
+import '../widgets/mcp/mcp_api_connections_section.dart';
 import '../widgets/mcp/mcp_graph_components.dart';
 import '../widgets/mcp/mcp_graph_viewport.dart';
 import '../widgets/mcp/mcp_store_components.dart';
@@ -18,6 +25,7 @@ import '../widgets/mcp/mcp_telemetry_components.dart';
 import '../widgets/mcp/mcp_tool_test_dialog.dart';
 import '../widgets/mcp/mcp_connected_servers_section.dart';
 import '../widgets/mcp/mcp_registry_catalog_section.dart';
+import '../widgets/mcp/nano_phone_mcp_card.dart';
 import 'skill_manager_screen.dart';
 import '../../../browser/presentation/widgets/nano_plugin_center_sheet.dart';
 import 'mcp_platform_status.dart';
@@ -25,6 +33,7 @@ import 'mcp_platform_status.dart';
 part 'mcp_hub_chrome.dart';
 part 'mcp_hub_refresh.dart';
 part 'mcp_hub_graph.dart';
+part 'mcp_hub_graph_layout.dart';
 part 'mcp_hub_platform_nodes.dart';
 part 'mcp_hub_server_nodes.dart';
 part 'mcp_hub_journal.dart';
@@ -50,6 +59,10 @@ class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
   String _logFilter = 'all';
   bool _refreshingCatalog = false;
   bool _showGraph = false;
+  bool _freePhysics = false;
+  bool _orbit3D = true;
+  bool _nativeCpp3D = false;
+  int _graphResetToken = 0;
   bool _refreshingLogs = false;
   List<ExecutionJournalEntry> _journalEntries = const [];
 
@@ -108,6 +121,7 @@ class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
         builder: (context) {
           final visual = AutomationVisual.of(context);
           return Scaffold(
+            resizeToAvoidBottomInset: false,
             backgroundColor: Colors.transparent,
             body: Stack(
               fit: StackFit.expand,
@@ -115,13 +129,30 @@ class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
                 const AutomationBackdrop(),
                 NanoShellBarScope(
                   slotId: 'mcp_hub',
-                  child: SafeArea(
-                    child: Column(
-                      children: [
-                        _buildHeader(context, visual),
-                        _buildTabBar(visual),
-                        Expanded(
-                          child: TabBarView(
+                  child: NanoInputScope(
+                    scopeId: 'mcp_hub',
+                    controller: _searchController,
+                    hint: 'Buscar skills, herramientas o MCP…',
+                    clearOnSubmit: false,
+                    onChanged: (value) =>
+                        _update(() => _storeSearchQuery = value),
+                    onSubmit: (_) => FocusScope.of(context).unfocus(),
+                    child: SafeArea(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final textScale =
+                            MediaQuery.textScalerOf(context).scale(16) / 16;
+                        final inlineTabs =
+                            constraints.maxWidth >= 600 * textScale;
+                        return NanoViewportColumn(
+                          header: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildHeader(context, visual, inlineTabs),
+                              if (!inlineTabs) _buildTabBar(visual),
+                            ],
+                          ),
+                          body: TabBarView(
                             controller: _tabController,
                             physics: const NeverScrollableScrollPhysics(),
                             children: [
@@ -130,10 +161,11 @@ class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
                               _buildStoreTab(visual),
                             ],
                           ),
-                        ),
-                      ],
+                        );
+                      },
                     ),
                   ),
+                ),
                 ),
               ],
             ),

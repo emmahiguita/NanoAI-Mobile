@@ -76,6 +76,13 @@ abstract final class NanoSprings {
     damping: 25.0,
   );
 
+  /// Amortiguación crítica para mover la página y el panel sin rebote al asentarse.
+  static const SpringDescription drawer = SpringDescription(
+    mass: 0.8,
+    stiffness: 320,
+    damping: 32,
+  );
+
   /// Crea una simulación de resorte desde [start] a [end] con [velocity]
   static SpringSimulation createSimulation({
     required double start,

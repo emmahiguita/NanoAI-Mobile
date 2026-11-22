@@ -172,6 +172,16 @@ final class WhatsAppWebBridgeController {
         expectedAccount: _conversationAccount ?? '',
       );
 
+  /// Despacha texto por título visible del chat (grupos o contactos sin número).
+  Future<bool> sendTextByTitle(String text, {required String chatTitle}) =>
+      WhatsAppWebMessageTransport.sendTextByTitle(
+        _controller,
+        _currentSession.isConnected,
+        text,
+        chatTitle: chatTitle,
+        expectedAccount: _conversationAccount ?? '',
+      );
+
   Future<bool> switchToPhoneLinking() =>
       WhatsAppWebBridgeActions.switchToPhoneLinking(_controller);
   Future<Uint8List?> captureScreen() =>

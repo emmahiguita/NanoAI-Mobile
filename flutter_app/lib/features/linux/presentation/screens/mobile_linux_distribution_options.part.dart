@@ -103,21 +103,10 @@ extension _MobileLinuxDistributionOptions on _MobileLinuxScreenState {
                         _ => null,
                       };
                       if (cmd != null) {
-                        context.push('/terminal/shell?cmd=$cmd');
+                        context.go('/terminal/shell?cmd=$cmd');
                       } else {
-                        context.push('/terminal/shell');
+                        context.go('/terminal/shell');
                       }
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  _OptionTile(
-                    icon: Icons.desktop_windows_rounded,
-                    title: 'Abrir Desktop (VNC)',
-                    subtitle: 'Conectar a entorno gráfico XFCE / escritorio',
-                    accentColor: colors.accentSky,
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      context.push('/desktop');
                     },
                   ),
                   const SizedBox(height: 10),

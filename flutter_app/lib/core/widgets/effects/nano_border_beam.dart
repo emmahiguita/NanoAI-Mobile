@@ -40,13 +40,21 @@ class _NanoBorderBeamState extends State<NanoBorderBeam>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller;
   bool _isForeground = true;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this, duration: widget.duration);
     WidgetsBinding.instance.addObserver(this);
-    if (widget.enabled) _controller.repeat();
+  }
+
+  /// Detiene el Ticker real cuando el sistema desactiva animaciones (0 Hz en reposo).
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _syncTicker();
   }
 
   @override
@@ -56,21 +64,24 @@ class _NanoBorderBeamState extends State<NanoBorderBeam>
       _controller.duration = widget.duration;
     }
     if (oldWidget.enabled != widget.enabled) {
-      if (widget.enabled && _isForeground) {
-        _controller.repeat();
-      } else {
-        _controller.stop();
-      }
+      _syncTicker();
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _isForeground = state == AppLifecycleState.resumed;
-    if (_isForeground && widget.enabled) {
+    _syncTicker();
+  }
+
+  /// Control centralizado del haz animado: evita ticks fantasmas en segundo plano
+  /// o con accesibilidad de movimiento reducido.
+  void _syncTicker() {
+    final shouldRun = _isForeground && widget.enabled && !_reduceMotion;
+    if (shouldRun) {
       if (!_controller.isAnimating) _controller.repeat();
-    } else {
-      if (_controller.isAnimating) _controller.stop();
+    } else if (_controller.isAnimating) {
+      _controller.stop();
     }
   }
 

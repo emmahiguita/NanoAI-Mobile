@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
@@ -50,139 +51,86 @@ class AppearanceSettingsCard extends StatelessWidget {
   /// chip de muestra por cada tema y radio botón de selección exclusiva.
   @override
   Widget build(BuildContext context) {
-    const options = [
+    final options = [
       (
         'Negro y Azul',
         'Azul acero',
-        Color(0xFF0D1117),
-        Color(0xFF91A9BB),
-        Icons.dark_mode_rounded,
+        const NanoBlueDarkColors().background,
+        const NanoBlueDarkColors().primary,
+        CupertinoIcons.moon_stars,
       ),
       (
         'Negro y Violeta',
         'Violeta neón',
-        Color(0xFF000000),
-        Color(0xFFA855F7),
-        Icons.auto_awesome_rounded,
+        const NanoVioletDarkColors().background,
+        const NanoVioletDarkColors().primary,
+        CupertinoIcons.sparkles,
       ),
       (
         'Azul y Blanco',
         'Azul claro',
-        Color(0xFFFFFFFF),
-        Color(0xFF0284C7),
-        Icons.wb_sunny_rounded,
+        const NanoClassicLightColors().background,
+        const NanoClassicLightColors().primary,
+        CupertinoIcons.sun_max,
       ),
       (
         'Violeta y Blanco',
         'Violeta real',
-        Color(0xFFFFFFFF),
-        Color(0xFF7C3AED),
-        Icons.palette_rounded,
+        const NanoVioletLightColors().background,
+        const NanoVioletLightColors().primary,
+        CupertinoIcons.paintbrush,
+      ),
+      (
+        'Esmeralda y Blanco',
+        'Verde frost',
+        const NanoLightColors().background,
+        const NanoLightColors().primary,
+        CupertinoIcons.leaf_arrow_circlepath,
       ),
       (
         'Gris Espacial',
-        'Titanio mate',
-        Color(0xFF1E2633),
-        Color(0xFF94A3B8),
-        Icons.layers_rounded,
+        'Titanio ámbar',
+        const NanoSpaceGrayColors().background,
+        const NanoSpaceGrayColors().primary,
+        CupertinoIcons.layers,
       ),
       (
         'Sistema',
         'Automático',
-        Color(0xFF334155),
-        Color(0xFFCBD5E1),
-        Icons.brightness_auto_rounded,
+        const NanoSystemDarkColors().background,
+        const NanoSystemLightColors().primary,
+        CupertinoIcons.circle_lefthalf_fill,
       ),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AutomationSectionLabel('Apariencia'),
-        AutomationSurfaceCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceVariant.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Icon(
-                        Icons.palette_outlined,
-                        color: colors.primary,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Tema del sistema',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              color: colors.onSurface,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13.5,
-                              decoration: TextDecoration.none,
-                            ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            'Selecciona la paleta cromática activa en toda la interfaz.',
-                            style: TextStyle(
-                              fontFamily: 'Inter',
-                              color: colors.onSurfaceVariant,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              decoration: TextDecoration.none,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Divider(
-                height: 1,
-                thickness: 0.7,
-                color: colors.outlineVariant.withValues(alpha: 0.25),
-              ),
-              for (int i = 0; i < options.length; i++) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    thickness: 0.6,
-                    indent: 48,
-                    endIndent: 12,
-                    color: colors.outlineVariant.withValues(alpha: 0.20),
-                  ),
-                _ThemeTile(
-                  id: options[i].$1,
-                  sublabel: options[i].$2,
-                  bgSample: options[i].$3,
-                  accentSample: options[i].$4,
-                  icon: options[i].$5,
-                  isSelected: _isOptionSelected(options[i].$1),
-                  colors: colors,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    onThemeChanged(options[i].$1);
-                  },
-                ),
-              ],
-            ],
+        const AutomationSectionLabel('Tema'),
+        const SizedBox(height: 6),
+        for (int i = 0; i < options.length; i++) ...[
+          if (i > 0)
+            Divider(
+              height: 1,
+              thickness: 0.6,
+              indent: 48,
+              endIndent: 8,
+              color: colors.outlineVariant.withValues(alpha: 0.20),
+            ),
+          _ThemeTile(
+            id: options[i].$1,
+            sublabel: options[i].$2,
+            bgSample: options[i].$3,
+            accentSample: options[i].$4,
+            icon: options[i].$5,
+            isSelected: _isOptionSelected(options[i].$1),
+            colors: colors,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onThemeChanged(options[i].$1);
+            },
           ),
-        ),
+        ],
       ],
     );
   }

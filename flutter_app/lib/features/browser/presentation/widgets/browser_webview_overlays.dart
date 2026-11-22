@@ -1,14 +1,17 @@
-import 'dart:typed_data';
-
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/browser_tab_model.dart';
 import 'browser_credential_save_banner.dart';
 import 'browser_error_view.dart';
-import 'browser_site_theme.dart';
 import 'browser_zoom_badge_overlay.dart';
 
 /// Dibuja estados sobre la página sin poseer ni recrear la WebView.
+///
+/// QUÉ HACE:
+/// - Muestra barra de progreso, vista de error, banner de credenciales, insignia de zoom
+///   y aviso de recuperación cuando `WebViewRenderProcessClient` reporta un renderer bloqueado.
 class BrowserWebViewOverlays extends StatelessWidget {
   const BrowserWebViewOverlays({
     super.key,
@@ -17,13 +20,13 @@ class BrowserWebViewOverlays extends StatelessWidget {
     required this.showSaveBanner,
     required this.pendingDomain,
     required this.pendingUser,
-    required this.showZoomBadge,
-    required this.currentScale,
+    required this.zoomBadge,
     required this.onRetry,
     required this.onNavigate,
     required this.onSaveCredential,
     required this.onDismissCredential,
-    this.cachedScreenshot,
+    required this.showProgress,
+    this.onRestartRenderer,
   });
 
   final BrowserTabModel tab;
@@ -31,67 +34,32 @@ class BrowserWebViewOverlays extends StatelessWidget {
   final bool showSaveBanner;
   final String? pendingDomain;
   final String? pendingUser;
-  final bool showZoomBadge;
-  final double currentScale;
+  final ValueListenable<int?> zoomBadge;
   final VoidCallback onRetry;
+  final VoidCallback? onRestartRenderer;
   final ValueChanged<String>? onNavigate;
   final VoidCallback onSaveCredential;
   final VoidCallback onDismissCredential;
-  final Uint8List? cachedScreenshot;
+  final bool showProgress;
 
-  /// Cada capa aparece solo cuando su estado real la requiere.
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (tab.isLoading && cachedScreenshot != null)
-          IgnorePointer(
-            child: AnimatedOpacity(
-              opacity: (1.0 - tab.progress).clamp(0.0, 1.0),
-              duration: const Duration(milliseconds: 240),
-              child: Image.memory(
-                cachedScreenshot!,
-                fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
-                gaplessPlayback: true,
+        if (showProgress && tab.isLoading && !tab.hasError && tab.progress < 1)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: LinearProgressIndicator(
+                value: tab.progress,
+                minHeight: 2,
+                backgroundColor: Colors.transparent,
+                color: accentColor,
               ),
-            ),
-          )
-        else if (tab.isLoading &&
-            cachedScreenshot == null &&
-            tab.progress < 0.25)
-          IgnorePointer(
-            child: Container(
-              color: isDark ? const Color(0xFF0F172A) : Colors.white,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    BrowserSiteTheme.buildFavicon(tab.url, size: 40),
-                    const SizedBox(height: 12),
-                    Text(
-                      tab.displayHost,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: isDark ? Colors.white70 : Colors.black87,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        if (tab.isLoading && tab.progress < 1)
-          Align(
-            alignment: Alignment.topCenter,
-            child: LinearProgressIndicator(
-              value: tab.progress,
-              minHeight: 2,
-              backgroundColor: Colors.transparent,
-              color: accentColor,
             ),
           ),
         if (tab.hasError)
@@ -102,6 +70,44 @@ class BrowserWebViewOverlays extends StatelessWidget {
             onRetry: onRetry,
             onNavigate: (url) => onNavigate?.call(url),
             onGoHome: () => onNavigate?.call('https://www.google.com'),
+          ),
+        if (tab.isRendererUnresponsive && !tab.hasError)
+          Positioned(
+            top: 8,
+            left: 10,
+            right: 10,
+            child: Material(
+              elevation: 4,
+              borderRadius: BorderRadius.circular(14),
+              color: scheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      CupertinoIcons.exclamationmark_triangle_fill,
+                      size: 18,
+                      color: scheme.onErrorContainer,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Esta pestaña no responde',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: onRestartRenderer ?? onRetry,
+                      child: const Text('Reiniciar'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         if (showSaveBanner && pendingDomain != null)
           Positioned(
@@ -115,10 +121,13 @@ class BrowserWebViewOverlays extends StatelessWidget {
               onDismiss: onDismissCredential,
             ),
           ),
-        BrowserZoomBadgeOverlay(
-          visible: showZoomBadge,
-          scale: currentScale,
-          accentColor: accentColor,
+        ValueListenableBuilder<int?>(
+          valueListenable: zoomBadge,
+          builder: (_, percent, _) => BrowserZoomBadgeOverlay(
+            visible: percent != null,
+            scale: (percent ?? 100) / 100,
+            accentColor: accentColor,
+          ),
         ),
       ],
     );

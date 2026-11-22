@@ -1,23 +1,29 @@
+// business_store_media_view.dart
+//
+// QUÉ HACE:
+// Renderiza la miniatura o vista previa real de cada producto (imagen local, asset o video).
+//
+// CÓMO FUNCIONA:
+// - Delega la decodificación y el manejo de placeholders a `_StoreMediaImage`.
+// - Aplica recorte redondeado y dimensiones explícitas sin activar sensores ni shaders ociosos.
+//
+// POR QUÉ:
+// Mantiene la vista de medios de Nano Tienda ligera, predecible y libre de código muerto.
+
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'parallax/business_store_parallax_card.dart';
-import 'parallax/device_tilt_service.dart';
-import 'parallax/product_depth_controller.dart';
+import '../../../engine/business/business_product.dart';
 
-part 'business_store_media_state.part.dart';
 part 'business_store_media_image.part.dart';
 
-/// Presenta el archivo real, sin viñetas ni etiquetas de resolución inventadas.
-/// Mantiene el efecto de profundidad opcional y su API para los consumidores.
-class BusinessStoreMediaView extends StatefulWidget {
+/// Presenta el archivo real de imagen o video del producto sin etiquetas inventadas.
+class BusinessStoreMediaView extends StatelessWidget {
   final String? mediaPath;
   final double? height;
   final double? width;
   final BorderRadius? borderRadius;
   final BoxFit fit;
   final bool showVideoBadge;
-  final bool enableParallax;
-  final DeviceTiltService? tiltService;
 
   const BusinessStoreMediaView({
     super.key,
@@ -27,10 +33,23 @@ class BusinessStoreMediaView extends StatefulWidget {
     this.borderRadius,
     this.fit = BoxFit.cover,
     this.showVideoBadge = true,
-    this.enableParallax = false,
-    this.tiltService,
   });
 
   @override
-  State<BusinessStoreMediaView> createState() => _BusinessStoreMediaViewState();
+  Widget build(BuildContext context) {
+    final path = mediaPath?.trim() ?? '';
+    return ClipRRect(
+      borderRadius: borderRadius ?? BorderRadius.zero,
+      child: SizedBox(
+        height: height,
+        width: width,
+        child: _StoreMediaImage(
+          path: path,
+          fit: fit,
+          isVideo: isStoreVideoMedia(mediaPath),
+          showVideoLabel: showVideoBadge,
+        ),
+      ),
+    );
+  }
 }

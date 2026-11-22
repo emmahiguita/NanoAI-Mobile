@@ -1,17 +1,21 @@
-// QUÉ: Aplica la política de navegación, escudos de privacidad (Brave-style) y permisos de seguridad.
-// CÓMO: Evalúa URLs contra BrowserSecurityFirewall y BrowserPrivacyShieldRules, actualiza HTTP->HTTPS,
-//   limpia parámetros de rastreo, intercepta identidad y delega diálogos y apps externas.
-// POR QUÉ: Puerta única de seguridad reutilizable, robusta y con Clean Architecture (< 190 líneas).
-
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/browser_privacy_shield_notifier.dart';
+import '../../application/browser_tab_notifier.dart';
+import '../../application/browser_webview_registry.dart';
 import '../../domain/browser_navigation_policy.dart';
 import '../../domain/browser_privacy_shield_rules.dart';
 import '../../domain/tiktok_web_policy.dart';
+import '../../infrastructure/browser_https_first_guard.dart';
+import '../../infrastructure/browser_navigation_privacy.dart';
 import '../../infrastructure/browser_security_firewall.dart';
+import '../../infrastructure/browser_system_web_session.dart';
+import '../../infrastructure/browser_webkit_bridge.dart';
 import 'browser_external_app_dispatcher.dart';
+import 'browser_download_prompt.dart';
+import 'browser_https_interstitial_dialog.dart';
 import 'browser_web_identity_coordinator.dart';
 import 'browser_webview_dialog_guard.dart';
 
@@ -49,6 +53,7 @@ class BrowserWebViewNavigationGuard {
   final ExternalAppBehavior Function()? externalAppBehavior;
   final BrowserWebViewDialogGuard _dialogs;
   final BrowserExternalAppDispatcher _dispatcher;
+  bool _downloadInProgress = false;
 
   bool allowsLoad(InAppWebViewController controller, String url) {
     final uri = Uri.tryParse(url.trim());
@@ -96,8 +101,11 @@ class BrowserWebViewNavigationGuard {
     if (uri == null) return NavigationActionPolicy.CANCEL;
 
     final scheme = uri.scheme.toLowerCase();
-    final userGesture = action.hasGesture ?? false;
+    final userGesture = action.hasGesture ??
+        (BrowserWebkitBridge.required && action.isForMainFrame &&
+            action.navigationType == NavigationType.LINK_ACTIVATED);
     final currentWebUri = await controller.getUrl();
+    if (!isAlive()) return NavigationActionPolicy.CANCEL;
     final origin = BrowserNavigationPolicy.extractOrigin(
       currentWebUri?.uriValue,
       headers: action.request.headers,
@@ -131,11 +139,13 @@ class BrowserWebViewNavigationGuard {
           action,
         );
         if (shield != null) return shield;
-        if (action.isForMainFrame &&
-            await _handleGoogleNavigation(uri, currentWebUri?.uriValue, action)) {
-          return NavigationActionPolicy.CANCEL;
+        if (!isAlive()) return NavigationActionPolicy.CANCEL;
+        if (BrowserWebkitBridge.required && action.isForMainFrame) {
+          await _ref.read(browserPrivacyShieldProvider.notifier)
+              .syncController(controller, uri.toString());
+          if (!isAlive()) return NavigationActionPolicy.CANCEL;
         }
-        if (await identity.intercept(controller, action.request)) {
+        if (await identity.intercept(controller, action)) {
           return NavigationActionPolicy.CANCEL;
         }
         return NavigationActionPolicy.ALLOW;
@@ -154,29 +164,27 @@ class BrowserWebViewNavigationGuard {
           origin,
           targetType,
           userGesture,
+          isMainFrame: action.isForMainFrame,
         );
       case NavigationTargetType.unsupported:
         return _handleUnsupported(uri, scheme, origin, targetType, userGesture);
     }
   }
 
-  Future<void> onDownloadStartRequest(
-    InAppWebViewController controller,
-    DownloadStartRequest request,
-  ) => _handleDownloadStart(controller, request);
-
-  Future<ServerTrustAuthResponse?> requestServerTrust(
-    InAppWebViewController controller,
-    URLAuthenticationChallenge challenge,
-  ) => _dialogs.requestServerTrust(challenge);
-
-  Future<HttpAuthResponse?> requestHttpAuth(
-    InAppWebViewController controller,
-    URLAuthenticationChallenge challenge,
-  ) => _dialogs.requestHttpAuth(challenge);
-
-  Future<PermissionResponse> requestPermission(
-    InAppWebViewController controller,
-    PermissionRequest request,
-  ) => _dialogs.requestPermission(request);
+  Future<void> onDownloadStartRequest(InAppWebViewController controller, DownloadStartRequest request) =>
+      _handleDownloadStart(controller, request);
+  Future<ServerTrustAuthResponse?> requestServerTrust(InAppWebViewController controller, URLAuthenticationChallenge challenge) =>
+      _dialogs.requestServerTrust(challenge);
+  Future<HttpAuthResponse?> requestHttpAuth(InAppWebViewController controller, URLAuthenticationChallenge challenge) =>
+      _dialogs.requestHttpAuth(challenge);
+  Future<PermissionResponse> requestPermission(InAppWebViewController controller, PermissionRequest request) =>
+      _dialogs.requestPermission(request);
+  Future<GeolocationPermissionShowPromptResponse?> requestGeolocationPermission(InAppWebViewController controller, String origin) =>
+      _dialogs.requestGeolocationPermission(origin);
+  Future<JsAlertResponse?> requestJsAlert(InAppWebViewController controller, JsAlertRequest request) =>
+      _dialogs.requestJsAlert(request);
+  Future<JsConfirmResponse?> requestJsConfirm(InAppWebViewController controller, JsConfirmRequest request) =>
+      _dialogs.requestJsConfirm(request);
+  Future<JsPromptResponse?> requestJsPrompt(InAppWebViewController controller, JsPromptRequest request) =>
+      _dialogs.requestJsPrompt(request);
 }

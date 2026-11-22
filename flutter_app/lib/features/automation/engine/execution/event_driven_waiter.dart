@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 abstract final class AccessibilityEventTypes {
   static const int typeViewClicked = 1;
   static const int typeViewFocused = 8;
+  static const int typeViewTextChanged = 16;
   static const int typeWindowStateChanged = 32;
   static const int typeViewScrolled = 4096;
   static const int typeWindowContentChanged = 2048;

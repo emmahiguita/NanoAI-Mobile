@@ -1,7 +1,7 @@
 part of 'messaging_conversation_actions_sheet.dart';
 
-/// Superficie Material del menú. Solo las acciones frecuentes quedan expuestas.
-/// ExpansionTile administra y libera su animación; no se crean controladores propios.
+/// Superficie del menú de opciones para una conversación.
+/// Integrado armónicamente con [showNanoGlassWindow] sin duplicar contenedores ni marcos.
 class _ConversationActionsMenu extends StatelessWidget {
   const _ConversationActionsMenu({
     required this.item,
@@ -9,34 +9,38 @@ class _ConversationActionsMenu extends StatelessWidget {
     required this.archived,
     required this.agent,
     required this.target,
-    required this.blur,
   });
+
   final ConversationSummaryItem item;
   final bool active, archived;
   final ConversationAgentId agent, target;
-  final double blur;
 
-  // Limita por ventana y permite scroll: teclado, horizontal y texto ampliado.
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final content = Material(
-      color: scheme.surface.withValues(alpha: blur > 0 ? 0.93 : 1),
+    final size = MediaQuery.sizeOf(context);
+    final isLandscape = size.width > size.height;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: size.height * (isLandscape ? 0.85 : 0.75),
+      ),
       child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ListTile(
-              title: Text(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Text(
                 item.displayName,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-              ),
-              trailing: IconButton(
-                tooltip: 'Cerrar opciones',
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                ),
               ),
             ),
             _action(
@@ -59,7 +63,15 @@ class _ConversationActionsMenu extends StatelessWidget {
                   : _ConversationAction.archive,
             ),
             ExpansionTile(
-              title: const Text('Agente y datos locales'),
+              tilePadding: const EdgeInsets.symmetric(horizontal: 20),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              title: Text(
+                'Agente y datos locales',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               expansionAnimationStyle: MediaQuery.disableAnimationsOf(context)
                   ? AnimationStyle.noAnimation
                   : null,
@@ -88,33 +100,7 @@ class _ConversationActionsMenu extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
           ],
-        ),
-      ),
-    );
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        12,
-        0,
-        12,
-        MediaQuery.viewInsetsOf(context).bottom + 8,
-      ),
-      child: SafeArea(
-        top: false,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.9,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: blur == 0
-                ? content
-                : BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-                    child: content,
-                  ),
-          ),
         ),
       ),
     );
@@ -132,6 +118,7 @@ class _ConversationActionsMenu extends StatelessWidget {
   }) {
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
       leading:
           leading ??
           Icon(

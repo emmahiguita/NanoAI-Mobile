@@ -26,7 +26,7 @@ final class PromptSkillImporter {
       throw const FormatException('skill_url_must_be_https');
     }
     final response = await http.get(uri).timeout(const Duration(seconds: 12));
-    if (response.statusCode != 200 || response.bodyBytes.length > 24000) {
+    if (response.statusCode != 200 || response.bodyBytes.length > 131072) {
       throw const FormatException('skill_download_failed');
     }
     if (response.request?.url.scheme != 'https') {
@@ -36,6 +36,15 @@ final class PromptSkillImporter {
     return PromptSkill.parse(markdown, source: '${uri.origin}${uri.path}');
   }
 
-  /// También permite pegar el contenido, útil para skills privadas sin exponer claves en URLs.
-  PromptSkill fromText(String markdown) => PromptSkill.parse(markdown);
+  /// Permite pegar el contenido (estándar o libre), útil para skills privadas.
+  PromptSkill fromText(String markdown) =>
+      PromptSkill.parseFlexible(markdown, fallbackName: 'skill-manual', source: 'pegado');
+
+  /// Importa un archivo Markdown local del dispositivo.
+  PromptSkill fromLocalFile(String markdown, {required String fileName}) =>
+      PromptSkill.parseFlexible(
+        markdown,
+        fallbackName: fileName,
+        source: 'archivo:$fileName',
+      );
 }

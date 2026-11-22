@@ -86,21 +86,23 @@ class AutonomyModeMenuAnchor extends ConsumerWidget {
       menuChildren: [
         for (final mode in ConversationAutonomyMode.values)
           MenuItemButton(
-            leadingIcon: Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: _colorForMode(mode, scheme).withValues(alpha: 0.14),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                _iconForMode(mode),
-                size: 16,
-                color: _colorForMode(mode, scheme),
+            leadingIcon: SizedBox(
+              width: 28,
+              height: 28,
+              child: Center(
+                child: Icon(
+                  _iconForMode(mode),
+                  size: 18,
+                  color: _colorForMode(mode, scheme),
+                ),
               ),
             ),
             trailingIcon: mode == waMode
-                ? Icon(Icons.check_rounded, size: 20, color: scheme.primary)
+                ? Icon(
+                    CupertinoIcons.checkmark_alt,
+                    size: 18,
+                    color: scheme.primary,
+                  )
                 : null,
             onPressed: () {
               HapticFeedback.selectionClick();

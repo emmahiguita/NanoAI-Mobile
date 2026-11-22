@@ -3,13 +3,24 @@
 // POR QUÉ: separa I/O del controlador y entrega evidencia real mediante la ruta creada.
 
 import 'dart:io';
+import 'dart:isolate';
 import 'package:path_provider/path_provider.dart';
 import '../domain/data_models.dart';
 import 'html_report_builder.dart';
+import 'excel_data_encoder.dart';
 import 'report_generator_service.dart';
 
 final class DataExportService {
   const DataExportService();
+
+  /// Genera un libro Excel real fuera del hilo de presentación.
+  Future<String> exportExcel(DataTable table) async {
+    final bytes = await Isolate.run(() => ExcelDataEncoder.encode(table));
+    final directory = await _directory();
+    final file = File('${directory.path}/${_fileName(table.name)}.xlsx');
+    await file.writeAsBytes(bytes, flush: true);
+    return file.path;
+  }
 
   Future<String> exportDelimited(DataTable table, {bool tsv = false}) async {
     final directory = await _directory();

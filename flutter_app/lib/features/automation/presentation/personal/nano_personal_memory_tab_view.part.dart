@@ -8,7 +8,8 @@ extension _NanoPersonalMemoryTabView on _NanoPersonalMemoryTabState {
     final visual = AutomationVisual.of(context);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: nanoPersonalTabPadding(context),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         if (_writing) const LinearProgressIndicator(),
         if (_error != null)
@@ -16,40 +17,34 @@ extension _NanoPersonalMemoryTabView on _NanoPersonalMemoryTabState {
             onPressed: _loadMemories,
             child: Text('$_error Reintentar'),
           ),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: visual.surface.withValues(alpha: 0.50),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: visual.outline.withValues(alpha: 0.20)),
-          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
-              Icon(Icons.psychology_outlined, size: 20, color: visual.accent),
+              Icon(CupertinoIcons.sparkles, size: 18, color: visual.text),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Datos reales sobre ti para responder con la verdad y nunca inventar hechos.',
-                  style: TextStyle(color: visual.text, fontSize: 12),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: visual.textMuted),
                 ),
               ),
             ],
           ),
         ),
+        const Divider(height: 1),
         const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: _writing ? null : () => _addOrEditMemory(),
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('Agregar nuevo dato sobre mí'),
-          style: FilledButton.styleFrom(
-            backgroundColor: visual.accent,
-            foregroundColor: Colors.black,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: NanoGlassButton(
+            onPressed: _writing ? null : () => _addOrEditMemory(),
+            icon: CupertinoIcons.add,
+            label: 'Agregar nuevo dato sobre mí',
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         if (_memories.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 40),
@@ -57,58 +52,63 @@ extension _NanoPersonalMemoryTabView on _NanoPersonalMemoryTabState {
               child: Text(
                 'Sin datos registrados todavía.\nAgrega información que Nano deba recordar sobre ti.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: visual.textMuted, fontSize: 13),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: visual.textMuted),
               ),
             ),
           )
         else
-          ..._memories.map((m) => _buildMemoryCard(visual, m)),
+          for (var i = 0; i < _memories.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            _buildMemoryRow(context, visual, _memories[i]),
+          ],
       ],
     );
   }
 
-  Widget _buildMemoryCard(AutomationVisualPalette visual, PersonalMemory m) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: visual.surface.withValues(alpha: 0.75),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: visual.outline.withValues(alpha: 0.18)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  m.key,
-                  style: TextStyle(
-                    color: visual.accent,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  m.value,
-                  style: TextStyle(color: visual.text, fontSize: 13.5),
-                ),
-              ],
-            ),
+  /// Reserva la esquina para las acciones y da todo el ancho al dato guardado.
+  Widget _buildMemoryRow(
+    BuildContext context,
+    AutomationVisualPalette visual,
+    PersonalMemory m,
+  ) {
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      key: ValueKey(m.id),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: NanoCornerMenuContent(
+        title: Text(
+          m.key,
+          style: textTheme.labelMedium?.copyWith(
+            fontFamily: 'Inter',
+            color: visual.text,
+            fontWeight: FontWeight.w600,
           ),
-          IconButton(
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            onPressed: _writing ? null : () => _addOrEditMemory(m),
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline, size: 18),
-            color: visual.textMuted,
-            onPressed: _writing ? null : () => _deleteMemory(m),
-          ),
-        ],
+        ),
+        menu: NanoCornerMenu<_MemoryAction>(
+          tooltip: 'Acciones de ${m.key}',
+          enabled: !_writing,
+          onSelected: (action) {
+            switch (action) {
+              case _MemoryAction.edit:
+                _addOrEditMemory(m);
+              case _MemoryAction.delete:
+                _deleteMemory(m);
+            }
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: _MemoryAction.edit, child: Text('Editar')),
+            PopupMenuItem(value: _MemoryAction.delete, child: Text('Eliminar')),
+          ],
+        ),
+        body: Text(
+          m.value,
+          style: textTheme.bodyMedium?.copyWith(color: visual.text),
+        ),
       ),
     );
   }
 }
+
+enum _MemoryAction { edit, delete }

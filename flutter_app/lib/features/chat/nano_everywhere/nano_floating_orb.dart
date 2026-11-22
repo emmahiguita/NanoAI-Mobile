@@ -1,15 +1,15 @@
-// nano_floating_orb.dart — Botón Búho flotante iOS Liquid Glass con personaje 3D interactivo.
-// QUÉ HACE: Renderiza la esfera interactiva del Búho con cristal líquido, halo orbital y rotación 3D.
-// CÓMO FUNCIONA: Captura gestos (tap, pan, long-press) con respuesta háptica y micro-escala táctil.
-// POR QUÉ: Diseño unificado iOS profesional con experiencia volumétrica de producto.
+// nano_floating_orb.dart — Botón Búho flotante estático y liviano sin animaciones en bucle.
+// QUÉ HACE: Renderiza la esfera interactiva de Búho AI con cristal limpio e imagen estática.
+// CÓMO FUNCIONA: Captura gestos (tap, pan, long-press) con respuesta háptica sin turntable 3D ni halo rotatorio.
+// POR QUÉ: Elimina 3 AnimationControllers y 2 Timers continuos del asistente flotante.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/widgets/glass_surface.dart';
+import '../../../core/widgets/nano_owl_state.dart';
 import 'nano_ai_models.dart';
 import 'nano_animation_policy.dart';
-import 'nano_owl_3d_turntable.dart';
-import 'nano_owl_orbital_ring.dart';
 
 class NanoFloatingOrb extends StatefulWidget {
   const NanoFloatingOrb({
@@ -41,11 +41,27 @@ class _NanoFloatingOrbState extends State<NanoFloatingOrb>
     with NanoAnimationPolicy {
   bool _isPressed = false;
 
-  /// Keeps press feedback but settles it immediately when motion is disabled.
+  String _staticAsset() => switch (widget.activity) {
+    NanoActivity.listening => NanoOwlFrames.listening,
+    NanoActivity.thinking ||
+    NanoActivity.debating ||
+    NanoActivity.comparing ||
+    NanoActivity.acting => NanoOwlFrames.thinking,
+    NanoActivity.success => NanoOwlFrames.success,
+    NanoActivity.error => NanoOwlFrames.error,
+    _ => NanoOwlFrames.idle,
+  };
+
+  /// Conserva respuesta táctil y gestos con superficie cristalina estática (0 % GPU en reposo).
   @override
   Widget build(BuildContext context) {
+    final s = widget.size;
+    final owlSize = s - 22;
+    final cachePx = (owlSize * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(64, 256);
     return Semantics(
-      label: 'Asistente Búho AI flotante 3D',
+      label: 'Asistente Búho AI',
       button: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -74,19 +90,31 @@ class _NanoFloatingOrbState extends State<NanoFloatingOrb>
           widget.onPanEnd(details);
         },
         child: AnimatedScale(
-          key: ValueKey(motionEnabled),
-          scale: _isPressed ? 0.92 : 1.0,
+          scale: _isPressed ? 0.94 : 1.0,
           duration: motionEnabled
-              ? const Duration(milliseconds: 160)
+              ? const Duration(milliseconds: 120)
               : Duration.zero,
-          curve: Curves.easeOutBack,
-          child: NanoOwlOrbitalRing(
-            size: widget.size,
-            activity: widget.activity,
-            child: NanoOwl3dTurntable(
-              size: widget.size - 14,
-              activity: widget.activity,
-              interactive: false,
+          curve: Curves.easeOutCubic,
+          child: GlassSurface(
+            width: s,
+            height: s,
+            radius: s / 2,
+            blur: 14,
+            interactive: false,
+            padding: EdgeInsets.zero,
+            depth: 0.6,
+            borderWidth: 1.0,
+            child: Center(
+              child: Image.asset(
+                _staticAsset(),
+                width: owlSize,
+                height: owlSize,
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                filterQuality: FilterQuality.medium,
+                cacheWidth: cachePx,
+                excludeFromSemantics: true,
+              ),
             ),
           ),
         ),

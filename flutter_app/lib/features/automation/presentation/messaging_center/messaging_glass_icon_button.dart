@@ -31,9 +31,9 @@ class IosGlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final defaultIconColor =
-        isDark ? Colors.white70 : const Color(0xFF334155);
+    final defaultIconColor = scheme.onSurfaceVariant;
 
     final button = Material(
       color: Colors.transparent,
@@ -52,23 +52,16 @@ class IosGlassIconButton extends StatelessWidget {
                 width: size,
                 height: size,
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1E293B).withValues(alpha: 0.55)
-                      : Colors.white.withValues(alpha: 0.60),
+                  color: scheme.surfaceContainerHigh.withValues(
+                    alpha: isDark ? 0.55 : 0.72,
+                  ),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.16)
-                        : Colors.white.withValues(alpha: 0.75),
-                    width: 1.0,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.06),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
+                    color: scheme.outlineVariant.withValues(
+                      alpha: isDark ? 0.45 : 0.65,
                     ),
-                  ],
+                    width: 0.75,
+                  ),
                 ),
                 child: Center(
                   child: Icon(
@@ -86,10 +79,10 @@ class IosGlassIconButton extends StatelessWidget {
                     width: 7.5,
                     height: 7.5,
                     decoration: BoxDecoration(
-                      color: badgeColor ?? const Color(0xFF10B981),
+                      color: badgeColor ?? scheme.primary,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                        color: scheme.surface,
                         width: 1.2,
                       ),
                     ),

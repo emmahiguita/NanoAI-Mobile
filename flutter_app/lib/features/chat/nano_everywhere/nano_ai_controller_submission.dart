@@ -8,6 +8,7 @@ extension NanoAiControllerSubmission on NanoAiController {
     String input, {
     Iterable<String>? selectedIds,
     NanoMode? requestedMode,
+    ({Object owner, String history})? voice,
   }) async {
     final prompt = input.trim();
     if (_disposed || prompt.isEmpty) {
@@ -27,8 +28,11 @@ extension NanoAiControllerSubmission on NanoAiController {
       );
     }
     _turnActive = true;
+    _voiceTurnOwner = voice?.owner;
     final token = ++_requestId;
-    final turnMode = switch (requestedMode ?? mode) {
+    // Permite que comandos de voz explícitos (ej. @dom) soliciten NanoMode.action sin romper quick por defecto.
+    final turnMode = switch (requestedMode ??
+        (voice == null ? mode : NanoMode.quick)) {
       NanoMode.action => NanoMode.action,
       NanoMode.media => NanoMode.media,
       _ => NanoMode.quick,
@@ -52,7 +56,7 @@ extension NanoAiControllerSubmission on NanoAiController {
         detectedMedia = items;
         activity = items.isEmpty ? NanoActivity.error : NanoActivity.success;
         status = items.isEmpty
-            ? 'No se encontraron recursos en este enlace.'
+            ? 'No se encontró un archivo descargable. Prueba con el enlace directo al video.'
             : '${items.length} recursos detectados; la descarga se confirma al guardar.';
         return NanoTurnReceipt(
           token,
@@ -70,7 +74,12 @@ extension NanoAiControllerSubmission on NanoAiController {
             : NanoActivity.idle;
         return receipt;
       }
-      final answer = await _query(prompt, token, selectedIds);
+      final answer = await _query(
+        prompt,
+        token,
+        selectedIds,
+        voiceHistory: voice?.history,
+      );
       if (!_current(token)) return _cancelled(token);
       answers = [answer];
       if (!answer.ok) throw StateError(answer.error ?? 'Respuesta vacía.');
@@ -91,9 +100,20 @@ extension NanoAiControllerSubmission on NanoAiController {
       return NanoTurnReceipt(token, NanoTurnOutcome.failed, status);
     } finally {
       _activeProvider = null;
+      _voiceTurnOwner = null;
       _turnActive = false;
       _emit();
     }
+  }
+
+  /// Invalida únicamente la consulta de este modo de voz, sin tocar acciones externas.
+  void cancelVoiceQuery(Object owner) {
+    if (!_turnActive || !identical(owner, _voiceTurnOwner)) return;
+    _cancelQuery();
+    ++_requestId;
+    activity = NanoActivity.idle;
+    status = 'Conversación por voz detenida.';
+    _emit();
   }
 
   /// Un resultado cancelado no puede transformarse en la respuesta de otra tarea.

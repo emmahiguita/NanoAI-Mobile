@@ -17,7 +17,8 @@ import '../domain/browser_ai_response.dart';
 class BrowserAiDomAdapter {
   const BrowserAiDomAdapter();
 
-  /// Intenta rellenar el campo de texto usando selectores semánticos en cascada.
+  /// Intenta rellenar el campo de texto usando selectores semánticos en cascada
+  /// compatible con React (setter nativo) y ProseMirror/Lexical (`execCommand`).
   Future<bool> fillSemanticInput(
     InAppWebViewController controller, {
     required List<String> selectors,
@@ -25,10 +26,18 @@ class BrowserAiDomAdapter {
   }) async {
     final escapedText = jsonEncode(text);
     final jsonSelectors = jsonEncode(selectors);
-    final js = "(function(){const s=$jsonSelectors;let t=null;for(const sel of s){try{"
+    final js =
+        "(function(){const s=$jsonSelectors,v=$escapedText;let t=null;for(const sel of s){try{"
         "const el=document.querySelector(sel);if(el&&(el.offsetParent!==null||el.offsetWidth>0)){t=el;break;}"
-        "}catch(_){}}if(!t)return false;t.focus();if(t.isContentEditable){t.innerText=$escapedText;}"
-        "else{t.value=$escapedText;}t.dispatchEvent(new Event('input',{bubbles:true}));"
+        "}catch(_){}}if(!t)return false;t.focus();if(t.isContentEditable){"
+        "try{const r=document.createRange();r.selectNodeContents(t);const sel=window.getSelection();"
+        "sel.removeAllRanges();sel.addRange(r);document.execCommand('insertText',false,v);}catch(_){}"
+        "if(!(t.innerText||'').trim())t.innerText=v;"
+        "}else{const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(t),'value')"
+        "||Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');"
+        "if(d&&d.set)d.set.call(t,v);else t.value=v;}"
+        "try{t.dispatchEvent(new InputEvent('input',{bubbles:true,cancelable:true,inputType:'insertText',data:v}));}"
+        "catch(_){t.dispatchEvent(new Event('input',{bubbles:true}));}"
         "t.dispatchEvent(new Event('change',{bubbles:true}));return true;})();";
     final res = await controller.evaluateJavascript(source: js);
     return res == true;
@@ -164,7 +173,7 @@ class BrowserAiDomAdapter {
         }
       } catch (_) {}
 
-      await Future.delayed(const Duration(milliseconds: 650));
+      await Future.delayed(const Duration(milliseconds: 220));
     }
 
     if (lastText.isNotEmpty) {

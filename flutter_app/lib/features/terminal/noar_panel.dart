@@ -1,22 +1,35 @@
+// noar_panel.dart — Ventana flotante de biblioteca de comandos guardados estilo Liquid Glass.
+//
+// QUÉ HACE:
+// Presenta la colección de comandos verificados de Linux, diagnósticos del sistema
+// y bots agénticos de Nano con alta legibilidad, categorización y ejecución con un toque.
+//
+// CÓMO FUNCIONA:
+// Muestra un modal con búsqueda en tiempo real, selector de categorías por chips,
+// bloque de código monoespaciado de alto contraste y botones de copiar o ejecutar.
+//
+// POR QUÉ:
+// Facilita la operación de la terminal eliminando la fricción de memorizar flags
+// o escribir comandos largos en el teclado móvil (UX/Accesibilidad).
+library;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'noar_builtin_commands.dart';
 
 part 'noar_panel_card.part.dart';
+part 'noar_panel_code_box.part.dart';
 part 'noar_panel_header.part.dart';
 part 'noar_panel_tags.part.dart';
 
-/// Noar Command Library — ventana flotante estilo iOS Glass (TER-15).
-/// Presenta comandos verificados de Linux con alta legibilidad en temas
-/// claro y oscuro, chips de categoría y ejecución en 1 tap.
+/// Noar Command Library — ventana flotante estilo Liquid Glass.
 class NoarPanel extends StatefulWidget {
   final List<Map<String, dynamic>> library;
   final Color fg;
   final bool dark;
 
-  /// Ejecuta el comando en el terminal activo (bash PTY real o dispatcher).
-  /// El panel se cierra tras usarlo.
+  /// Callback para inyectar y ejecutar el comando en el terminal activo.
   final void Function(String cmd)? onUse;
 
   const NoarPanel({
@@ -36,7 +49,7 @@ class _NoarPanelState extends State<NoarPanel> {
   String _activeTag = 'all';
   final _searchCtl = TextEditingController();
 
-  static const Color _accent = Color(0xFF10B981);
+  // Acento limpio alineado con los tokens de color de Nano (sin neón).
 
   List<Map<String, dynamic>> get _filtered {
     final all = [...noarBuiltinCommands, ...widget.library];
@@ -89,9 +102,10 @@ class _NoarPanelState extends State<NoarPanel> {
     final isDark = widget.dark;
     final items = _filtered;
     final mq = MediaQuery.sizeOf(context);
+    final accent = Theme.of(context).colorScheme.primary;
 
     return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: mq.height * 0.84),
+      constraints: BoxConstraints(maxHeight: mq.height * 0.85),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -99,12 +113,12 @@ class _NoarPanelState extends State<NoarPanel> {
           _NoarHeader(
             itemCount: items.length,
             isDark: isDark,
-            accent: _accent,
+            accent: accent,
           ),
           _NoarSearchBar(
             controller: _searchCtl,
             isDark: isDark,
-            accent: _accent,
+            accent: accent,
             onChanged: (v) => setState(() => _search = v.trim()),
             onClear: () {
               _searchCtl.clear();
@@ -114,20 +128,31 @@ class _NoarPanelState extends State<NoarPanel> {
           _NoarTagSelector(
             activeTag: _activeTag,
             isDark: isDark,
-            accent: _accent,
+            accent: accent,
             onSelectTag: (tag) => setState(() => _activeTag = tag),
           ),
           const SizedBox(height: 6),
           Expanded(
             child: items.isEmpty
                 ? Center(
-                    child: Text(
-                      'Sin resultados para la búsqueda',
-                      style: TextStyle(
-                        fontFamily: 'JetBrainsMono',
-                        fontSize: 12,
-                        color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                      ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.search_off_rounded,
+                          size: 38,
+                          color: isDark ? Colors.white24 : Colors.black26,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Sin comandos que coincidan con la búsqueda',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12.5,
+                            color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
                     ),
                   )
                 : ListView.builder(
@@ -141,7 +166,7 @@ class _NoarPanelState extends State<NoarPanel> {
                         tagLabel: _noarTagLabel(cmd['tag'] as String?),
                         isHistory: cmd.containsKey('ts'),
                         isDark: isDark,
-                        accent: _accent,
+                        accent: accent,
                         onCopy: () => _copy(cmd['cmd'] as String? ?? ''),
                         onUse: () => _use(cmd['cmd'] as String? ?? ''),
                       );

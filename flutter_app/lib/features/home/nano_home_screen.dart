@@ -71,7 +71,7 @@ class NanoHomeScreen extends ConsumerWidget {
         child: surfaceHost == BrowserSurfaceHost.embedded
             ? BrowserWindowWidget(
                 isEmbedded: true,
-                onFullscreen: () => context.push('/browser'),
+                onFullscreen: () => context.go('/browser'),
               )
             : const SizedBox.expand(),
       ),

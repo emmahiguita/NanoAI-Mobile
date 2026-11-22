@@ -3,14 +3,15 @@ import '../infrastructure/browser_security_firewall.dart';
 import 'browser_readability_extractor.dart';
 
 class BrowserContextExtractor {
+  static const _bridgeTimeout = Duration(seconds: 3);
   /// Extrae el texto actualmente seleccionado por el usuario en la página web.
   static Future<String?> extractSelection(
     InAppWebViewController controller,
   ) async {
     try {
       final jsResult = await controller.evaluateJavascript(
-        source: 'window.getSelection().toString();',
-      );
+        source: 'window.getSelection()?.toString().slice(0, 8000) || "";',
+      ).timeout(_bridgeTimeout);
       if (jsResult != null && jsResult.toString().trim().isNotEmpty) {
         return jsResult.toString().trim();
       }
@@ -44,17 +45,21 @@ class BrowserContextExtractor {
           (function() {
             var body = document.body;
             if (!body) return "";
-            var clone = body.cloneNode(true);
-            var scripts = clone.getElementsByTagName("script");
-            var styles = clone.getElementsByTagName("style");
-            var noscripts = clone.getElementsByTagName("noscript");
-            while (scripts[0]) scripts[0].parentNode.removeChild(scripts[0]);
-            while (styles[0]) styles[0].parentNode.removeChild(styles[0]);
-            while (noscripts[0]) noscripts[0].parentNode.removeChild(noscripts[0]);
-            return clone.innerText || clone.textContent || "";
+            var walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+            var parts = [], remaining = 8000, visited = 0;
+            while (remaining > 0 && visited++ < 6000 && walker.nextNode()) {
+              var node = walker.currentNode;
+              if (!node.parentElement ||
+                  node.parentElement.closest('script,style,noscript,form,svg,[hidden]')) continue;
+              var text = node.nodeValue.slice(0, remaining).trim();
+              if (!text) continue;
+              parts.push(text);
+              remaining -= text.length + 1;
+            }
+            return parts.join(' ');
           })();
         ''',
-      );
+      ).timeout(_bridgeTimeout);
       if (jsResult != null && jsResult.toString().trim().isNotEmpty) {
         return jsResult.toString().trim();
       }
@@ -69,10 +74,24 @@ class BrowserContextExtractor {
     required InAppWebViewController controller,
     required String sourceUrl,
     required String pageTitle,
+    required bool Function() isCurrent,
   }) async {
-    // Intentar primero texto seleccionado
+    final expected = Uri.tryParse(sourceUrl);
+    Future<bool> documentMatches() async {
+      if (expected == null || !isCurrent()) return false;
+      try {
+        final current = await controller.getUrl().timeout(_bridgeTimeout);
+        return current?.uriValue == expected && isCurrent();
+      } catch (_) {
+        return false;
+      }
+    }
+
+    if (!await documentMatches()) return null;
     final selection = await extractSelection(controller);
+    if (!await documentMatches()) return null;
     final rawText = selection ?? await extractFullPageText(controller);
+    if (!await documentMatches()) return null;
 
     if (rawText == null || rawText.isEmpty) {
       return null;
@@ -85,7 +104,7 @@ class BrowserContextExtractor {
 
     return BrowserSecurityFirewall.sanitizeWebContentForLLM(
       rawContent: truncated,
-      sourceUrl: sourceUrl,
+      sourceUrl: expected!.replace(query: '', fragment: '', userInfo: '').toString(),
       pageTitle: pageTitle,
     );
   }

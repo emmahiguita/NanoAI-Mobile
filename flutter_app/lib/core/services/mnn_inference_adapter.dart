@@ -22,6 +22,7 @@ class MnnInferenceAdapter implements GenerativeInferencePort {
   @override
   bool get isConfigured => _modelPath != null;
   bool get hasActiveRequest => _pending.isNotEmpty;
+  bool get isIdle => _pending.isEmpty;
   // Un cambio de modelo no cambia el dueño de una solicitud en vuelo.
   bool ownsRequest(String id) => _pending.containsKey(id);
   Map<String, dynamic> lastMetrics = const {};
@@ -107,12 +108,18 @@ class MnnInferenceAdapter implements GenerativeInferencePort {
       await _methods.invokeMethod<bool>('cancel', {'requestId': requestId}) ??
       false;
 
+  /// Cancela todas las inferencias en vuelo y descarga los pesos del motor nativo.
   Future<bool> release() async {
-    if (hasActiveRequest) await cancel(_pending.keys.first);
+    for (final id in _pending.keys.toList(growable: false)) {
+      await cancel(id);
+    }
     final released = await _methods.invokeMethod<bool>('unload') ?? true;
     if (released) {
       _modelPath = null;
       _requestedPath = null;
+      if (_pending.isNotEmpty) {
+        _failAll(StateError('MNN model released'));
+      }
     }
     return released;
   }

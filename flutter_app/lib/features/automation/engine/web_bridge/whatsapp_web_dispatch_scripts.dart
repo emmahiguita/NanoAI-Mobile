@@ -21,17 +21,21 @@ ${WhatsAppWebHistoryScripts.domHelpers}
       if (match) peers.add(match[2]);
     });
     if (peers.size !== 1) return null;
-    var chat = Array.from(peers)[0], phone = chat.match(/^([1-9][0-9]{7,14})@(c\\.us|s\\.whatsapp\\.net)\$/);
-    var inputs = main.querySelectorAll('footer div[contenteditable="true"][data-tab="10"]');
-    if (!phone || inputs.length !== 1 || !header()) return null;
-    return {account:account, chat:chat, phone:phone[1], title:header(), main:main, input:inputs[0]};
+    var chat = Array.from(peers)[0];
+    var phoneMatch = chat.match(/^([1-9][0-9]{7,14})@(c\\.us|s\\.whatsapp\\.net)\$/);
+    var inputs = main.querySelectorAll('footer div[contenteditable="true"][data-tab="10"], footer div[contenteditable="true"][role="textbox"]');
+    var uniqueInputs = Array.from(new Set(Array.from(inputs)));
+    var title = header();
+    if (uniqueInputs.length !== 1 || !title) return null;
+    return {account:account, chat:chat, phone:phoneMatch ? phoneMatch[1] : '', title:title, main:main, input:uniqueInputs[0]};
   }
+  function norm(v) { return String(v || '').trim().toLowerCase(); }
   function draftText(n) {
     return String(n.innerText || txt(n)).replace(/\\r\\n/g, '\\n').replace(/\\u00a0/g, ' ').trim();
   }
 ''';
 
-  /// Solo captura evidencia; no enfoca, escribe, selecciona ni envía.
+  /// Solo captura evidencia por teléfono; no enfoca, escribe, selecciona ni envía.
   static String prepare(String phone, String expectedAccount) =>
       '''
 (function() {
@@ -39,6 +43,19 @@ $_identity
   var state = snapshot();
   if (!state || state.phone !== ${jsonEncode(phone)} || state.account !== ${jsonEncode(expectedAccount)})
     return JSON.stringify({status:'notExecuted', reason:'Destino o cuenta Web no verificables'});
+  if (txt(state.input).trim() || state.input.querySelector('img')) return JSON.stringify({status:'notExecuted', reason:'Hay un borrador previo; no se modifica'});
+  return JSON.stringify({status:'ready', account:state.account, chat:state.chat, title:state.title});
+})()
+''';
+
+  /// Captura evidencia por título visible del chat (grupos o contactos sin teléfono).
+  static String prepareByTitle(String chatTitle, String expectedAccount) =>
+      '''
+(function() {
+$_identity
+  var state = snapshot();
+  if (!state || norm(state.title) !== norm(${jsonEncode(chatTitle)}) || state.account !== ${jsonEncode(expectedAccount)})
+    return JSON.stringify({status:'notExecuted', reason:'Chat o cuenta Web no coinciden con el título'});
   if (txt(state.input).trim() || state.input.querySelector('img')) return JSON.stringify({status:'notExecuted', reason:'Hay un borrador previo; no se modifica'});
   return JSON.stringify({status:'ready', account:state.account, chat:state.chat, title:state.title});
 })()
@@ -62,7 +79,7 @@ $_identity
   static const commitBody = r'''
     if (draftText(state.input) !== text.replace(/\r\n/g, '\n').replace(/\u00a0/g, ' ').trim())
       return result('incompleteEvidence', 'El borrador no coincide; no se pulsó enviar');
-    var buttons = state.main.querySelectorAll('footer button[data-testid="compose-btn-send"], footer span[data-icon="send"]');
+    var buttons = state.main.querySelectorAll('footer button[data-testid="compose-btn-send"], footer span[data-icon="send"], footer span[data-icon="wds-ic-send-filled"], footer button[aria-label="Enviar"], footer button[aria-label="Send"]');
     var targets = Array.from(new Set(Array.from(buttons).map(function(n) { return n.closest('button') || n; })));
     if (targets.length !== 1 || targets[0].disabled || !targets[0].getClientRects().length)
       return result('waiting', 'El botón todavía no está disponible; no se pulsó');

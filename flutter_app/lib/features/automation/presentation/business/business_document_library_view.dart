@@ -1,22 +1,10 @@
-// business_document_library_view.dart
-//
-// QUÉ HACE:
-// Vista contenedora principal de la Biblioteca Comercial de Nano.
-// Alterna entre explorador de Archivos/PDFs y el Catálogo/Tienda de productos.
-//
-// CÓMO FUNCIONA:
-// - Despliega un fondo esmerilado translúcido estilo iOS Liquid Glass.
-// - Integra `BusinessLibrarySectionTabs` para cambiar entre Documentos y Tienda.
-//
-// POR QUÉ:
-// Aplica SOLID coordinando subcomponentes especializados (< 165 líneas).
-
-import 'package:nanoai/core/widgets/glass_surface.dart';
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/theme/nano_breakpoint.dart';
+import 'package:nanoai/core/widgets/glass_surface.dart';
 import '../../engine/business/business_document_library.dart';
 import '../../engine/business/business_product.dart';
+import '../automation_visual_theme.dart';
 import 'business_library_bottom_bar.dart';
-import 'business_library_category_filters.dart';
 import 'business_library_content.dart';
 import 'business_library_header.dart';
 import 'business_library_load_error.dart';
@@ -26,6 +14,7 @@ import 'store/business_store_content.dart';
 
 part 'business_library_contents.part.dart';
 
+/// Renderiza archivos y productos en la misma página con una navegación común.
 final class BusinessDocumentLibraryView extends StatelessWidget {
   final String title, category, query, sortBy, fileType;
   final List<BusinessFolderInfo> folders;
@@ -61,124 +50,119 @@ final class BusinessDocumentLibraryView extends StatelessWidget {
       onGenerate,
       onClose,
       onRetry,
-      onShowRecent,
       onShowAll;
 
   const BusinessDocumentLibraryView({
-    super.key,
-    required this.title,
-    this.documentsOnly = false,
-    required this.category,
-    required this.query,
-    required this.sortBy,
-    required this.fileType,
-    required this.folders,
-    required this.documents,
-    required this.products,
-    required this.section,
-    required this.allDocumentsCount,
-    required this.totalSizeBytes,
-    required this.selectedPaths,
-    required this.isSelectionMode,
-    required this.isGridView,
-    required this.isChatPicker,
-    required this.busy,
-    required this.canGenerate,
-    required this.loadError,
-    required this.onSectionChanged,
-    required this.onCategory,
-    required this.onQuery,
-    required this.onSortChange,
-    required this.onFileTypeChange,
-    required this.onRenameFolder,
-    required this.onDeleteFolder,
-    required this.onSelectDocument,
-    required this.onOpen,
-    required this.onShare,
-    required this.onAnalyzeDocument,
-    required this.onRenameDocument,
-    required this.onDeleteDocument,
-    required this.onEditProduct,
-    required this.onShareProduct,
-    required this.onAddProduct,
-    required this.onToggleSelectionMode,
-    required this.onToggleGridView,
-    required this.onSelectAll,
-    required this.onSendSelected,
-    required this.onCreateFolder,
-    required this.onImport,
-    required this.onGenerate,
-    required this.onClose,
-    required this.onRetry,
-    required this.onShowRecent,
-    required this.onShowAll,
+    super.key, required this.title, this.documentsOnly = false,
+    required this.category, required this.query, required this.sortBy,
+    required this.fileType, required this.folders, required this.documents,
+    required this.products, required this.section,
+    required this.allDocumentsCount, required this.totalSizeBytes,
+    required this.selectedPaths, required this.isSelectionMode,
+    required this.isGridView, required this.isChatPicker,
+    required this.busy, required this.canGenerate, required this.loadError,
+    required this.onSectionChanged, required this.onCategory,
+    required this.onQuery, required this.onSortChange,
+    required this.onFileTypeChange, required this.onRenameFolder,
+    required this.onDeleteFolder, required this.onSelectDocument,
+    required this.onOpen, required this.onShare,
+    required this.onAnalyzeDocument, required this.onRenameDocument,
+    required this.onDeleteDocument, required this.onEditProduct,
+    required this.onShareProduct, required this.onAddProduct,
+    required this.onToggleSelectionMode, required this.onToggleGridView,
+    required this.onSelectAll, required this.onSendSelected,
+    required this.onCreateFolder, required this.onImport,
+    required this.onGenerate, required this.onClose,
+    required this.onRetry, required this.onShowAll,
   });
 
+  /// Reserva el cristal para el selector exclusivo de documentos y usa el lienzo
+  /// translúcido de Nano sin franjas negras inferiores detrás del dock flotante.
   @override
   Widget build(BuildContext context) {
-    final isDocs = section == BusinessLibrarySection.documents;
-    return GlassSurface(
-      interactive: false,
-      padding: EdgeInsets.zero,
-      radius: 24,
-      child: Column(
-        children: [
-          BusinessLibraryHeader(
-            isDark: Theme.of(context).brightness == Brightness.dark,
-            isChatPicker: isChatPicker,
-            isStore: !isDocs,
-            onCreateFolder: onCreateFolder,
-            onImport: onImport,
-            onAddProduct: onAddProduct,
-            onClose: onClose,
-          ),
-          if (!documentsOnly)
-            BusinessLibrarySectionTabs(
-              currentSection: section,
-              documentsCount: allDocumentsCount,
-              productsCount: products.length,
-              onSectionChanged: onSectionChanged,
-            ),
-          if (isDocs) ...[
-            BusinessLibrarySearchBar(
-              query: query,
-              isDark: Theme.of(context).brightness == Brightness.dark,
-              onQuery: onQuery,
-            ),
-            BusinessLibraryCategoryFilters(
-              folders: folders,
-              selectedCategory: category,
-              allDocumentsCount: allDocumentsCount,
-              onCategory: onCategory,
-              onShowFolders: onShowAll,
-              onShowRecent: onShowRecent,
+    final content = _buildContent(context);
+    if (documentsOnly) {
+      return GlassSurface(
+        interactive: false, padding: EdgeInsets.zero,
+        borderWidth: 0, depth: 0, radius: 24, child: content,
+      );
+    }
+    return Theme(
+      data: AutomationVisual.theme(context),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            const Positioned.fill(child: AutomationBackdrop()),
+            SafeArea(
+              top: true, bottom: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: NanoBreakpoints.contentMaxWidth),
+                  child: content,
+                ),
+              ),
             ),
           ],
-          if (busy)
-            LinearProgressIndicator(
-              minHeight: 2,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-          Expanded(
-            child: isDocs && loadError != null
-                ? BusinessLibraryLoadError(busy: busy, onRetry: onRetry)
-                : (isDocs ? _docsContent() : _storeContent()),
-          ),
-          if (isDocs)
-            BusinessLibraryBottomBar(
-              totalCount: allDocumentsCount,
-              totalSizeBytes: totalSizeBytes,
-              selectedCount: selectedPaths.length,
-              isSelectionMode: isSelectionMode,
-              isChatPicker: isChatPicker,
-              isDark: Theme.of(context).brightness == Brightness.dark,
-              canGenerate: canGenerate,
-              onSelectAll: onSelectAll,
-              onSendSelected: onSendSelected,
-              onGenerate: onGenerate,
-            ),
-        ],
+        ),
       ),
+    );
+  }
+
+  /// Conserva controles, filtros y acciones al pasar de archivos a productos.
+  Widget _buildContent(BuildContext context) {
+    final isDocs = section == BusinessLibrarySection.documents;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BusinessLibraryHeader(
+          isDark: Theme.of(context).brightness == Brightness.dark,
+          isChatPicker: isChatPicker,
+          isStore: !isDocs,
+          isPage: !documentsOnly,
+          onCreateFolder: onCreateFolder,
+          onImport: onImport,
+          onAddProduct: onAddProduct,
+          onClose: onClose,
+        ),
+        if (!documentsOnly)
+          BusinessLibrarySectionTabs(
+            currentSection: section,
+            documentsCount: allDocumentsCount,
+            productsCount: products.length,
+            onSectionChanged: onSectionChanged,
+          ),
+        if (isDocs)
+          BusinessLibrarySearchBar(
+            query: query,
+            isDark: Theme.of(context).brightness == Brightness.dark,
+            onQuery: onQuery,
+          ),
+        if (busy)
+          LinearProgressIndicator(
+            minHeight: 2,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        Expanded(
+          child: isDocs && loadError != null
+              ? BusinessLibraryLoadError(busy: busy, onRetry: onRetry)
+              : (isDocs ? _docsContent() : _storeContent()),
+        ),
+        if (isDocs)
+          BusinessLibraryBottomBar(
+            totalCount: allDocumentsCount,
+            totalSizeBytes: totalSizeBytes,
+            selectedCount: selectedPaths.length,
+            isSelectionMode: isSelectionMode,
+            isChatPicker: isChatPicker,
+            isDark: Theme.of(context).brightness == Brightness.dark,
+            canGenerate: canGenerate,
+            onSelectAll: onSelectAll,
+            onSendSelected: onSendSelected,
+            onGenerate: onGenerate,
+          ),
+      ],
     );
   }
 }

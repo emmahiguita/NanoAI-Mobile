@@ -20,7 +20,7 @@ class WebAiTurnRouter {
   const WebAiTurnRouter();
 
   static final _regex = RegExp(
-    r'^(?:(?:consulta|pregunta|busca|averigua|pide|dile|usa)(?:\s+(?:en|a|con))?\s+)?(chat\s*gpt|deep\s*seek|gemini|claude|mistral|le\s+chat|openai|ia|la\s+ia)(?:\s*[:,\-]\s*|\s+)(.+)$',
+    r'^(?:@|(?:(?:consulta|pregunta|busca|averigua|pide|dile|usa)(?:\s+(?:en|a|con))?\s+)?@?)(chat\s*gpt|gpt|deep\s*seek|gemini|claude|kimi|qwen|perplexity|copilot|mistral|le\s+chat|openai|ia|la\s+ia)(?:\s*[:,\-]\s*|\s+)(.+)$',
     caseSensitive: false,
   );
 
@@ -62,7 +62,7 @@ class WebAiTurnRouter {
           ChatMessage(
             id: DateTime.now().microsecondsSinceEpoch.toString(),
             sender: MessageSender.ai,
-            text: '### 🧠 Respuesta de $title (Web Real):\n\n${aiResp.content}',
+            text: '### Respuesta de $title (Web Real):\n\n${aiResp.content}',
             timestamp: DateTime.now(),
             status: MessageStatus.sent,
           ),
@@ -76,11 +76,11 @@ class WebAiTurnRouter {
             id: DateTime.now().microsecondsSinceEpoch.toString(),
             sender: MessageSender.ai,
             text:
-                '🔐 **Sesión requerida en ${providerId.toUpperCase()}**\n\n'
+                '**Sesión requerida en ${providerId.toUpperCase()}**\n\n'
                 '${aiResp.error}\n\n'
                 'La pestaña ya está abierta. Inicia sesión y **reenvía tu mensaje**.',
             timestamp: DateTime.now(),
-            suggestions: const ['🌐 Ver pestaña', '🤖 Ir a Modelos'],
+            suggestions: const ['Ver pestaña', 'Ir a Modelos'],
             status: MessageStatus.sent,
           ),
         );
@@ -91,7 +91,7 @@ class WebAiTurnRouter {
           id: DateTime.now().microsecondsSinceEpoch.toString(),
           sender: MessageSender.ai,
           text:
-              '❌ **Error consultando ${providerId.toUpperCase()}**\n\n${aiResp.error}',
+              '**Error consultando ${providerId.toUpperCase()}**\n\n${aiResp.error}',
           timestamp: DateTime.now(),
           status: MessageStatus.error,
         ),
@@ -101,7 +101,7 @@ class WebAiTurnRouter {
         ChatMessage(
           id: DateTime.now().microsecondsSinceEpoch.toString(),
           sender: MessageSender.ai,
-          text: '❌ Error inesperado conectando con Browser AI Gateway: $e',
+          text: 'Error inesperado conectando con Browser AI Gateway: $e',
           timestamp: DateTime.now(),
           status: MessageStatus.error,
         ),
@@ -111,9 +111,12 @@ class WebAiTurnRouter {
 
   static String _resolveProviderId(String raw) {
     final compact = raw.replaceAll(RegExp(r'\s+'), '');
-    if (compact == 'openai' || compact == 'chatgpt') return 'chatgpt';
-    if (compact == 'ia' || compact == 'laia') return 'deepseek';
-    if (compact == 'deepseek') return 'deepseek';
+    if (compact == 'openai' || compact == 'chatgpt' || compact == 'gpt') {
+      return 'chatgpt';
+    }
+    if (compact == 'ia' || compact == 'laia' || compact == 'deepseek') {
+      return 'deepseek';
+    }
     if (compact == 'lechat') return 'mistral';
     return compact;
   }

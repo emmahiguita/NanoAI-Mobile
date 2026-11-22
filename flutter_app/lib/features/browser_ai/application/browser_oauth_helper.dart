@@ -4,7 +4,9 @@
 // POR QUÉ: Google bloquea OAuth en WebViews embebidos; Nano nunca solicita ni almacena credenciales del usuario.
 library;
 
-import 'package:flutter/material.dart';
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class BrowserOAuthHelper {
@@ -13,6 +15,14 @@ class BrowserOAuthHelper {
   /// User-Agent moderno de Chrome Mobile para evitar que Google detecte el WebView embebido (; wv).
   static const String safeMobileChromeUserAgent =
       'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
+
+  /// User-Agent moderno de Safari en iPhone para evitar bloqueos de WebView embebido en iOS.
+  static const String safeMobileIosUserAgent =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+  /// Retorna el User-Agent móvil acorde a la plataforma activa.
+  static String get safeMobileUserAgent =>
+      !kIsWeb && Platform.isIOS ? safeMobileIosUserAgent : safeMobileChromeUserAgent;
 
   /// Determina si una URL corresponde a un proveedor de autenticación federada (OAuth).
   static bool isOAuthUrl(Uri url) {

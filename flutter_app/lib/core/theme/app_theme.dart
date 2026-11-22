@@ -1,9 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../widgets/nano_liquid_button_surface.dart';
 import 'design_tokens.dart';
 import 'nano_transitions.dart';
 part 'app_theme_typography.part.dart';
 part 'app_theme_controls.part.dart';
 part 'app_theme_surfaces.part.dart';
+part 'app_theme_ios_transitions.part.dart';
 
 /// Tema global: la paleta define el brillo, el texto y los controles.
 class AppTheme {
@@ -15,8 +18,10 @@ class AppTheme {
     double glassBlur = 18.0,
   }) {
     final isDark = NanoPaletteBrightness.isDark(c);
+    final textTheme = _buildNanoTextTheme(c);
     final base = ThemeData(
       useMaterial3: true,
+      fontFamily: 'Inter',
       brightness: isDark ? Brightness.dark : Brightness.light,
       colorScheme: isDark
           ? ColorScheme.dark(
@@ -41,11 +46,12 @@ class AppTheme {
               outline: c.outline,
               outlineVariant: c.outlineVariant,
               error: c.error,
+              onError: NanoPaletteBrightness.foreground(c.error),
               tertiary: c.tertiary,
               onTertiary: NanoPaletteBrightness.foreground(c.tertiary),
             )
           : ColorScheme.light(
-              primary: c.accent,
+              primary: c.primary,
               onPrimary: c.onAccent,
               primaryContainer: c.primaryContainer,
               onPrimaryContainer: c.onPrimaryContainer,
@@ -64,47 +70,30 @@ class AppTheme {
               outlineVariant: c.outlineVariant,
               tertiary: c.tertiary,
               error: c.error,
+              onError: NanoPaletteBrightness.foreground(c.error),
             ),
-      // Negro también en pantallas sin fondo decorativo. Claro y Gris espacial
-      // conservan sus fondos existentes; los paneles usan GlassSurface aparte.
-      scaffoldBackgroundColor: c is NanoDarkColors
-          ? c.background
-          : Colors.transparent,
-      textTheme: _nanoTextTheme.copyWith(
-        bodyLarge: _nanoTextTheme.bodyLarge?.copyWith(
-          color: c.onSurface,
-          fontWeight: FontWeight.w500,
-        ),
-        bodyMedium: _nanoTextTheme.bodyMedium?.copyWith(
-          color: c.onSurface,
-          fontWeight: FontWeight.w500,
-        ),
-        bodySmall: _nanoTextTheme.bodySmall?.copyWith(
-          color: c.onSurfaceVariant,
-          fontWeight: FontWeight.w500,
-        ),
-        titleLarge: _nanoTextTheme.titleLarge?.copyWith(
-          color: c.onSurface,
-          fontWeight: FontWeight.bold,
-        ),
-        titleMedium: _nanoTextTheme.titleMedium?.copyWith(
-          color: c.onSurface,
-          fontWeight: FontWeight.w600,
-        ),
-        headlineLarge: _nanoTextTheme.headlineLarge?.copyWith(
-          color: c.onSurface,
-          fontWeight: FontWeight.bold,
-        ),
-        headlineMedium: _nanoTextTheme.headlineMedium?.copyWith(
-          color: c.onSurface,
-          fontWeight: FontWeight.w600,
+      // Fondo real de la paleta activa en cualquier tema (claro u oscuro);
+      // las pantallas con fondo decorativo propio declaran Colors.transparent.
+      scaffoldBackgroundColor: c.background,
+      textTheme: textTheme,
+      primaryTextTheme: textTheme,
+      cupertinoOverrideTheme: CupertinoThemeData(
+        brightness: isDark ? Brightness.dark : Brightness.light,
+        primaryColor: c.primary,
+        textTheme: CupertinoTextThemeData(
+          primaryColor: c.primary,
+          textStyle: textTheme.bodyMedium,
+          navTitleTextStyle: textTheme.titleMedium,
+          navLargeTitleTextStyle: textTheme.headlineMedium,
+          actionTextStyle: textTheme.labelLarge?.copyWith(color: c.primary),
         ),
       ),
       iconTheme: IconThemeData(color: c.onSurface, size: 24),
+      splashFactory: InkSparkle.splashFactory,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
           TargetPlatform.android: NanoPredictiveBackPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: _NanoIosPageTransitionsBuilder(),
         },
       ),
       extensions: [

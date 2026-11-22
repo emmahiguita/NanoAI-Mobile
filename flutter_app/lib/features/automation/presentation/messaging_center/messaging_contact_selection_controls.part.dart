@@ -115,10 +115,10 @@ extension _MessagingContactSelectionControls
                   initialValue: _agent,
                   isExpanded: true,
                   isDense: true,
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     labelText: 'Agente',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.zero),
                   ),
                   items: [
                     for (final a in ConversationAgentId.values)

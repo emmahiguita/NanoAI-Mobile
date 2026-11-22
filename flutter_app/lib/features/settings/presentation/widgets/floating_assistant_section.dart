@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/theme/design_tokens.dart';
@@ -9,7 +10,8 @@ class FloatingAssistantSection extends StatefulWidget {
   const FloatingAssistantSection({super.key});
 
   @override
-  State<FloatingAssistantSection> createState() => _FloatingAssistantSectionState();
+  State<FloatingAssistantSection> createState() =>
+      _FloatingAssistantSectionState();
 }
 
 class _FloatingAssistantSectionState extends State<FloatingAssistantSection>
@@ -90,76 +92,52 @@ class _FloatingAssistantSectionState extends State<FloatingAssistantSection>
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
+    final textTheme = Theme.of(context).textTheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const AutomationSectionLabel('Asistente superpuesto'),
-        AutomationSurfaceCard(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: colors.surfaceVariant.withValues(alpha: 0.50),
-                    border: Border.all(
-                      color: colors.outlineVariant.withValues(alpha: 0.30),
-                      width: 0.8,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Icon(
+                CupertinoIcons.sparkles,
+                color: _isActive ? colors.primary : colors.onSurfaceVariant,
+                size: 20,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Asistente flotante',
+                      style: textTheme.titleSmall?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  child: Icon(
-                    Icons.auto_awesome_rounded,
-                    color: colors.primary,
-                    size: 16,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Asistente flotante',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          color: colors.onSurface,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                          decoration: TextDecoration.none,
-                        ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _isActive
+                          ? 'Activo: Orbe en pantalla para consultar desde cualquier app.'
+                          : 'Accede a Nano AI fuera de la app con el orbe interactivo.',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
                       ),
-                      const SizedBox(height: 1),
-                      Text(
-                        _isActive
-                            ? 'Activo: Orbe en pantalla para consultar desde cualquier app.'
-                            : 'Accede a Nano AI fuera de la app con el orbe interactivo.',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          color: colors.onSurfaceVariant,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          decoration: TextDecoration.none,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                Transform.scale(
-                  scale: 0.85,
-                  child: Switch(
-                    value: _isActive,
-                    onChanged: _busy ? null : _toggleAssistant,
-                    activeThumbColor: colors.primary,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              Switch.adaptive(
+                value: _isActive,
+                onChanged: _busy ? null : _toggleAssistant,
+              ),
+            ],
           ),
         ),
       ],

@@ -64,9 +64,10 @@ class _NanoVoiceWaveState extends State<NanoVoiceWave>
 
   @override
   Widget build(BuildContext context) {
+    final waveColor = Theme.of(context).colorScheme.primary;
     // Accesibilidad: si animaciones reducidas, mostrar ícono estático.
     if (MediaQuery.disableAnimationsOf(context)) {
-      return const Icon(Icons.graphic_eq_rounded, color: Color(0xFF1675DB));
+      return Icon(Icons.graphic_eq_rounded, color: waveColor);
     }
     return RepaintBoundary(
       child: SizedBox(
@@ -75,7 +76,11 @@ class _NanoVoiceWaveState extends State<NanoVoiceWave>
         child: AnimatedBuilder(
           animation: Listenable.merge([phase, widget.audioLevel]),
           builder: (context, child) => CustomPaint(
-            painter: _WavePainter(phase.value, widget.audioLevel.value),
+            painter: _WavePainter(
+              phase.value,
+              widget.audioLevel.value,
+              waveColor,
+            ),
           ),
         ),
       ),
@@ -84,14 +89,15 @@ class _NanoVoiceWaveState extends State<NanoVoiceWave>
 }
 
 class _WavePainter extends CustomPainter {
-  const _WavePainter(this.phase, this.level);
+  const _WavePainter(this.phase, this.level, this.waveColor);
   final double phase, level;
+  final Color waveColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final volume = level.clamp(0.0, 1.0);
     final pen = Paint()
-      ..color = const Color(0xFF187DFF)
+      ..color = waveColor
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
     const bars = 17;

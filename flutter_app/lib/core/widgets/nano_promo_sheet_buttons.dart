@@ -21,10 +21,38 @@ class NanoPromoSheetButtons extends StatelessWidget {
     super.key,
     required this.colors,
     required this.targetRoute,
+    this.actionLabel,
   });
 
   final NanoColors colors;
   final String targetRoute;
+  final String? actionLabel;
+
+  String get _resolvedLabel {
+    if (actionLabel != null && actionLabel!.trim().isNotEmpty) {
+      return actionLabel!;
+    }
+    if (targetRoute.startsWith('/models')) return 'Abrir Modelos';
+    if (targetRoute.startsWith('/automation/messages')) {
+      return 'Abrir Mensajes';
+    }
+    if (targetRoute.startsWith('/dashboard')) return 'Abrir Dashboard';
+    if (targetRoute.startsWith('/business')) return 'Abrir Nano Negocio';
+    return 'Abrir';
+  }
+
+  /// Determina si la ruta destino pertenece a una rama de `StatefulShellRoute`
+  /// que requiere `context.go` en vez de `context.push` para evitar `GlobalKey` duplicada.
+  bool get _isShellBranchRoute =>
+      targetRoute.startsWith('/dashboard') ||
+      targetRoute.startsWith('/automation') &&
+          !targetRoute.startsWith('/automation/') ||
+      targetRoute.startsWith('/store') ||
+      targetRoute.startsWith('/models') ||
+      targetRoute.startsWith('/terminal') ||
+      targetRoute.startsWith('/database') ||
+      targetRoute.startsWith('/settings') ||
+      targetRoute.startsWith('/browser');
 
   @override
   Widget build(BuildContext context) {
@@ -33,11 +61,18 @@ class NanoPromoSheetButtons extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _btn(
-          bg: colors.primary,
-          border: null,
+          bg: colors.primaryContainer,
+          border: Border.all(
+            color: colors.primary.withValues(alpha: 0.45),
+            width: 0.9,
+          ),
           onTap: () {
             Navigator.of(context).pop();
-            context.push(targetRoute);
+            if (_isShellBranchRoute) {
+              context.go(targetRoute);
+            } else {
+              context.push(targetRoute);
+            }
           },
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -46,16 +81,20 @@ class NanoPromoSheetButtons extends StatelessWidget {
               Icon(
                 CupertinoIcons.arrow_up_right_circle_fill,
                 size: 16,
-                color: colors.onAccent,
+                color: colors.onPrimaryContainer,
               ),
-              const SizedBox(width: 8),
-              Text(
-                'Abrir en Nano Negocio',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                  color: colors.onAccent,
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  _resolvedLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13.5,
+                    color: colors.onPrimaryContainer,
+                  ),
                 ),
               ),
             ],
@@ -75,7 +114,7 @@ class NanoPromoSheetButtons extends StatelessWidget {
               fontFamily: 'Inter',
               fontSize: 13,
               fontWeight: FontWeight.w500,
-              color: colors.onSurfaceVariant,
+              color: colors.onSurface,
             ),
           ),
         ),

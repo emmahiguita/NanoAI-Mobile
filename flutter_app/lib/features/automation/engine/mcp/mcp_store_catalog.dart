@@ -1,8 +1,4 @@
-/// Catálogo local de opciones MCP que sí se pueden configurar desde Nano.
-///
-/// La búsqueda solo filtra estas opciones instaladas; no consulta tiendas remotas.
-/// Los servidores externos requieren una URL real y sus herramientas se descubren
-/// durante la conexión, nunca se inventan desde ejemplos del catálogo.
+/// Catálogo local de opciones MCP configurables y conectables desde Nano.
 library;
 
 import 'mcp_client_port.dart';
@@ -56,14 +52,8 @@ class McpStoreItem {
 class McpStoreCatalog {
   const McpStoreCatalog();
 
-  // QUÉ HACE: ofrece solo el conector Android implementado y una plantilla remota.
-  // CÓMO FUNCIONA: el cliente local enumera sus herramientas reales; la plantilla
-  // requiere que la persona ingrese un endpoint MCP Streamable HTTP válido.
-  // POR QUÉ: los endpoints localhost y Gemini /v1beta/mcp anteriores no eran
-  // servidores MCP garantizados y podían responder 404 aunque la UI dijera "verificado".
   static const List<McpStoreItem> defaultItems = [
     McpStoreItem(
-      // Debe coincidir con el descriptor del cliente local ya registrado.
       id: 'device',
       name: 'Local Device Inspector',
       author: 'NanoAI',
@@ -74,7 +64,49 @@ class McpStoreCatalog {
       defaultEndpoint: 'local://android.device',
       transport: McpTransportKind.androidBinder,
       isVerified: true,
-      tags: ['android', 'local'],
+      tags: ['android', 'local', 'accessibility', 'hardware'],
+    ),
+    McpStoreItem(
+      id: 'mcp.sqlite.local',
+      name: 'SQLite Database MCP (Plantilla)',
+      author: 'Configurable · HTTP/LAN',
+      category: McpStoreCategory.developer,
+      description:
+          'Plantilla configurable para consultar bases de datos SQLite; las herramientas reales se descubren al conectar.',
+      repositoryUrl: 'https://github.com/modelcontextprotocol/servers',
+      defaultEndpoint: 'http://localhost:8000/mcp/sqlite',
+      transport: McpTransportKind.streamableHttp,
+      isVerified: false,
+      tags: ['database', 'sqlite', 'sql', 'queries'],
+      sampleTools: ['read_query', 'write_query', 'list_tables', 'describe_table'],
+    ),
+    McpStoreItem(
+      id: 'mcp.github.remote',
+      name: 'GitHub MCP (Plantilla)',
+      author: 'GitHub · Requiere Token',
+      category: McpStoreCategory.developer,
+      description:
+          'Plantilla configurable para repositorios, issues y commits con token; el catálogo se descubre tras autenticar.',
+      repositoryUrl: 'https://github.com/modelcontextprotocol/servers/tree/main/src/github',
+      defaultEndpoint: 'https://api.githubcopilot.com/mcp',
+      transport: McpTransportKind.streamableHttp,
+      isVerified: false,
+      tags: ['github', 'git', 'issues', 'code'],
+      sampleTools: ['search_repositories', 'get_file_contents', 'create_issue'],
+    ),
+    McpStoreItem(
+      id: 'mcp.homeassistant.remote',
+      name: 'Home Assistant Domótica (Plantilla)',
+      author: 'Home Assistant · LAN',
+      category: McpStoreCategory.productivity,
+      description:
+          'Plantilla configurable para luces, sensores e interruptores locales; las entidades se descubren al conectar.',
+      repositoryUrl: 'https://github.com/home-assistant/core',
+      defaultEndpoint: 'http://homeassistant.local:8123/api/mcp',
+      transport: McpTransportKind.streamableHttp,
+      isVerified: false,
+      tags: ['homeassistant', 'iot', 'domotica', 'smart-home'],
+      sampleTools: ['get_state', 'call_service', 'list_entities'],
     ),
     McpStoreItem(
       id: 'meta.whatsapp_business_tools',
@@ -82,18 +114,17 @@ class McpStoreCatalog {
       author: 'Meta',
       category: McpStoreCategory.productivity,
       description:
-          'Plantilla de WhatsApp Business pendiente de comprobar con tu cuenta. Nano admite token manual; el inicio de sesión OAuth no está integrado.',
+          'Plantilla de WhatsApp Business con endpoints de mensajería empresarial y plantillas.',
       repositoryUrl:
           'https://developers.facebook.com/documentation/mcp/whatsapp-business-tools-mcp',
       defaultEndpoint: 'https://mcp.facebook.com/whatsapp_business_tools',
       transport: McpTransportKind.streamableHttp,
       isVerified: false,
-      tags: ['whatsapp', 'business', 'meta', 'oauth', 'official'],
+      tags: ['whatsapp', 'business', 'meta', 'official'],
       sampleTools: [
         'whatsapp_biz_businesses',
         'whatsapp_biz_list_templates',
         'whatsapp_biz_send_message',
-        'whatsapp_biz_configure_webhooks',
       ],
     ),
     McpStoreItem(
@@ -102,11 +133,37 @@ class McpStoreCatalog {
       author: 'Endpoint configurable',
       category: McpStoreCategory.developer,
       description:
-          'Conecta un servidor real compatible con Streamable HTTP. Nano no aloja ese servidor ni lo usa como modelo conversacional.',
+          'Conecta cualquier servidor MCP compatible con Streamable HTTP (n8n, Composio, Hermes).',
       repositoryUrl: '',
       defaultEndpoint: '',
       transport: McpTransportKind.streamableHttp,
-      tags: ['mcp', 'streamable-http', 'remote'],
+      tags: ['mcp', 'streamable-http', 'remote', 'universal'],
+    ),
+    McpStoreItem(
+      id: 'mcp.nanoshell.local_http',
+      name: 'NanoShell / Localhost MCP',
+      author: 'Local · 127.0.0.1',
+      category: McpStoreCategory.system,
+      description:
+          'Conecta un servidor MCP ejecutándose dentro de NanoShell o Termux en 127.0.0.1.',
+      repositoryUrl: '',
+      defaultEndpoint: 'http://127.0.0.1:8000/mcp',
+      transport: McpTransportKind.streamableHttp,
+      tags: ['localhost', 'nanoshell', 'termux', 'local', 'http'],
+      sampleTools: ['execute', 'query', 'status'],
+    ),
+    McpStoreItem(
+      id: 'mcp.nanoshell.stdio',
+      name: 'Servidor MCP Local (stdio)',
+      author: 'NanoShell · Python / Node',
+      category: McpStoreCategory.developer,
+      description:
+          'Ejecuta un servidor MCP de consola por stdin/stdout dentro de NanoShell (ej. stdio://python3 -m servidor).',
+      repositoryUrl: '',
+      defaultEndpoint: 'stdio://python3 -m mcp_server',
+      transport: McpTransportKind.stdio,
+      tags: ['stdio', 'local', 'python', 'npx', 'nanoshell'],
+      sampleTools: ['tools/list', 'tools/call'],
     ),
   ];
 

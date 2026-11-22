@@ -11,9 +11,11 @@ class NanoUniversalInputConfig {
     this.onSubmit,
     this.onChanged,
     this.onVoice,
+    this.onVoiceConversation,
     this.onAttach,
     this.isGenerating = false,
     this.isListening = false,
+    this.isVoiceConversationActive = false,
     this.onStop,
     this.clearOnSubmit = true,
     this.keepFocusOnSubmit = false,
@@ -30,6 +32,8 @@ class NanoUniversalInputConfig {
   final UniversalInputSubmitHandler? onSubmit;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onVoice;
+  /// Activa o detiene la conversación continua por voz del ámbito activo.
+  final VoidCallback? onVoiceConversation;
   final VoidCallback? onAttach;
   final bool isGenerating;
 
@@ -38,6 +42,7 @@ class NanoUniversalInputConfig {
   /// sin este espejo la voz funcionaba pero el botón mentía (siempre decía
   /// "mic disponible" aunque ya estuviera escuchando).
   final bool isListening;
+  final bool isVoiceConversationActive;
   final VoidCallback? onStop;
   final bool clearOnSubmit;
 
@@ -55,7 +60,7 @@ class NanoUniversalInputConfig {
   final FocusNode? focusNode;
   final TextEditingController? controller;
 
-  static const defaultHint = 'Buscar, conversar o ejecutar en Nano AI...';
+  static const defaultHint = 'Buscar o conversar con Nano...';
 
   NanoUniversalInputConfig copyWith({
     String? hint,
@@ -67,9 +72,11 @@ class NanoUniversalInputConfig {
     UniversalInputSubmitHandler? onSubmit,
     ValueChanged<String>? onChanged,
     VoidCallback? onVoice,
+    VoidCallback? onVoiceConversation,
     VoidCallback? onAttach,
     bool? isGenerating,
     bool? isListening,
+    bool? isVoiceConversationActive,
     VoidCallback? onStop,
     bool? clearOnSubmit,
     bool? keepFocusOnSubmit,
@@ -86,9 +93,12 @@ class NanoUniversalInputConfig {
       onSubmit: onSubmit ?? this.onSubmit,
       onChanged: onChanged ?? this.onChanged,
       onVoice: onVoice ?? this.onVoice,
+      onVoiceConversation: onVoiceConversation ?? this.onVoiceConversation,
       onAttach: onAttach ?? this.onAttach,
       isGenerating: isGenerating ?? this.isGenerating,
       isListening: isListening ?? this.isListening,
+      isVoiceConversationActive:
+          isVoiceConversationActive ?? this.isVoiceConversationActive,
       onStop: onStop ?? this.onStop,
       clearOnSubmit: clearOnSubmit ?? this.clearOnSubmit,
       keepFocusOnSubmit: keepFocusOnSubmit ?? this.keepFocusOnSubmit,
@@ -111,9 +121,11 @@ class NanoUniversalInputConfig {
           onSubmit == other.onSubmit &&
           onChanged == other.onChanged &&
           onVoice == other.onVoice &&
+          onVoiceConversation == other.onVoiceConversation &&
           onAttach == other.onAttach &&
           isGenerating == other.isGenerating &&
           isListening == other.isListening &&
+          isVoiceConversationActive == other.isVoiceConversationActive &&
           onStop == other.onStop &&
           clearOnSubmit == other.clearOnSubmit &&
           keepFocusOnSubmit == other.keepFocusOnSubmit &&
@@ -131,9 +143,11 @@ class NanoUniversalInputConfig {
     onSubmit,
     onChanged,
     onVoice,
+    onVoiceConversation,
     onAttach,
     isGenerating,
     isListening,
+    isVoiceConversationActive,
     onStop,
     clearOnSubmit,
     keepFocusOnSubmit,

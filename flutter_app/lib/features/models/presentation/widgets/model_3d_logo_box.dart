@@ -4,7 +4,6 @@
 import 'package:flutter/material.dart';
 import 'model_brand_logo.dart';
 import 'model_catalog_types.dart';
-import 'model_catalog_surface.dart';
 
 class Model3DLogoBox extends StatelessWidget {
   final UnifiedModelItem item;
@@ -12,21 +11,14 @@ class Model3DLogoBox extends StatelessWidget {
   const Model3DLogoBox({super.key, required this.item, this.size = 64});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: modelCatalogSurface(context),
-        borderRadius: BorderRadius.circular(14),
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: Center(
+      child: ModelBrandLogo(
+        name: item.name,
+        isDetected: !item.isCatalog,
+        size: size * 0.85,
       ),
-      child: Center(
-        child: ModelBrandLogo(
-          name: item.name,
-          isDetected: !item.isCatalog,
-          size: size * 0.62,
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }

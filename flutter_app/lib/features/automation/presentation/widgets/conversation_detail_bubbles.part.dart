@@ -17,17 +17,21 @@ extension ConversationDetailBubbles on _ConversationDetailSheetState {
     return colors[sender.hashCode.abs() % colors.length];
   }
 
+  /// Presenta la evidencia del mensaje y ajusta el remitente al ancho real.
   Widget _buildChatBubble(
-    String text,
+    ConversationMemoryEntry entry,
     bool isInbound,
-    AutomationVisualPalette visual, {
-    String? sender,
-    int? timestampMs,
-  }) {
+    AutomationVisualPalette visual,
+  ) {
+    final sender = entry.sender;
+    final timestampMs = entry.atMs;
     final colors = visual.resolvedColors;
     final themeExt = NanoThemeExtension.of(context);
-    final blurSigma = themeExt.glassEnabled
-        ? (themeExt.glassBlur * 0.7).clamp(8.0, 18.0)
+    final tier = NanoDevicePerformanceTier.instance;
+    // Evita N pasadas de BackdropFilter GPU por cada burbuja visible al scrollear chats.
+    final useBubbleBlur = themeExt.glassEnabled && tier.isHighRam;
+    final blurSigma = useBubbleBlur
+        ? (themeExt.glassBlur * 0.7).clamp(6.0, tier.maxGlassBlurSigma)
         : 0.0;
 
     final isLandscape =
@@ -43,120 +47,139 @@ extension ConversationDetailBubbles on _ConversationDetailSheetState {
     final outboundTop = visual.accent;
     final outboundBottom = colors.primary;
 
-    return Align(
-      alignment: isInbound ? Alignment.centerLeft : Alignment.centerRight,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        constraints: BoxConstraints(
-          maxWidth:
-              MediaQuery.of(context).size.width * (isLandscape ? 0.62 : 0.78),
-        ),
-        decoration: BoxDecoration(
-          borderRadius: borderRadius,
-          boxShadow: [
-            BoxShadow(
-              color: isInbound
-                  ? visual.shadow.withValues(
-                      alpha: visual.isDark ? 0.20 : 0.04,
-                    )
-                  : visual.accent.withValues(
-                      alpha: visual.isDark ? 0.25 : 0.18,
-                    ),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: borderRadius,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 13,
-                vertical: 8.5,
-              ),
-              decoration: BoxDecoration(
-                borderRadius: borderRadius,
-                gradient: isInbound
-                    ? LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: visual.isDark
-                            ? [
-                                colors.surfaceVariant.withValues(alpha: 0.45),
-                                colors.surface.withValues(alpha: 0.60),
-                              ]
-                            : [
-                                colors.surface.withValues(alpha: 0.90),
-                                colors.surfaceVariant.withValues(alpha: 0.80),
-                              ],
-                      )
-                    : LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          outboundTop.withValues(alpha: 0.82),
-                          outboundBottom.withValues(alpha: 0.92),
-                        ],
-                      ),
-                border: Border.all(
-                  color: isInbound
-                      ? colors.glassBorder.withValues(
-                          alpha: visual.isDark ? 0.20 : 0.35,
-                        )
-                      : Colors.white.withValues(alpha: 0.35),
-                  width: 0.75,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: isInbound
-                    ? CrossAxisAlignment.start
-                    : CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.item.isGroup &&
-                      isInbound &&
-                      sender != null &&
-                      sender.isNotEmpty &&
-                      sender != widget.item.displayName) ...[
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.person_rounded,
-                          size: 11,
-                          color: _getSenderColor(sender),
+    final bubbleBody = Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 13,
+        vertical: 8.5,
+      ),
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        gradient: isInbound
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: visual.isDark
+                    ? [
+                        colors.surfaceVariant.withValues(
+                          alpha: useBubbleBlur ? 0.45 : 0.78,
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          sender,
-                          style: TextStyle(
-                            color: _getSenderColor(sender),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                          ),
+                        colors.surface.withValues(
+                          alpha: useBubbleBlur ? 0.60 : 0.88,
                         ),
+                      ]
+                    : [
+                        colors.surface.withValues(alpha: 0.94),
+                        colors.surfaceVariant.withValues(alpha: 0.88),
                       ],
-                    ),
-                    const SizedBox(height: 3),
-                  ],
-                  ConversationMediaBubble(
-                    text: text,
-                    isInbound: isInbound,
-                    visual: visual,
-                    timestampMs: timestampMs,
-                  ),
-                  const SizedBox(height: 2),
-                  MessageEventTime(
-                    timestampMs: timestampMs,
-                    color: isInbound
-                        ? visual.textMuted
-                        : visual.onAccent.withValues(alpha: 0.80),
-                  ),
+              )
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  outboundTop.withValues(alpha: 0.88),
+                  outboundBottom.withValues(alpha: 0.96),
                 ],
               ),
+        border: Border.all(
+          color: isInbound
+              ? colors.glassBorder.withValues(
+                  alpha: visual.isDark ? 0.22 : 0.35,
+                )
+              : Colors.white.withValues(alpha: 0.35),
+          width: 0.75,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: isInbound
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.item.isGroup &&
+              isInbound &&
+              sender.isNotEmpty &&
+              sender != widget.item.displayName) ...[
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.person_rounded,
+                  size: 11,
+                  color: _getSenderColor(sender),
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    sender,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _getSenderColor(sender),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 3),
+          ],
+          ConversationMediaBubble(
+            text: entry.text,
+            isInbound: isInbound,
+            visual: visual,
+            timestampMs: timestampMs,
+            eventId: entry.eventId,
+            attachments: entry.attachments,
+            allowLegacyLocalPaths:
+                entry.kind == ConversationMemoryEntryKind.outboundDispatched,
+          ),
+          const SizedBox(height: 2),
+          MessageEventTime(
+            timestampMs: timestampMs,
+            color: isInbound
+                ? visual.textMuted
+                : visual.onAccent.withValues(alpha: 0.80),
+          ),
+        ],
+      ),
+    );
+
+    return RepaintBoundary(
+      child: ConversationBubbleMotion(
+        eventId: entry.eventId,
+        isInbound: isInbound,
+        child: Align(
+          alignment: isInbound ? Alignment.centerLeft : Alignment.centerRight,
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            constraints: BoxConstraints(
+              maxWidth:
+                  MediaQuery.of(context).size.width * (isLandscape ? 0.62 : 0.78),
+            ),
+            decoration: BoxDecoration(
+              borderRadius: borderRadius,
+              boxShadow: [
+                BoxShadow(
+                  color: isInbound
+                      ? visual.shadow.withValues(alpha: visual.isDark ? 0.20 : 0.04)
+                      : visual.accent.withValues(
+                          alpha: visual.isDark ? 0.25 : 0.18,
+                        ),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: borderRadius,
+              child: blurSigma > 0
+                  ? BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+                      child: bubbleBody,
+                    )
+                  : bubbleBody,
             ),
           ),
         ),

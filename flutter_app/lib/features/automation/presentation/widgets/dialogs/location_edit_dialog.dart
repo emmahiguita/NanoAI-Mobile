@@ -30,18 +30,22 @@ class _LocationEditDialogState extends State<LocationEditDialog> {
       _rawController;
   bool _isRawMode = false;
 
+  /// Abre los datos existentes en texto libre para preservar su redacción exacta.
   @override
   void initState() {
     super.initState();
     _rawController = TextEditingController(text: widget.initial);
+    _modality = TextEditingController();
+    _address = TextEditingController();
+    _city = TextEditingController();
+    _reference = TextEditingController();
+    _notes = TextEditingController();
+    _isRawMode = widget.initial.trim().isNotEmpty;
     _initFromText(widget.initial);
   }
 
   void _initFromText(String text) {
-    String mod = 'Tienda física y atención virtual',
-        addr = '',
-        c = '',
-        ref = '';
+    String mod = '', addr = '', c = '', ref = '';
     final extra = <String>[];
     final clean = text.trim();
     if (clean.isNotEmpty) {
@@ -63,11 +67,11 @@ class _LocationEditDialogState extends State<LocationEditDialog> {
         }
       }
     }
-    _modality = TextEditingController(text: mod);
-    _address = TextEditingController(text: addr);
-    _city = TextEditingController(text: c);
-    _reference = TextEditingController(text: ref);
-    _notes = TextEditingController(text: extra.join('. '));
+    _modality.text = mod;
+    _address.text = addr;
+    _city.text = c;
+    _reference.text = ref;
+    _notes.text = extra.join('. ');
   }
 
   @override
@@ -98,13 +102,13 @@ class _LocationEditDialogState extends State<LocationEditDialog> {
     if (_notes.text.trim().isNotEmpty) {
       parts.add(_notes.text.trim());
     }
-    return parts.isEmpty ? widget.initial.trim() : parts.join('. ');
+    return parts.join('. ');
   }
 
   @override
   Widget build(BuildContext context) {
     return GuidedFactDialog(
-      title: 'Ubicación y Sede',
+      title: 'Ubicación y modalidad',
       icon: Icons.place_rounded,
       isRawMode: _isRawMode,
       rawController: _rawController,
@@ -113,6 +117,8 @@ class _LocationEditDialogState extends State<LocationEditDialog> {
       onToggleMode: () {
         if (!_isRawMode) {
           _rawController.text = _buildConsolidated();
+        } else {
+          _initFromText(_rawController.text);
         }
         setState(() => _isRawMode = !_isRawMode);
       },
@@ -120,7 +126,7 @@ class _LocationEditDialogState extends State<LocationEditDialog> {
         final result = _isRawMode
             ? _rawController.text.trim()
             : _buildConsolidated();
-        Navigator.of(context).pop(result.isNotEmpty ? result : null);
+        Navigator.of(context).pop(result);
       },
       guidedFields: [
         GuidedFactField(
@@ -137,7 +143,7 @@ class _LocationEditDialogState extends State<LocationEditDialog> {
         const SizedBox(height: 8),
         GuidedFactField(
           controller: _city,
-          label: 'Ciudad / Municipio',
+          label: 'Ciudad o municipio',
           hint: 'Ej. Medellín, Antioquia',
         ),
         const SizedBox(height: 8),

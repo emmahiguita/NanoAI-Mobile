@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/design_tokens.dart';
 
 /// Cabecera compartida: título adaptable y cierre del diálogo que la contiene.
 class NanoGlassDialogHeader extends StatelessWidget {
@@ -19,30 +20,26 @@ class NanoGlassDialogHeader extends StatelessWidget {
   // Expanded permite títulos largos sin desplazar el botón de cierre.
   @override
   Widget build(BuildContext context) {
+    final nanoColors = NanoThemeExtension.of(context).colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final resolvedAccent = iconColor ?? nanoColors.accent;
     return Row(
       children: [
         if (icon != null) ...[
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: (iconColor ?? const Color(0xFF2563EB)).withValues(
-                alpha: 0.15,
-              ),
+              color: resolvedAccent.withValues(alpha: 0.15),
               shape: BoxShape.circle,
               border: Border.all(
-                color: (iconColor ?? const Color(0xFF2563EB)).withValues(
-                  alpha: 0.30,
-                ),
+                color: resolvedAccent.withValues(alpha: 0.30),
                 width: 0.8,
               ),
             ),
             child: Icon(
               icon,
               size: 18,
-              color:
-                  iconColor ??
-                  (isDark ? Colors.white : const Color(0xFF2563EB)),
+              color: iconColor ?? (isDark ? nanoColors.onSurface : resolvedAccent),
             ),
           ),
           const SizedBox(width: 12),
@@ -54,10 +51,11 @@ class NanoGlassDialogHeader extends StatelessWidget {
               Text(
                 title,
                 style: TextStyle(
-                  fontSize: 16,
+                  fontFamily: 'Inter',
+                  fontSize: 17,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  letterSpacing: -0.2,
+                  color: nanoColors.onSurface,
+                  letterSpacing: -0.25,
                 ),
               ),
               if (subtitle != null) ...[
@@ -65,8 +63,9 @@ class NanoGlassDialogHeader extends StatelessWidget {
                 Text(
                   subtitle!,
                   style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 12,
-                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                    color: nanoColors.onSurfaceVariant,
                   ),
                 ),
               ],

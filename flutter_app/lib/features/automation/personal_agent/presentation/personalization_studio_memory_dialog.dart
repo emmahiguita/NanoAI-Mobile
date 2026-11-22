@@ -64,8 +64,8 @@ class _MemoryEditDialogState extends State<_MemoryEditDialog> {
     fillColor: Theme.of(
       context,
     ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
+    border: const OutlineInputBorder(
+      borderRadius: BorderRadius.zero,
       borderSide: BorderSide.none,
     ),
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

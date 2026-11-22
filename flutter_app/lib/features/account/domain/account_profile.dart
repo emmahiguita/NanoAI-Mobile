@@ -6,6 +6,8 @@ import 'dart:convert';
 class AccountProfile {
   final String uid, email, displayName, firstName, lastName, username;
   final String phone, country, stateProvince, city, address, gender, bio, language;
+  final String website;
+  final List<String> galleryPhotos;
   final String? photoUrl;
   final String? coverUrl;
   final String status, planTier, entitlementSource;
@@ -18,6 +20,7 @@ class AccountProfile {
     this.username = '', this.phone = '', this.country = '',
     this.stateProvince = '', this.city = '', this.address = '',
     this.gender = '', this.bio = '', this.language = 'Español',
+    this.website = '', this.galleryPhotos = const [],
     this.photoUrl, this.coverUrl, this.status = 'active', this.planTier = 'free',
     this.entitlementSource = 'none', this.syncEnabled = false,
     this.birthDate, this.createdAt, this.updatedAt, this.lastLoginAt,
@@ -61,7 +64,8 @@ class AccountProfile {
     String? uid, String? email, String? displayName, String? firstName,
     String? lastName, String? username, String? phone, String? country,
     String? stateProvince, String? city, String? address, String? gender,
-    String? bio, String? language, String? photoUrl, String? coverUrl,
+    String? bio, String? language, String? website, List<String>? galleryPhotos,
+    String? photoUrl, String? coverUrl,
     String? status, String? planTier, String? entitlementSource,
     bool? syncEnabled, DateTime? birthDate, DateTime? createdAt,
     DateTime? updatedAt, DateTime? lastLoginAt,
@@ -80,6 +84,8 @@ class AccountProfile {
       city: city ?? this.city, address: address ?? this.address,
       gender: gender ?? this.gender, bio: bio ?? this.bio,
       language: language ?? this.language,
+      website: website ?? this.website,
+      galleryPhotos: galleryPhotos ?? this.galleryPhotos,
       photoUrl: clearPhoto ? null : (photoUrl ?? this.photoUrl),
       coverUrl: clearCover ? null : (coverUrl ?? this.coverUrl),
       status: status ?? this.status, planTier: planTier ?? this.planTier,
@@ -97,7 +103,8 @@ class AccountProfile {
     'firstName': firstName, 'lastName': lastName, 'username': username,
     'phone': phone, 'country': country, 'stateProvince': stateProvince,
     'city': city, 'address': address, 'gender': gender, 'bio': bio,
-    'language': language, 'photoUrl': photoUrl, 'coverUrl': coverUrl,
+    'language': language, 'website': website, 'galleryPhotos': galleryPhotos,
+    'photoUrl': photoUrl, 'coverUrl': coverUrl,
     'status': status, 'planTier': planTier,
     'entitlementSource': entitlementSource,
     'syncEnabled': syncEnabled, 'birthDate': birthDate?.toIso8601String(),
@@ -126,6 +133,10 @@ class AccountProfile {
       gender: map['gender'] as String? ?? '',
       bio: map['bio'] as String? ?? '',
       language: map['language'] as String? ?? 'Español',
+      website: map['website'] as String? ?? '',
+      galleryPhotos: (map['galleryPhotos'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
       photoUrl: map['photoUrl'] as String?,
       coverUrl: map['coverUrl'] as String?,
       status: map['status'] as String? ?? 'active',

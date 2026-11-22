@@ -43,7 +43,7 @@ class DatabaseReportSectionEditor extends StatelessWidget {
           opacity: animation.drive(Tween(begin: 0.82, end: 1.0)),
           child: Material(
             elevation: 8,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.zero,
             child: child,
           ),
         ),
@@ -55,6 +55,9 @@ class DatabaseReportSectionEditor extends StatelessWidget {
             key: ValueKey(section),
             margin: const EdgeInsets.only(bottom: 6),
             elevation: 0,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.zero,
+            ),
             clipBehavior: Clip.antiAlias,
             child: ListTile(
               dense: true,

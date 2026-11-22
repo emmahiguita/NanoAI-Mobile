@@ -9,18 +9,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../application/browser_external_app_behavior.dart';
 import '../../application/browser_history_notifier.dart';
-import '../../application/browser_pip_notifier.dart';
 import '../../application/browser_privacy_shield_notifier.dart';
+import '../../application/browser_readability_extractor.dart';
 import '../../application/browser_tab_notifier.dart';
 import '../../domain/browser_tab_model.dart';
 import '../../infrastructure/browser_scripts.dart';
 import 'browser_credentials_sheet.dart';
+import 'browser_data_mode_actions.dart';
 import 'browser_dialog_helper.dart';
 import 'browser_history_bookmarks_dialog.dart';
 import 'browser_owl_assistant_sheet.dart';
 import 'browser_privacy_shield_sheet.dart';
+import 'browser_service_inspector_sheet.dart';
+import 'browser_reader_mode_sheet.dart';
 import 'browser_system_session_notice.dart';
 import 'browser_zoom_sheet.dart';
+
+part 'browser_menu_data_actions.part.dart';
 
 class BrowserMenuActionHandler {
   final BuildContext context;
@@ -30,23 +35,15 @@ class BrowserMenuActionHandler {
   final double currentZoom;
   final bool isDesktopMode, isDarkModeWeb;
   final ValueChanged<String> onNavigate;
-  final VoidCallback onToggleCarousel;
   final ValueChanged<double> onZoomChanged;
   final VoidCallback onToggleDesktopMode, onToggleDarkModeWeb, onFindInPage;
 
   BrowserMenuActionHandler({
-    required this.context,
-    required this.ref,
-    required this.tab,
-    required this.controller,
-    required this.currentZoom,
-    required this.isDesktopMode,
-    required this.isDarkModeWeb,
-    required this.onNavigate,
-    required this.onToggleCarousel,
-    required this.onZoomChanged,
-    required this.onToggleDesktopMode,
-    required this.onToggleDarkModeWeb,
+    required this.context, required this.ref, required this.tab,
+    required this.controller, required this.currentZoom,
+    required this.isDesktopMode, required this.isDarkModeWeb,
+    required this.onNavigate, required this.onZoomChanged,
+    required this.onToggleDesktopMode, required this.onToggleDarkModeWeb,
     required this.onFindInPage,
   });
 
@@ -61,21 +58,28 @@ class BrowserMenuActionHandler {
     }
   }
 
+  /// Enruta cada acción del catálogo del menú hacia su caso de uso real.
   Future<void> _executeAction(String action) async {
     switch (action) {
-      case 'toggle_carousel':
-        onToggleCarousel();
       case 'show_privacy_shield':
         await BrowserPrivacyShieldSheet.show(context: context, tab: tab, controller: controller);
+      case 'new_private_tab':
+        ref.read(browserTabProvider.notifier).addPrivateTab();
+        _showFeedback('🕵️ Pestaña privada abierta con perfil aislado');
+      case 'new_agent_tab':
+        ref.read(browserTabProvider.notifier).addAgentTab('sandbox');
+        _showFeedback('🤖 Pestaña sandbox de agente abierta (perfil aislado)');
       case 'ask_owl_context':
         await BrowserOwlAssistantSheet.show(context, ref: ref, tab: tab, controller: controller);
-      case 'show_bookmarks':
-        BrowserHistoryBookmarksDialog.show(context: context, initialTabIndex: 0, onSelectUrl: onNavigate);
       case 'show_history':
         BrowserHistoryBookmarksDialog.show(context: context, initialTabIndex: 1, onSelectUrl: onNavigate);
-      case 'new_tab':
-        ref.read(browserTabProvider.notifier).addTab();
-        _showFeedback('Nueva pestaña abierta');
+      case 'reader_mode':
+        await _openReaderMode();
+      case 'toggle_pip':
+        final ok = await controller?.evaluateJavascript(
+          source: "window.__nanoMediaBridge ? window.__nanoMediaBridge.command('pip') : false;",
+        );
+        if (ok != true) _showFeedback('Reproduce un video primero para activar PiP');
       case 'show_zoom_sheet':
         BrowserZoomSheet.show(context: context, tab: tab, currentZoom: currentZoom, controller: controller, onZoomChanged: onZoomChanged);
       case 'toggle_desktop_mode':
@@ -90,15 +94,20 @@ class BrowserMenuActionHandler {
         _toggleBookmark();
       case 'find_in_page':
         onFindInPage();
-      case 'pip_mode':
-        await _activatePip();
       case 'share':
         await _sharePage();
       case 'copy_url':
+        if (!_hasNavigableUrl) {
+          _showFeedback('No hay enlace disponible para copiar');
+          return;
+        }
         await Clipboard.setData(ClipboardData(text: tab.url));
         _showFeedback('📋 Enlace copiado al portapapeles');
       case 'show_ssl':
         BrowserDialogHelper.showSslDialog(context, tab);
+      case 'inspect_services':
+        if (controller == null || !_hasNavigableUrl) return _showFeedback('Abre una página web');
+        await BrowserServiceInspectorSheet.show(context: context, controller: controller, pageUrl: tab.url);
       case 'show_credentials':
         _openCredentials();
       case 'open_system_browser':
@@ -113,32 +122,30 @@ class BrowserMenuActionHandler {
     }
   }
 
-  Future<void> _toggleDataSaver() async {
-    final cur = ref.read(browserPrivacyShieldProvider).dataSaverEnabled;
-    final next = !cur;
-    await ref.read(browserPrivacyShieldProvider.notifier).setDataSaverEnabled(next);
-    await ref.read(browserPrivacyShieldProvider.notifier).syncController(controller, tab.url);
-    _showFeedback(next ? '⚡ Ahorro activado: YouTube a 144p y caché agresiva' : 'Modo Ahorro de Datos desactivado');
+  bool get _hasNavigableUrl => tab.url.trim().isNotEmpty && !tab.url.trim().startsWith('about:');
+
+  Future<void> _openReaderMode() async {
+    final ctrl = controller;
+    if (ctrl == null) return _showFeedback('Abre una página web para usar la vista de lectura');
+    final article = await BrowserReadabilityExtractor.extractFromController(ctrl);
+    if (!context.mounted) return;
+    if (article == null || !article.hasContent) {
+      return _showFeedback('No se detectó un artículo de lectura en esta página');
+    }
+    await BrowserReaderModeSheet.show(context: context, article: article);
   }
 
   void _toggleBookmark() {
+    if (!_hasNavigableUrl) return _showFeedback('Abre una página web para guardarla en Favoritos');
     final wasBm = ref.read(browserHistoryProvider).isBookmarked(tab.url);
     ref.read(browserHistoryProvider.notifier).toggleBookmark(tab.url, tab.title);
     _showFeedback(!wasBm ? '⭐ Marcador guardado en Favoritos' : 'Marcador eliminado');
   }
 
-  Future<void> _activatePip() async {
-    final ok = await ref.read(browserPipProvider.notifier).activatePip(
-      tabId: tab.id, url: tab.url, title: tab.title, controller: controller,
-    );
-    if (!ok && context.mounted) _showFeedback('No se detectó video HTML5 en reproducción');
-  }
-
   Future<void> _sharePage() async {
+    if (!_hasNavigableUrl) return _showFeedback('No hay enlace disponible para compartir');
     try {
-      await SharePlus.instance.share(
-        ShareParams(text: tab.url, subject: tab.title),
-      );
+      await SharePlus.instance.share(ShareParams(text: tab.url, subject: tab.title));
     } catch (_) {
       await Clipboard.setData(ClipboardData(text: tab.url));
       _showFeedback('📋 Enlace copiado al portapapeles');
@@ -159,10 +166,7 @@ class BrowserMenuActionHandler {
     final url = await controller?.getUrl();
     if (!context.mounted) return;
     final uri = url?.uriValue ?? Uri.tryParse(tab.url);
-    if (uri == null) {
-      _showFeedback('Esta página no tiene un enlace web para abrir.');
-      return;
-    }
+    if (uri == null) return _showFeedback('Esta página no tiene un enlace web para abrir.');
     await BrowserSystemSessionNotice.open(context, uri);
   }
 
@@ -170,8 +174,10 @@ class BrowserMenuActionHandler {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Borrar datos de navegación'),
-        content: const Text('¿Deseas liberar la memoria caché y cookies temporales del navegador?'),
+        title: const Text('Borrar caché del navegador'),
+        content: const Text(
+          '¿Deseas liberar la caché temporal del navegador sin cerrar tus sesiones vinculadas?',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar')),
           FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Borrar')),
@@ -179,8 +185,10 @@ class BrowserMenuActionHandler {
       ),
     );
     if (confirmed == true) {
+      // Solo limpia caché HTTP; evita removeSessionCookies() global que tumbaría WhatsApp Web.
       await InAppWebViewController.clearAllCache();
-      _showFeedback('🧹 Caché y datos temporales liberados');
+      if (!context.mounted) return;
+      _showFeedback('🧹 Caché temporal liberada (sesiones conservadas)');
     }
   }
 }

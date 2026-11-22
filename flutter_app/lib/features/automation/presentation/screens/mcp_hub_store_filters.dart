@@ -1,16 +1,11 @@
 part of 'mcp_skills_hub_screen.dart';
 
-/// Presentación MCP: store filters; no ejecuta herramientas.
+/// Presentación MCP: store filters; usa el buscador inferior universal sin duplicados.
 extension _McpHubStoreFilters on _McpSkillsHubScreenState {
-  /// Comparte el buscador sin duplicar marcos; conserva filtros locales del catálogo.
+  /// Conserva filtros locales del catálogo sin barra de búsqueda inline duplicada.
   Widget _buildStoreFilters(AutomationVisualPalette visual) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      McpHubSearchField(
-        controller: _searchController,
-        hint: 'Buscar conectores',
-        onChanged: (value) => _update(() => _storeSearchQuery = value),
-      ),
-      const SizedBox(height: 8),
       Wrap(
         spacing: 8,
         runSpacing: 4,

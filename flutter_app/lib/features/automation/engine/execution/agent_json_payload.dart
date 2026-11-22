@@ -15,6 +15,14 @@ abstract final class AgentJsonPayload {
         break;
       }
     }
+    if (start < 0) {
+      // Si el modelo incluyó texto introductorio antes del JSON de herramienta,
+      // localizamos el bloque explícito `{"tool"` en cualquier posición válida.
+      final toolMatch = RegExp(
+        r'\{\s*"tool"\s*:|\[\s*\{\s*"tool"\s*:',
+      ).firstMatch(source);
+      if (toolMatch != null) start = toolMatch.start;
+    }
     if (start < 0 || source.length > 1024 * 1024) return null;
     final stack = <String>[];
     var quoted = false;

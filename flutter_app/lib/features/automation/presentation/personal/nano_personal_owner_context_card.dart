@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/theme/nano_motion_progress_expressions.dart';
 import '../../personal_agent/application/persona_context.dart';
 import '../../personal_agent/application/personal_owner_profile_editor.dart';
 import '../../personal_agent/application/persona_repository.dart';
 import '../../personal_agent/domain/personal_daily_agenda.dart';
+import '../automation_visual_theme.dart';
 import 'adaptive_personal_fields.dart';
+import 'nano_personal_tab_padding.dart';
 
 /// QUÉ: preferencias estables y estado diario editables, conectados al contexto.
 /// CÓMO: guarda por la cola del perfil; editar otra opción no renueva el estado.
@@ -93,84 +96,102 @@ class _OwnerContextState extends ConsumerState<NanoPersonalOwnerContextCard> {
     }
   }
 
+  /// Construye la tarjeta de preferencias con jerarquía tipográfica M3 y espaciado uniforme.
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const LinearProgressIndicator();
+    if (_loading) {
+      return const NanoProgressStateBar(
+        label: 'Cargando preferencias personales',
+      );
+    }
     if (_failed) {
       return TextButton(
         onPressed: _load,
         child: const Text('Reintentar carga de preferencias'),
       );
     }
+    final theme = Theme.of(context);
+    final visual = AutomationVisual.of(context);
     final today = PersonalDailyAgenda.dateKey(DateTime.now());
-    return Card.filled(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final bodySmallMuted = theme.textTheme.bodySmall?.copyWith(
+      color: visual.textMuted,
+      height: 1.35,
+    );
+    return NanoPersonalM3Card(
+      children: [
+        Text(
+          'Mis preferencias y estado de hoy',
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: visual.text,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 12),
+        AdaptivePersonalFields(
           children: [
-            Text(
-              'Mis preferencias y estado de hoy',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            AdaptivePersonalFields(
-              children: [
-                TextField(
-                  controller: _preferences,
-                  enabled: !_saving,
-                  minLines: 2,
-                  maxLines: 4,
-                  maxLength: 1000,
-                  decoration: const InputDecoration(
-                    labelText: 'Preferencias para responder',
-                    hintText:
-                        'Qué planes te gustan, cómo prefieres coordinar y qué no quieres prometer.',
-                  ),
-                ),
-                TextField(
-                  controller: _daily,
-                  enabled: !_saving,
-                  minLines: 1,
-                  maxLines: 3,
-                  maxLength: 250,
-                  onChanged: (_) => setState(() => _editedDaily = true),
-                  decoration: const InputDecoration(
-                    labelText: 'Estado que declaro para hoy',
-                    hintText: 'Estoy ocupado hasta las 5; hoy no puedo salir.',
-                  ),
-                ),
-              ],
-            ),
-            Text(
-              _editedDaily || _date == today
-                  ? 'El estado se usa solo hoy, junto con tu agenda.'
-                  : _date.isEmpty
-                  ? 'Sin estado diario vigente.'
-                  : 'Estado anterior ($_date): no se usa como estado de hoy.',
-            ),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Permitir Gemini para comprender adjuntos'),
-              subtitle: const Text(
-                'Usa el modelo y la clave del Hub si la lectura local no basta. '
-                'Envía el archivo a esa API y respeta el modo solo local.',
-              ),
-              value: _allowCloudMedia,
-              onChanged: _saving
-                  ? null
-                  : (value) => setState(() => _allowCloudMedia = value),
-            ),
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: const Icon(Icons.save_outlined),
-              label: Text(
-                _saving ? 'Guardando…' : 'Guardar preferencias y estado',
+            TextField(
+              controller: _preferences,
+              enabled: !_saving,
+              minLines: 2,
+              maxLines: 4,
+              maxLength: 1000,
+              decoration: const InputDecoration(
+                labelText: 'Preferencias para responder',
+                hintText:
+                    'Qué planes te gustan, cómo prefieres coordinar y qué no quieres prometer.',
               ),
             ),
-            if (_feedback.isNotEmpty) Text(_feedback),
+            TextField(
+              controller: _daily,
+              enabled: !_saving,
+              minLines: 1,
+              maxLines: 3,
+              maxLength: 250,
+              onChanged: (_) => setState(() => _editedDaily = true),
+              decoration: const InputDecoration(
+                labelText: 'Estado que declaro para hoy',
+                hintText: 'Estoy ocupado hasta las 5; hoy no puedo salir.',
+              ),
+            ),
           ],
         ),
-      ),
+        const SizedBox(height: 4),
+        Text(
+          _editedDaily || _date == today
+              ? 'El estado se usa solo hoy, junto con tu agenda.'
+              : _date.isEmpty
+              ? 'Sin estado diario vigente.'
+              : 'Estado anterior ($_date): no se usa como estado de hoy.',
+          style: bodySmallMuted,
+        ),
+        const SizedBox(height: 8),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            'Permitir Gemini para comprender adjuntos',
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: visual.text,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          subtitle: Text(
+            'Usa el modelo y la clave del Hub si la lectura local no basta. '
+            'Envía el archivo a esa API y respeta el modo solo local.',
+            style: bodySmallMuted,
+          ),
+          value: _allowCloudMedia,
+          onChanged: _saving
+              ? null
+              : (value) => setState(() => _allowCloudMedia = value),
+        ),
+        const SizedBox(height: 8),
+        NanoPersonalSaveAction(
+          saving: _saving,
+          label: 'Guardar preferencias y estado',
+          onPressed: _save,
+          status: _feedback,
+        ),
+      ],
     );
   }
 }

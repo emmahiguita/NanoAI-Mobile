@@ -125,6 +125,7 @@ extension ConversationDetailController on _ConversationDetailSheetState {
                         entry.kind == ConversationMemoryEntryKind.inbound,
                   )
                   .lastOrNull,
+              recentEntries: _liveEntries,
             );
 
       final allOptions = await budget.run(
@@ -140,17 +141,16 @@ extension ConversationDetailController on _ConversationDetailSheetState {
       if (mounted) {
         setState(() {
           _suggestions = uniqueOptions;
-          // No sobrescribe un texto que el dueño ya estaba redactando.
-          if (uniqueOptions.isNotEmpty &&
-              _inputController.text.trim().isEmpty) {
-            _inputController.text = uniqueOptions.first;
-          }
           _statusText = uniqueOptions.isEmpty
               ? 'El modelo no devolvió un borrador utilizable. Revisa su estado.'
               : uniqueOptions.length > 1
               ? '${uniqueOptions.length} opciones contextuales'
               : '1 opción contextual';
         });
+        // Escribe progresivamente la primera opción si el editor estaba vacío
+        if (uniqueOptions.isNotEmpty && _inputController.text.trim().isEmpty) {
+          _typewriterInjectText(uniqueOptions.first);
+        }
       }
     } catch (e) {
       if (mounted) {

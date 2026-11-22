@@ -4,6 +4,8 @@ part of 'mcp_skills_hub_screen.dart';
 extension _McpHubJournal on _McpSkillsHubScreenState {
   /// Filtra la instantánea sin recortar etiquetas; no inicia una suscripción.
   Widget _buildTelemetryTab(AutomationVisualPalette visual) {
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     final filtered = _journalEntries.where((e) {
       if (_logFilter == 'mcp') return e.actionSignature.contains('mcp');
       if (_logFilter == 'skills') return e.semanticAction.isNotEmpty;
@@ -17,7 +19,7 @@ extension _McpHubJournal on _McpSkillsHubScreenState {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(8),
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: isLandscape ? 2 : 6),
           child: Text(
             _journalCapturedAt == null
                 ? "Registro aún no consultado"
@@ -26,7 +28,7 @@ extension _McpHubJournal on _McpSkillsHubScreenState {
           ),
         ),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: isLandscape ? 2 : 6),
           child: Row(
             children: [
               Expanded(
@@ -41,9 +43,14 @@ extension _McpHubJournal on _McpSkillsHubScreenState {
                       ('failed', 'Fallos'),
                     ])
                       Padding(
-                        padding: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.only(right: 6),
                         child: FilterChip(
-                          side: BorderSide.none,
+                          side: _logFilter == f.$1
+                              ? BorderSide(
+                                  color: visual.accent.withValues(alpha: 0.45),
+                                  width: 0.8,
+                                )
+                              : BorderSide.none,
                           showCheckmark: false,
                           visualDensity: VisualDensity.compact,
                           materialTapTargetSize:
@@ -51,10 +58,17 @@ extension _McpHubJournal on _McpSkillsHubScreenState {
                           selected: _logFilter == f.$1,
                           label: Text(
                             f.$2,
-                            style: const TextStyle(fontSize: 12),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: _logFilter == f.$1
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: _logFilter == f.$1
+                                  ? visual.resolvedColors.onPrimaryContainer
+                                  : visual.textMuted,
+                            ),
                           ),
-                          selectedColor: visual.accent.withValues(alpha: 0.2),
-                          checkmarkColor: visual.accent,
+                          selectedColor: visual.resolvedColors.primaryContainer,
                           onSelected: (_) => _update(() => _logFilter = f.$1),
                         ),
                       ),
@@ -63,6 +77,7 @@ extension _McpHubJournal on _McpSkillsHubScreenState {
               ),
               const SizedBox(width: 8),
               IconButton(
+                visualDensity: VisualDensity.compact,
                 icon: _refreshingLogs
                     ? const SizedBox(
                         width: 14,
@@ -85,9 +100,13 @@ extension _McpHubJournal on _McpSkillsHubScreenState {
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    4,
+                    16,
+                    isLandscape
+                        ? kNanoBarScrollReserveLandscape
+                        : kNanoBarScrollReserve,
                   ),
                   itemCount: filtered.length,
                   itemBuilder: (context, index) => McpTelemetryLogCard(
@@ -99,7 +118,4 @@ extension _McpHubJournal on _McpSkillsHubScreenState {
       ],
     );
   }
-
-  // ---------------------------------------------------------------------------
-  // TAB 3: TIENDA DE MCPS & INYECCIÓN EN CALIENTE
 }

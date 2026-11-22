@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nanoai/core/theme/nano_breakpoint.dart';
 import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import 'package:nanoai/core/widgets/navigation/nano_drawer_header.dart';
 import 'package:nanoai/features/browser/application/browser_tab_notifier.dart';
@@ -9,8 +8,8 @@ import 'package:nanoai/features/browser/domain/browser_tab_model.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_find_in_page_widget.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_resizable_split.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_stack_page_factory.dart';
-import 'package:nanoai/features/browser/presentation/widgets/browser_window_scroll_rail.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_window_stack_bar.dart';
+import 'package:nanoai/features/browser/presentation/widgets/browser_windows_thumbnail_grid.dart';
 
 /// Vista de pila de ventanas con soporte ergonómico para vertical y horizontal.
 ///
@@ -29,7 +28,7 @@ class BrowserWindowStackView extends StatelessWidget {
   final WidgetRef ref;
   final Key Function(String tabId) instanceKeyForTab;
   final VoidCallback onToggleAllMinimized, onAddTab, onOpenCarousel;
-  final VoidCallback onOpenFocused, onCloseFindInPage, onBackToStack;
+  final VoidCallback onOpenFocused, onOpenSplit, onCloseFindInPage, onBackToStack;
   final VoidCallback? onExit;
   final void Function(BrowserTabModel, BuildContext) onOpenOptions;
   final void Function(String id) onToggleMinimize, onToggleMaximize, onCloseTab;
@@ -51,6 +50,7 @@ class BrowserWindowStackView extends StatelessWidget {
     required this.onAddTab,
     required this.onOpenCarousel,
     required this.onOpenFocused,
+    required this.onOpenSplit,
     required this.onCloseFindInPage,
     required this.onBackToStack,
     required this.onOpenOptions,
@@ -126,18 +126,18 @@ class BrowserWindowStackView extends StatelessWidget {
       onAddTab: onAddTab,
       onOpenCarousel: onOpenCarousel,
       onOpenFocused: onOpenFocused,
+      onOpenSplit: onOpenSplit,
       onOpenOptions: (anchor) => onOpenOptions(activeTab, anchor),
       onExit: onExit,
     );
     final stackBar = drawerInHeader ? NanoDrawerHeader(child: bar) : bar;
     final header = Column(children: [stackBar, _find(reg, activeTab)]);
 
-    // En apaisado (landscape), solo dividimos la vista si el ancho es de tableta (>= 900 dp).
-    // En teléfonos móviles apaisados, mostramos la pestaña activa completa para fluidez a 60 FPS.
+    // En apaisado (landscape), dividimos la vista desde 640 dp (teléfonos apaisados y tablets)
+    // si hay al menos dos pestañas distintas disponibles.
     if (isLand && tabs.isNotEmpty) {
       final next = tabs[(activeIdx + 1) % tabs.length];
-      final split =
-          width >= NanoBreakpoints.mediumMax && next.id != activeTab.id;
+      final split = width >= 640.0 && next.id != activeTab.id;
       return NanoViewportColumn(
         header: header,
         body: split
@@ -151,37 +151,16 @@ class BrowserWindowStackView extends StatelessWidget {
 
     return NanoViewportColumn(
       header: header,
-      body: Stack(
-        children: [
-          ReorderableListView.builder(
-            scrollController: scrollController,
-            buildDefaultDragHandles: false,
-            padding: const EdgeInsets.only(left: 4, right: 4, top: 2, bottom: 8),
-            physics: const BouncingScrollPhysics(),
-            itemCount: tabs.length,
-            onReorder: (oldIdx, newIdx) =>
-                ref.read(browserTabProvider.notifier).reorderTab(oldIdx, newIdx),
-            itemBuilder: (c, i) => KeyedSubtree(
-              key: ValueKey('tab_item_${tabs[i].id}'),
-              child: pages.card(context, tabs[i], i),
-            ),
-          ),
-          BrowserWindowScrollRail(
-            scrollController: scrollController,
-            totalWindows: tabs.length,
-            activeIndex: activeIdx,
-            onJumpToWindow: (idx) {
-              if (scrollController.hasClients) {
-                scrollController.animateTo(
-                  (idx * 260.0).clamp(0.0, scrollController.position.maxScrollExtent),
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                );
-              }
-              ref.read(browserTabProvider.notifier).selectTab(tabs[idx].id);
-            },
-          ),
-        ],
+      body: BrowserWindowsThumbnailGrid(
+        tabs: tabs,
+        activeTabId: tabState.activeTabId,
+        registry: reg,
+        scrollController: scrollController,
+        onSelectTab: (id) {
+          ref.read(browserTabProvider.notifier).selectTab(id);
+          onOpenFocused();
+        },
+        onCloseTab: onCloseTab,
       ),
     );
   }

@@ -23,35 +23,33 @@ class BrowserIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     final enabled = onPressed != null;
 
     return Semantics(
       button: true,
       label: label,
       enabled: enabled,
-      child: Container(
-        width: 34,
-        height: 34,
-        alignment: Alignment.center,
+      child: SizedBox(
+        width: 40,
+        height: 40,
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(17),
+            borderRadius: BorderRadius.circular(20),
             onTap: enabled
                 ? () {
                     HapticFeedback.lightImpact();
                     onPressed!();
                   }
                 : null,
-            child: Padding(
-              padding: const EdgeInsets.all(7),
+            child: Center(
               child: Icon(
                 icon,
                 size: 18,
                 color: enabled
-                    ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                    : (isDark ? Colors.white24 : Colors.black26),
+                    ? scheme.onSurface
+                    : scheme.onSurfaceVariant.withValues(alpha: 0.42),
               ),
             ),
           ),

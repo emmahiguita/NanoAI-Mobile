@@ -9,7 +9,9 @@ final _localHubConversationsProvider =
       // la lista completa detrás de un spinner.
       // Captura Ref antes de esperar: un refresco puede desmontar este provider.
       final ownership = ref.watch(conversationOwnershipStoreProvider);
-      final targetMode = ref.watch(settingsProvider).waTargetContactsMode;
+      final targetMode = ref.watch(
+        settingsProvider.select((s) => s.waTargetContactsMode),
+      );
       final assignments = ref.watch(conversationAssignmentStoreProvider);
       final sources = await Future.wait<List<ConversationSummaryItem>>([
         ref.watch(
@@ -53,6 +55,30 @@ final _localHubConversationsProvider =
       ];
     });
 
+/// Aplica propiedad IA/Humano y agente asignado a cualquier fila fusionada
+/// (local o WhatsApp Web) para mantener una sola fuente de verdad en filtros.
+List<ConversationSummaryItem> _applyMessagingOwnership(
+  List<ConversationSummaryItem> items, {
+  required dynamic ownership,
+  required dynamic targetMode,
+  required dynamic assignments,
+}) => [
+  for (final item in items)
+    item.withHumanOwnership(
+      ConversationOwnershipPolicy.humanOwns(
+        targetContactsMode: targetMode,
+        ownership: ConversationOwnershipPolicy.ownershipForConversation(
+          store: ownership,
+          conversationId: item.conversationId,
+          packageName: item.packageName,
+          isGroup: item.isGroup,
+          aliases: item.conversationAliases,
+        ),
+      ),
+      assignedAgent: messagingAssignedAgent(item, assignments),
+    ),
+];
+
 /// Web no espera al archivo Android. Riverpod descarta los resultados de
 /// generaciones anteriores; aquí no se crean suscripciones ni tareas sueltas.
 final allHubConversationsProvider = FutureProvider<List<ConversationSummaryItem>>((
@@ -60,18 +86,38 @@ final allHubConversationsProvider = FutureProvider<List<ConversationSummaryItem>
 ) {
   final local = ref.watch(_localHubConversationsProvider);
   final web = ref.watch(whatsappWebConversationItemsProvider);
+  final ownership = ref.watch(conversationOwnershipStoreProvider);
+  final targetMode = ref.watch(
+    settingsProvider.select((s) => s.waTargetContactsMode),
+  );
+  final assignments = ref.watch(conversationAssignmentStoreProvider);
   if (local.hasValue || web.isNotEmpty) {
-    return MessagingDedupMerger.deduplicateAndSort([
+    final merged = MessagingDedupMerger.deduplicateAndSort([
       ...local.valueOrNull ?? const <ConversationSummaryItem>[],
       ...web,
     ]);
+    return _applyMessagingOwnership(
+      merged,
+      ownership: ownership,
+      targetMode: targetMode,
+      assignments: assignments,
+    );
   }
   // Sin datos aún, conserva el error/carga real en vez de fingir un inbox vacío.
   return ref
       .watch(_localHubConversationsProvider.future)
-      .then(
-        (rows) => MessagingDedupMerger.deduplicateAndSort([...rows, ...web]),
-      );
+      .then((rows) {
+        final merged = MessagingDedupMerger.deduplicateAndSort([
+          ...rows,
+          ...web,
+        ]);
+        return _applyMessagingOwnership(
+          merged,
+          ownership: ownership,
+          targetMode: targetMode,
+          assignments: assignments,
+        );
+      });
 });
 
 /// Permite advertir carga parcial sin ocultar los chats Web disponibles.

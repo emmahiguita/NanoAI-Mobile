@@ -41,10 +41,9 @@ class BusinessLibraryFileGrid extends StatelessWidget {
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
             mainAxisExtent:
-                150 +
-                scaler.scale(14) * 2.5 +
-                scaler.scale(12) * 2.5 +
-                scaler.scale(11),
+                114 +
+                scaler.scale(13) * 2.4 +
+                scaler.scale(11) * 1.4,
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
           ),

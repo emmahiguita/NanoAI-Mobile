@@ -109,23 +109,6 @@ class _MobileLinuxScreenState extends ConsumerState<MobileLinuxScreen> {
               ],
             ),
           ),
-          NanoOpticalSurface(
-            geometry: NanoSurfaceGeometry.circle,
-            blurSigma: 10,
-            borderStrength: 0.65,
-            reflectionStrength: 0.50,
-            accent: colors.accentSky,
-            onTap: () => context.push('/desktop'),
-            child: SizedBox(
-              width: 40,
-              height: 40,
-              child: Icon(
-                Icons.desktop_windows_rounded,
-                size: 20,
-                color: colors.textPrimary,
-              ),
-            ),
-          ),
         ],
       ),
     );

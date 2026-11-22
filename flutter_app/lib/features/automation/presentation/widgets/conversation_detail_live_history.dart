@@ -53,68 +53,26 @@ extension ConversationDetailLiveHistory on _ConversationDetailSheetState {
         ? await _readCanonicalHistory()
         : [..._liveEntries];
     if (!mounted) return;
-    final seen = entries
-        .map(
-          (entry) =>
-              '${entry.atMs}_${entry.kind == ConversationMemoryEntryKind.inbound ? 'in' : 'out'}_${entry.text}',
-        )
-        .toSet();
-    for (final matched in matches) {
-      for (final message in matched.rawMessages) {
-        final text = (message['messageText'] ?? message['text'] ?? '')
-            .toString()
-            .trim();
-        if (text.isEmpty) continue;
-        final isSelf = message['isSelf'] == true;
-        final sender =
-            (message['sender'] ?? (isSelf ? 'Tú' : widget.item.displayName))
-                .toString();
-        final atMs = message['messageTimestamp'] is num
-            ? (message['messageTimestamp'] as num).toInt()
-            : matched.postedAt.millisecondsSinceEpoch;
-        if (seen.add('${atMs}_${isSelf ? 'out' : 'in'}_$text')) {
-          entries.add(
-            ConversationMemoryEntry(
-              kind: isSelf
-                  ? ConversationMemoryEntryKind.outboundObservedManual
-                  : ConversationMemoryEntryKind.inbound,
-              text: text,
-              sender: sender,
-              atMs: atMs,
-            ),
-          );
+    final byEvent = {for (final entry in entries) entry.eventId: entry};
+    final id = canonicalConversationId(widget.item.conversationId);
+    if (id.isNotEmpty) {
+      for (final matched in matches) {
+        for (final row in NotificationCanonicalMapper.map(matched, id)) {
+          final entry = _entryWithAttachmentEvidence(row);
+          if (entry == null) continue;
+          if (!byEvent.containsKey(entry.eventId) ||
+              entry.attachments.isNotEmpty) {
+            byEvent[entry.eventId] = entry;
+          }
         }
       }
-
-      final mainText =
-          (matched.messageText.isNotEmpty ? matched.messageText : matched.text)
-              .trim();
-      final atMs = matched.messageTimestamp > 0
-          ? matched.messageTimestamp
-          : matched.postedAt.millisecondsSinceEpoch;
-      // El texto del contenedor puede ser un resumen de MessagingStyle.
-      // Si hay mensajes individuales, esas filas son la fuente del historial.
-      if (mainText.isNotEmpty &&
-          matched.rawMessages.isEmpty &&
-          seen.add('${atMs}_in_$mainText')) {
-        entries.add(
-          ConversationMemoryEntry(
-            kind: ConversationMemoryEntryKind.inbound,
-            text: mainText,
-            sender: matched.sender.isNotEmpty
-                ? matched.sender
-                : widget.item.displayName,
-            atMs: atMs,
-          ),
-        );
-      }
     }
-
-    // NotificationHistoryView es el único lector paginado del archivo Android.
+    entries
+      ..clear()
+      ..addAll(byEvent.values);
 
     final itemLastMsg = widget.item.lastMessage.trim();
     final isPhone = RegExp(r'^\+?[0-9\s\-]+$').hasMatch(itemLastMsg);
-    final itemKey = '${widget.item.lastAtMs}_$itemLastMsg';
     // Web entrega resúmenes, no evidencia de emisor/fecha para una burbuja.
     final isWeb = {
       widget.item.conversationId,
@@ -128,8 +86,7 @@ extension ConversationDetailLiveHistory on _ConversationDetailSheetState {
         !alreadyObserved &&
         !LocalAttachmentHistory.hasLegacyPath(itemLastMsg) &&
         itemLastMsg.isNotEmpty &&
-        !isPhone &&
-        seen.add(itemKey)) {
+        !isPhone) {
       entries.add(
         ConversationMemoryEntry(
           // El emisor del resumen evita pintar como ajeno un mensaje de "Tú".
@@ -163,13 +120,31 @@ extension ConversationDetailLiveHistory on _ConversationDetailSheetState {
       return [
         for (final row in rows)
           if (row.conversationId == id)
-            if (CanonicalPromptMemory.toObservedEntry(row) case final entry?)
-              entry,
+            if (_entryWithAttachmentEvidence(row) case final entry?) entry,
       ];
     } on Exception catch (error) {
       debugPrint('[mensajeria:historial] SQLite: ${error.runtimeType}');
       return [];
     }
+  }
+
+  /// Mantiene el cuerpo y los adjuntos por separado al preparar la burbuja.
+  /// El contexto del modelo sigue recibiendo únicamente su aviso de adjunto.
+  ConversationMemoryEntry? _entryWithAttachmentEvidence(CanonicalMessage row) {
+    final entry = CanonicalPromptMemory.toObservedEntry(row);
+    if (entry == null) return null;
+    final attachments = NotificationAttachmentCodec.fromMetadata(
+      row.rawMetadata['messageAttachments'],
+    );
+    if (attachments.isEmpty) return entry;
+    return ConversationMemoryEntry(
+      kind: entry.kind,
+      text: row.body,
+      sender: entry.sender,
+      atMs: entry.atMs,
+      eventId: entry.eventId,
+      attachments: attachments,
+    );
   }
 
   // Acepta ambas formas porque el deduplicador puede conservar cualquiera.
