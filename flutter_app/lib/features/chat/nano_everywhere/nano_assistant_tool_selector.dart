@@ -78,7 +78,6 @@ class _ToolSelectorState extends State<NanoAssistantToolSelector> {
         color: colors.surface.withValues(alpha: .34),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
-          side: BorderSide(color: colors.outlineVariant.withValues(alpha: .55)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

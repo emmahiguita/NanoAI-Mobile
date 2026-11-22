@@ -17,8 +17,12 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
         type: MaterialType.transparency,
         child: NanoGlass(
           radius: compact ? 24 : 28,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.all(compact ? 12 : 16),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(compact ? 12 : 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -180,6 +184,7 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
           ),
         ),
       ),
+    ),
     );
   }
 }

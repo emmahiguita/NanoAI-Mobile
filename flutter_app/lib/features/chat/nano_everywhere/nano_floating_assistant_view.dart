@@ -52,23 +52,33 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
                       : (w - 24).clamp(0.0, 390.0))
                   .toDouble()
             : orbSize;
+        final keyboardInset =
+            View.of(context).viewInsets.bottom / media.devicePixelRatio;
+        final safeTop = expanded
+            ? media.padding.top + 12.0
+            : media.padding.top + kToolbarHeight + 48.0;
+        final safeBottom = expanded
+            ? (keyboardInset > 0
+                  ? keyboardInset + 12.0
+                  : media.padding.bottom + 88.0)
+            : media.padding.bottom + 92.0;
         final double height = expanded
-            ? (isLandscape
-                      ? (h - 20).clamp(190.0, 310.0)
-                      : (h - 24).clamp(0.0, 560.0))
+            ? (h - safeTop - safeBottom)
+                  .clamp(180.0, isLandscape ? 310.0 : 540.0)
                   .toDouble()
             : orbSize;
 
-        // Límites seguros: jamás invadir la barra superior (AppBar) ni el dock inferior
-        final safeTop = media.padding.top + kToolbarHeight + 48.0;
-        final safeBottom = media.padding.bottom + 92.0;
         final maxX = (w - width - 12).clamp(0.0, w).toDouble();
         final maxY = (h - height - 12).clamp(0.0, h).toDouble();
         final minY = safeTop.clamp(0.0, maxY);
         final effectiveMaxY = (h - height - safeBottom).clamp(minY, maxY);
 
-        final x = position.dx.clamp(maxX < 12 ? maxX : 12.0, maxX).toDouble();
-        final y = position.dy.clamp(minY, effectiveMaxY).toDouble();
+        final x = expanded
+            ? ((w - width) / 2).clamp(12.0, maxX).toDouble()
+            : position.dx.clamp(maxX < 12 ? maxX : 12.0, maxX).toDouble();
+        final y = expanded
+            ? effectiveMaxY.toDouble()
+            : position.dy.clamp(minY, effectiveMaxY).toDouble();
 
         return Stack(
           children: [
@@ -88,8 +98,8 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
               key: ValueKey(motionEnabled),
               duration: reduce || _dragging || _snapAnimation != null
                   ? Duration.zero
-                  : const Duration(milliseconds: 480),
-              curve: Curves.easeInOutCubic,
+                  : const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
               left: x,
               top: y,
               width: width,
@@ -97,11 +107,11 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
               child: AnimatedOpacity(
                 duration: reduce
                     ? Duration.zero
-                    : const Duration(milliseconds: 240),
+                    : const Duration(milliseconds: 200),
                 opacity: expanded ? 1.0 : _opacity,
                 child: Nano3dFlipTransition(
                   expanded: expanded,
-                  duration: const Duration(milliseconds: 480),
+                  duration: const Duration(milliseconds: 220),
                   orbChild: Center(
                     child: SizedBox(
                       width: orbSize,

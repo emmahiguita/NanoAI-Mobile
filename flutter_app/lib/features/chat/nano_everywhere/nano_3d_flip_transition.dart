@@ -39,9 +39,16 @@ class _Nano3dFlipTransitionState extends State<Nano3dFlipTransition>
     );
     if (!motionEnabled) return child;
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 150),
+      duration: widget.duration,
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (current, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.95, end: 1.0).animate(animation),
+          child: current,
+        ),
+      ),
       child: child,
     );
   }
