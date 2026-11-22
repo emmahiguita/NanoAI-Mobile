@@ -115,8 +115,8 @@ class RoutedLlmEngineClient extends LLMEngineClient {
     if (_usesExternal) {
       return externalApi!.generate(
         prompt: prompt, temperature: temperature, maxTokens: maxTokens,
-        context: context, history: history, requestId: requestId,
-        requestTimeout: requestTimeout,
+        context: context, history: history, mediaInputs: mediaInputs,
+        requestId: requestId, requestTimeout: requestTimeout,
       );
     }
     if (useLiteRt()) {

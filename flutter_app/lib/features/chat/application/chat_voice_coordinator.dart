@@ -127,6 +127,7 @@ class ChatVoiceCoordinator {
   Future<bool> startVoiceConversation({
     required Future<String?> Function(String transcript) onTranscriptReady,
     required bool Function() isMounted,
+    void Function(String text, {required bool isUser})? onLiveTranscript,
   }) async {
     if (_voiceConversationRunning) return false;
     _voiceConversationRunning = true;
@@ -134,6 +135,7 @@ class ChatVoiceCoordinator {
     return _runCoordinatorConversation(
       onTranscriptReady: onTranscriptReady,
       isMounted: isMounted,
+      onLiveTranscript: onLiveTranscript,
     );
   }
 

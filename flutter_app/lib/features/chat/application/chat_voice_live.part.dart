@@ -87,6 +87,7 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
   Future<bool> _runCoordinatorConversation({
     required Future<String?> Function(String transcript) onTranscriptReady,
     required bool Function() isMounted,
+    void Function(String text, {required bool isUser})? onLiveTranscript,
   }) async {
     var turnsCompleted = 0;
     var silentRetries = 0;
@@ -97,6 +98,7 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
         final ranLive = await _runFullDuplexLoop(
           geminiApiKey: geminiKey,
           isMounted: isMounted,
+          onLiveTranscript: onLiveTranscript,
         );
         if (ranLive) return true;
       }
@@ -147,10 +149,22 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
   Future<bool> _runFullDuplexLoop({
     required String geminiApiKey,
     required bool Function() isMounted,
+    void Function(String text, {required bool isUser})? onLiveTranscript,
   }) async {
     final live = await startLiveVoiceSession(geminiApiKey: geminiApiKey);
     if (live == null) return false;
     final done = Completer<void>();
+    final buffer = StringBuffer();
+    bool? lastIsUser;
+
+    void flushBufferedTurn() {
+      final text = buffer.toString().trim();
+      final isUser = lastIsUser;
+      buffer.clear();
+      if (text.isNotEmpty && isUser != null) {
+        onLiveTranscript?.call(text, isUser: isUser);
+      }
+    }
 
     void syncRms() {
       liveAudioLevel.value = live.state == LiveVoiceState.speaking
@@ -167,6 +181,12 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
     final txSub = live.transcripts.listen((tx) {
       final clean = tx.text.trim();
       if (clean.isEmpty) return;
+      if (lastIsUser != null && lastIsUser != tx.isUser) {
+        flushBufferedTurn();
+      }
+      lastIsUser = tx.isUser;
+      if (buffer.isNotEmpty) buffer.write(' ');
+      buffer.write(clean);
       liveStatusText.value = tx.isUser ? '"$clean"' : clean;
     });
 
@@ -180,6 +200,7 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
       }
       return true;
     } finally {
+      flushBufferedTurn();
       await txSub.cancel();
       live.micRms.removeListener(syncRms);
       live.speakerRms.removeListener(syncRms);

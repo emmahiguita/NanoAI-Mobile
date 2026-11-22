@@ -19,7 +19,8 @@ extension _RoutedStreamGeneration on RoutedLlmEngineClient {
       return (
         stream: externalApi!.generateTokens(
           prompt: prompt, temperature: temperature, maxTokens: maxTokens,
-          context: context, history: history, requestId: id,
+          context: context, history: history, mediaInputs: mediaInputs,
+          requestId: id,
         ),
         client: _NativeCancellationLease(() => externalApi!.cancel(id)),
         requestId: id,

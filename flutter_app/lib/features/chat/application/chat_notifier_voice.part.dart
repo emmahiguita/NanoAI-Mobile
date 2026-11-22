@@ -32,6 +32,19 @@ extension ChatNotifierVoice on ChatNotifier {
               : null;
         },
         isMounted: () => mounted,
+        onLiveTranscript: (text, {required isUser}) {
+          if (!mounted) return;
+          onMessageAppended(
+            ChatMessage(
+              id: DateTime.now().microsecondsSinceEpoch.toString(),
+              sender: isUser ? MessageSender.user : MessageSender.ai,
+              text: text,
+              timestamp: DateTime.now(),
+              status: MessageStatus.sent,
+              source: MessageSource.model,
+            ),
+          );
+        },
       );
 
   ValueNotifier<double> get liveVoiceAudioLevel => _voiceCoordinator.liveAudioLevel;

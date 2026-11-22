@@ -11,6 +11,8 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import '../../features/terminal/agy_agent_logic.dart';
 import '../../features/terminal/terminal_types.dart';
+import 'api_provider_vision_payload.dart';
+import 'inference_media_input.dart';
 import 'llm_engine_client.dart';
 import 'remote_inference_config.dart';
 import 'rootfs_manager.dart';
@@ -76,6 +78,7 @@ class ExternalApiInferenceAdapter {
     int maxTokens = 512,
     String? context,
     List<Map<String, String>>? history,
+    List<InferenceMediaInput> mediaInputs = const [],
     String? requestId,
     Duration? requestTimeout,
   }) async {
@@ -101,6 +104,7 @@ class ExternalApiInferenceAdapter {
         maxTokens: maxTokens,
         context: context,
         history: history,
+        mediaInputs: mediaInputs,
         timeout: requestTimeout ?? const Duration(seconds: 60),
       );
     } finally {
@@ -114,6 +118,7 @@ class ExternalApiInferenceAdapter {
     int maxTokens = 512,
     String? context,
     List<Map<String, String>>? history,
+    List<InferenceMediaInput> mediaInputs = const [],
     String? requestId,
   }) async* {
     final id = requestId ?? LLMEngineClient.newRequestId();
@@ -123,6 +128,7 @@ class ExternalApiInferenceAdapter {
       maxTokens: maxTokens,
       context: context,
       history: history,
+      mediaInputs: mediaInputs,
       requestId: id,
     );
     if (res.text.isNotEmpty) {
@@ -141,21 +147,19 @@ class ExternalApiInferenceAdapter {
     required int maxTokens,
     String? context,
     List<Map<String, String>>? history,
+    List<InferenceMediaInput> mediaInputs = const [],
     required Duration timeout,
   }) async {
     final base = _config.serverUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final endpoint = base.endsWith('/chat/completions')
         ? base
         : (base.endsWith('/v1') ? '$base/chat/completions' : '$base/v1/chat/completions');
-    final messages = <Map<String, String>>[
-      if (context != null && context.trim().isNotEmpty)
-        {'role': 'system', 'content': context.trim()},
-      if (history != null)
-        for (final m in history)
-          if ((m['content'] ?? '').trim().isNotEmpty)
-            {'role': m['role'] ?? 'user', 'content': m['content']!.trim()},
-      {'role': 'user', 'content': prompt},
-    ];
+    final messages = await _buildCloudMessages(
+      prompt: prompt,
+      context: context,
+      history: history,
+      mediaInputs: mediaInputs,
+    );
     final client = _httpClients[requestId] = http.Client();
     final sw = Stopwatch()..start();
     try {

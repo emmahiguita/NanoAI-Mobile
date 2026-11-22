@@ -124,3 +124,38 @@ Map<dynamic, dynamic>? _decodeLastJson(String raw) {
   }
   return null;
 }
+
+/// Construye el arreglo `messages` OpenAI-compatible con soporte multimodal real.
+Future<List<Map<String, dynamic>>> _buildCloudMessages({
+  required String prompt,
+  String? context,
+  List<Map<String, String>>? history,
+  List<InferenceMediaInput> mediaInputs = const [],
+}) async {
+  final imagePaths = mediaInputs
+      .where((m) => m.type == 'image' || m.type == 'photo')
+      .map((m) => m.path)
+      .toList(growable: false);
+  final images = imagePaths.isEmpty
+      ? const <EncodedVisionImage>[]
+      : await ApiProviderVisionPayload.encodeFiles(imagePaths);
+  final userContent = images.isEmpty
+      ? prompt
+      : [
+          {'type': 'text', 'text': prompt},
+          for (final img in images)
+            {
+              'type': 'image_url',
+              'image_url': {'url': 'data:${img.mimeType};base64,${img.base64Data}'},
+            },
+        ];
+  return [
+    if (context != null && context.trim().isNotEmpty)
+      {'role': 'system', 'content': context.trim()},
+    if (history != null)
+      for (final m in history)
+        if ((m['content'] ?? '').trim().isNotEmpty)
+          {'role': m['role'] ?? 'user', 'content': m['content']!.trim()},
+    {'role': 'user', 'content': userContent},
+  ];
+}
