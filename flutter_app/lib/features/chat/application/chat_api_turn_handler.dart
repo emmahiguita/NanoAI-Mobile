@@ -27,6 +27,7 @@ class ChatApiTurnHandler {
   Future<void> execute({
     required Ref ref,
     required String prompt,
+    List<String> imagePaths = const [],
     required List<ChatMessage> Function() getMessages,
     required ApiProviderConfig apiSettings,
     required int generationId,
@@ -73,6 +74,7 @@ class ChatApiTurnHandler {
         .generate(
           prompt: enrichedPrompt,
           history: history,
+          imagePaths: imagePaths,
           temperature: settings.temperature,
           maxTokens: settings.maxTokens.clamp(32, 4096),
           configOverride: apiSettings,

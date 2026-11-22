@@ -100,11 +100,6 @@ class ChatSendUseCase {
     required ChatActionListener listener,
   }) async {
     try {
-      final attachmentError = ChatAttachmentEvidence.unavailableReason(attachments);
-      if (attachmentError != null) {
-        listener.onTurnError(attachmentError);
-        return;
-      }
       final remoteCfg = ref.read(remoteInferenceConfigProvider);
       final effectiveModelPath =
           remoteCfg.isRemote ? remoteCfg.virtualModelPath : activeModelPath;
@@ -113,6 +108,14 @@ class ChatSendUseCase {
       final apiSettings = await ref.read(apiProviderSettingsStoreProvider).load();
       final apiProviderSelected =
           !remoteCfg.isRemote && apiSettings.provider != ApiProviderKind.local;
+      final attachmentError = ChatAttachmentEvidence.unavailableReason(
+        attachments,
+        allowRemoteMultimodal: apiProviderSelected,
+      );
+      if (attachmentError != null) {
+        listener.onTurnError(attachmentError);
+        return;
+      }
       final routeRes = await turnRouter.tryRoute(
         text: text,
         coordinator: coordinator,
@@ -144,11 +147,24 @@ class ChatSendUseCase {
         }
       }
       if (apiProviderSelected) {
+        final imagePaths = attachments
+            .where(
+              (a) =>
+                  a.kind == ChatAttachmentKind.photo &&
+                  (a.mediaPath?.trim().isNotEmpty ?? false),
+            )
+            .map((a) => a.mediaPath!.trim())
+            .toList(growable: false);
         await _apiHandler.execute(
-          ref: ref, prompt: _promptWithAttachments(text, attachments),
-          getMessages: getMessages, apiSettings: apiSettings,
-          generationId: generationId, isMounted: isMounted,
-          streamSession: streamSession, listener: listener,
+          ref: ref,
+          prompt: _promptWithAttachments(text, attachments),
+          imagePaths: imagePaths,
+          getMessages: getMessages,
+          apiSettings: apiSettings,
+          generationId: generationId,
+          isMounted: isMounted,
+          streamSession: streamSession,
+          listener: listener,
         );
         return;
       }

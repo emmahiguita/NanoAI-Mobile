@@ -46,7 +46,10 @@ class PdfTextExtractionChannelHandler(context: Context) : MethodChannel.MethodCa
             val rawPath = call.argument<String>("path").orEmpty()
             val file = File(rawPath).canonicalFile
             val privateRoot = File(appContext.applicationInfo.dataDir).canonicalFile
-            require(file.isFile && file.path.startsWith(privateRoot.path + File.separator))
+            val cacheRoot = appContext.cacheDir.canonicalFile
+            val insidePrivate = file.path.startsWith(privateRoot.path + File.separator)
+            val insideCache = file.path.startsWith(cacheRoot.path + File.separator)
+            require(file.isFile && (insidePrivate || insideCache))
             require(file.length() in 1..MAX_FILE_BYTES)
             val output: Any = when (call.method) {
                 "readMessageImage" -> MessageImageReader.read(file)

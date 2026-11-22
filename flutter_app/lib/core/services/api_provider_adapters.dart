@@ -3,6 +3,7 @@ library;
 
 import 'api_provider_http_client.dart';
 import 'api_provider_models.dart';
+import 'api_provider_vision_payload.dart';
 
 const String _nanoSystemInstruction =
     'Eres Nano AI, un asistente útil y claro. Responde en el idioma del usuario.';
@@ -15,8 +16,19 @@ Future<String> generateWithOpenAi({
   required String prompt,
   required List<Map<String, dynamic>> history,
   required int maxTokens,
+  List<EncodedVisionImage> images = const [],
 }) async {
   final baseUrl = ApiProviderHttpClient.trimTrailingSlash(config.baseUrl);
+  final userContent = images.isEmpty
+      ? prompt
+      : [
+          {'type': 'input_text', 'text': prompt},
+          for (final img in images)
+            {
+              'type': 'input_image',
+              'image_url': 'data:${img.mimeType};base64,${img.base64Data}',
+            },
+        ];
   final response = await httpClient.postJson(
     uri: Uri.parse('$baseUrl/responses'),
     headers: {
@@ -26,7 +38,7 @@ Future<String> generateWithOpenAi({
     body: {
       'model': config.model.trim(),
       'instructions': _nanoSystemInstruction,
-      'input': [...history, {'role': 'user', 'content': prompt}],
+      'input': [...history, {'role': 'user', 'content': userContent}],
       'max_output_tokens': maxTokens.clamp(32, 8192),
     },
     provider: config.provider,
@@ -58,8 +70,23 @@ Future<String> generateWithAnthropic({
   required String prompt,
   required List<Map<String, dynamic>> history,
   required int maxTokens,
+  List<EncodedVisionImage> images = const [],
 }) async {
   final baseUrl = ApiProviderHttpClient.trimTrailingSlash(config.baseUrl);
+  final userContent = images.isEmpty
+      ? prompt
+      : [
+          for (final img in images)
+            {
+              'type': 'image',
+              'source': {
+                'type': 'base64',
+                'media_type': img.mimeType,
+                'data': img.base64Data,
+              },
+            },
+          {'type': 'text', 'text': prompt},
+        ];
   final response = await httpClient.postJson(
     uri: Uri.parse('$baseUrl/v1/messages'),
     headers: {
@@ -71,7 +98,7 @@ Future<String> generateWithAnthropic({
       'model': config.model.trim(),
       'max_tokens': maxTokens.clamp(32, 8192),
       'system': _nanoSystemInstruction,
-      'messages': [...history, {'role': 'user', 'content': prompt}],
+      'messages': [...history, {'role': 'user', 'content': userContent}],
     },
     provider: config.provider,
   );
@@ -93,9 +120,17 @@ Future<String> generateWithGemini({
   required List<Map<String, dynamic>> history,
   required double temperature,
   required int maxTokens,
+  List<EncodedVisionImage> images = const [],
 }) async {
   final model = Uri.encodeComponent(config.model.trim());
   final baseUrl = ApiProviderHttpClient.trimTrailingSlash(config.baseUrl);
+  final userParts = <Map<String, dynamic>>[
+    for (final img in images)
+      {
+        'inlineData': {'mimeType': img.mimeType, 'data': img.base64Data},
+      },
+    {'text': prompt},
+  ];
   final response = await httpClient.postJson(
     uri: Uri.parse('$baseUrl/models/$model:generateContent'),
     headers: {
@@ -113,7 +148,7 @@ Future<String> generateWithGemini({
             'parts': [{'text': message['content']}],
           },
         ),
-        {'role': 'user', 'parts': [{'text': prompt}]},
+        {'role': 'user', 'parts': userParts},
       ],
       'generationConfig': {
         'temperature': temperature.clamp(0, 2),
@@ -142,15 +177,26 @@ Future<String> generateWithOpenAiCompatible({
   required List<Map<String, dynamic>> history,
   required double temperature,
   required int maxTokens,
+  List<EncodedVisionImage> images = const [],
 }) async {
   final baseUrl = ApiProviderHttpClient.trimTrailingSlash(config.baseUrl);
   if (config.provider == ApiProviderKind.openAiCompatible) {
     ApiProviderHttpClient.validateCustomHttpsEndpoint(baseUrl);
   }
+  final userContent = images.isEmpty
+      ? prompt
+      : [
+          {'type': 'text', 'text': prompt},
+          for (final img in images)
+            {
+              'type': 'image_url',
+              'image_url': {'url': 'data:${img.mimeType};base64,${img.base64Data}'},
+            },
+        ];
   final messages = <Map<String, dynamic>>[
     {'role': 'system', 'content': _nanoSystemInstruction},
     ...history,
-    {'role': 'user', 'content': prompt},
+    {'role': 'user', 'content': userContent},
   ];
   final body = <String, dynamic>{
     'model': config.model.trim(),
