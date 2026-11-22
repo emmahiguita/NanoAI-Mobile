@@ -182,6 +182,8 @@ internal class NanoMediaDownloader(private val ctx: Context) {
             fun matches(vararg domains: String) = domains.any { h == it || h.endsWith(".$it") }
             return when {
                 matches("twimg.com", "x.com", "twitter.com") -> "https://x.com/"
+                matches("googlevideo.com", "youtube.com", "youtu.be") -> "https://www.youtube.com/"
+                matches("soundcloud.com", "sndcdn.com") -> "https://soundcloud.com/"
                 matches("tiktok.com", "tiktokcdn.com", "tiktokv.com") -> "https://www.tiktok.com/"
                 matches("cdninstagram.com", "instagram.com") -> "https://www.instagram.com/"
                 matches("fbcdn.net", "facebook.com") -> "https://www.facebook.com/"

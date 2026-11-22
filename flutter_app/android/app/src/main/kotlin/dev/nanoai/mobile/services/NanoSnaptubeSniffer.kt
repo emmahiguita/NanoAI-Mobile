@@ -76,10 +76,6 @@ class NanoSnaptubeSniffer(private val context: Context) {
                         val reqUrl = request?.url?.toString() ?: return null
                         classifyStreamUrl(reqUrl, slug, ts, serviceName)?.let { item ->
                             collected.add(item)
-                            if (item.kind == "video" && !audioOnly && collected.size >= 2) {
-                                mainHandler.removeCallbacks(timeoutRunnable)
-                                mainHandler.post { finishIfReady(force = true) }
-                            }
                         }
                         return super.shouldInterceptRequest(view, request)
                     }
@@ -131,9 +127,11 @@ class NanoSnaptubeSniffer(private val context: Context) {
                 if (!u.startsWith("http") || u.startsWith("blob:")) continue
                 val kind = obj.optString("kind", "video")
                 val q = obj.optString("quality", if (kind == "audio") "Audio M4A/MP3" else "Video MP4")
+                val thumb = obj.optString("thumbnail", "").trim().takeIf { it.startsWith("http") }
+                val title = obj.optString("title", "").trim().takeIf { it.isNotEmpty() }
                 val ext = when (kind) { "audio" -> "m4a"; "image" -> "jpg"; else -> "mp4" }
                 val mime = when (kind) { "audio" -> "audio/mp4"; "image" -> "image/jpeg"; else -> "video/mp4" }
-                sink.add(ResolvedFormatItem(u, "nano_${slug}_${i + 1}_$ts.$ext", mime, kind, q, null, service))
+                sink.add(ResolvedFormatItem(u, "nano_${slug}_${i + 1}_$ts.$ext", mime, kind, q, null, service, thumb, title))
             }
         } catch (_: Exception) {}
     }
@@ -173,26 +171,29 @@ class NanoSnaptubeSniffer(private val context: Context) {
             (function() {
                 var out = [];
                 try {
+                    var ogI = document.querySelector('meta[property="og:image"], meta[name="twitter:image"]');
+                    var thumb = (ogI && ogI.content) ? ogI.content : '';
+                    var ogT = document.querySelector('meta[property="og:title"]');
+                    var title = (ogT && ogT.content) ? ogT.content : (document.title || '');
+                    function add(url, kind, quality) {
+                        if (url && url.indexOf('http') === 0) out.push({url: url, kind: kind, quality: quality, thumbnail: thumb, title: title});
+                    }
                     if (window.ytInitialPlayerResponse && window.ytInitialPlayerResponse.streamingData) {
+                        var vd = window.ytInitialPlayerResponse.videoDetails || {};
+                        if (vd.title) title = vd.title;
                         var sd = window.ytInitialPlayerResponse.streamingData;
-                        (sd.formats || []).forEach(function(f) {
-                            if (f.url) out.push({url: f.url, kind: 'video', quality: (f.qualityLabel || 'HD') + ' MP4'});
-                        });
+                        (sd.formats || []).forEach(function(f) { if (f.url) add(f.url, 'video', (f.qualityLabel || 'HD') + ' MP4'); });
                         (sd.adaptiveFormats || []).forEach(function(f) {
-                            if (f.url && f.mimeType && f.mimeType.indexOf('audio/') === 0)
-                                out.push({url: f.url, kind: 'audio', quality: 'Audio YouTube M4A'});
+                            if (f.url && f.mimeType && f.mimeType.indexOf('audio/') === 0) add(f.url, 'audio', 'Audio YouTube M4A');
                         });
                     }
-                    document.querySelectorAll('video, video source').forEach(function(v) {
-                        var s = v.currentSrc || v.src;
-                        if (s && s.indexOf('http') === 0) out.push({url: s, kind: 'video', quality: 'Video MP4'});
-                    });
+                    document.querySelectorAll('video, video source').forEach(function(v) { add(v.currentSrc || v.src, 'video', 'Video MP4'); });
+                    document.querySelectorAll('audio, audio source').forEach(function(a) { add(a.currentSrc || a.src, 'audio', 'Audio MP3/M4A'); });
                     var ogV = document.querySelector('meta[property="og:video:secure_url"], meta[property="og:video"]');
-                    if (ogV && ogV.content) out.push({url: ogV.content, kind: 'video', quality: 'Video Principal MP4'});
-                    var ogI = document.querySelector('meta[property="og:image"]');
-                    if (ogI && ogI.content) out.push({url: ogI.content, kind: 'image', quality: 'Foto / Portada HD'});
+                    if (ogV && ogV.content) add(ogV.content, 'video', 'Video Principal MP4');
+                    if (thumb) add(thumb, 'image', 'Foto / Portada HD');
                 } catch(e) {}
-                return JSON.stringify(out.slice(0, 8));
+                return JSON.stringify(out.slice(0, 10));
             })();
         """
     }
