@@ -37,7 +37,6 @@ class NanoAssistantComposer extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface.withValues(alpha: .35),
         borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: .55)),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 5, 4),

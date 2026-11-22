@@ -19,7 +19,13 @@ extension _NanoExternalPanel on _NanoExternalSurfaceState {
               button: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => command('collapse'),
+                onTap: () {
+                  if (View.of(context).viewInsets.bottom > 0) {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                  } else {
+                    command('collapse');
+                  }
+                },
                 child: const SizedBox.expand(),
               ),
             ),

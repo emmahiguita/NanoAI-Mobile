@@ -76,8 +76,10 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
         final x = expanded
             ? ((w - width) / 2).clamp(12.0, maxX).toDouble()
             : position.dx.clamp(maxX < 12 ? maxX : 12.0, maxX).toDouble();
+        // Ancla superior fija al expandirse: evita que el campo de texto salte
+        // al abrirse el teclado y provoque toques accidentales en el fondo.
         final y = expanded
-            ? effectiveMaxY.toDouble()
+            ? minY.toDouble()
             : position.dy.clamp(minY, effectiveMaxY).toDouble();
 
         return Stack(
@@ -89,7 +91,15 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
                   button: true,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: _collapsePanel,
+                    onTap: () {
+                      final hasKeyboard =
+                          View.of(context).viewInsets.bottom > 0;
+                      if (hasKeyboard) {
+                        FocusManager.instance.primaryFocus?.unfocus();
+                      } else {
+                        _collapsePanel();
+                      }
+                    },
                     child: const SizedBox.expand(),
                   ),
                 ),
