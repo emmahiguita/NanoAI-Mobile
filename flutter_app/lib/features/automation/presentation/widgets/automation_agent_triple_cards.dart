@@ -45,7 +45,7 @@ class AutomationAgentTripleCards extends StatelessWidget {
     Widget buildDivider() => Divider(
       height: dividerThickness,
       thickness: dividerThickness,
-      indent: 58,
+      indent: 44,
       endIndent: 4,
       color: dividerColor,
     );
@@ -108,21 +108,21 @@ class AutomationAgentTripleCards extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 3),
         // Lista abierta sin card rígida envolvente
         Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AutomationAgentListRow(
-              avatar: AgentPersonalAvatar(size: 42, isDark: dark),
+              avatar: AgentPersonalAvatar(size: 36, isDark: dark),
               title: 'Nano Personal',
               subtitle: 'Tu estilo y memoria',
               onTap: onPersonalTap,
             ),
             buildDivider(),
             AutomationAgentListRow(
-              avatar: AgentBusinessAvatar(size: 42, isDark: dark),
+              avatar: AgentBusinessAvatar(size: 36, isDark: dark),
               title: 'Nano Negocio',
               subtitle: 'Atención y catálogo',
               trailing: AgentStatusBadge(isActive: isW4bActive, isDark: dark),
@@ -130,7 +130,7 @@ class AutomationAgentTripleCards extends StatelessWidget {
             ),
             buildDivider(),
             AutomationAgentListRow(
-              avatar: AgentModelsAvatar(size: 42, isDark: dark),
+              avatar: AgentModelsAvatar(size: 36, isDark: dark),
               title: 'Modelos locales',
               subtitle: 'Qwen y Gemma en tu dispositivo',
               onTap: onModelsTap,

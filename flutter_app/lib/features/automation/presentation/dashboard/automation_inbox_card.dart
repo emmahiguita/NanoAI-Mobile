@@ -25,7 +25,7 @@ class _AutomationInboxCardState extends State<AutomationInboxCard> {
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
     final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     final reduceMotion = NanoMotionTokens.reduceMotion(context);
 
     return Semantics(
@@ -47,7 +47,10 @@ class _AutomationInboxCardState extends State<AutomationInboxCard> {
               : NanoMotionTokens.touchResponse,
           curve: NanoMotionTokens.touchPress,
           child: AspectRatio(
-            aspectRatio: isLandscape ? 2.3 : (16 / 9),
+            // Ajusta proporción en pantallas verticales compactas para mostrar todas las opciones.
+            aspectRatio: isLandscape
+                ? 2.45
+                : (MediaQuery.sizeOf(context).height < 860 ? 2.38 : 2.10),
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),
@@ -66,9 +69,15 @@ class _AutomationInboxCardState extends State<AutomationInboxCard> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(17),
                 child: Image.asset(
-                  'assets/promo/card_messaging_crystal.jpg',
+                  'assets/promo/card_messaging_crystal.webp',
                   fit: BoxFit.cover,
                   alignment: Alignment.center,
+                  filterQuality: FilterQuality.medium,
+                  cacheWidth:
+                      (MediaQuery.sizeOf(context).width *
+                              MediaQuery.devicePixelRatioOf(context))
+                          .round()
+                          .clamp(320, 960),
                   excludeFromSemantics: true,
                 ),
               ),

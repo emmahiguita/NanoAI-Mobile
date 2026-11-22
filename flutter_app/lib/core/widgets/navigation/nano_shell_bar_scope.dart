@@ -29,6 +29,10 @@ class NanoShellBarScope extends ConsumerWidget {
   final bool hasFloatingBar;
   final String? slotId;
 
+  /// Marca que el layout padre (NanoDockViewport) ya reservó físicamente el alto del dock.
+  static Widget consumed({required Widget child}) =>
+      _ConsumedDockSpace(child: child);
+
   /// Propaga la reserva inferior en `MediaQuery` manteniendo el área de pintado a pantalla completa.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,7 +42,7 @@ class NanoShellBarScope extends ConsumerWidget {
       nanoNavModeProvider.select((s) => s.isBottomBarMode),
     );
     final view = View.of(context);
-    final keyboard = view.viewInsets.bottom > 0;
+    final keyboard = media.viewInsets.bottom > 0 || view.viewInsets.bottom > 0;
     final safeBottom = view.viewPadding.bottom / view.devicePixelRatio;
     final bottom = keyboard
         ? 0.0

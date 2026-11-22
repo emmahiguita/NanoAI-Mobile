@@ -1,72 +1,154 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-/// Separa el área desplazable del teclado y, cuando corresponde, del dock.
+import 'nano_nav_constants.dart';
+import 'nano_shell_bar_scope.dart';
+
+/// Calcula el espacio del contenido y del dock sin cambiar el padre del editor.
 class NanoDockViewport extends StatelessWidget {
   const NanoDockViewport({
     super.key,
     required this.child,
-    required this.keyboardInset,
-    required this.reserve,
+    required this.scrollReserve,
+    required this.reserveDockSpace,
     required this.fullBleed,
     required this.protectTop,
     this.dock,
+    this.barrier,
   });
 
   final Widget child;
-  final Widget? dock;
-  final double keyboardInset, reserve;
-  final bool fullBleed, protectTop;
+  final Widget? dock, barrier;
+  final double scrollReserve;
+  final bool fullBleed, protectTop, reserveDockSpace;
 
-  /// La columna mide el dock en el mismo layout y conserva el árbol de la página.
+  /// Mantiene contenido, barrera y dock en capas estables con una sola reserva inferior.
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final bottomReserve = fullBleed || keyboardInset > 0 ? 0.0 : reserve;
-    final integratedDock = dock;
-    final content = MediaQuery(
-      data: media.copyWith(
-        padding: media.padding.copyWith(
-          bottom: integratedDock == null
-              ? media.padding.bottom + bottomReserve
-              : 0,
-        ),
-        viewPadding: media.viewPadding.copyWith(
-          bottom: integratedDock == null
-              ? media.viewPadding.bottom + bottomReserve
-              : 0,
-        ),
-        viewInsets: media.viewInsets.copyWith(
-          bottom: fullBleed ? media.viewInsets.bottom : 0,
-        ),
+    final keyboardInset = media.viewInsets.bottom;
+    final reserveInLayout = reserveDockSpace && dock != null;
+    final bottomReserve = fullBleed || keyboardInset > 0 || reserveInLayout
+        ? 0.0
+        : scrollReserve;
+    final dockGap = keyboardInset > 0
+        ? 8.0
+        : media.padding.bottom +
+              (media.orientation == Orientation.landscape
+                  ? kNanoDockGapLandscape
+                  : kNanoDockGapPortrait);
+
+    return CustomMultiChildLayout(
+      delegate: _NanoDockLayout(
+        keyboardInset: keyboardInset,
+        dockGap: dockGap,
+        fullBleed: fullBleed,
+        reserveInLayout: reserveInLayout,
       ),
-      child: SafeArea(
-        top: protectTop && !fullBleed,
-        bottom: false,
-        child: child,
-      ),
-    );
-    return Padding(
-      padding: EdgeInsets.only(bottom: fullBleed ? 0 : keyboardInset),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: content),
-            if (integratedDock != null)
-              // Con poca altura el compositor puede desplazarse sin cubrir la lista.
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: constraints.maxHeight * .75,
-                ),
-                child: SingleChildScrollView(
-                  primary: false,
-                  reverse: true,
-                  child: integratedDock,
-                ),
+      children: [
+        LayoutId(
+          id: _DockSlot.content,
+          child: MediaQuery(
+            data: media.copyWith(
+              padding: media.padding.copyWith(
+                bottom: reserveInLayout
+                    ? 0
+                    : media.padding.bottom + bottomReserve,
               ),
-          ],
+              viewPadding: media.viewPadding.copyWith(
+                bottom: reserveInLayout
+                    ? 0
+                    : media.viewPadding.bottom + bottomReserve,
+              ),
+              viewInsets: media.viewInsets.copyWith(
+                bottom: fullBleed ? keyboardInset : 0,
+              ),
+            ),
+            child: SafeArea(
+              top: protectTop && !fullBleed,
+              bottom: false,
+              child: reserveInLayout
+                  ? NanoShellBarScope.consumed(child: child)
+                  : child,
+            ),
+          ),
         ),
-      ),
+        if (barrier case final overlay?)
+          LayoutId(
+            key: const ValueKey(_DockSlot.barrier),
+            id: _DockSlot.barrier,
+            child: overlay,
+          ),
+        if (dock case final bottom?)
+          LayoutId(
+            key: const ValueKey(_DockSlot.dock),
+            id: _DockSlot.dock,
+            child: bottom,
+          ),
+      ],
     );
   }
+}
+
+enum _DockSlot { content, barrier, dock }
+
+/// Mide el dock y coloca el contenido en el espacio restante del mismo frame.
+class _NanoDockLayout extends MultiChildLayoutDelegate {
+  _NanoDockLayout({
+    required this.keyboardInset,
+    required this.dockGap,
+    required this.fullBleed,
+    required this.reserveInLayout,
+  });
+
+  final double keyboardInset, dockGap;
+  final bool fullBleed, reserveInLayout;
+
+  /// Usa el alto visible del dock para que un campo local no deje un hueco.
+  @override
+  void performLayout(Size size) {
+    final aboveKeyboard = math.max(0.0, size.height - keyboardInset);
+    final dockBottom = math.max(0.0, aboveKeyboard - dockGap);
+    var contentHeight = fullBleed ? size.height : aboveKeyboard;
+
+    if (hasChild(_DockSlot.dock)) {
+      const contentGap = 8.0;
+      final maxDockHeight = reserveInLayout
+          ? math.max(
+              0.0,
+              math.min(dockBottom - contentGap, aboveKeyboard * .75),
+            )
+          : dockBottom;
+      final dockSize = layoutChild(
+        _DockSlot.dock,
+        BoxConstraints(
+          minWidth: size.width,
+          maxWidth: size.width,
+          maxHeight: maxDockHeight,
+        ),
+      );
+      final dockTop = dockBottom - dockSize.height;
+      positionChild(_DockSlot.dock, Offset(0, dockTop));
+      if (reserveInLayout && dockSize.height > 0) {
+        contentHeight = dockTop - contentGap;
+      }
+    }
+
+    layoutChild(
+      _DockSlot.content,
+      BoxConstraints.tight(Size(size.width, contentHeight)),
+    );
+    if (hasChild(_DockSlot.barrier)) {
+      layoutChild(_DockSlot.barrier, BoxConstraints.tight(size));
+    }
+  }
+
+  /// Recalcula la geometría cuando cambian los insets o la política de reserva.
+  @override
+  bool shouldRelayout(_NanoDockLayout oldDelegate) =>
+      keyboardInset != oldDelegate.keyboardInset ||
+      dockGap != oldDelegate.dockGap ||
+      fullBleed != oldDelegate.fullBleed ||
+      reserveInLayout != oldDelegate.reserveInLayout;
 }

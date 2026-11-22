@@ -1,6 +1,6 @@
-// automation_row_item.dart — Fila de herramienta con micro-squircle y física táctil.
+// automation_row_item.dart — Fila de herramienta con iconografía limpia sin fondo.
 // QUÉ HACE:
-// Renderiza una fila interactiva abierta en Herramientas con cápsula squircle para el icono,
+// Renderiza una fila interactiva abierta en Herramientas con icono limpio sin contenedor,
 // título semántico (14.5dp), subtítulo descriptivo (12dp) y chevron de navegación.
 //
 // CÓMO FUNCIONA:
@@ -8,7 +8,7 @@
 // emite haptic feedback (selectionClick) y aprovecha al máximo el ancho de la pantalla.
 //
 // POR QUÉ:
-// Elimina la card exterior manteniendo el acabado Liquid Glass en los controles (< 160 líneas).
+// Elimina cajas decorativas tras los iconos manteniendo una estética profesional y limpia.
 library;
 
 import 'package:flutter/cupertino.dart';
@@ -49,10 +49,14 @@ class _AutomationRowItemState extends State<AutomationRowItem> {
     }
   }
 
+  /// Construye la fila con icono limpio sin fondo y jerarquía tipográfica uniforme.
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
-    final dark = visual.isDark;
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final verticalPadding = isLandscape ? 3.0 : 3.5;
+    final minHeight = isLandscape ? 40.0 : 42.0;
 
     return AnimatedScale(
       scale: _pressed ? 0.985 : 1.0,
@@ -70,31 +74,17 @@ class _AutomationRowItemState extends State<AutomationRowItem> {
           onHighlightChanged: _handleHighlightChanged,
           borderRadius: BorderRadius.circular(12),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
+            constraints: BoxConstraints(minHeight: minHeight),
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: widget.horizontalPadding,
-                vertical: 7,
+                vertical: verticalPadding,
               ),
               child: Row(
                 children: [
-                  // Micro-cápsula squircle de cristal para el icono
                   ExcludeSemantics(
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: dark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.black.withValues(alpha: 0.04),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: dark
-                              ? Colors.white.withValues(alpha: 0.14)
-                              : Colors.black.withValues(alpha: 0.07),
-                          width: 0.8,
-                        ),
-                      ),
+                    child: SizedBox.square(
+                      dimension: 28,
                       child: Center(
                         child: widget.customIcon ??
                             Icon(widget.icon, size: 20, color: visual.text),
@@ -111,9 +101,9 @@ class _AutomationRowItemState extends State<AutomationRowItem> {
                           widget.title,
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 14.5,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w500,
-                            height: 1.25,
+                            height: 1.2,
                             color: visual.text,
                           ),
                           maxLines: 1,
@@ -121,14 +111,14 @@ class _AutomationRowItemState extends State<AutomationRowItem> {
                         ),
                         if (widget.subtitle != null &&
                             widget.subtitle!.isNotEmpty) ...[
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Text(
                             widget.subtitle!,
                             style: TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 12,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w400,
-                              height: 1.3,
+                              height: 1.2,
                               color: visual.textMuted,
                             ),
                             maxLines: 1,

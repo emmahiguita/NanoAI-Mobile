@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/widgets/navigation/nano_drawer_header.dart';
 import '../../../chat/nano_everywhere/nano_floating_wrapper.dart';
 import '../../domain/automation_policy.dart';
 import 'automation_header_action.dart';
@@ -30,7 +31,7 @@ class AgentHeaderWidget extends StatelessWidget {
       onHistoryTap;
   final bool isVoiceOutputEnabled, isConversationActive, isRunning;
 
-  /// Distribuye la identidad y los controles según el ancho real de la cabecera.
+  /// Aloja el drawer y distribuye los controles según el ancho restante.
   @override
   Widget build(BuildContext context) {
     final identity = AutomationHeaderIdentity(
@@ -39,26 +40,8 @@ class AgentHeaderWidget extends StatelessWidget {
       running: isRunning,
     );
 
+    // Omite voz/mic aquí porque la barra de navegación inferior ya los ofrece.
     final actions = <Widget>[
-      if (onVoiceOutputTap != null)
-        AutomationHeaderAction(
-          label: isVoiceOutputEnabled
-              ? 'Silenciar salida de voz'
-              : 'Activar salida de voz',
-          actionType: AutomationHeaderActionType.voice,
-          active: isVoiceOutputEnabled,
-          muted: !isVoiceOutputEnabled,
-          onTap: onVoiceOutputTap,
-        ),
-      if (onConversationTap != null)
-        AutomationHeaderAction(
-          label: isConversationActive
-              ? 'Detener conversación por voz'
-              : 'Iniciar conversación por voz',
-          actionType: AutomationHeaderActionType.mic,
-          active: isConversationActive,
-          onTap: isRunning && !isConversationActive ? null : onConversationTap,
-        ),
       if (onDevTap != null)
         AutomationHeaderAction(
           label: 'Herramientas técnicas',
@@ -79,34 +62,37 @@ class AgentHeaderWidget extends StatelessWidget {
     ];
 
     final toolbar = Wrap(
-      spacing: 4,
-      runSpacing: 4,
+      spacing: 2,
+      runSpacing: 2,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: actions,
     );
 
     return Semantics(
       header: true,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final scale = MediaQuery.textScalerOf(context).scale(22) / 22;
-          final isNarrow = constraints.maxWidth < 560 * scale.clamp(1.0, 3.0);
-          if (isNarrow) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [identity, const SizedBox(height: 6), toolbar],
-            );
-          }
+      child: NanoDrawerHeader(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(22) / 22;
+            // Mantiene título y acciones en una sola fila en teléfonos estándar (>= 280dp).
+            final isNarrow = constraints.maxWidth < 280 * scale.clamp(1.0, 1.8);
+            if (isNarrow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [identity, const SizedBox(height: 4), toolbar],
+              );
+            }
 
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(child: identity),
-              const SizedBox(width: 12),
-              Flexible(child: toolbar),
-            ],
-          );
-        },
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: identity),
+                const SizedBox(width: 12),
+                Flexible(child: toolbar),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

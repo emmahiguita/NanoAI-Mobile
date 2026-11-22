@@ -47,6 +47,10 @@ class _AutomationAgentListRowState extends State<AutomationAgentListRow> {
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final verticalPadding = isLandscape ? 3.5 : 4.0;
+    final minHeight = isLandscape ? 42.0 : 44.0;
 
     return AnimatedScale(
       scale: _pressed ? 0.985 : 1.0,
@@ -64,9 +68,12 @@ class _AutomationAgentListRowState extends State<AutomationAgentListRow> {
           onHighlightChanged: _handleHighlightChanged,
           borderRadius: BorderRadius.circular(12),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 54),
+            constraints: BoxConstraints(minHeight: minHeight),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+              padding: EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: verticalPadding,
+              ),
               child: Row(
                 children: [
                   widget.avatar,
@@ -80,22 +87,22 @@ class _AutomationAgentListRowState extends State<AutomationAgentListRow> {
                           widget.title,
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 14.5,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w500,
-                            height: 1.25,
+                            height: 1.2,
                             color: visual.text,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 1),
                         Text(
                           widget.subtitle,
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 12,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w400,
-                            height: 1.3,
+                            height: 1.2,
                             color: visual.textMuted,
                           ),
                           maxLines: 1,

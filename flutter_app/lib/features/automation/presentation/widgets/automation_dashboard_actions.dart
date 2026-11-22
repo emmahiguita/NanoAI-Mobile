@@ -1,7 +1,4 @@
-// automation_dashboard_actions.dart — Estructura visual de secciones de Automatización.
-// QUÉ HACE: Renderiza Banner 16:9, lista de Agentes iOS, banner de Promociones y Herramientas.
-// CÓMO FUNCIONA: Orquesta AutomationAgentTripleCards, AutomationPromoBanner y AutomationToolsGroupedCard.
-// POR QUÉ: Satisface la composición iOS agrupada con tipografía refinada y alta densidad (< 130 líneas).
+// automation_dashboard_actions.dart — Estructura visual adaptativa de Automatización.
 library;
 
 import 'package:flutter/material.dart';
@@ -12,6 +9,16 @@ import '../dashboard/automation_tools_grouped_card.dart';
 import '../dashboard/nano_workspace_resources.dart';
 import 'automation_agent_triple_cards.dart';
 
+/// Bloque de acciones y secciones del panel de Automatización con soporte horizontal.
+///
+/// 1. Qué hace: Orquesta el banner 16:9 de mensajería, la lista de agentes y herramientas.
+/// 2. Para qué sirve: Ofrece navegación adaptativa (1 columna vertical, 2 columnas en apaisado).
+/// 3. Cómo funciona: En apaisado divide la vista en 2 columnas equilibradas evitando distorsión.
+/// 4. Entradas y salidas: Callbacks para mensajería, agentes, herramientas y estados de reglas.
+/// 5. Dependencias: [AutomationInboxCard], [AutomationAgentTripleCards], [AutomationToolsGroupedCard].
+/// 6. Estado modificado: No muta estado propio; delega acciones a los controladores de feature.
+/// 7. Errores controlados: Evita estiramiento desproporcionado del banner 16:9 en pantallas anchas.
+/// 8. Responsabilidad arquitectónica: Capa Presentation/Automation (disposición adaptativa).
 class QuickAutomationActions extends ConsumerWidget {
   const QuickAutomationActions({
     super.key,
@@ -50,21 +57,84 @@ class QuickAutomationActions extends ConsumerWidget {
       onTerminalTap,
       onWhatsAppWebTap;
 
-  /// Mantiene el acceso comercial después de los agentes y antes de herramientas.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final visual = AutomationVisual.of(context);
+    final isLandscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
+
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final dividerThickness = 1.0 / (pixelRatio > 0 ? pixelRatio : 1.0);
+    final dividerColor = visual.isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+
+    Widget buildToolDivider() => Divider(
+      height: dividerThickness,
+      thickness: dividerThickness,
+      indent: 44,
+      endIndent: 4,
+      color: dividerColor,
+    );
+
+    if (isLandscape) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (onMessagesTap != null) ...[
+                  AutomationInboxCard(onTap: onMessagesTap!),
+                  const SizedBox(height: 14),
+                ],
+                AutomationAgentTripleCards(
+                  onPersonalTap: onPersonalAgentTap != null
+                      ? () => onPersonalAgentTap!(context)
+                      : null,
+                  onBusinessTap: onBusinessTap != null
+                      ? () => onBusinessTap!(context)
+                      : null,
+                  onModelsTap: onModelsTap,
+                  onManageTap: onRulesTap ?? onSettingsTap,
+                  isW4bActive: isW4bActive,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildSectionHeader('Herramientas', visual),
+                const SizedBox(height: 6),
+                const NanoWorkspaceResources(),
+                buildToolDivider(),
+                AutomationToolsGroupedCard(
+                  onMcpTap: onMcpTap,
+                  onAiWebTap: onAiWebTap,
+                  onChatTap: onChatTap,
+                  onWhatsAppWebTap: onWhatsAppWebTap,
+                  onBrowserTap: onBrowserTap,
+                  onTerminalTap: onTerminalTap,
+                  onSettingsTap: onSettingsTap,
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. BANNER: Centro de Mensajería (16:9)
         if (onMessagesTap != null) ...[
           AutomationInboxCard(onTap: onMessagesTap!),
-          const SizedBox(height: 18),
+          const SizedBox(height: 8),
         ],
-
-        // 2. SECCIÓN: Tus agentes (Lista agrupada iOS Liquid Glass)
         AutomationAgentTripleCards(
           onPersonalTap: onPersonalAgentTap != null
               ? () => onPersonalAgentTap!(context)
@@ -77,12 +147,10 @@ class QuickAutomationActions extends ConsumerWidget {
           isW4bActive: isW4bActive,
         ),
         const SizedBox(height: 8),
-        const NanoWorkspaceResources(),
-        const SizedBox(height: 20),
-
-        // 3. SECCIÓN: Herramientas (Lista abierta que aprovecha el espacio)
         _buildSectionHeader('Herramientas', visual),
-        const SizedBox(height: 6),
+        const SizedBox(height: 3),
+        const NanoWorkspaceResources(),
+        buildToolDivider(),
         AutomationToolsGroupedCard(
           onMcpTap: onMcpTap,
           onAiWebTap: onAiWebTap,
