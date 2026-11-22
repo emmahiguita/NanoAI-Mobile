@@ -19,6 +19,7 @@ import '../../automation/engine/voice/voice_backends.dart';
 import '../../automation/engine/voice/voice_runtime.dart';
 
 part 'chat_voice_live.part.dart';
+part 'chat_voice_live_helpers.part.dart';
 
 /// Coordina la sesión de voz, grounding de conversación y TTS/STT.
 class ChatVoiceCoordinator {

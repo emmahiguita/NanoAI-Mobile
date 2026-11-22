@@ -194,7 +194,5 @@ class ChatInferenceCoordinator {
     }
   }
 
-  /// Re-exporta la derivación de sugerencias para retrocompatibilidad directa.
-  static List<String> deriveSuggestions(String text) =>
-      ChatSuggestionEngine.derive(text);
+  static List<String> deriveSuggestions(String text) => ChatSuggestionEngine.derive(text);
 }

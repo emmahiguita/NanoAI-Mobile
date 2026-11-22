@@ -9,6 +9,8 @@ import '../../features/models/data/catalog_local_model_repository.dart';
 import 'nano_runtime_api.dart';
 import 'bounded_process.dart';
 
+part 'whisper_stt_exec.part.dart';
+
 /// Servicio centralizado de voz local Whisper.cpp
 class WhisperSttService {
   WhisperSttService._();
@@ -97,6 +99,7 @@ class WhisperSttService {
   /// Ejecuta la transcripción de un archivo de audio con el modelo Whisper activo
   Future<String?> transcribeAudio({
     required File audioFile,
+    String language = 'auto',
     void Function(String progress)? onProgress,
   }) async {
     await init();
@@ -154,7 +157,7 @@ class WhisperSttService {
         '-f',
         targetAudio.path,
         '-l',
-        'es',
+        language,
         '--no-timestamps',
         '--no-prints',
       ];
@@ -180,39 +183,5 @@ class WhisperSttService {
         } catch (_) {}
       }
     }
-  }
-
-  /// Resuelve la ruta del ejecutable whisper-cli o wrapper en el sandbox de la app
-  Future<String?> _resolveWhisperExecutable() async {
-    try {
-      final models = await CatalogLocalModelRepository.modelsDir();
-      if (models != null) {
-        final nano = File(models).parent.path;
-        final w = File('$nano/engine/whisper.sh');
-        if (w.existsSync()) return w.path;
-        final c = File('$nano/engine/whisper-cli');
-        if (c.existsSync()) return c.path;
-      }
-    } catch (_) {}
-
-    const candidates = [
-      '/data/user/0/dev.nanoai.mobile/files/nano/engine/whisper.sh',
-      '/data/data/dev.nanoai.mobile/files/nano/engine/whisper.sh',
-      '/data/user/0/dev.nanoai.mobile/files/nano/engine/whisper-cli',
-      '/data/data/dev.nanoai.mobile/files/nano/engine/whisper-cli',
-      '/data/local/tmp/whisper.sh',
-      '/data/local/tmp/whisper-cli',
-      'whisper-cli',
-    ];
-    for (final c in candidates) {
-      if (File(c).existsSync()) return c;
-      try {
-        final res = await Process.run('which', [c]);
-        if (res.exitCode == 0 && (res.stdout as String).trim().isNotEmpty) {
-          return c;
-        }
-      } catch (_) {}
-    }
-    return null;
   }
 }

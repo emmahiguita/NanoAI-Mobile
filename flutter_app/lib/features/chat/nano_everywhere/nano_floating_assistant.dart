@@ -173,8 +173,6 @@ class _NanoFloatingAssistantState extends State<NanoFloatingAssistant>
     super.dispose();
   }
 
-  /// La X cierra ambos accesos de la sesión y su voz. Minimizar sigue siendo
-  /// otra acción: conserva el acceso externo y el borrador compartido.
   void _dismissAssistant() {
     widget.onStopVoice?.call();
     final owner = widget.controller;
@@ -193,7 +191,6 @@ class _NanoFloatingAssistantState extends State<NanoFloatingAssistant>
     widget.controller.hide();
   }
 
-  /// Delegates layout while retaining this State as the sole clock owner.
   @override
   Widget build(BuildContext context) => buildView(context);
 }
