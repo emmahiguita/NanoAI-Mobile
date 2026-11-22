@@ -1,14 +1,29 @@
+// browser_service_inspector_sheet.dart — Inspector DevTools completo del navegador.
+//
+// QUÉ HACE:
+// Muestra en tiempo real tráfico de red/APIs, Trackers, Service Workers, DOM/HTML
+// vivo de la página, Storage (Cookies/localStorage/sessionStorage) y Consola JS interactiva.
+//
+// CÓMO FUNCIONA:
+// Consulta snapshots periódicos cada 1.5s mediante [BrowserServiceInspector.capture]
+// y delega las vistas de DOM, Storage y Consola JS a `browser_devtools_tabs.part.dart`.
+//
+// POR QUÉ:
+// Permite auditar qué hay detrás de cualquier web con diseño ejecutivo monocromático (< 200 líneas).
+library;
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../domain/browser_privacy_shield_rules.dart';
 import '../../domain/browser_service_inspector_script.dart';
 
+part 'browser_devtools_tabs.part.dart';
 part 'browser_service_inspector_card.part.dart';
 
-/// Hoja visual de solo lectura para inspeccionar servicios web, APIs y Service Workers.
 class BrowserServiceInspectorSheet extends StatefulWidget {
   const BrowserServiceInspectorSheet({
     super.key,
@@ -46,22 +61,26 @@ class _BrowserServiceInspectorSheetState
     extends State<BrowserServiceInspectorSheet> {
   BrowserServiceSnapshot? _snapshot;
   bool _loading = true;
-  final bool _live = true;
   Timer? _liveTimer;
   String _filter = 'all';
+  final TextEditingController _jsCtrl = TextEditingController();
+  final TextEditingController _domSearchCtrl = TextEditingController();
+  String _domQuery = '';
 
   @override
   void initState() {
     super.initState();
     _refresh();
     _liveTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) {
-      if (_live && mounted && !_loading) _refresh(silent: true);
+      if (mounted && !_loading) _refresh(silent: true);
     });
   }
 
   @override
   void dispose() {
     _liveTimer?.cancel();
+    _jsCtrl.dispose();
+    _domSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -73,6 +92,14 @@ class _BrowserServiceInspectorSheetState
       _snapshot = snap;
       _loading = false;
     });
+  }
+
+  Future<void> _evalJs() async {
+    final code = _jsCtrl.text.trim();
+    if (code.isEmpty) return;
+    _jsCtrl.clear();
+    await BrowserServiceInspector.evalJs(widget.controller, code);
+    await _refresh(silent: true);
   }
 
   bool _isTracker(String host) => BrowserPrivacyShieldRules.blockedDomains.any(
@@ -98,7 +125,7 @@ class _BrowserServiceInspectorSheetState
     final hosts = grouped.keys.toList();
 
     return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.78,
+      height: MediaQuery.sizeOf(context).height * 0.80,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(
@@ -106,11 +133,13 @@ class _BrowserServiceInspectorSheetState
           children: [
             Row(
               children: [
-                const Icon(Icons.hub_outlined, size: 20),
+                const Icon(Icons.developer_mode_rounded, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Servicios web y red',
+                    'Inspector DevTools (${snap?.pageHost ?? ''})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -123,56 +152,22 @@ class _BrowserServiceInspectorSheetState
                 ),
               ],
             ),
-            Text(
-              'Análisis pasivo de tráfico web (no sustituye un antivirus del sistema).',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  ChoiceChip(
-                    label: Text('Todos (${snap?.resources.length ?? 0})'),
-                    selected: _filter == 'all',
-                    onSelected: (_) => setState(() => _filter = 'all'),
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: const Text('Solo APIs'),
-                    selected: _filter == 'api',
-                    onSelected: (_) => setState(() => _filter = 'api'),
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: const Text('Trackers / Alertas'),
-                    selected: _filter == 'alerts',
-                    onSelected: (_) => setState(() => _filter = 'alerts'),
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: Text('Workers (${snap?.serviceWorkers.length ?? 0})'),
-                    selected: _filter == 'sw',
-                    onSelected: (_) => setState(() => _filter = 'sw'),
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: Text('Consola (${snap?.consoleLogs.length ?? 0})'),
-                    selected: _filter == 'console',
-                    onSelected: (_) => setState(() => _filter = 'console'),
-                  ),
-                ],
-              ),
-            ),
+            const SizedBox(height: 8),
+            _buildFilterChips(snap),
             const SizedBox(height: 10),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
-                  : _filter == 'sw'
-                      ? _buildWorkersList(snap?.serviceWorkers ?? const [])
-                      : _filter == 'console'
-                          ? _buildWorkersList(snap?.consoleLogs ?? const [])
-                          : hosts.isEmpty
+                  : switch (_filter) {
+                      'dom' => _buildDomTab(snap),
+                      'storage' => _buildStorageTab(snap),
+                      'sw' => _buildTextList(
+                          snap?.serviceWorkers ?? const [],
+                          'No hay Service Workers activos en este origen.',
+                          Icons.memory_rounded,
+                        ),
+                      'console' => _buildConsoleTab(snap),
+                      _ => hosts.isEmpty
                           ? const Center(
                               child: Text('Sin peticiones para este filtro.'),
                             )
@@ -187,24 +182,10 @@ class _BrowserServiceInspectorSheetState
                                 );
                               },
                             ),
+                    },
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildWorkersList(List<String> workers) {
-    if (workers.isEmpty) {
-      return const Center(
-        child: Text('No hay Service Workers activos en este origen.'),
-      );
-    }
-    return ListView.builder(
-      itemCount: workers.length,
-      itemBuilder: (_, i) => ListTile(
-        leading: const Icon(Icons.memory_rounded, size: 18),
-        title: Text(workers[i]),
       ),
     );
   }
