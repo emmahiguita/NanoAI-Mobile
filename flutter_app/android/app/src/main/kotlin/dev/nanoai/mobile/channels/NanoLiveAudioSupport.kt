@@ -44,16 +44,21 @@ internal object NanoLiveAudioSupport {
         } else null,
     )
 
-    fun buildOutputTrack(): AudioTrack {
+    fun buildOutputTrack(isCommunication: Boolean = true): AudioTrack {
         val minOut = AudioTrack.getMinBufferSize(
             OUT_RATE,
             AudioFormat.CHANNEL_OUT_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
         ).coerceAtLeast(4800)
+        val usage = if (isCommunication) {
+            AudioAttributes.USAGE_VOICE_COMMUNICATION
+        } else {
+            AudioAttributes.USAGE_ASSISTANT
+        }
         return AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setUsage(usage)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build(),
             )
@@ -85,13 +90,23 @@ internal object NanoLiveAudioSupport {
         return (sqrt(sum / samples) * 3.2).coerceIn(0.0, 1.0)
     }
 
-    fun requestVoiceFocus(manager: AudioManager?): AudioFocusRequest? {
+    fun requestVoiceFocus(manager: AudioManager?, exclusive: Boolean = true): AudioFocusRequest? {
         if (manager == null) return null
+        val focusGain = if (exclusive) {
+            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
+        } else {
+            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+        }
+        val usage = if (exclusive) {
+            AudioAttributes.USAGE_VOICE_COMMUNICATION
+        } else {
+            AudioAttributes.USAGE_ASSISTANT
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+            val req = AudioFocusRequest.Builder(focusGain)
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                        .setUsage(usage)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build(),
                 )
@@ -100,7 +115,11 @@ internal object NanoLiveAudioSupport {
             return req
         }
         @Suppress("DEPRECATION")
-        manager.requestAudioFocus(null, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+        manager.requestAudioFocus(
+            null,
+            if (exclusive) AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC,
+            focusGain,
+        )
         return null
     }
 

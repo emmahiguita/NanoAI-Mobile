@@ -38,6 +38,7 @@ internal class NanoLiveAudioDuplexEngine(
     private var playbackThread: Thread? = null
     private var focusRequest: AudioFocusRequest? = null
     private var previousAudioMode = AudioManager.MODE_NORMAL
+    private var usedCommunicationMode = false
 
     val isRunning: Boolean get() = running.get()
 
@@ -46,9 +47,12 @@ internal class NanoLiveAudioDuplexEngine(
         if (running.get()) return true
         val audioManager = context.getSystemService(AudioManager::class.java)
         previousAudioMode = audioManager?.mode ?: AudioManager.MODE_NORMAL
-        focusRequest = NanoLiveAudioSupport.requestVoiceFocus(audioManager)
-        audioManager?.mode = AudioManager.MODE_IN_COMMUNICATION
-        NanoLiveAudioSupport.routeSpeakerIfNoHeadset(audioManager)
+        usedCommunicationMode = captureMic
+        focusRequest = NanoLiveAudioSupport.requestVoiceFocus(audioManager, exclusive = captureMic)
+        if (captureMic) {
+            audioManager?.mode = AudioManager.MODE_IN_COMMUNICATION
+            NanoLiveAudioSupport.routeSpeakerIfNoHeadset(audioManager)
+        }
 
         var rec: AudioRecord? = null
         var attached: NanoLiveAudioSupport.Effects? = null
@@ -75,7 +79,7 @@ internal class NanoLiveAudioDuplexEngine(
             attached = NanoLiveAudioSupport.attachEffects(created.audioSessionId)
         }
 
-        val outTrack = NanoLiveAudioSupport.buildOutputTrack()
+        val outTrack = NanoLiveAudioSupport.buildOutputTrack(isCommunication = captureMic)
         if (outTrack.state != AudioTrack.STATE_INITIALIZED) {
             outTrack.release()
             attached?.release()
@@ -144,8 +148,11 @@ internal class NanoLiveAudioDuplexEngine(
     }
 
     private fun restoreAudioManager(audioManager: AudioManager?) {
-        NanoLiveAudioSupport.clearCommunicationRouting(audioManager)
-        audioManager?.mode = previousAudioMode
+        if (usedCommunicationMode) {
+            NanoLiveAudioSupport.clearCommunicationRouting(audioManager)
+            audioManager?.mode = previousAudioMode
+            usedCommunicationMode = false
+        }
         NanoLiveAudioSupport.abandonVoiceFocus(audioManager, focusRequest)
         focusRequest = null
     }
