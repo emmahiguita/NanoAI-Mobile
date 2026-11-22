@@ -125,8 +125,7 @@ class ScaffoldShell extends ConsumerWidget {
                   : (branchCanPop ? 'branch_subroute_$currentIndex' : null),
               fullBleed: false,
               transparentDock: true,
-              // Reserva siempre la altura real del dock para que ninguna pantalla se solape.
-              reserveDockSpace: true,
+              reserveDockSpace: usesTerminalEditor,
               writingVisible: !usesTerminalEditor,
               protectTop: !isDashboardHome,
               onDestinationSelected: (index) {

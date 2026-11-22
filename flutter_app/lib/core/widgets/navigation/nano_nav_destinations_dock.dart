@@ -1,25 +1,20 @@
-// nano_nav_destinations_dock.dart — Fila interior Liquid Glass con 3 destinos y Nano FAB.
+// Los destinos y el FAB comparten una sola cápsula sin compartir gestos.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'nano_destination.dart';
+import 'nano_dock_tab_strip.dart';
 import 'nano_fab_button.dart';
 import 'nano_nav_destination_item.dart';
+import 'nano_owl_living_controller.dart';
 
-/// Fila de destinos principales de la cápsula de navegación inferior y botón Nano FAB.
-///
-/// 1. Qué hace: Distribuye proporcionalmente los tres destinos principales (Inicio,
-///    Modelos, Terminal) junto con el botón circular [NanoFabButton] a la derecha.
-/// 2. Para qué sirve: Mantiene una altura simétrica, uniforme y sin distorsión dentro de la cápsula
-///    de cristal flotante sin añadir bordes oscuros ni divisores rígidos.
-/// 3. Cómo funciona: Fija la altura del dock a `52 dp`, conteniendo píldoras activas de `44 dp`
-///    con radio de estadio (`999`) coloreadas dinámicamente con `colorScheme.primary`.
-/// 4. Entradas y salidas: Recibe [selected], [brightness], [compact] y emite [onSelect].
-/// 5. Dependencias: [NanoDestination], [NanoNavDestinationItem] y [NanoFabButton].
-/// 6. Estado modificado: Ninguno (StatelessWidget declarativo).
-/// 7. Errores controlados: Respeta `MediaQuery.disableAnimationsOf` en el cambio de pestaña.
-/// 8. Responsabilidad arquitectónica: Capa Core/Presentation (distribución interna del dock).
-class NanoNavDestinationsDock extends StatelessWidget {
+/// Separa la fila de pestañas del FAB para que solo la selección siga el dedo
+/// y transmite deslizamientos/selecciones al bus vivo de Nano.
+class NanoNavDestinationsDock extends ConsumerWidget {
+  static const double rowHeight = 42;
+  static const double tabHeight = 36;
+
   const NanoNavDestinationsDock({
     super.key,
     this.selected,
@@ -33,56 +28,61 @@ class NanoNavDestinationsDock extends StatelessWidget {
   final ValueChanged<NanoDestination> onSelect;
   final bool compact;
 
-  /// Construye la fila horizontal con altura bloqueada a 52dp para prevenir distorsión.
+  void _selectDestination(WidgetRef ref, NanoDestination dest) {
+    final index = NanoDestination.bottomBarDestinations.indexOf(dest);
+    if (index >= 0) {
+      ref.read(nanoOwlLivingProvider.notifier).reportTabSelected(index);
+    }
+    onSelect(dest);
+  }
+
+  /// Conserva las medidas de la cápsula y entrega la selección al router.
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = brightness == Brightness.dark;
+  Widget build(BuildContext context, WidgetRef ref) {
     const destinations = NanoDestination.bottomBarDestinations;
-
-    final activePillColor = isDark
-        ? scheme.primary.withValues(alpha: 0.20)
-        : scheme.primary.withValues(alpha: 0.13);
-
+    final living = ref.read(nanoOwlLivingProvider.notifier);
     return SizedBox(
-      height: 52.0,
+      height: rowHeight,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          for (final destination in destinations)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: AnimatedContainer(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  height: 44.0,
-                  decoration: BoxDecoration(
-                    color: selected == destination
-                        ? activePillColor
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Center(
-                    child: NanoNavDestinationItem(
-                      destination: destination,
-                      isSelected: selected == destination,
-                      brightness: brightness,
-                      compact: compact,
-                      onSelect: onSelect,
+          Expanded(
+            child: NanoDockTabStrip(
+              selectedIndex: selected == null ? -1 : destinations.indexOf(selected!),
+              count: destinations.length,
+              height: tabHeight,
+              brightness: brightness,
+              onDragProgress: (p) => living.reportTabStripDrag(-0.85 + p * 0.65),
+              onDragFinished: living.endTabStripDrag,
+              onSelect: (index) => _selectDestination(ref, destinations[index]),
+              child: Row(
+                children: [
+                  for (final destination in destinations)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: SizedBox(
+                          height: tabHeight,
+                          child: NanoNavDestinationItem(
+                            destination: destination,
+                            isSelected: selected == destination,
+                            brightness: brightness,
+                            compact: compact,
+                            onSelect: (d) => _selectDestination(ref, d),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                ],
               ),
             ),
+          ),
           const SizedBox(width: 4),
           Padding(
-            padding: const EdgeInsets.only(left: 2, right: 2),
+            padding: const EdgeInsets.only(right: 2),
             child: NanoFabButton(
-              size: compact ? 40.0 : 44.0,
+              size: compact ? 38.0 : 40.0,
               brightness: brightness,
+              selectedTabIndex: selected == null ? -1 : destinations.indexOf(selected!),
             ),
           ),
         ],

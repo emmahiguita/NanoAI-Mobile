@@ -13,19 +13,19 @@ library;
 const String kNanoDisplayName = 'Nano AI';
 
 /// Reserva de espacio inferior en el scroll vertical para alojar el panel de navegación y el de escritura compactos.
-const double kNanoBarScrollReserve = 142.0;
+const double kNanoBarScrollReserve = 124.0;
 
 /// Reserva de espacio inferior en el scroll para dispositivos en orientación horizontal (Landscape).
-const double kNanoBarScrollReserveLandscape = 112.0;
+const double kNanoBarScrollReserveLandscape = 110.0;
 
 /// Separación base inferior en modo vertical.
-const double kNanoDockGapPortrait = 12.0;
+const double kNanoDockGapPortrait = 8.0;
 
 /// Separación base inferior en modo horizontal.
-const double kNanoDockGapLandscape = 8.0;
+const double kNanoDockGapLandscape = 6.0;
 
 /// Altura base del dock en estado de reposo (sin campo multilínea expandido).
-const double kNanoInitialDockHeight = 54.0;
+const double kNanoInitialDockHeight = 42.0;
 
 /// Reposo opcional para paneles secundarios.
 const Duration kNanoDockIdleCollapseDelay = Duration(seconds: 5);

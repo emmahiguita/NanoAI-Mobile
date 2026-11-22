@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/widgets/navigation/nano_nav_constants.dart'
+    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import '../../domain/automation_result.dart';
 import '../automation_layout.dart';
 import 'automation_agent_header.dart';
@@ -91,10 +93,10 @@ class AutomationDashboardContent extends StatelessWidget {
     final width = media.size.width;
     final isCompact = width < 380;
     final horizontalPadding = isCompact ? 14.0 : 18.0;
-    // NanoDockViewport ya reserva el alto real del dock; solo añadimos margen limpio.
+    // Reserva inferior para que el scroll libre supere siempre la cápsula flotante compacta.
     final bottomPadding = math.max(
-      media.padding.bottom + 12.0,
-      isLandscape ? 12.0 : 14.0,
+      isLandscape ? kNanoBarScrollReserveLandscape : kNanoBarScrollReserve,
+      media.padding.bottom + 14.0,
     );
 
     return SingleChildScrollView(

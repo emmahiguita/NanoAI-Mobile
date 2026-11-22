@@ -1,82 +1,131 @@
-// nano_command_launcher.dart — Barra de escritura y reconocimiento de accesos compacta.
-// QUÉ HACE: Presenta el acceso rápido a órdenes contextuales, botón de adjuntos (+),
-// reconocimiento de accesos (WhatsApp, Linux, etc.) y buscador integrado.
+// nano_command_launcher.dart — Barra de escritura, búsqueda y accesos compacta.
+// QUÉ HACE: Presenta el acceso rápido a órdenes contextuales, búsqueda web/app,
+// botón de adjuntos (+) y reconocimiento de accesos (WhatsApp, Linux, etc.).
 // CÓMO FUNCIONA: Despliega una fila horizontal sin contenedor externo redundante,
-// integrándose armónicamente dentro del NanoNavBarContainer unificado.
-// POR QUÉ: Elimina la colisión de cápsulas dobles y bordes duplicados (< 100 líneas, SOLID).
+// integrándose dentro del NanoNavBarContainer tanto con herramientas como en modo universal.
+// POR QUÉ: Permite escribir, buscar y navegar desde cualquier pestaña (< 120 líneas, SOLID).
 library;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'nano_input_tool_controls.dart';
-import 'nano_input_tool_context.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../providers/settings_provider.dart';
+import 'nano_universal_input.dart';
 
-class NanoCommandLauncher extends StatelessWidget {
+class NanoCommandLauncher extends ConsumerWidget {
   const NanoCommandLauncher({
     super.key,
-    required this.controls,
+    this.controls,
     required this.onWrite,
     required this.onNavigate,
     required this.maxWidth,
     this.tool,
+    this.hint,
+    this.onAttach,
+    this.onVoiceConversation,
+    this.isListening = false,
+    this.isVoiceConversationActive = false,
     this.brightness,
   });
 
-  final NanoInputToolControls controls;
+  final NanoInputToolControls? controls;
   final NanoInputToolContext? tool;
+  final String? hint;
+  final VoidCallback? onAttach;
+  final VoidCallback? onVoiceConversation;
+  final bool isListening;
+  final bool isVoiceConversationActive;
   final VoidCallback onWrite, onNavigate;
   final double maxWidth;
   final Brightness? brightness;
 
+  /// Expande el editor en 1 toque y solicita iniciar el dictado por voz.
+  void _triggerQuickMic(WidgetRef ref) {
+    ref.read(nanoVoiceDictationRequestProvider.notifier).state = true;
+    onWrite();
+  }
+
+  /// Activa o detiene la conversación por voz en el ámbito actual o abre Chat en modo voz.
+  void _triggerVoiceMode(BuildContext context, WidgetRef ref) {
+    if (onVoiceConversation != null) {
+      onVoiceConversation!();
+      return;
+    }
+    ref.read(settingsProvider.notifier).setVoiceEnabled(true);
+    GoRouter.of(context).push('/chat?voice=1');
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDark = (brightness ?? theme.brightness) == Brightness.dark;
+    final activeControls = controls;
 
     return SizedBox(
-      height: 38,
+      height: 30,
       child: Row(
         children: [
-          // 1. Botón (+) de adjuntos y complementos con color primario del tema
-          Builder(
-            builder: (anchor) => IconButton(
+          if (activeControls != null)
+            Builder(
+              builder: (anchor) => IconButton(
+                tooltip: 'Adjuntos y complementos',
+                onPressed: () =>
+                    (activeControls.onAdd ?? activeControls.onOptions)(anchor),
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  CupertinoIcons.plus,
+                  size: 16,
+                  color: scheme.primary,
+                ),
+              ),
+            )
+          else if (onAttach != null)
+            IconButton(
               tooltip: 'Adjuntos y complementos',
-              onPressed: () => (controls.onAdd ?? controls.onOptions)(anchor),
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              onPressed: onAttach,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
               padding: EdgeInsets.zero,
               icon: Icon(
                 CupertinoIcons.plus,
-                size: 18,
+                size: 16,
                 color: scheme.primary,
               ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(left: 8, right: 2),
+              child: Icon(
+                CupertinoIcons.sparkles,
+                size: 14.5,
+                color: scheme.primary.withValues(alpha: 0.9),
+              ),
             ),
-          ),
 
-          // 2. Reconocimiento de acceso/ejecutor activo
-          if (controls.selected) ...[
+          if (activeControls != null && activeControls.selected) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: NanoInputToolButton(controls: controls),
+              child: NanoInputToolButton(controls: activeControls),
             ),
           ],
 
-          // 3. Campo de orden/escritura adaptado al tema universal
           Expanded(
             child: InkWell(
               onTap: onWrite,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    tool?.status ?? 'Escribir una orden…',
+                    tool?.status ?? hint ?? 'Escribir, buscar o navegar…',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 13.5,
+                      fontSize: 12.0,
                       fontWeight: FontWeight.w500,
                       color: scheme.onSurfaceVariant.withValues(
                         alpha: isDark ? 0.85 : 0.75,
@@ -88,15 +137,44 @@ class NanoCommandLauncher extends StatelessWidget {
             ),
           ),
 
-          // 4. Acceso rápido a búsqueda / dictado con color del tema
+          IconButton(
+            tooltip: isListening ? 'Detener dictado' : 'Dictar por voz',
+            onPressed: () => _triggerQuickMic(ref),
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            padding: EdgeInsets.zero,
+            icon: Icon(
+              isListening ? Icons.stop_rounded : CupertinoIcons.mic,
+              size: 15.5,
+              color: isListening
+                  ? scheme.error
+                  : scheme.primary.withValues(alpha: 0.85),
+            ),
+          ),
+
+          IconButton(
+            tooltip: isVoiceConversationActive ? 'Detener modo voz' : 'Modo voz',
+            onPressed: () => _triggerVoiceMode(context, ref),
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            padding: EdgeInsets.zero,
+            icon: Icon(
+              isVoiceConversationActive
+                  ? Icons.stop_rounded
+                  : Icons.graphic_eq_rounded,
+              size: 16,
+              color: isVoiceConversationActive
+                  ? scheme.error
+                  : scheme.primary.withValues(alpha: 0.9),
+            ),
+          ),
+
           IconButton(
             tooltip: 'Escribir o buscar',
             onPressed: onWrite,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
             padding: EdgeInsets.zero,
             icon: Icon(
               CupertinoIcons.search,
-              size: 17,
+              size: 15.5,
               color: scheme.primary.withValues(alpha: 0.85),
             ),
           ),

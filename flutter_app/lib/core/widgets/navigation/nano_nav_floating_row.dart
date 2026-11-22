@@ -62,12 +62,6 @@ class NanoNavFloatingRow extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isSelected
-                    ? primary.withValues(alpha: isDark ? 0.40 : 0.28)
-                    : Colors.transparent,
-                width: 0.8,
-              ),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8.5),
             child: Row(

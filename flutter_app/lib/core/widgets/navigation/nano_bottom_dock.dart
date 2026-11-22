@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'nano_nav_mode_provider.dart';
 import 'nano_destination.dart';
-import 'nano_dock_geometry.dart';
 import 'nano_multi_use_nav_bar.dart';
 import 'nano_nav_mini_pill.dart';
 import 'nano_universal_input.dart';
@@ -17,6 +16,7 @@ class NanoBottomDock extends ConsumerWidget {
   const NanoBottomDock({
     super.key,
     this.navigationVisible = true,
+    this.writingVisible = true,
     required this.minimized,
     required this.searchExpanded,
     required this.landscape,
@@ -42,10 +42,11 @@ class NanoBottomDock extends ConsumerWidget {
   });
 
   final bool navigationVisible;
+  final bool writingVisible;
   final bool minimized, searchExpanded, landscape, keyboardVisible, transparent;
   final double screenWidth;
   final Offset dragOffset;
-  final NanoDestination destination;
+  final NanoDestination? destination;
   final NanoUniversalInputConfig inputConfig;
   final String searchHint;
   final VoidCallback onShowNavigation, onToggleSearch, onPointerDown;
@@ -61,7 +62,9 @@ class NanoBottomDock extends ConsumerWidget {
     final drawerOpen = ref.watch(
       nanoNavModeProvider.select((s) => s.isDrawerOpen),
     );
+    final localDrawerOpen = ref.watch(nanoLocalDrawerOpenProvider);
     if (drawerOpen ||
+        localDrawerOpen ||
         (!navigationVisible &&
             (minimized ||
                 (!searchExpanded && inputConfig.toolControls == null)))) {
@@ -94,7 +97,7 @@ class NanoBottomDock extends ConsumerWidget {
               key: const ValueKey('minimized'),
               semanticLabel: 'Mostrar navegación',
               toolContext: inputConfig.toolContext,
-              destination: destination,
+              destination: destination ?? NanoDestination.automation,
               onExpand: onShowNavigation,
             )
           : _expandedDock(context),
@@ -103,18 +106,17 @@ class NanoBottomDock extends ConsumerWidget {
 
   /// Conserva la capsula anclada: arrastrar no la desplaza sobre el contenido.
   Widget _expandedDock(BuildContext context) {
-    final available = (screenWidth - (landscape ? 24 : 20)).clamp(
+    final available = (screenWidth - (landscape ? 56 : 44)).clamp(
       0.0,
       double.infinity,
     );
-    final hasTool = inputConfig.toolControls != null;
-    final desired = (searchExpanded || hasTool)
-        ? (landscape ? 700.0 : 440.0)
-        : nanoNavigationWidth(context);
+    final desired = (landscape ? 380.0 : 308.0);
     final width = desired.clamp(0.0, available).toDouble();
     return Listener(
       key: const ValueKey('expanded'),
-      onPointerDown: (_) => onDragStart(),
+      onPointerDown: (_) {
+        if (!searchExpanded) onDragStart();
+      },
       onPointerUp: (_) {
         if (!searchExpanded) onPointerDown();
       },
@@ -134,6 +136,7 @@ class NanoBottomDock extends ConsumerWidget {
           onDragEnd: onDragEnd,
           onDragCancel: onDragCancel,
           navigationVisible: navigationVisible,
+          writingVisible: writingVisible,
           selected: destination,
           searchExpanded: searchExpanded,
           keyboardVisible: keyboardVisible,

@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../theme/nano_motion.dart';
 import 'nano_command_launcher.dart';
 import 'nano_destination.dart';
 import 'nano_fab_menu.dart';
@@ -31,12 +32,13 @@ class NanoMultiUseNavBar extends ConsumerWidget {
   const NanoMultiUseNavBar({
     super.key,
     this.navigationVisible = true,
+    this.writingVisible = true,
     this.dragOffset = Offset.zero,
     this.onDragStart,
     this.onDragUpdate,
     this.onDragEnd,
     this.onDragCancel,
-    required this.selected,
+    this.selected,
     required this.onDestinationSelected,
     required this.searchExpanded,
     required this.keyboardVisible,
@@ -50,7 +52,7 @@ class NanoMultiUseNavBar extends ConsumerWidget {
     this.onConvertToDrawer,
   });
 
-  final NanoDestination selected;
+  final NanoDestination? selected;
   final ValueChanged<NanoDestination> onDestinationSelected;
   final NanoUniversalInputConfig? inputConfig;
   final ValueChanged<String>? onSearch;
@@ -64,6 +66,7 @@ class NanoMultiUseNavBar extends ConsumerWidget {
   final VoidCallback? onDragCancel;
   final ValueChanged<DragUpdateDetails>? onDragUpdate;
   final bool navigationVisible;
+  final bool writingVisible;
   final bool searchExpanded, keyboardVisible, transparent;
 
   /// Construye la cápsula unificada de cristal líquido adaptando su radio sin distorsión.
@@ -72,7 +75,6 @@ class NanoMultiUseNavBar extends ConsumerWidget {
     final activeBrightness = brightness ?? Theme.of(context).brightness;
     final navState = ref.watch(nanoNavModeProvider);
     final showFabMenu = navState.isFabMenuOpen && !keyboardVisible;
-    final hasToolLauncher = inputConfig?.toolControls != null;
 
     final dock = NanoNavDestinationsDock(
       selected: selected,
@@ -84,24 +86,26 @@ class NanoMultiUseNavBar extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final showNavigationCapsule = navigationVisible && !keyboardVisible;
-        final showSearchBar = searchExpanded && !showFabMenu;
-        final hasUpperPanel =
-            showSearchBar || (hasToolLauncher && !showFabMenu);
+        final showSearchBar = writingVisible && searchExpanded && !showFabMenu;
+        final showLauncher = writingVisible && !showSearchBar && !showFabMenu;
+        final hasUpperPanel = showSearchBar || showLauncher;
 
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            if (showFabMenu) ...[
-              NanoFabMenu(brightness: activeBrightness),
-              const SizedBox(height: 8),
-            ],
+            NanoFabMenu(
+              brightness: activeBrightness,
+              isOpen: showFabMenu,
+              bottomGap: 8,
+            ),
             GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onPanStart: (_) => onDragStart?.call(),
-              onPanUpdate: onDragUpdate,
-              onPanEnd: (_) => onDragEnd?.call(),
-              onPanCancel: onDragCancel,
+              // Evita robar gestos horizontales al seleccionar texto en el editor activo.
+              onPanStart: showSearchBar ? null : (_) => onDragStart?.call(),
+              onPanUpdate: showSearchBar ? null : onDragUpdate,
+              onPanEnd: showSearchBar ? null : (_) => onDragEnd?.call(),
+              onPanCancel: showSearchBar ? null : onDragCancel,
               child: Transform.translate(
                 offset: dragOffset,
                 child: NanoNavBarContainer(
@@ -111,45 +115,57 @@ class NanoMultiUseNavBar extends ConsumerWidget {
                   compact: true,
                   transparent: transparent,
                   showHandle: false,
-                  radius: hasUpperPanel ? 28 : 999,
+                  radius: hasUpperPanel ? 22 : 999,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (showSearchBar) ...[
-                        Row(
-                          key: const ValueKey('contextual-editor'),
+                      AnimatedSize(
+                        duration: NanoMotion.adapt(context, NanoMotionDurations.quick),
+                        curve: NanoMotionCurves.emphasized,
+                        alignment: Alignment.bottomCenter,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Expanded(
-                              child: NanoNavSearchPanel(
+                            if (showSearchBar) ...[
+                              Row(
+                                key: const ValueKey('contextual-editor'),
+                                children: [
+                                  Expanded(
+                                    child: NanoNavSearchPanel(
+                                      brightness: activeBrightness,
+                                      compact: true,
+                                      inputConfig: inputConfig,
+                                      onSearch: onSearch,
+                                      onVoice: onVoice,
+                                      searchHint: searchHint,
+                                    ),
+                                  ),
+                                  if (!keyboardVisible &&
+                                      inputConfig?.keepDockVisible != true)
+                                    _InputToggle(expanded: true, onTap: onToggleSearch),
+                                ],
+                              ),
+                              if (showNavigationCapsule) const SizedBox(height: 4),
+                            ] else if (showLauncher) ...[
+                              NanoCommandLauncher(
+                                key: const ValueKey('command-launcher'),
+                                controls: inputConfig?.toolControls,
+                                tool: inputConfig?.toolContext,
+                                hint: inputConfig?.hint ?? searchHint,
+                                onAttach: inputConfig?.onAttach,
+                                onVoiceConversation: inputConfig?.onVoiceConversation,
+                                isListening: inputConfig?.isListening ?? false,
+                                isVoiceConversationActive: inputConfig?.isVoiceConversationActive ?? false,
+                                maxWidth: constraints.maxWidth,
                                 brightness: activeBrightness,
-                                compact: true,
-                                inputConfig: inputConfig,
-                                onSearch: onSearch,
-                                onVoice: onVoice,
-                                searchHint: searchHint,
+                                onWrite: onToggleSearch,
+                                onNavigate: onToggleSearch,
                               ),
-                            ),
-                            if (!keyboardVisible &&
-                                inputConfig?.keepDockVisible != true)
-                              _InputToggle(
-                                expanded: true,
-                                onTap: onToggleSearch,
-                              ),
+                              if (showNavigationCapsule) const SizedBox(height: 4),
+                            ],
                           ],
                         ),
-                        if (showNavigationCapsule) const SizedBox(height: 4),
-                      ] else if (hasToolLauncher && !showFabMenu) ...[
-                        NanoCommandLauncher(
-                          key: const ValueKey('command-launcher'),
-                          controls: inputConfig!.toolControls!,
-                          tool: inputConfig!.toolContext,
-                          maxWidth: constraints.maxWidth,
-                          brightness: activeBrightness,
-                          onWrite: onToggleSearch,
-                          onNavigate: onToggleSearch,
-                        ),
-                        if (showNavigationCapsule) const SizedBox(height: 4),
-                      ],
+                      ),
                       if (showNavigationCapsule) dock,
                     ],
                   ),
