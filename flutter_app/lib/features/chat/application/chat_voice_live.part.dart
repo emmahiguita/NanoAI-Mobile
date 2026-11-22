@@ -41,11 +41,16 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
         }
       }
     } catch (_) {}
-    return voiceSession.speakToCompletion(
-      text,
-      owner: _conversationOwner,
-      onlineVoice: true,
+    return speakNaturalOrSystemFallback(text);
+  }
+
+  /// Sintetiza con voz neural OpenAI TTS si hay clave; si no, usa Android TTS.
+  Future<bool> speakNaturalOrSystemFallback(String text) async {
+    final openAiTts = _activeOpenAiSpeech ??= OpenAiSpeechSynthesisBackend(
+      fallback: _synthesis,
+      rmsOut: liveAudioLevel,
     );
+    return openAiTts.speakAndWait(text, onlineVoice: true);
   }
 
   /// Resuelve la API key de Gemini desde el almacén cifrado de la plataforma.
@@ -130,11 +135,7 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
         }
         final spoken = hasOmniProfile
             ? await speakOmniVoiceOrFallback(automationSpokenReason(answer))
-            : await voiceSession.speakToCompletion(
-                automationSpokenReason(answer),
-                owner: _conversationOwner,
-                onlineVoice: true,
-              );
+            : await speakNaturalOrSystemFallback(automationSpokenReason(answer));
         if (!spoken) break;
       }
     } finally {

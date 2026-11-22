@@ -160,20 +160,27 @@ extension _NanoAssistantLive on NanoAssistantConversation {
   }
 
   Future<bool> _speakTurnText(String text) async {
+    final online = voicePreference.value != false;
     final profileId = omniVoice.selectedProfileId;
     if (profileId != null && profileId.isNotEmpty) {
-      final omni = _omniSynthesis ??= OmniVoiceSynthesisBackend(
-        client: OmniVoiceClient(baseUrl: omniVoice.serverUrl),
-        profileIdProvider: () => omniVoice.selectedProfileId,
-        fallback: AndroidSpeechSynthesisBackend(),
-        rmsOut: liveAudioLevel,
-      );
-      return omni.speakAndWait(text, onlineVoice: voicePreference.value != false);
+      final url = omniVoice.serverUrl;
+      if (_omniClient == null || _omniClientUrl != url) {
+        _omniClient?.dispose();
+        _omniClient = OmniVoiceClient(baseUrl: url);
+        _omniClientUrl = url;
+        _omniSynthesis = OmniVoiceSynthesisBackend(
+          client: _omniClient!,
+          profileIdProvider: () => omniVoice.selectedProfileId,
+          fallback: AndroidSpeechSynthesisBackend(),
+          rmsOut: liveAudioLevel,
+        );
+      }
+      return _omniSynthesis!.speakAndWait(text, onlineVoice: online);
     }
-    return _session.speakToCompletion(
-      text,
-      owner: _owner,
-      onlineVoice: voicePreference.value != false,
+    final openAiTts = _openAiSpeech ??= OpenAiSpeechSynthesisBackend(
+      fallback: AndroidSpeechSynthesisBackend(),
+      rmsOut: liveAudioLevel,
     );
+    return openAiTts.speakAndWait(text, onlineVoice: online);
   }
 }

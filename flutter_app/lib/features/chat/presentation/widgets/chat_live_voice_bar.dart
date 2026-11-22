@@ -41,7 +41,6 @@ class _ChatLiveVoiceBarState extends State<ChatLiveVoiceBar> {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.45)),
       ),
       child: Row(
         children: [

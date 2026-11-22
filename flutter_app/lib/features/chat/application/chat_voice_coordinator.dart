@@ -14,6 +14,7 @@ import '../../automation/application/automation_feedback_presenter.dart';
 import '../../automation/engine/voice/conversation/conversational_world_state.dart';
 import '../../automation/engine/voice/conversation/grounding_resolver.dart';
 import '../../automation/engine/voice/omnivoice_synthesis_backend.dart';
+import '../../automation/engine/voice/openai_speech_synthesis_backend.dart';
 import '../../automation/engine/voice/voice_backends.dart';
 import '../../automation/engine/voice/voice_runtime.dart';
 
@@ -27,6 +28,7 @@ class ChatVoiceCoordinator {
   VoiceSessionManager? _voiceSessionCache;
   LiveVoiceSession? _liveSession;
   OmniVoiceSynthesisBackend? _activeOmniBackend;
+  OpenAiSpeechSynthesisBackend? _activeOpenAiSpeech;
   final ValueNotifier<double> liveAudioLevel = ValueNotifier<double>(0.0);
   final ValueNotifier<String> liveStatusText = ValueNotifier<String>('');
   bool _voiceConversationActive = false;
@@ -143,6 +145,7 @@ class ChatVoiceCoordinator {
   void stopVoiceConversation() {
     unawaited(_liveSession?.stop());
     unawaited(_activeOmniBackend?.stop());
+    unawaited(_activeOpenAiSpeech?.stop());
     if (!_voiceConversationActive) return;
     _voiceConversationActive = false;
     unawaited(voiceSession.stop(owner: _conversationOwner));
@@ -152,6 +155,8 @@ class ChatVoiceCoordinator {
     _voiceConversationActive = false;
     await _activeOmniBackend?.stop();
     _activeOmniBackend = null;
+    await _activeOpenAiSpeech?.stop();
+    _activeOpenAiSpeech = null;
     _liveSession?.dispose();
     _liveSession = null;
     liveAudioLevel.dispose();

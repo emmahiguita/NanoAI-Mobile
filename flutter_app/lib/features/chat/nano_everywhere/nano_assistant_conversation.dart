@@ -10,6 +10,7 @@ import '../../../core/services/voice/live_voice_factory.dart';
 import '../../../core/services/voice/live_voice_session.dart';
 import '../../../core/services/voice/omnivoice_client.dart';
 import '../../automation/engine/voice/omnivoice_synthesis_backend.dart';
+import '../../automation/engine/voice/openai_speech_synthesis_backend.dart';
 import '../../automation/engine/voice/voice_backends.dart';
 import '../../automation/engine/voice/voice_runtime.dart';
 import 'nano_ai_controller.dart';
@@ -49,7 +50,10 @@ class NanoAssistantConversation extends ChangeNotifier {
   String? lastTranscript;
   Future<void>? _interruption;
   LiveVoiceSession? _liveSession;
+  OmniVoiceClient? _omniClient;
+  String? _omniClientUrl;
   OmniVoiceSynthesisBackend? _omniSynthesis;
+  OpenAiSpeechSynthesisBackend? _openAiSpeech;
   final ValueNotifier<double> liveAudioLevel = ValueNotifier<double>(0.0);
   NanoVoiceConversationPhase phase = NanoVoiceConversationPhase.idle;
 
@@ -128,6 +132,7 @@ class NanoAssistantConversation extends ChangeNotifier {
     _setPhase(NanoVoiceConversationPhase.idle);
     await _liveSession?.stop();
     await _omniSynthesis?.stop();
+    await _openAiSpeech?.stop();
     await _session.stop(owner: _owner);
   }
 
@@ -147,6 +152,8 @@ class NanoAssistantConversation extends ChangeNotifier {
     liveAudioLevel.dispose();
     voicePreference.dispose();
     omniVoice.dispose();
+    _omniClient?.dispose();
+    _omniClient = null;
     unawaited(stop().whenComplete(() async => _ownsSession ? _session.dispose() : null));
     super.dispose();
   }
