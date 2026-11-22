@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../../core/services/nano_runtime_api.dart';
 
@@ -54,7 +55,28 @@ class MlKitChatVisionAdapter implements ChatVisionAdapter {
       final length = await file.length();
       if (length <= 0 || length > maxBytes) return null;
 
-      final nativeEvidence = await _readImageEvidence(path);
+      var nativeEvidence = await _readImageEvidence(path);
+      // Si la foto externa quedó fuera de dataDir, copiarla temporalmente a caché privado
+      // para que PdfTextExtractionChannelHandler ejecute OCR + etiquetas sin degradar.
+      if (nativeEvidence == null) {
+        File? staged;
+        try {
+          final tmp = await getTemporaryDirectory();
+          final ext = path.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
+          staged = await file.copy(
+            '${tmp.path}${Platform.pathSeparator}nano_ocr_${DateTime.now().microsecondsSinceEpoch}.$ext',
+          );
+          nativeEvidence = await _readImageEvidence(staged.path);
+        } catch (_) {
+          // Si falla el staging, conserva el fallback a visionLabel.
+        } finally {
+          if (staged != null && await staged.exists()) {
+            try {
+              await staged.delete();
+            } catch (_) {}
+          }
+        }
+      }
       final ocrText = '${nativeEvidence?['text'] ?? ''}'.trim();
       final nativeLabels = nativeEvidence?['labels'];
       final rawLabels = nativeLabels is List && nativeLabels.isNotEmpty

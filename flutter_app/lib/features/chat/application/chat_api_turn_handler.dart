@@ -23,10 +23,11 @@ import 'chat_stream_session.dart';
 class ChatApiTurnHandler {
   const ChatApiTurnHandler();
 
-  /// Ejecuta la llamada hacia el proveedor de API configurado con evidencia viva del dispositivo.
+  /// Ejecuta la llamada hacia el proveedor de API configurado con evidencia viva y visión real.
   Future<void> execute({
     required Ref ref,
     required String prompt,
+    List<ChatAttachment> attachments = const [],
     required List<ChatMessage> Function() getMessages,
     required ApiProviderConfig apiSettings,
     required int generationId,
@@ -67,12 +68,21 @@ class ChatApiTurnHandler {
     );
     if (!streamSession.isGenerationCurrent(generationId, isMounted())) return;
 
+    final imagePaths = attachments
+        .where((a) => a.kind == ChatAttachmentKind.photo && (a.mediaPath?.isNotEmpty ?? false))
+        .map((a) => a.mediaPath!)
+        .toList(growable: false);
+    final visionImages = imagePaths.isEmpty
+        ? const <ApiVisionImageInput>[]
+        : await ApiVisionPayloadBuilder.fromMediaPaths(imagePaths);
+
     final settings = ref.read(settingsProvider);
     final response = await ref
         .read(apiProviderChatServiceProvider)
         .generate(
           prompt: enrichedPrompt,
           history: history,
+          images: visionImages,
           temperature: settings.temperature,
           maxTokens: settings.maxTokens.clamp(32, 4096),
           configOverride: apiSettings,
