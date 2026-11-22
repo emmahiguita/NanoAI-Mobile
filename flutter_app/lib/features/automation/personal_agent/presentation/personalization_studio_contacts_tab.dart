@@ -34,6 +34,13 @@ class _PersonalizationStudioContactsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = NanoThemeExtension.of(context).colors;
+    final cardFill = isDark
+        ? const Color(0x10FFFFFF)
+        : colors.surfaceVariant.withValues(alpha: 0.85);
+    final cardBorder = isDark ? const Color(0x22FFFFFF) : colors.outline;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 90),
       children: [
@@ -43,13 +50,22 @@ class _PersonalizationStudioContactsTab extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
-            color: const Color(0x0CFFFFFF),
+            color: isDark
+                ? const Color(0x0CFFFFFF)
+                : colors.surfaceVariant.withValues(alpha: 0.85),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0x1FFFFFFF), width: 0.8),
+            border: Border.all(
+              color: isDark ? const Color(0x1FFFFFFF) : colors.outline,
+              width: 0.8,
+            ),
           ),
-          child: const Text(
+          child: Text(
             'Solo las conversaciones vinculadas reciben su estilo específico. Si falta un contacto, recibe un mensaje suyo para obtener su identidad de forma segura.',
-            style: TextStyle(fontSize: 10, color: Colors.white70, height: 1.25),
+            style: TextStyle(
+              fontSize: 10,
+              color: isDark ? Colors.white70 : colors.onSurfaceVariant,
+              height: 1.25,
+            ),
           ),
         ),
         const SizedBox(height: 4),
@@ -60,16 +76,18 @@ class _PersonalizationStudioContactsTab extends StatelessWidget {
             size: 14,
             color: Color(0xFF25D366),
           ),
-          label: const Text(
+          label: Text(
             'Reconocer contacto con WhatsApp',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: isDark ? Colors.white : colors.onSurface,
             ),
           ),
           style: OutlinedButton.styleFrom(
-            side: const BorderSide(color: Color(0x3025D366)),
+            side: BorderSide(
+              color: isDark ? Colors.white12 : colors.outlineVariant,
+            ),
             backgroundColor: const Color(0x1025D366),
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
             shape: RoundedRectangleBorder(
@@ -82,21 +100,25 @@ class _PersonalizationStudioContactsTab extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 6),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(9),
-              side: const BorderSide(color: Color(0x22FFFFFF), width: 0.7),
+              side: BorderSide(color: cardBorder, width: 0.7),
             ),
-            color: const Color(0x10FFFFFF),
+            color: cardFill,
             child: ListTile(
               dense: true,
               title: Text(
                 contact.label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : colors.onSurface,
                 ),
               ),
               subtitle: Text(
                 '${contact.id.startsWith('contact:') ? 'Vinculado' : 'Sin vincular'} · ${contact.profile?.facts['styleRegister'] ?? 'neutral'} · ${contact.profile?.facts['learnStyle'] == 'false' ? 'No usar para estilo' : 'Importación permitida'}',
-                style: const TextStyle(fontSize: 9.5, color: Colors.white60),
+                style: TextStyle(
+                  fontSize: 9.5,
+                  color: isDark ? Colors.white60 : colors.onSurfaceVariant,
+                ),
               ),
               onTap: !canEdit ? null : () => onSelectAndEdit(contact),
               trailing: IconButton(

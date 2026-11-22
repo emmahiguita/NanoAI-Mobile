@@ -96,21 +96,65 @@ extension _BusinessProfileEditFields on _BusinessProfileEditDialogState {
     TextEditingController controller, {
     int maxLines = 1,
     bool number = false,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: TextField(
-      controller: controller,
-      maxLines: maxLines,
-      keyboardType: number
-          ? const TextInputType.numberWithOptions(decimal: true)
-          : TextInputType.text,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-        isDense: true,
+  }) {
+    final visual = AutomationVisual.of(context);
+    final fill = visual.isDark
+        ? const Color(0xFF1E293B)
+        : const Color(0xFFF8FAFC);
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.zero,
+      borderSide: BorderSide(color: visual.outline.withValues(alpha: 0.55)),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 11),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: visual.text,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          TextField(
+            controller: controller,
+            maxLines: maxLines,
+            cursorColor: visual.accent,
+            style: TextStyle(
+              color: visual.text,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+            ),
+            keyboardType: number
+                ? const TextInputType.numberWithOptions(decimal: true)
+                : TextInputType.text,
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: fill,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+              border: border,
+              enabledBorder: border,
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.zero,
+                borderSide: BorderSide(
+                  color: visual.outline.withValues(alpha: 0.85),
+                  width: 1.2,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 
   Widget _readonly(
     String label,
@@ -121,10 +165,17 @@ extension _BusinessProfileEditFields on _BusinessProfileEditDialogState {
     child: InputDecorator(
       decoration: InputDecoration(
         labelText: label,
-        border: const OutlineInputBorder(),
+        labelStyle: TextStyle(color: visual.textMuted, fontSize: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.zero,
+          borderSide: BorderSide(color: visual.outline.withValues(alpha: 0.45)),
+        ),
         isDense: true,
       ),
-      child: Text(value, style: TextStyle(color: visual.text)),
+      child: Text(
+        value,
+        style: TextStyle(color: visual.text, fontWeight: FontWeight.w600),
+      ),
     ),
   );
 }

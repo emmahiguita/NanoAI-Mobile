@@ -57,7 +57,7 @@ MarkdownStyleSheet _buildReadingMarkdownStyleSheet(BuildContext context) {
     codeblockDecoration: BoxDecoration(
       color: colors.codeBlockBg,
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: colors.accent.withValues(alpha: 0.25)),
+      border: Border.all(color: colors.onSurface.withValues(alpha: 0.14)),
     ),
     blockquote: TextStyle(
       color: colors.onSurface.withValues(alpha: 0.8),
@@ -69,7 +69,9 @@ MarkdownStyleSheet _buildReadingMarkdownStyleSheet(BuildContext context) {
     blockquoteDecoration: BoxDecoration(
       color: colors.quoteBg.withValues(alpha: 0.3),
       borderRadius: BorderRadius.circular(8),
-      border: Border(left: BorderSide(color: colors.accent, width: 3)),
+      border: Border(
+        left: BorderSide(color: colors.onSurfaceVariant.withValues(alpha: 0.5), width: 3),
+      ),
     ),
     tableBorder: TableBorder.all(
       color: colors.onSurface.withValues(alpha: 0.18),
@@ -93,27 +95,28 @@ TextStyle _readingBodyStyle(NanoColors colors, {required bool isUser}) {
   );
 }
 
-/// Cuerpo AI en modo lectura: parsea pensamiento + markdown amplio.
+/// Cuerpo AI en modo lectura: parsea pensamiento + markdown amplio adaptativo.
 Widget _buildReadingAiBody(BuildContext context, String text) {
   final parsed = parseThought(text);
   final thought = parsed.thought;
   final response = parsed.response;
+  final styleSheet = _buildReadingMarkdownStyleSheet(context);
   return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (thought != null && thought.trim().isNotEmpty)
         ModelReasoningBlock(thought: thought),
       if (response.trim().isNotEmpty)
-        MarkdownBody(
+        AdaptiveMarkdownRenderer(
           data: response,
           selectable: true,
-          styleSheet: _buildReadingMarkdownStyleSheet(context),
+          styleSheet: styleSheet,
         )
       else if (thought == null || response.isEmpty)
-        MarkdownBody(
+        AdaptiveMarkdownRenderer(
           data: text.isEmpty ? '...' : text,
           selectable: true,
-          styleSheet: _buildReadingMarkdownStyleSheet(context),
+          styleSheet: styleSheet,
         ),
     ],
   );

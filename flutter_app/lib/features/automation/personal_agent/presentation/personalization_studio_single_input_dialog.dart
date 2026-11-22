@@ -51,40 +51,57 @@ class _SingleInputDialogState extends State<_SingleInputDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = NanoThemeExtension.of(context).colors;
+    final green = NanoTextColors.forText(const Color(0xFF00E676), colors);
+    final borderColor = isDark ? const Color(0x22FFFFFF) : colors.outline;
+
     return AlertDialog(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0x22FFFFFF), width: 0.8),
+        side: BorderSide(color: borderColor, width: 0.8),
       ),
-      backgroundColor: const Color(0xFF162036),
+      backgroundColor: isDark ? const Color(0xFF162036) : colors.surface,
       title: Text(
         widget.title,
-        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+        style: TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.bold,
+          color: isDark ? Colors.white : colors.onSurface,
+        ),
       ),
       content: TextField(
         controller: _controller,
         autofocus: true,
         maxLines: widget.maxLines,
         maxLength: widget.maxLength,
-        style: const TextStyle(fontSize: 12),
+        style: TextStyle(
+          fontSize: 12,
+          color: isDark ? Colors.white : colors.onSurface,
+        ),
         decoration: InputDecoration(
           labelText: widget.labelText,
           hintText: widget.hintText,
-          labelStyle: const TextStyle(fontSize: 11, color: Color(0xFF00E676)),
-          hintStyle: const TextStyle(fontSize: 10.5, color: Colors.white38),
+          labelStyle: TextStyle(fontSize: 11, color: green),
+          hintStyle: TextStyle(
+            fontSize: 10.5,
+            color: isDark ? Colors.white38 : colors.onSurfaceVariant,
+          ),
           filled: true,
-          fillColor: const Color(0x0CFFFFFF),
+          fillColor: isDark
+              ? const Color(0x0CFFFFFF)
+              : colors.surfaceVariant.withValues(alpha: 0.85),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0x22FFFFFF)),
+            borderRadius: BorderRadius.zero,
+            borderSide: BorderSide(color: borderColor),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0x22FFFFFF)),
+            borderRadius: BorderRadius.zero,
+            borderSide: BorderSide(color: borderColor),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0x8000E676)),
+            borderRadius: BorderRadius.zero,
+            borderSide: BorderSide(color: borderColor),
           ),
         ),
       ),
@@ -95,8 +112,6 @@ class _SingleInputDialogState extends State<_SingleInputDialog> {
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF00E676),
-            foregroundColor: Colors.black,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
             ),

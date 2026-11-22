@@ -25,19 +25,14 @@ class BrowserCredentialSaveBanner extends StatelessWidget {
         color: const Color(0xFA0B1626),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFF0284C7).withValues(alpha: 0.8),
-          width: 1.2,
+          color: Colors.white12,
+          width: 0.8,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0284C7).withValues(alpha: 0.25),
-            blurRadius: 18,
+            color: Colors.black.withValues(alpha: 0.45),
+            blurRadius: 16,
             offset: const Offset(0, 4),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.6),
-            blurRadius: 12,
-            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -48,11 +43,7 @@ class BrowserCredentialSaveBanner extends StatelessWidget {
             height: 34,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0xFF0284C7).withValues(alpha: 0.2),
-              border: Border.all(
-                color: const Color(0xFF38BDF8),
-                width: 1.0,
-              ),
+              color: const Color(0xFF0284C7).withValues(alpha: 0.18),
             ),
             alignment: Alignment.center,
             child: Icon(
@@ -111,14 +102,9 @@ class BrowserCredentialSaveBanner extends StatelessWidget {
           ElevatedButton(
             onPressed: onSave,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0284C7),
-              foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               minimumSize: const Size(60, 28),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
             ),
             child: const Text(
               'Guardar',

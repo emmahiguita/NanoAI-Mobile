@@ -1,5 +1,6 @@
 part of 'noar_panel.dart';
 
+/// Encabezado principal de Noar Library con icono, título y contador.
 class _NoarHeader extends StatelessWidget {
   final int itemCount;
   final bool isDark;
@@ -13,8 +14,9 @@ class _NoarHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titleColor = isDark ? Colors.white : const Color(0xFF0F172A);
-    final subtitleColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final scheme = Theme.of(context).colorScheme;
+    final titleColor = scheme.onSurface;
+    final subtitleColor = scheme.onSurfaceVariant;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
@@ -24,31 +26,14 @@ class _NoarHeader extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  accent.withValues(alpha: isDark ? 0.24 : 0.18),
-                  accent.withValues(alpha: isDark ? 0.08 : 0.05),
-                ],
-              ),
+              color: accent.withValues(alpha: isDark ? 0.14 : 0.10),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: accent.withValues(alpha: isDark ? 0.35 : 0.40),
-                width: 1.0,
+                color: accent.withValues(alpha: isDark ? 0.28 : 0.20),
+                width: 0.8,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: accent.withValues(alpha: 0.15),
-                  blurRadius: 10,
-                ),
-              ],
             ),
-            child: Icon(
-              Icons.menu_book_rounded,
-              color: accent,
-              size: 20,
-            ),
+            child: Icon(Icons.terminal_rounded, color: accent, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -56,7 +41,7 @@ class _NoarHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Noar Library',
+                  'Comandos Guardados',
                   style: TextStyle(
                     fontFamily: 'JetBrainsMono',
                     fontSize: 16,
@@ -67,11 +52,11 @@ class _NoarHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'comandos verificados del rootfs',
+                  'Biblioteca de comandos útiles y bots Nano',
                   style: TextStyle(
-                    fontFamily: 'JetBrainsMono',
-                    fontSize: 11,
-                    letterSpacing: 0.2,
+                    fontFamily: 'Inter',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
                     color: subtitleColor,
                   ),
                 ),
@@ -79,24 +64,22 @@ class _NoarHeader extends StatelessWidget {
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 4,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: isDark ? 0.16 : 0.12),
+              color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.04),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: accent.withValues(alpha: isDark ? 0.35 : 0.40),
+                color: isDark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.08),
+                width: 0.8,
               ),
             ),
             child: Text(
-              '$itemCount',
+              '$itemCount disponibles',
               style: TextStyle(
-                fontFamily: 'JetBrainsMono',
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: accent,
+                fontFamily: 'Inter',
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: subtitleColor,
               ),
             ),
           ),
@@ -106,6 +89,7 @@ class _NoarHeader extends StatelessWidget {
   }
 }
 
+/// Campo de búsqueda con estilo Liquid Glass y botón de limpieza.
 class _NoarSearchBar extends StatelessWidget {
   final TextEditingController controller;
   final bool isDark;
@@ -144,45 +128,34 @@ class _NoarSearchBar extends StatelessWidget {
         ),
         cursorColor: accent,
         decoration: InputDecoration(
-          hintText: 'buscar comando o descripción…',
+          hintText: 'Buscar por comando, herramienta o función...',
           hintStyle: TextStyle(
-            fontFamily: 'JetBrainsMono',
+            fontFamily: 'Inter',
             fontSize: 12,
             color: hintColor,
           ),
-          prefixIcon: Icon(
-            Icons.search_rounded,
-            color: accent,
-            size: 19,
-          ),
+          prefixIcon: Icon(Icons.search_rounded, color: hintColor, size: 19),
           suffixIcon: controller.text.isEmpty
               ? null
               : IconButton(
-                  icon: Icon(
-                    Icons.close_rounded,
-                    size: 16,
-                    color: hintColor,
-                  ),
+                  icon: Icon(Icons.close_rounded, size: 16, color: hintColor),
                   onPressed: onClear,
                 ),
           filled: true,
           fillColor: fillColor,
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.zero,
             borderSide: BorderSide(color: borderColor),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.zero,
             borderSide: BorderSide(color: borderColor),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: accent, width: 1.2),
+            borderRadius: BorderRadius.zero,
+            borderSide: BorderSide(color: borderColor, width: 1.0),
           ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 10,
-          ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           isDense: true,
         ),
       ),

@@ -1,7 +1,5 @@
-// nano_address_bar.dart — Barra de direcciones unificada para Nano Browser estilo Safari.
-// QUÉ HACE: Presenta y edita la URL con un único contorno visual, selección elegante y controles integrados.
-// CÓMO FUNCIONA: TextSelectionTheme personalizado, TextField sin bordes internos y borrado en línea.
-// POR QUÉ: Elimina dobles bordes (azul/verde), resaltado verde excesivo y apariencia recargada (< 175 líneas).
+// nano_address_bar.dart — Barra de direcciones Material 3 Expressive para Nano Browser.
+// QUÉ/POR QUÉ: Cápsula limpia sin doble contorno ni altura rígida (< 200 líneas).
 library;
 
 import 'package:flutter/material.dart';
@@ -104,38 +102,41 @@ class _NanoAddressBarState extends State<NanoAddressBar> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final secInfo = BrowserAddressFormatter.parse(widget.url);
-    final background = isDark ? const Color(0xFF1E2430) : const Color(0xFFF1F5F9);
-    final foreground = isDark ? Colors.white : const Color(0xFF0F172A);
+    final background = theme.colorScheme.surfaceContainerHighest.withValues(
+      alpha: isDark ? 0.55 : 0.72,
+    );
+    final foreground = theme.colorScheme.onSurface;
 
-    // Único borde visual del componente: neutro en reposo, nítido en foco
+    // Cápsula Material 3 Expressive: sin altura máxima rígida para no recortar
+    // con fuente ampliada en Samsung/POCO/OPPO.
     final borderColor = _isEditing
-        ? (isDark ? const Color(0xFFA9B9C8) : const Color(0xFF64748B))
-        : (isDark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.08));
+        ? theme.colorScheme.outline.withValues(alpha: isDark ? 0.50 : 0.42)
+        : theme.colorScheme.outlineVariant.withValues(alpha: isDark ? 0.32 : 0.40);
 
     return TextSelectionTheme(
       data: TextSelectionThemeData(
-        selectionColor: isDark ? const Color(0x4038BDF8) : const Color(0x334D708C),
-        cursorColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF526B82),
+        selectionColor: theme.colorScheme.primary.withValues(alpha: 0.25),
+        cursorColor: theme.colorScheme.primary,
       ),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        height: 48,
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
+        constraints: const BoxConstraints(minHeight: 38),
         decoration: BoxDecoration(
           color: background,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: borderColor, width: _isEditing ? 1.0 : 0.8),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: borderColor, width: _isEditing ? 1.0 : 0.75),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             BrowserAddressLabel.buildIcon(
               isEditing: _isEditing,
               info: secInfo,
-              activeColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF2563EB),
+              activeColor: theme.colorScheme.primary,
               isDark: isDark,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 6),
             Expanded(
               child: _isEditing
                   ? TextField(
@@ -148,7 +149,8 @@ class _NanoAddressBarState extends State<NanoAddressBar> {
                       autocorrect: false,
                       enableSuggestions: false,
                       style: TextStyle(
-                        fontSize: 14.5,
+                        fontFamily: 'Inter',
+                        fontSize: 14,
                         fontWeight: FontWeight.w500,
                         color: foreground,
                         letterSpacing: -0.2,
@@ -158,13 +160,12 @@ class _NanoAddressBarState extends State<NanoAddressBar> {
                         isDark: isDark,
                       ),
                       onSubmitted: (_) => _submit(),
-                      onChanged: (_) => setState(() {}),
                     )
                   : Semantics(
                       button: true,
                       label: 'Editar dirección: ${widget.url}',
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(14),
                         onTap: _begin,
                         child: Align(
                           alignment: Alignment.centerLeft,
@@ -173,17 +174,22 @@ class _NanoAddressBarState extends State<NanoAddressBar> {
                       ),
                     ),
             ),
-            if (_isEditing && _controller.text.isNotEmpty)
-              BrowserAddressLabel.buildClearButton(
-                isDark: isDark,
-                onClear: () {
-                  _controller.clear();
-                  _focusNode.requestFocus();
-                  setState(() {});
+            if (_isEditing)
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _controller,
+                builder: (context, value, _) {
+                  if (value.text.isEmpty) return const SizedBox.shrink();
+                  return BrowserAddressLabel.buildClearButton(
+                    isDark: isDark,
+                    onClear: () {
+                      _controller.clear();
+                      _focusNode.requestFocus();
+                    },
+                  );
                 },
               ),
             if (!_isEditing && widget.trailing != null) widget.trailing!,
-            const SizedBox(width: 6),
+            const SizedBox(width: 2),
           ],
         ),
       ),

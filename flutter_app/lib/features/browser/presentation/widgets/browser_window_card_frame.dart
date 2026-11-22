@@ -15,6 +15,7 @@ class BrowserWindowCardFrame extends StatefulWidget {
       canGoBack,
       canGoForward;
   final Widget child;
+  final Widget? minimizedPreview;
   final VoidCallback? onReload, onToggleMinimize, onToggleMaximize, onClose;
   final VoidCallback? onBack, onForward;
   final ValueChanged<String>? onNavigate;
@@ -25,6 +26,7 @@ class BrowserWindowCardFrame extends StatefulWidget {
     required this.url,
     required this.siteColor,
     required this.child,
+    this.minimizedPreview,
     this.isMaximized = false,
     this.isMinimized = false,
     this.isActive = false,
@@ -54,7 +56,6 @@ class _BrowserWindowCardFrameState extends State<BrowserWindowCardFrame> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final size = MediaQuery.sizeOf(context);
     final landscape = size.width > size.height;
     final maxHeight = landscape
@@ -73,16 +74,73 @@ class _BrowserWindowCardFrameState extends State<BrowserWindowCardFrame> {
         final width = widget.fillHeight
             ? available
             : (available * _widthFraction).clamp(minWidth, available);
-        final content = Visibility(
-          visible: !widget.isMinimized,
-          maintainState: true,
-          child: widget.child,
+        // Al minimizar desmontamos el PlatformView para evitar lag de composición
+        // y mostramos la miniatura capturada mientras keepAlive conserva la sesión.
+        final minimizedHeight = landscape ? 96.0 : 132.0;
+        final content = widget.isMinimized
+            ? (widget.minimizedPreview ?? const SizedBox.shrink())
+            : widget.child;
+        final tightHeight =
+            constraints.hasBoundedHeight && constraints.maxHeight < 96;
+        final cardColumn = Column(
+          mainAxisSize: widget.fillHeight && !tightHeight
+              ? MainAxisSize.max
+              : MainAxisSize.min,
+          children: [
+            BrowserWindowCardHeader(
+              title: widget.title,
+              url: widget.url,
+              onNavigate: widget.onNavigate,
+              dragIndex: widget.dragIndex,
+              maximized: widget.isMaximized,
+              controls: BrowserWindowControls(
+                onBack: widget.onBack,
+                onForward: widget.onForward,
+                onReload: widget.onReload,
+                canGoBack: widget.canGoBack,
+                canGoForward: widget.canGoForward,
+                onMinimize: widget.onToggleMinimize,
+                minimized: widget.isMinimized,
+                onMaximize: widget.onToggleMaximize,
+                maximized: widget.isMaximized,
+                onClose: widget.onClose,
+              ),
+            ),
+            if (widget.fillHeight && !tightHeight)
+              Expanded(child: content)
+            else if (widget.fillHeight && tightHeight)
+              const SizedBox.shrink()
+            else ...[
+              SizedBox(
+                height: widget.isMinimized
+                    ? (widget.minimizedPreview != null ? minimizedHeight : 0)
+                    : height.toDouble(),
+                child: content,
+              ),
+              if (!widget.isMinimized)
+                BrowserWindowResizeHandle(
+                  onDragging: (value) => setState(() => _dragging = value),
+                  onToggleSize: () => setState(() {
+                    final compact = _height <= 160 || _widthFraction < 0.75;
+                    _height = compact ? 460 : 140;
+                    _widthFraction = compact ? 1 : 0.62;
+                  }),
+                  onDelta: (delta) => setState(() {
+                    _height = (_height + delta.dy).clamp(120.0, maxHeight);
+                    _widthFraction = (_widthFraction + delta.dx / available)
+                        .clamp(minWidth / available, 1.0)
+                        .toDouble();
+                  }),
+                ),
+            ],
+          ],
         );
-        return Align(
-          alignment: Alignment.topCenter,
-          child: AnimatedContainer(
+        return RepaintBoundary(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: AnimatedContainer(
             width: width,
-            margin: const EdgeInsets.only(bottom: 8),
+            margin: EdgeInsets.only(bottom: tightHeight ? 0 : 8),
             duration: _dragging || MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 120),
@@ -90,74 +148,26 @@ class _BrowserWindowCardFrameState extends State<BrowserWindowCardFrame> {
               color: colors.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: widget.isActive
-                    ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF007AFF))
-                    : colors.outlineVariant,
-                width: widget.isActive ? 1.0 : 0.8,
+                color: colors.outlineVariant.withValues(
+                  alpha: widget.isActive ? 0.65 : 0.35,
+                ),
+                width: 0.8,
               ),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(11),
               child: Material(
                 color: colors.surface,
-                child: Column(
-                  mainAxisSize: widget.fillHeight
-                      ? MainAxisSize.max
-                      : MainAxisSize.min,
-                  children: [
-                    BrowserWindowCardHeader(
-                      title: widget.title,
-                      url: widget.url,
-                      onNavigate: widget.onNavigate,
-                      dragIndex: widget.dragIndex,
-                      maximized: widget.isMaximized,
-                      controls: BrowserWindowControls(
-                        onBack: widget.onBack,
-                        onForward: widget.onForward,
-                        onReload: widget.onReload,
-                        canGoBack: widget.canGoBack,
-                        canGoForward: widget.canGoForward,
-                        onMinimize: widget.onToggleMinimize,
-                        minimized: widget.isMinimized,
-                        onMaximize: widget.onToggleMaximize,
-                        maximized: widget.isMaximized,
-                        onClose: widget.onClose,
-                      ),
-                    ),
-                    if (widget.fillHeight)
-                      Expanded(child: content)
-                    else ...[
-                      SizedBox(
-                        height: widget.isMinimized ? 0 : height.toDouble(),
-                        child: content,
-                      ),
-                      if (!widget.isMinimized)
-                        BrowserWindowResizeHandle(
-                          onDragging: (value) =>
-                              setState(() => _dragging = value),
-                          onToggleSize: () => setState(() {
-                            final compact =
-                                _height <= 160 || _widthFraction < 0.75;
-                            _height = compact ? 460 : 140;
-                            _widthFraction = compact ? 1 : 0.62;
-                          }),
-                          onDelta: (delta) => setState(() {
-                            _height = (_height + delta.dy).clamp(
-                              120.0,
-                              maxHeight,
-                            );
-                            _widthFraction =
-                                (_widthFraction + delta.dx / available)
-                                    .clamp(minWidth / available, 1.0)
-                                    .toDouble();
-                          }),
-                        ),
-                    ],
-                  ],
-                ),
+                child: tightHeight
+                    ? SingleChildScrollView(
+                        physics: const ClampingScrollPhysics(),
+                        child: cardColumn,
+                      )
+                    : cardColumn,
               ),
             ),
           ),
+        ),
         );
       },
     );

@@ -12,9 +12,13 @@ class ChoiceOption {
   const ChoiceOption(this.value, this.label, this.icon);
 }
 
-/// Grupo de elección tipo ChoiceChip. Compartido por Settings (tema de
-/// interfaz) y Automation (nivel de automatización) — una sola
-/// implementación, cero duplicados.
+/// Grupo de elección compacto con contraste WCAG y distribución uniforme.
+///
+/// Qué hace: Muestra título, descripción animada y botones de selección.
+/// Cómo se conecta: Usado por [AutomationDashboardDialogs.pickMode].
+/// Por qué: Evita que la última opción caiga sola a otra fila y usa
+/// [NanoColors.onPrimaryContainer] sobre [NanoColors.primaryContainer] para
+/// garantizar lectura clara en modo oscuro y claro.
 class ChoiceGroup extends StatelessWidget {
   const ChoiceGroup({
     super.key,
@@ -34,57 +38,138 @@ class ChoiceGroup extends StatelessWidget {
   final NanoColors colors;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(label, style: NanoType.body(colors.onSurface)),
-      const SizedBox(height: NanoSpacing.xs),
-      AnimatedSize(
-        duration: NanoMotion.adapt(context, NanoMotionDurations.standard),
-        curve: NanoMotionCurves.emphasized,
-        alignment: Alignment.topLeft,
-        child: Text(
-          description,
-          key: ValueKey(description),
-          style: NanoType.caption(colors.onSurfaceVariant),
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: NanoType.body(colors.onSurface).copyWith(
+            fontSize: 16.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.2,
+          ),
+        ),
+        const SizedBox(height: 6),
+        AnimatedSize(
+          duration: NanoMotion.adapt(context, NanoMotionDurations.standard),
+          curve: NanoMotionCurves.emphasized,
+          alignment: Alignment.topLeft,
+          child: Text(
+            description,
+            key: ValueKey(description),
+            style: NanoType.caption(colors.onSurfaceVariant).copyWith(
+              fontSize: 12.5,
+              height: 1.35,
+            ),
+          ),
+        ),
+        const SizedBox(height: NanoSpacing.md),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final useSingleRow =
+                options.length <= 3 &&
+                constraints.maxWidth >= 260 &&
+                textScale <= 1.25;
+            if (useSingleRow) {
+              return Row(
+                children: [
+                  for (var i = 0; i < options.length; i++) ...[
+                    if (i > 0) const SizedBox(width: NanoSpacing.sm),
+                    Expanded(
+                      child: _ChoicePill(
+                        option: options[i],
+                        selected: selectedValue == options[i].value,
+                        colors: colors,
+                        onTap: () => onSelected(options[i].value),
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            }
+            return Wrap(
+              spacing: NanoSpacing.sm,
+              runSpacing: NanoSpacing.sm,
+              children: [
+                for (final option in options)
+                  _ChoicePill(
+                    option: option,
+                    selected: selectedValue == option.value,
+                    colors: colors,
+                    onTap: () => onSelected(option.value),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _ChoicePill extends StatelessWidget {
+  const _ChoicePill({
+    required this.option,
+    required this.selected,
+    required this.colors,
+    required this.onTap,
+  });
+
+  final ChoiceOption option;
+  final bool selected;
+  final NanoColors colors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? colors.onPrimaryContainer : colors.onSurface;
+    final iconColor = selected
+        ? colors.onPrimaryContainer
+        : colors.onSurfaceVariant;
+    final bg = selected
+        ? colors.primaryContainer
+        : colors.surfaceVariant.withValues(alpha: 0.45);
+    final border = selected
+        ? colors.outline.withValues(alpha: 0.55)
+        : colors.outlineVariant.withValues(alpha: 0.40);
+
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: NanoShapes.full,
+        side: BorderSide(color: border, width: selected ? 1.2 : 0.9),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: NanoSpacing.sm,
+            vertical: 10,
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(option.icon, size: 16, color: iconColor),
+                const SizedBox(width: 6),
+                Text(
+                  option.label,
+                  maxLines: 1,
+                  style: NanoType.caption(fg).copyWith(
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
-      const SizedBox(height: NanoSpacing.md),
-      Wrap(
-        spacing: NanoSpacing.sm,
-        runSpacing: NanoSpacing.sm,
-        children: [
-          for (final option in options)
-            ChoiceChip(
-              avatar: Icon(
-                option.icon,
-                size: 17,
-                color: selectedValue == option.value
-                    ? colors.primary
-                    : colors.onSurfaceVariant,
-              ),
-              label: Text(option.label),
-              labelStyle: NanoType.caption(
-                selectedValue == option.value
-                    ? colors.primary
-                    : colors.onSurface,
-              ),
-              selected: selectedValue == option.value,
-              onSelected: (_) => onSelected(option.value),
-              selectedColor: colors.primaryContainer,
-              backgroundColor: colors.surface.withValues(alpha: 0.52),
-              side: BorderSide(
-                color: selectedValue == option.value
-                    ? colors.primary.withValues(alpha: 0.28)
-                    : colors.outlineVariant.withValues(alpha: 0.55),
-              ),
-              shape: const RoundedRectangleBorder(
-                borderRadius: NanoShapes.full,
-              ),
-              showCheckmark: false,
-            ),
-        ],
-      ),
-    ],
-  );
+    );
+  }
 }

@@ -23,7 +23,7 @@ class BrowserSecurityDialogs {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
           backgroundColor: const Color(0xFF0F172A),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFF0284C7), width: 1.2)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Colors.white12, width: 0.8)),
           title: const Row(children: [
             Icon(Icons.security_rounded, color: Color(0xFF38BDF8), size: 20),
             SizedBox(width: 8),
@@ -61,7 +61,7 @@ class BrowserSecurityDialogs {
       context: context, barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF0F172A),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFEF4444), width: 1.2)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Colors.white12, width: 0.8)),
         title: const Row(children: [
           Icon(Icons.gpp_bad_rounded, color: Color(0xFFEF4444), size: 22),
           SizedBox(width: 8),
@@ -86,7 +86,7 @@ class BrowserSecurityDialogs {
       context: context, barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF0F172A),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFF38BDF8), width: 1.2)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Colors.white12, width: 0.8)),
         title: const Row(children: [
           Icon(Icons.perm_device_information_rounded, color: Color(0xFF38BDF8), size: 20),
           SizedBox(width: 8),
@@ -112,7 +112,7 @@ class BrowserSecurityDialogs {
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: const Color(0xFF0F172A),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFEF4444), width: 1.2)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Colors.white12, width: 0.8)),
         title: const Row(children: [
           Icon(Icons.shield_rounded, color: Color(0xFFEF4444), size: 20),
           SizedBox(width: 8),

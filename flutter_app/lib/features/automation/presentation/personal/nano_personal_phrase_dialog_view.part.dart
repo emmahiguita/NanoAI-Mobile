@@ -11,7 +11,7 @@ extension _NanoPersonalPhraseDialogView on _NanoPersonalPhraseDialogState {
       backgroundColor: visual.canvas,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: visual.accent.withValues(alpha: 0.3)),
+        side: BorderSide(color: visual.outline.withValues(alpha: 0.35)),
       ),
       titlePadding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18),
@@ -44,7 +44,7 @@ extension _NanoPersonalPhraseDialogView on _NanoPersonalPhraseDialogState {
                   _error!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-              _label('TEMA / ETIQUETA'),
+              _label('Tema o etiqueta', visual),
               Wrap(
                 spacing: 5,
                 children: _availableTags
@@ -67,33 +67,30 @@ extension _NanoPersonalPhraseDialogView on _NanoPersonalPhraseDialogState {
                     .toList(),
               ),
               const SizedBox(height: 8),
-              _label('MENSAJE ENTRANTE (¿QUÉ TE ESCRIBEN?)'),
+              _label('Mensaje entrante', visual),
               TextField(
                 controller: _triggerCtrl,
                 style: TextStyle(color: visual.text, fontSize: 12),
-                decoration: _dec('Ej: ¿Cómo estás? / Hola bro'),
+                decoration: _dec('Ej: ¿Cómo estás? / Hola bro', visual),
               ),
               const SizedBox(height: 4),
               TextField(
                 controller: _inVariantsCtrl,
                 style: TextStyle(color: visual.text, fontSize: 10.5),
-                decoration: _dec('Variantes parecidas (separadas por coma)'),
+                decoration: _dec(
+                  'Variantes parecidas (separadas por coma)',
+                  visual,
+                ),
               ),
               const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
                 children: [
-                  _label('RESPUESTAS POSIBLES (${_respCtrls.length})'),
-                  InkWell(
-                    onTap: _addOption,
-                    child: Text(
-                      '+ Opción',
-                      style: TextStyle(
-                        color: visual.accent,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                  _label('Respuestas posibles (${_respCtrls.length})', visual),
+                  TextButton(
+                    onPressed: _addOption,
+                    child: const Text('Agregar opción'),
                   ),
                 ],
               ),
@@ -102,45 +99,41 @@ extension _NanoPersonalPhraseDialogView on _NanoPersonalPhraseDialogState {
                   margin: const EdgeInsets.only(bottom: 6),
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.04),
+                    color: visual.inputFill,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white12),
+                    border: Border.all(color: visual.line),
                   ),
                   child: Column(
                     children: [
                       Row(
                         children: [
-                          Text(
-                            'Opción #${i + 1}',
-                            style: TextStyle(
-                              color: visual.accent,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.bold,
+                          Flexible(
+                            child: Text(
+                              'Opción ${i + 1}',
+                              style: TextStyle(
+                                color: visual.accent,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
-                          const Spacer(),
-                          _toneSelector(i),
                           if (_respCtrls.length > 1)
-                            InkWell(
-                              onTap: () => _removeOption(i),
-                              child: const Padding(
-                                padding: EdgeInsets.only(left: 6),
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  size: 14,
-                                  color: Colors.redAccent,
-                                ),
-                              ),
+                            IconButton(
+                              tooltip: 'Quitar opción ${i + 1}',
+                              onPressed: () => _removeOption(i),
+                              color: Theme.of(context).colorScheme.error,
+                              icon: const Icon(Icons.close_rounded, size: 17),
                             ),
                         ],
                       ),
+                      _toneSelector(i, visual),
                       const SizedBox(height: 2),
                       TextField(
                         controller: _respCtrls[i],
                         maxLines: 2,
                         minLines: 1,
                         style: TextStyle(color: visual.text, fontSize: 11),
-                        decoration: _dec('Cómo responderías tú...'),
+                        decoration: _dec('Cómo responderías tú…', visual),
                       ),
                     ],
                   ),
@@ -160,7 +153,7 @@ extension _NanoPersonalPhraseDialogView on _NanoPersonalPhraseDialogState {
           label: const Text('Guardar'),
           style: FilledButton.styleFrom(
             backgroundColor: visual.accent,
-            foregroundColor: Colors.black,
+            foregroundColor: visual.onAccent,
           ),
         ),
       ],

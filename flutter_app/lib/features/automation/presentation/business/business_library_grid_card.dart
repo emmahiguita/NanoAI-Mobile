@@ -1,9 +1,9 @@
-import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show Theme, ColorScheme;
+import 'package:flutter/services.dart';
 import '../../engine/business/business_document_library.dart';
 import 'business_3d_file_preview.dart';
-import 'business_library_grid_actions.dart';
+import 'business_library_file_actions.dart';
 import 'pdf_document_thumbnail.dart';
 
 /// Tarjeta iOS de archivo: previsualización, jerarquía textual y acciones.
@@ -32,21 +32,37 @@ class BusinessLibraryGridCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return DecoratedBox(
+    return GestureDetector(
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        BusinessLibraryFileActions.showMenu(
+          context,
+          document: document,
+          onOpen: onOpen,
+          onShare: onShare,
+          onRename: onRename,
+          onDelete: onDelete,
+          onAnalyze: onAnalyze,
+        );
+      },
+      child: DecoratedBox(
       decoration: BoxDecoration(
         color: selected
-            ? colors.primaryContainer.withValues(alpha: .5)
-            : colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: selected ? colors.primary : colors.outlineVariant,
-        ),
+            ? colors.primaryContainer.withValues(alpha: .48)
+            : colors.surfaceContainerHighest.withValues(alpha: isDark ? .14 : .34),
+        borderRadius: BorderRadius.circular(14),
+        border: selected
+            ? Border.all(
+                color: colors.outlineVariant.withValues(alpha: 0.65),
+                width: 1.0,
+              )
+            : null,
       ),
       child: CupertinoButton(
         onPressed: () =>
             isSelectionMode ? onSelect(document) : onOpen(document),
         minimumSize: Size.zero,
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -55,13 +71,13 @@ class BusinessLibraryGridCard extends StatelessWidget {
                 if (isSelectionMode)
                   CupertinoButton(
                     onPressed: () => onSelect(document),
-                    minimumSize: const Size.square(32),
+                    minimumSize: const Size.square(28),
                     padding: EdgeInsets.zero,
                     child: Icon(
                       selected
                           ? CupertinoIcons.check_mark_circled_solid
                           : CupertinoIcons.circle,
-                      size: 20,
+                      size: 17,
                       color: selected
                           ? colors.primary
                           : colors.onSurfaceVariant,
@@ -75,7 +91,7 @@ class BusinessLibraryGridCard extends StatelessWidget {
                     ),
                   ),
                 if (isSelectionMode) const Spacer(),
-                BusinessLibraryGridActions(
+                BusinessLibraryFileActions(
                   document: document,
                   onOpen: onOpen,
                   onShare: onShare,
@@ -85,16 +101,22 @@ class BusinessLibraryGridCard extends StatelessWidget {
                 ),
               ],
             ),
-            Expanded(child: _thumbnail()),
-            const SizedBox(height: 4),
+            Expanded(
+              child: Hero(
+                tag: 'library_doc_${document.file.path}',
+                child: _thumbnail(),
+              ),
+            ),
+            const SizedBox(height: 6),
             Text(
               document.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
+                fontFamily: 'Inter',
                 color: colors.onSurface,
-                fontSize: 14,
-                height: 1.25,
+                fontSize: 13,
+                height: 1.22,
                 fontWeight: FontWeight.w600,
                 letterSpacing: -0.1,
               ),
@@ -102,54 +124,50 @@ class BusinessLibraryGridCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               _title(document.category),
-              maxLines: 2,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
+                fontFamily: 'Inter',
                 color: colors.onSurfaceVariant,
-                fontSize: 12,
-                height: 1.25,
+                fontSize: 11,
+                height: 1.2,
                 fontWeight: FontWeight.w500,
               ),
             ),
           ],
         ),
       ),
+    ),
     );
   }
 
   /// La etiqueta mantiene el tamaño fuera del bloque de nombre y categoría.
-  Widget _sizeBadge(ColorScheme colors) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-    decoration: BoxDecoration(
-      color: colors.surface.withValues(alpha: .4),
-      borderRadius: BorderRadius.circular(5),
-    ),
-    child: Text(
-      _formatSize(document.sizeBytes),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: colors.onSurfaceVariant,
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-      ),
+  Widget _sizeBadge(ColorScheme colors) => Text(
+    _formatSize(document.sizeBytes),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      fontFamily: 'Inter',
+      color: colors.onSurfaceVariant,
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
     ),
   );
 
-  /// Usa miniatura real cuando existe; conserva fallback para otros formatos.
+  /// Usa miniatura real cuando existe; conserva fallback compacto para otros formatos.
   Widget _thumbnail() {
     if (document.isPdf) {
       return Center(
-        child: PdfDocumentThumbnail(document: document, width: 72, height: 96),
+        child: PdfDocumentThumbnail(document: document, width: 54, height: 68),
       );
     }
-    if (document.isImage && File(document.file.path).existsSync()) {
+    if (document.isImage) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(10),
         child: Image.file(
           document.file,
           width: double.infinity,
-          height: 94,
+          height: 68,
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => _fallback(),
         ),

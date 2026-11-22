@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../engine/business/business_document_library.dart';
 import 'business_library_file_actions.dart';
 import 'business_library_file_thumbnail.dart';
@@ -38,22 +39,39 @@ class BusinessLibraryFileList extends StatelessWidget {
           final doc = documents[index];
           final selected = selectedPaths.contains(doc.file.path);
           return Container(
-            constraints: const BoxConstraints(minHeight: 76),
+            constraints: const BoxConstraints(minHeight: 60),
             margin: const EdgeInsets.only(bottom: 6),
             decoration: BoxDecoration(
               color: selected
-                  ? colors.primaryContainer.withValues(alpha: .5)
-                  : colors.surfaceContainerHighest.withValues(alpha: .30),
+                  ? colors.primaryContainer.withValues(alpha: .48)
+                  : colors.surfaceContainerHighest.withValues(alpha: isDark ? .14 : .30),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: selected ? colors.primary : colors.outlineVariant),
+              border: selected
+                  ? Border.all(
+                      color: colors.outlineVariant.withValues(alpha: 0.65),
+                      width: 1.0,
+                    )
+                  : null,
             ),
             child: Material(
               color: Colors.transparent,
               child: InkWell(
                 onTap: isSelectionMode ? () => onSelectDocument(doc) : () => onOpen(doc),
+                onLongPress: () {
+                  HapticFeedback.mediumImpact();
+                  BusinessLibraryFileActions.showMenu(
+                    context,
+                    document: doc,
+                    onOpen: onOpen,
+                    onShare: onShare,
+                    onRename: onRenameDocument,
+                    onDelete: onDeleteDocument,
+                    onAnalyze: onAnalyzeDocument,
+                  );
+                },
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   child: Row(
                     children: [
                       if (isSelectionMode) ...[
@@ -80,24 +98,24 @@ class BusinessLibraryFileList extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
+                                fontFamily: 'Inter',
                                 color: colors.onSurface,
-                                fontSize: 12.5,
-                                height: 1.15,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                                height: 1.25,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                            const SizedBox(height: 3),
+                            const SizedBox(height: 2),
                             Text(
-                              '${_title(doc.category)}  •  ${_formatSize(doc.sizeBytes)}',
+                              '${_title(doc.category)} · ${_formatSize(doc.sizeBytes)} · ${_formatDate(doc.modifiedAt)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10, height: 1.15),
-                            ),
-                            Text(
-                              _formatDate(doc.modifiedAt),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 9, height: 1.15),
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                color: colors.onSurfaceVariant,
+                                fontSize: 11.5,
+                                height: 1.25,
+                              ),
                             ),
                           ],
                         ),

@@ -139,7 +139,7 @@ class _PersonalContactsSelectorSheetState
             vertical: 8,
           ),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.zero,
             borderSide: BorderSide(
               color: isDark
                   ? Colors.white.withValues(alpha: 0.12)
@@ -147,8 +147,13 @@ class _PersonalContactsSelectorSheetState
             ),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: colors.primary, width: 1.2),
+            borderRadius: BorderRadius.zero,
+            borderSide: BorderSide(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.28)
+                  : const Color(0xFF94A3B8),
+              width: 1.2,
+            ),
           ),
         ),
       ),

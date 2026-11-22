@@ -1,12 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import '../../automation_visual_theme.dart';
 
 /// QUÉ HACE:
 /// Banner visual de cabecera para el Agente Personal de WhatsApp.
 ///
 /// CÓMO FUNCIONA:
-/// Muestra un contenedor estilizado con gradiente de fondo, el icono de la
-/// marca WhatsApp Personal y el texto descriptivo de identidad.
+/// Muestra un contenedor estilizado con gradiente de fondo, iconografía vectorial
+/// limpia sin fondo de imagen opaco y el texto descriptivo de identidad.
 ///
 /// POR QUÉ:
 /// Desacopla el encabezado decorativo de la pantalla principal (SRP de SOLID)
@@ -30,27 +30,22 @@ class PersonalAgentHeaderBanner extends StatelessWidget {
           ],
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: visual.accent.withValues(alpha: 0.35)),
+        border: Border.all(color: visual.outline.withValues(alpha: 0.35)),
       ),
       child: Row(
         children: [
-          Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(
-              color: visual.accent.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: visual.accent.withValues(alpha: 0.4)),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.asset(
-                'assets/automation/whatsapp_personal_icon.png',
-                fit: BoxFit.cover,
+          SizedBox(
+            width: 32,
+            height: 32,
+            child: Center(
+              child: Icon(
+                CupertinoIcons.chat_bubble_2,
+                size: 24,
+                color: visual.text,
               ),
             ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

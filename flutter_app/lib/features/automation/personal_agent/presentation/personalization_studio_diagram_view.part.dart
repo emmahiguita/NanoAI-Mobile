@@ -3,12 +3,21 @@ part of 'personalization_studio_screen.dart';
 /// Composicion visual extraida: conserva acciones y estado existentes.
 extension _StudioDiagramView on _PersonalizationStudioDiagramState {
   Widget _buildDiagram(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = NanoThemeExtension.of(context).colors;
+    final green = NanoTextColors.forText(const Color(0xFF00E676), colors);
+    final amber = NanoTextColors.forText(const Color(0xFFFFD54F), colors);
+    final muted = isDark ? Colors.white60 : colors.onSurfaceVariant;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: const Color(0x0F00E676),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0x3300E676), width: 0.8),
+        border: Border.all(
+          color: isDark ? Colors.white12 : colors.outlineVariant,
+          width: 0.8,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -20,31 +29,33 @@ extension _StudioDiagramView on _PersonalizationStudioDiagramState {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.account_tree_rounded,
                     size: 13,
-                    color: Color(0xFF00E676),
+                    color: green,
                   ),
                   const SizedBox(width: 6),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'DIAGRAMA DE FLUJO · ARQUITECTURA EMMA',
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 0.3,
-                        color: Color(0xFF00E676),
+                        color: green,
                       ),
                     ),
                   ),
                   Text(
                     _expanded ? 'Ocultar' : 'Ver flujo',
-                    style: const TextStyle(fontSize: 9.5, color: Colors.white60),
+                    style: TextStyle(fontSize: 9.5, color: muted),
                   ),
                   Icon(
-                    _expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                    _expanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
                     size: 14,
-                    color: Colors.white60,
+                    color: muted,
                   ),
                 ],
               ),
@@ -99,28 +110,32 @@ extension _StudioDiagramView on _PersonalizationStudioDiagramState {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0x0CFFFFFF),
+                      color: isDark
+                          ? const Color(0x0CFFFFFF)
+                          : colors.surface.withValues(alpha: 0.75),
                       borderRadius: BorderRadius.circular(7),
                       border: Border.all(
-                        color: const Color(0x1FFFFFFF),
+                        color: isDark
+                            ? const Color(0x1FFFFFFF)
+                            : colors.outlineVariant,
                         width: 0.7,
                       ),
                     ),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.play_circle_outline_rounded,
                           size: 12,
-                          color: Color(0xFFFFD54F),
+                          color: amber,
                         ),
                         const SizedBox(width: 5),
                         Expanded(
                           child: Text(
                             'Turno ${_simIndex + 1}: "${_PersonalizationStudioDiagramState._sims[_simIndex]}"',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 9.5,
                               fontStyle: FontStyle.italic,
-                              color: Colors.white70,
+                              color: isDark ? Colors.white70 : colors.onSurface,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -129,7 +144,9 @@ extension _StudioDiagramView on _PersonalizationStudioDiagramState {
                         InkWell(
                           borderRadius: BorderRadius.circular(4),
                           onTap: () => setState(
-                            () => _simIndex = (_simIndex + 1) % _PersonalizationStudioDiagramState._sims.length,
+                            () => _simIndex =
+                                (_simIndex + 1) %
+                                _PersonalizationStudioDiagramState._sims.length,
                           ),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -144,12 +161,12 @@ extension _StudioDiagramView on _PersonalizationStudioDiagramState {
                                 width: 0.6,
                               ),
                             ),
-                            child: const Text(
+                            child: Text(
                               'Probar 🎲',
                               style: TextStyle(
                                 fontSize: 8,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFFFFD54F),
+                                color: amber,
                               ),
                             ),
                           ),
@@ -165,5 +182,4 @@ extension _StudioDiagramView on _PersonalizationStudioDiagramState {
       ),
     );
   }
-
 }

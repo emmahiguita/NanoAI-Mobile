@@ -35,55 +35,101 @@ class _BusinessNameEditDialogState extends State<BusinessNameEditDialog> {
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
+    final fillColor = visual.isDark
+        ? const Color(0xFF1E293B)
+        : const Color(0xFFF8FAFC);
     return DialogContainerShell(
-      child: SizedBox(
-        height: 220,
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Nombre del negocio',
-                style: TextStyle(
-                  color: visual.text,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Nombre del negocio',
+              style: TextStyle(
+                color: visual.text,
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Nano lo usará al saludar y presentar tu marca.',
+              style: TextStyle(color: visual.textMuted, fontSize: 12.5),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Nombre comercial',
+              style: TextStyle(
+                color: visual.text,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              maxLength: 80,
+              minLines: 1,
+              maxLines: 2,
+              cursorColor: visual.accent,
+              textInputAction: TextInputAction.done,
+              style: TextStyle(
+                color: visual.text,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                height: 1.35,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Ej. Emmanuel · Desarrollo Mobile Flutter & Kotlin',
+                hintStyle: TextStyle(
+                  color: visual.textMuted.withValues(alpha: 0.6),
+                  fontSize: 13.5,
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Nano lo usará al saludar. Déjalo vacío para usar “nuestra tienda”.',
-                style: TextStyle(color: visual.textMuted, fontSize: 12),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _controller,
-                autofocus: true,
-                maxLength: 80,
-                textInputAction: TextInputAction.done,
-                style: TextStyle(color: visual.text),
-                decoration: const InputDecoration(
-                  labelText: 'Nombre comercial',
-                  hintText: 'Ej. Café Aurora',
-                  border: OutlineInputBorder(),
+                filled: true,
+                fillColor: fillColor,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
                 ),
-                onSubmitted: (_) => _save(),
-              ),
-              const Spacer(),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancelar'),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.zero,
+                  borderSide: BorderSide(color: visual.outline),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.zero,
+                  borderSide: BorderSide(
+                    color: visual.outline.withValues(alpha: 0.55),
                   ),
-                  const SizedBox(width: 8),
-                  FilledButton(onPressed: _save, child: const Text('Guardar')),
-                ],
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.zero,
+                  borderSide: BorderSide(
+                    color: visual.outline.withValues(alpha: 0.85),
+                    width: 1.2,
+                  ),
+                ),
               ),
-            ],
-          ),
+              onSubmitted: (_) => _save(),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(
+                    'Cancelar',
+                    style: TextStyle(color: visual.textMuted),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(onPressed: _save, child: const Text('Guardar')),
+              ],
+            ),
+          ],
         ),
       ),
     );

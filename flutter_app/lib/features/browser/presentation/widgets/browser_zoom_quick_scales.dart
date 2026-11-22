@@ -41,7 +41,8 @@ class BrowserZoomQuickScales extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -50,11 +51,11 @@ class BrowserZoomQuickScales extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           child: Text(
-            'Escalas Rápidas de Reducción & Ampliación',
+            'Escalas rápidas de reducción y ampliación',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white70 : Colors.black54,
+              color: scheme.onSurfaceVariant,
               letterSpacing: 0.2,
             ),
           ),
@@ -74,42 +75,27 @@ class BrowserZoomQuickScales extends StatelessWidget {
                 HapticFeedback.selectionClick();
                 onSelectScale(scale);
               },
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(14),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                duration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? (isDark
-                            ? const Color(0xFF38BDF8)
-                            : const Color(0xFF007AFF))
-                      : (isDark
-                            ? (isUltraZoomOut
-                                  ? const Color(0x2238BDF8)
-                                  : Colors.white.withValues(alpha: 0.06))
-                            : (isUltraZoomOut
-                                  ? const Color(0x18007AFF)
-                                  : Colors.black.withValues(alpha: 0.05))),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isSelected
-                        ? Colors.transparent
-                        : (isUltraZoomOut
-                              ? (isDark
-                                    ? const Color(0x5538BDF8)
-                                    : const Color(0x44007AFF))
-                              : Colors.transparent),
-                    width: 1,
-                  ),
+                      ? scheme.primary
+                      : (isUltraZoomOut
+                            ? scheme.primary.withValues(alpha: 0.12)
+                            : scheme.surfaceContainerHighest.withValues(alpha: 0.55)),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
                   '$percent%',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                    color: isSelected
-                        ? Colors.white
-                        : (isDark ? Colors.white : Colors.black87),
+                    color: isSelected ? scheme.onPrimary : scheme.onSurface,
                   ),
                 ),
               ),
@@ -117,22 +103,43 @@ class BrowserZoomQuickScales extends StatelessWidget {
           }).toList(),
         ),
         const SizedBox(height: 12),
-        FilledButton.tonalIcon(
-          onPressed: () {
-            HapticFeedback.mediumImpact();
-            onFitToScreen();
-          },
-          icon: const Icon(Icons.fullscreen_exit_rounded, size: 20),
-          label: const Text(
-            'Ajustar Todo a la Pantalla (Overview 100%)',
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-          ),
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+        // Acciones adaptativas Material 3 Expressive: ajuste panorámico y modo móvil real.
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.center,
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                onFitToScreen();
+              },
+              icon: const Icon(Icons.fullscreen_exit_rounded, size: 18),
+              label: const Text(
+                'Ajustar pantalla',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                shape: const StadiumBorder(),
+              ),
             ),
-          ),
+            FilledButton.tonalIcon(
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                onMobileAdapt();
+              },
+              icon: const Icon(Icons.smartphone_rounded, size: 18),
+              label: const Text(
+                'Adaptar a móvil',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                shape: const StadiumBorder(),
+              ),
+            ),
+          ],
         ),
       ],
     );

@@ -15,6 +15,7 @@ class NanoPromoSheet extends StatelessWidget {
   final String badgeText;
   final Color? badgeColor;
   final String targetRoute;
+  final String? actionLabel;
   final String? whatsappInquiryText;
 
   const NanoPromoSheet({
@@ -25,6 +26,7 @@ class NanoPromoSheet extends StatelessWidget {
     this.badgeText = 'NUEVO',
     this.badgeColor,
     this.targetRoute = '/business?tab=1',
+    this.actionLabel,
     this.whatsappInquiryText,
   });
 
@@ -36,6 +38,7 @@ class NanoPromoSheet extends StatelessWidget {
     String badgeText = 'NUEVO',
     Color? badgeColor,
     String targetRoute = '/business?tab=1',
+    String? actionLabel,
     String? whatsappInquiryText,
   }) {
     return showModalBottomSheet<void>(
@@ -49,6 +52,7 @@ class NanoPromoSheet extends StatelessWidget {
         badgeText: badgeText,
         badgeColor: badgeColor,
         targetRoute: targetRoute,
+        actionLabel: actionLabel,
         whatsappInquiryText: whatsappInquiryText,
       ),
     );
@@ -61,11 +65,11 @@ class NanoPromoSheet extends StatelessWidget {
     final accent = badgeColor ?? (dark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7));
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       decoration: BoxDecoration(
         color: dark ? const Color(0xFF13151D) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: dark ? const Color(0xFF232736) : const Color(0xFFE2E8F0),
           width: 1.2,
@@ -87,9 +91,8 @@ class NanoPromoSheet extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.16),
+                  color: accent.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: accent.withValues(alpha: 0.40)),
                 ),
                 child: Text(
                   badgeText.toUpperCase(),
@@ -150,8 +153,12 @@ class NanoPromoSheet extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 20),
-          NanoPromoSheetButtons(colors: colors, targetRoute: targetRoute),
+          const SizedBox(height: 14),
+          NanoPromoSheetButtons(
+            colors: colors,
+            targetRoute: targetRoute,
+            actionLabel: actionLabel,
+          ),
         ],
       ),
     );

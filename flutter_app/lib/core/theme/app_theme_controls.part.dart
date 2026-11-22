@@ -1,6 +1,15 @@
 part of 'app_theme.dart';
 
 /// Controles Material que leen la misma paleta y brillo global.
+///
+/// - QUÉ HACE: Configura los temas de botones (Filled, Elevated, Outlined, Text),
+///   campos de entrada (InputDecoration), switches y sliders.
+/// - CÓMO FUNCIONA: Asigna tokens semánticos de [NanoColors] con alto contraste
+///   WCAG AA (>= 4.5:1). En modo claro, los botones de acción principal usan fondo
+///   sólido `c.primary` y texto blanco nítido `c.onAccent`, eliminando el efecto
+///   lavado y asegurando legibilidad total en pantallas de alta luminosidad.
+/// - POR QUÉ: Resuelve la deuda técnica de baja legibilidad en modo claro y
+///   reemplaza estilos translúcidos "vibecoder" por Material 3 Expressive e iOS nativo.
 ThemeData _nanoThemeControls(
   ThemeData base,
   NanoColors c,
@@ -8,68 +17,81 @@ ThemeData _nanoThemeControls(
 ) => base.copyWith(
   elevatedButtonTheme: ElevatedButtonThemeData(
     style: ElevatedButton.styleFrom(
-      backgroundColor: c is NanoBlueDarkColors
-          ? c.primaryContainer
-          : isDark
-          ? c.primary.withValues(alpha: 0.16)
-          : c.primary.withValues(alpha: 0.12),
-      foregroundColor: isDark ? c.onSurface : c.primary,
+      backgroundColor: c.primary,
+      foregroundColor: NanoPaletteBrightness.buttonForeground(c.primary, isDark),
       elevation: 0,
-      side: BorderSide(
-        color: c.primary.withValues(alpha: isDark ? 0.38 : 0.28),
-        width: 1.0,
-      ),
+      shadowColor: Colors.transparent,
+      side: BorderSide.none,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       textStyle: const TextStyle(
         fontFamily: 'Inter',
+        fontSize: 14,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
+        letterSpacing: -0.1,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+    ).copyWith(
+      backgroundBuilder: (_, states, child) => NanoLiquidButtonSurface(
+        colors: c,
+        isDark: isDark,
+        radius: 16,
+        disabled: states.contains(WidgetState.disabled),
+        pressed: states.contains(WidgetState.pressed),
+        child: child ?? const SizedBox.shrink(),
+      ),
     ),
   ),
   filledButtonTheme: FilledButtonThemeData(
     style: FilledButton.styleFrom(
-      backgroundColor: c is NanoBlueDarkColors
-          ? c.primaryContainer
-          : isDark
-          ? c.primary.withValues(alpha: 0.16)
-          : c.primary.withValues(alpha: 0.12),
-      foregroundColor: isDark ? c.onSurface : c.primary,
+      backgroundColor: c.primary,
+      foregroundColor: NanoPaletteBrightness.buttonForeground(c.primary, isDark),
       elevation: 0,
-      side: BorderSide(
-        color: c.primary.withValues(alpha: isDark ? 0.38 : 0.28),
-        width: 1.0,
-      ),
+      shadowColor: Colors.transparent,
+      side: BorderSide.none,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       textStyle: const TextStyle(
         fontFamily: 'Inter',
+        fontSize: 14,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
+        letterSpacing: -0.1,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+    ).copyWith(
+      backgroundBuilder: (_, states, child) => NanoLiquidButtonSurface(
+        colors: c,
+        isDark: isDark,
+        radius: 16,
+        disabled: states.contains(WidgetState.disabled),
+        pressed: states.contains(WidgetState.pressed),
+        child: child ?? const SizedBox.shrink(),
+      ),
     ),
   ),
   outlinedButtonTheme: OutlinedButtonThemeData(
     style: OutlinedButton.styleFrom(
-      foregroundColor: c.onSurface.withValues(alpha: 0.85),
+      foregroundColor: isDark ? c.onSurface.withValues(alpha: 0.85) : c.onSurface,
       side: BorderSide(
-        color: c.outlineVariant.withValues(alpha: 0.45),
+        color: isDark ? c.outlineVariant.withValues(alpha: 0.45) : c.outline,
         width: 1.0,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       textStyle: const TextStyle(
         fontFamily: 'Inter',
+        fontSize: 14,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
+        letterSpacing: -0.1,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
     ),
   ),
   textButtonTheme: TextButtonThemeData(
     style: TextButton.styleFrom(
-      foregroundColor: NanoTextColors.forText(c.primary, c),
-      textStyle: const TextStyle(fontWeight: FontWeight.w600),
+      foregroundColor: c.onSurface,
+      textStyle: const TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+      ),
       shape: const StadiumBorder(),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     ),
@@ -87,25 +109,38 @@ ThemeData _nanoThemeControls(
     filled: true,
     fillColor: isDark ? c.surfaceVariant : c.backgroundElevated,
     border: OutlineInputBorder(
-      borderRadius: NanoShapes.extraLarge,
+      borderRadius: BorderRadius.circular(16),
       borderSide: BorderSide(color: isDark ? Colors.transparent : c.outline),
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: NanoShapes.extraLarge,
+      borderRadius: BorderRadius.circular(16),
       borderSide: BorderSide(color: isDark ? Colors.transparent : c.outline),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: NanoShapes.extraLarge,
-      borderSide: BorderSide(color: c.primary, width: 2),
+      borderRadius: BorderRadius.circular(16),
+      // Borde neutro sutil al enfocar; evita marcos de color acento en campos.
+      borderSide: BorderSide(
+        color: isDark
+            ? c.outline.withValues(alpha: 0.65)
+            : c.onSurface.withValues(alpha: 0.42),
+        width: 1.2,
+      ),
     ),
     contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-    labelStyle: TextStyle(color: c.onSurfaceVariant),
-    hintStyle: TextStyle(color: c.onSurfaceVariant.withValues(alpha: 0.7)),
+    labelStyle: _nanoTextTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+    floatingLabelStyle: _nanoTextTheme.labelMedium?.copyWith(
+      color: c.onSurfaceVariant,
+    ),
+    hintStyle: _nanoTextTheme.bodyMedium?.copyWith(
+      color: c.onSurfaceVariant.withValues(alpha: 0.7),
+    ),
+    helperStyle: _nanoTextTheme.bodySmall?.copyWith(color: c.onSurfaceVariant),
+    errorStyle: _nanoTextTheme.bodySmall?.copyWith(color: c.error),
   ),
   switchTheme: SwitchThemeData(
     thumbColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.selected)) {
-        return c.onPrimaryContainer;
+        return NanoPaletteBrightness.foreground(c.primaryContainer);
       }
       return c.outline;
     }),
@@ -113,11 +148,46 @@ ThemeData _nanoThemeControls(
       if (states.contains(WidgetState.selected)) return c.primaryContainer;
       return c.surfaceVariant;
     }),
+    trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) return Colors.transparent;
+      return c.outline;
+    }),
   ),
   sliderTheme: SliderThemeData(
+    // Evita que Slider con `label:` invoque Overlay.of() en ramas sin Overlay.
+    showValueIndicator: ShowValueIndicator.never,
     activeTrackColor: c.primary,
     inactiveTrackColor: c.surfaceVariant,
     thumbColor: c.primary,
     overlayColor: c.primary.withValues(alpha: 0.1),
+  ),
+  textSelectionTheme: TextSelectionThemeData(
+    cursorColor: c.primary,
+    selectionColor: c.primary.withValues(alpha: 0.25),
+    selectionHandleColor: c.primary,
+  ),
+  checkboxTheme: CheckboxThemeData(
+    fillColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) return c.primary;
+      return Colors.transparent;
+    }),
+    checkColor: WidgetStatePropertyAll(
+      NanoPaletteBrightness.foreground(c.primary),
+    ),
+    side: BorderSide(color: c.outline, width: 1.5),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+  ),
+  radioTheme: RadioThemeData(
+    fillColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) return c.primary;
+      return c.outline;
+    }),
+  ),
+  progressIndicatorTheme: ProgressIndicatorThemeData(
+    color: c.primary,
+    linearTrackColor: c.surfaceVariant,
+  ),
+  iconButtonTheme: IconButtonThemeData(
+    style: IconButton.styleFrom(foregroundColor: c.onSurface),
   ),
 );
