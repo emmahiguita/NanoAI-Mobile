@@ -30,8 +30,7 @@ internal class NanoLiveAudioDuplexEngine(
     private val main = Handler(Looper.getMainLooper())
     private val running = AtomicBoolean(false)
     private val trackLock = Any()
-    // Capacidad ampliada (256 chunks ≈ 5.1 s @ 20 ms) para evitar descartes en TTS rápido.
-    private val playbackQueue = LinkedBlockingQueue<ByteArray>(256)
+    private val playbackQueue = LinkedBlockingQueue<ByteArray>(512)
     private var recorder: AudioRecord? = null
     private var track: AudioTrack? = null
     private var effects: NanoLiveAudioSupport.Effects? = null
@@ -122,49 +121,33 @@ internal class NanoLiveAudioDuplexEngine(
     fun stop() {
         if (!running.getAndSet(false)) return
         playbackQueue.clear()
-        val cap = captureThread.also { captureThread = null }
-        val play = playbackThread.also { playbackThread = null }
-        val rec = recorder.also { recorder = null }
-        val fx = effects.also { effects = null }
-        val focus = focusRequest.also { focusRequest = null }
-        val prevMode = previousAudioMode
-
-        val cleanup = Runnable {
-            runCatching { rec?.stop() }
-            runCatching { cap?.join(250) }
-            runCatching { play?.join(250) }
-            runCatching { fx?.release() }
-            runCatching { rec?.release() }
-            synchronized(trackLock) {
-                runCatching {
-                    track?.pause()
-                    track?.flush()
-                    track?.stop()
-                    track?.release()
-                }
-                track = null
+        runCatching { recorder?.stop() }
+        captureThread?.join(250)
+        captureThread = null
+        playbackThread?.join(250)
+        playbackThread = null
+        effects?.release()
+        effects = null
+        runCatching { recorder?.release() }
+        recorder = null
+        synchronized(trackLock) {
+            runCatching {
+                track?.pause()
+                track?.flush()
+                track?.stop()
+                track?.release()
             }
-            val audioManager = context.getSystemService(AudioManager::class.java)
-            restoreAudioManager(audioManager, prevMode, focus)
-            NanoVoiceForegroundService.stop(context)
+            track = null
         }
-        // Evita bloquear Main Thread hasta 500 ms con join() durante cierres rápidos.
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            Thread(cleanup, "NanoLiveStop").apply { isDaemon = true; start() }
-        } else {
-            cleanup.run()
-        }
+        restoreAudioManager(context.getSystemService(AudioManager::class.java))
+        NanoVoiceForegroundService.stop(context)
     }
 
-    private fun restoreAudioManager(
-        audioManager: AudioManager?,
-        mode: Int = previousAudioMode,
-        focus: AudioFocusRequest? = focusRequest,
-    ) {
+    private fun restoreAudioManager(audioManager: AudioManager?) {
         NanoLiveAudioSupport.clearCommunicationRouting(audioManager)
-        audioManager?.mode = mode
-        NanoLiveAudioSupport.abandonVoiceFocus(audioManager, focus)
-        if (focus === focusRequest) focusRequest = null
+        audioManager?.mode = previousAudioMode
+        NanoLiveAudioSupport.abandonVoiceFocus(audioManager, focusRequest)
+        focusRequest = null
     }
 
     private fun playbackLoop() {

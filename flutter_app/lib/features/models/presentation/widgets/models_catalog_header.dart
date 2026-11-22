@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/services/remote_inference_config.dart';
 import '../../../../core/theme/design_tokens.dart';
-import '../../../../core/widgets/nano_liquid_button_surface.dart';
 import '../../../../core/widgets/navigation/nano_drawer_header.dart';
 import '../../application/models_provider.dart';
 import 'hugging_face_model_import_dialog.dart';

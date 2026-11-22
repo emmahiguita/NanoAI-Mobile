@@ -100,6 +100,11 @@ class ChatSendUseCase {
     required ChatActionListener listener,
   }) async {
     try {
+      final attachmentError = ChatAttachmentEvidence.unavailableReason(attachments);
+      if (attachmentError != null) {
+        listener.onTurnError(attachmentError);
+        return;
+      }
       final remoteCfg = ref.read(remoteInferenceConfigProvider);
       final effectiveModelPath =
           remoteCfg.isRemote ? remoteCfg.virtualModelPath : activeModelPath;
@@ -108,14 +113,6 @@ class ChatSendUseCase {
       final apiSettings = await ref.read(apiProviderSettingsStoreProvider).load();
       final apiProviderSelected =
           !remoteCfg.isRemote && apiSettings.provider != ApiProviderKind.local;
-      final attachmentError = ChatAttachmentEvidence.unavailableReason(
-        attachments,
-        supportsRemoteVision: apiProviderSelected,
-      );
-      if (attachmentError != null) {
-        listener.onTurnError(attachmentError);
-        return;
-      }
       final routeRes = await turnRouter.tryRoute(
         text: text,
         coordinator: coordinator,
@@ -148,9 +145,7 @@ class ChatSendUseCase {
       }
       if (apiProviderSelected) {
         await _apiHandler.execute(
-          ref: ref,
-          prompt: _promptWithAttachments(text, attachments),
-          attachments: attachments,
+          ref: ref, prompt: _promptWithAttachments(text, attachments),
           getMessages: getMessages, apiSettings: apiSettings,
           generationId: generationId, isMounted: isMounted,
           streamSession: streamSession, listener: listener,

@@ -7,7 +7,6 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/widgets/nano_action_sheet.dart';
 import 'package:nanoai/features/chat/domain/camera_capture_backend.dart';
-import 'package:nanoai/features/chat/infrastructure/android_camera_capture_backend.dart';
 
 import '../../theme/design_tokens.dart';
 

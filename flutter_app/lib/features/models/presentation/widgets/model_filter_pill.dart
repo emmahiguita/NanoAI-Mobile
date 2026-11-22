@@ -1,13 +1,9 @@
-// model_filter_pill.dart — Chip segmentado con profundidad 3D de relleno para Modelos.
-// QUÉ HACE: Renderiza los filtros de familia/categoría (Todos, Qwen, Gemma, Granite, etc.).
-// CÓMO FUNCIONA: Envuelve la cápsula en [NanoLiquidButtonSurface] (`filled: selected`)
-//   para otorgar profundidad 3D táctil sin bordes de color, idéntica a Mensajería.
-// POR QUÉ: Unifica la estética 3D universal en todos los chips de la app (< 100 líneas).
-library;
-
+// QUÉ: chip segmentado tipo pill para filtros de familia/categoría en Modelos.
+// CÓMO: acepta un [icon] opcional y resalta la selección con el acento del tema activo.
+// POR QUÉ: respeta la paleta real del usuario en lugar de fijar un azul único.
 import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
-import '../../../../core/widgets/nano_liquid_button_surface.dart';
+import 'model_catalog_surface.dart';
 
 class IosSegmentPill extends StatelessWidget {
   final String label;
@@ -25,46 +21,54 @@ class IosSegmentPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = NanoThemeExtension.of(context).colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fg = selected
-        ? NanoPaletteBrightness.buttonForeground(colors.primary, isDark)
-        : colors.onSurfaceVariant;
-
+    final scheme = Theme.of(context).colorScheme;
+    final activeColor = NanoThemeExtension.of(context).colors.accent;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160);
     return Semantics(
       selected: selected,
       button: true,
-      child: NanoLiquidButtonSurface(
-        colors: colors,
-        isDark: isDark,
-        radius: 999,
-        filled: selected,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: AnimatedContainer(
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected
+                ? activeColor.withValues(alpha: 0.16)
+                : modelCatalogSurface(context).withValues(alpha: 0.60),
             borderRadius: BorderRadius.circular(999),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 14, color: fg),
-                    const SizedBox(width: 5),
-                  ],
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: fg,
-                    ),
-                  ),
-                ],
-              ),
+            border: Border.all(
+              color: selected
+                  ? activeColor.withValues(alpha: 0.55)
+                  : scheme.outlineVariant.withValues(alpha: 0.50),
+              width: 0.85,
             ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 14,
+                  color: selected ? activeColor : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? activeColor : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -15,9 +15,6 @@
 // Herramientas y Modo Desarrollador sin simulaciones ni bordes de color (< 200 líneas).
 library;
 
-import 'dart:io';
-
-import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -102,17 +99,13 @@ class _NanoFlasherToolsScreenState extends State<NanoFlasherToolsScreen> {
     if (path == null) return;
     setState(() => _busy = true);
     try {
-      final file = File(path);
-      final sizeBytes = await file.length();
-      final sizeMb = (sizeBytes / (1024 * 1024)).toStringAsFixed(2);
-      // Cálculo criptográfico SHA-256 en streaming puro Dart (evita shell injection).
-      final digest = await sha256.bind(file.openRead()).first;
+      final info = await _adb.computeFileChecksum(path);
       final isApk = path.toLowerCase().endsWith('.apk');
       if (!mounted) return;
       setState(() {
         _selectedApkPath = isApk ? path : null;
         _selectedFileInfo =
-            'Archivo: ${res!.files.single.name}\nTamaño: $sizeMb MB\nSHA-256: $digest';
+            'Archivo: ${res!.files.single.name}\nTamaño: ${info.sizeMb} MB\nChecksum: ${info.checksum}';
       });
     } finally {
       if (mounted) setState(() => _busy = false);

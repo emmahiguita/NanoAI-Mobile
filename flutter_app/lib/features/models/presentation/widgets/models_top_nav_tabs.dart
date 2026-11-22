@@ -1,14 +1,13 @@
 // models_top_nav_tabs.dart — Pestañas superiores de navegación del módulo de modelos.
 // QUÉ HACE: Renderiza la botonera de 4 pestañas: Explorar, Instalados, Favoritos y Descargas.
-// CÓMO FUNCIONA: Usa [NanoLiquidButtonSurface] para aplicar profundidad 3D de relleno
-//   universal (igual que Mensajería) en cápsulas activas e inactivas sin bordes de color.
-// POR QUÉ: Garantiza coherencia visual ejecutiva 3D en todo Nano Mobile (< 150 líneas).
+// CÓMO FUNCIONA: Micro-cápsulas estilizadas con iconos táctiles y animación de selección Material Expressive.
+// POR QUÉ: Permite navegación directa y rápida en teléfonos móviles sin saturar la pantalla (< 150 líneas).
 library;
 
 import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/theme/nano_icons.dart';
-import '../../../../core/widgets/nano_liquid_button_surface.dart';
+import 'model_catalog_surface.dart';
 
 /// Pestaña activa del módulo de modelos.
 enum ModelsCatalogTab {
@@ -42,11 +41,9 @@ class ModelsTopNavTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeFg = NanoPaletteBrightness.buttonForeground(
-      colors.primary,
-      isDark,
-    );
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -56,7 +53,9 @@ class ModelsTopNavTabs extends StatelessWidget {
         children: ModelsCatalogTab.values.map((tab) {
           final isSelected = activeTab == tab;
           final countBadge = _getBadgeCount(tab);
-          final fg = isSelected ? activeFg : colors.onSurface;
+          final selectedColor = tab == ModelsCatalogTab.favoritos
+              ? colors.error
+              : colors.accent;
 
           return Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -64,69 +63,80 @@ class ModelsTopNavTabs extends StatelessWidget {
               button: true,
               selected: isSelected,
               label: countBadge > 0 ? '${tab.label} ($countBadge)' : tab.label,
-              child: NanoLiquidButtonSurface(
-                colors: colors,
-                isDark: isDark,
-                radius: 999,
-                filled: isSelected,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () => onTabSelected(tab),
+              child: InkWell(
+                onTap: () => onTabSelected(tab),
+                borderRadius: BorderRadius.circular(999),
+                child: AnimatedContainer(
+                  duration: duration,
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? selectedColor.withValues(alpha: 0.12)
+                        : modelCatalogSurface(context).withValues(alpha: 0.72),
                     borderRadius: BorderRadius.circular(999),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
+                    border: Border.all(
+                      color: colors.outlineVariant.withValues(
+                        alpha: isSelected ? 0.35 : 0.25,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isSelected ? tab.selectedIcon : tab.unselectedIcon,
-                            size: 15,
-                            color: fg,
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isSelected ? tab.selectedIcon : tab.unselectedIcon,
+                        size: 15,
+                        color: isSelected
+                            ? selectedColor
+                            : colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        tab.label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: (isSelected && tab != ModelsCatalogTab.favoritos)
+                              ? selectedColor
+                              : colors.onSurface,
+                        ),
+                      ),
+                      if (countBadge > 0) ...[
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5.5,
+                            vertical: 1.5,
                           ),
-                          const SizedBox(width: 5),
-                          Text(
-                            tab.label,
-                            maxLines: 1,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? selectedColor.withValues(alpha: 0.20)
+                                : colors.onSurface.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '$countBadge',
                             style: TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 12,
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: fg,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: isSelected
+                                  ? selectedColor
+                                  : colors.onSurfaceVariant,
                             ),
                           ),
-                          if (countBadge > 0) ...[
-                            const SizedBox(width: 5),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5.5,
-                                vertical: 1.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: fg.withValues(
-                                  alpha: isSelected ? 0.22 : 0.10,
-                                ),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                '$countBadge',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: fg,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),

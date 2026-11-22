@@ -9,11 +9,9 @@ import 'api_provider_adapters.dart';
 import 'api_provider_http_client.dart';
 import 'api_provider_models.dart';
 import 'api_provider_settings_store.dart';
-import 'api_provider_vision_payload.dart';
 
 export 'api_provider_models.dart';
 export 'api_provider_settings_store.dart';
-export 'api_provider_vision_payload.dart';
 
 /// Cliente REST directo para el chat móvil sin registrar prompts ni credenciales.
 final class ApiProviderChatService {
@@ -32,12 +30,10 @@ final class ApiProviderChatService {
 
   void close() => _httpClient.close();
 
-  /// Genera una respuesta usando el proveedor configurado o [configOverride],
-  /// admitiendo imágenes reales en [images] para visión multimodal en la nube.
+  /// Genera una respuesta de texto usando el proveedor configurado o [configOverride].
   Future<String> generate({
     required String prompt,
     List<Map<String, String>> history = const [],
-    List<ApiVisionImageInput> images = const [],
     double temperature = 0.7,
     int maxTokens = 1024,
     ApiProviderConfig? configOverride,
@@ -89,7 +85,6 @@ final class ApiProviderChatService {
         prompt: cleanPrompt,
         history: safeHistory,
         maxTokens: maxTokens,
-        images: images,
       ),
       ApiProviderKind.anthropic => await generateWithAnthropic(
         httpClient: _httpClient,
@@ -98,7 +93,6 @@ final class ApiProviderChatService {
         prompt: cleanPrompt,
         history: safeHistory,
         maxTokens: maxTokens,
-        images: images,
       ),
       ApiProviderKind.gemini => await generateWithGemini(
         httpClient: _httpClient,
@@ -108,7 +102,6 @@ final class ApiProviderChatService {
         history: safeHistory,
         temperature: temperature,
         maxTokens: maxTokens,
-        images: images,
       ),
       ApiProviderKind.deepSeek ||
       ApiProviderKind.groq ||
@@ -121,7 +114,6 @@ final class ApiProviderChatService {
         history: safeHistory,
         temperature: temperature,
         maxTokens: maxTokens,
-        images: images,
       ),
     };
     if (result.trim().isEmpty) {

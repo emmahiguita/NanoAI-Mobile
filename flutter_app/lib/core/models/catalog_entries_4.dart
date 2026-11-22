@@ -96,9 +96,9 @@ const _catalogEntries4 = <LmCatalogEntry>[
     backendType: ModelBackendType.litertlm,
   ),
 
-  // Moonshine Tiny: STT ultraligero de 52 MB (sin runtime TFLite conectado aún).
+  // Moonshine Tiny: STT ultraligero de 52 MB para notas de voz breves.
   LmCatalogEntry(
-    'Moonshine-Tiny (Experimental · sin runtime)',
+    'Moonshine-Tiny (Voz Local LiteRT)',
     '27M',
     'INT8',
     0.05,

@@ -97,7 +97,6 @@ class WhisperSttService {
   /// Ejecuta la transcripción de un archivo de audio con el modelo Whisper activo
   Future<String?> transcribeAudio({
     required File audioFile,
-    String language = 'es',
     void Function(String progress)? onProgress,
   }) async {
     await init();
@@ -148,7 +147,6 @@ class WhisperSttService {
       final exec = isScript
           ? '/system/bin/sh'
           : (hasLinker ? '/system/bin/linker64' : whisperCliPath);
-      final lang = language.trim().isEmpty ? 'auto' : language.trim();
       final args = [
         if (isScript || (!isScript && hasLinker)) whisperCliPath,
         '-m',
@@ -156,7 +154,7 @@ class WhisperSttService {
         '-f',
         targetAudio.path,
         '-l',
-        lang,
+        'es',
         '--no-timestamps',
         '--no-prints',
       ];

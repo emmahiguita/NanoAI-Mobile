@@ -93,20 +93,34 @@ class MessagingFilterChips extends ConsumerWidget {
           ],
         ),
       );
-      return NanoLiquidButtonSurface(
-        colors: nanoColors,
-        isDark: isDark,
-        radius: 20,
-        filled: active,
+      if (active) {
+        return NanoLiquidButtonSurface(
+          colors: nanoColors,
+          isDark: isDark,
+          radius: 20,
+          child: onTap == null
+              ? content
+              : Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: onTap,
+                    borderRadius: BorderRadius.circular(20),
+                    child: content,
+                  ),
+                ),
+        );
+      }
+      return Material(
+        color: colors.surfaceContainerHighest.withValues(
+          alpha: isDark ? 0.55 : 0.72,
+        ),
+        borderRadius: BorderRadius.circular(20),
         child: onTap == null
             ? content
-            : Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: onTap,
-                  borderRadius: BorderRadius.circular(20),
-                  child: content,
-                ),
+            : InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(20),
+                child: content,
               ),
       );
     }

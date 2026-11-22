@@ -24,16 +24,16 @@ internal object AgentVisionRequest {
             try {
                 val selected = if (bounds == null) bitmap else crop(bitmap, bounds)
                 region = selected
-                val payload = label(selected).map {
+                val mapped = label(selected).map {
                     mapOf(
                         "label" to it.text,
                         "confidence" to it.confidence.toDouble(),
                         "bounds" to listOf(it.left, it.top, it.right, it.bottom),
                     )
                 }
-                main.post { result.success(payload) }
+                main.post { result.success(mapped) }
             } catch (error: Exception) {
-                main.post { result.error("VISION_ERR", error.message ?: "Error de visión", null) }
+                main.post { result.error("VISION_ERR", error.message ?: "Error de visi?n", null) }
             } finally {
                 if (region !== bitmap) region?.recycle()
                 bitmap.recycle()
@@ -49,7 +49,7 @@ internal object AgentVisionRequest {
             executor.execute {
                 val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
                 if (bitmap == null) {
-                    main.post { result.error("ARG", "Imagen PNG inválida", null) }
+                    main.post { result.error("ARG", "Imagen PNG inv?lida", null) }
                 } else {
                     analyze(bitmap, null)
                 }

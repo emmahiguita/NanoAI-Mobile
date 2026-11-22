@@ -19,9 +19,9 @@ const _catalogEntries6 = <LmCatalogEntry>[
     backendType: ModelBackendType.litertlm,
   ),
 
-  // PaddleOCR-VL 1.6: OCR multimodal (sin pipeline de imagen LiteRT conectado aún).
+  // PaddleOCR-VL 1.6: OCR en 109 idiomas, tablas, fórmulas LaTeX, gráficas y sellos (1.39 GB).
   LmCatalogEntry(
-    'PaddleOCR-VL-1.6 (Experimental · sin runtime VL)',
+    'PaddleOCR-VL-1.6 (LiteRT Visión)',
     '0.9B',
     'INT8-VL',
     1.29,
@@ -35,9 +35,9 @@ const _catalogEntries6 = <LmCatalogEntry>[
     backendType: ModelBackendType.litertlm,
   ),
 
-  // Qwen3-ASR 0.6B: reconocimiento de voz (sin ejecutor ASR LiteRT conectado aún).
+  // Qwen3-ASR 0.6B: reconocimiento de voz e identificación de idioma en 52 idiomas/dialectos.
   LmCatalogEntry(
-    'Qwen3-ASR-0.6B (Experimental · sin runtime ASR)',
+    'Qwen3-ASR-0.6B (Voz Local LiteRT)',
     '0.6B',
     'INT8',
     0.89,
@@ -50,9 +50,9 @@ const _catalogEntries6 = <LmCatalogEntry>[
     backendType: ModelBackendType.litertlm,
   ),
 
-  // Qwen3-ASR 1.7B: ASR de alta precisión (sin ejecutor ASR LiteRT conectado aún).
+  // Qwen3-ASR 1.7B: ASR de alta precisión para voz, acentos y canciones en 52 variedades.
   LmCatalogEntry(
-    'Qwen3-ASR-1.7B (Experimental · sin runtime ASR)',
+    'Qwen3-ASR-1.7B (Voz Local LiteRT)',
     '1.7B',
     'INT8',
     2.51,
@@ -65,9 +65,9 @@ const _catalogEntries6 = <LmCatalogEntry>[
     backendType: ModelBackendType.litertlm,
   ),
 
-  // NVIDIA Nemotron 3 Diarization: diarización (sin ejecutor TFLite conectado aún).
+  // NVIDIA Nemotron 3 Diarization: detecta quién habla y cuándo (hasta 8 hablantes, streaming).
   LmCatalogEntry(
-    'Nemotron-3-Diarization-100M (Experimental · sin runtime)',
+    'Nemotron-3-Diarization-100M (Voz LiteRT)',
     '100M',
     'FP16',
     0.19,
@@ -80,9 +80,9 @@ const _catalogEntries6 = <LmCatalogEntry>[
     backendType: ModelBackendType.litertlm,
   ),
 
-  // Edge0 Audio8 TTS Preview 0.6B: sub-modelo AR sin vocoder ni ejecutor conectado.
+  // Edge0 Audio8 TTS Preview 0.6B: síntesis texto → voz 44.1 kHz y clonación zero-shot (11 idiomas).
   LmCatalogEntry(
-    'Audio8-TTS-Preview-0.6B (Experimental · sin runtime TTS)',
+    'Audio8-TTS-Preview-0.6B (Voz LiteRT)',
     '0.6B',
     'INT4',
     0.36,

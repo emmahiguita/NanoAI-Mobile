@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
-import '../../../chat/infrastructure/android_camera_capture_backend.dart';
+import '../../../chat/domain/camera_capture_backend.dart';
 import '../../engine/platform/whatsapp_media_share.dart';
 import 'automation_input_attachment.dart';
 import 'automation_input_menu.dart';

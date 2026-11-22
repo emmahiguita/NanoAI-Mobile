@@ -246,7 +246,7 @@ class AgentChannelHandler : MethodChannel.MethodCallHandler {
                             return@takeScreenshotDetailed
                         }
                         ocrExecutor.execute {
-                            var cropped: android.graphics.Bitmap? = null
+                            var cropped: Bitmap? = null
                             try {
                                 val target = if (bounds != null && bounds.size == 4) {
                                     cropBitmap(bitmap, bounds)
@@ -254,17 +254,15 @@ class AgentChannelHandler : MethodChannel.MethodCallHandler {
                                     bitmap
                                 }
                                 cropped = target
-                                val payload = ocrService.recognize(target).map {
+                                val mapped = ocrService.recognize(target).map {
                                     mapOf(
                                         "text" to it.text,
                                         "bounds" to listOf(it.left, it.top, it.right, it.bottom),
                                     )
                                 }
-                                mainHandler.post { result.success(payload) }
+                                mainHandler.post { result.success(mapped) }
                             } catch (e: Exception) {
-                                mainHandler.post {
-                                    result.error("OCR_ERR", e.message ?: "error OCR", null)
-                                }
+                                mainHandler.post { result.error("OCR_ERR", e.message ?: "error OCR", null) }
                             } finally {
                                 if (cropped !== bitmap) cropped?.recycle()
                                 bitmap.recycle()
@@ -354,22 +352,22 @@ class AgentChannelHandler : MethodChannel.MethodCallHandler {
                     return
                 }
                 ocrExecutor.execute {
-                    var bitmap: android.graphics.Bitmap? = null
+                    var bitmap: Bitmap? = null
                     try {
                         bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
-                        if (bitmap == null) {
-                            mainHandler.post { result.error("QR_ERR", "imagen PNG inválida", null) }
-                            return@execute
+                        val mapped = if (bitmap == null) {
+                            emptyList<Map<String, Any?>>()
+                        } else {
+                            qrService.scan(bitmap).map {
+                                mapOf(
+                                    "rawValue" to it.rawValue,
+                                    "format" to it.format,
+                                    "valueType" to it.valueType,
+                                    "bounds" to (it.bounds ?: emptyList<Int>()),
+                                )
+                            }
                         }
-                        val payload = qrService.scan(bitmap).map {
-                            mapOf(
-                                "rawValue" to it.rawValue,
-                                "format" to it.format,
-                                "valueType" to it.valueType,
-                                "bounds" to (it.bounds ?: emptyList<Int>()),
-                            )
-                        }
-                        mainHandler.post { result.success(payload) }
+                        mainHandler.post { result.success(mapped) }
                     } catch (e: Exception) {
                         mainHandler.post { result.error("QR_ERR", e.message ?: "error QR", null) }
                     } finally {

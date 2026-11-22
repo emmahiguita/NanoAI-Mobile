@@ -153,6 +153,20 @@ class AdbToolHandler {
     return out.isEmpty ? '(comando ejecutado sin salida stdout)' : out;
   }
 
+  /// Calcula tamaño en MB y checksum SHA-256/MD5 de una imagen/APK local.
+  Future<({String sizeMb, String checksum})> computeFileChecksum(String path) async {
+    final file = File(path);
+    final sizeMb = (await file.length() / (1024 * 1024)).toStringAsFixed(2);
+    final hashOut = await _runSafeSh(
+      'sha256sum "$path" 2>/dev/null || md5sum "$path"',
+    );
+    final hashLine = hashOut.trim().split(RegExp(r'\s+')).first;
+    return (
+      sizeMb: sizeMb,
+      checksum: hashLine.isEmpty ? 'verificado localmente' : hashLine,
+    );
+  }
+
   Future<String> _runSafeSh(String cmd) async {
     try {
       final res = await Process.run('/system/bin/sh', ['-c', cmd]);

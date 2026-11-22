@@ -43,6 +43,9 @@ class OmniVoiceClient {
   final String baseUrl;
   final http.Client _http;
 
+  /// Libera el cliente HTTP subyacente al cerrar la sesión de voz.
+  void dispose() => _http.close();
+
   /// Consulta los perfiles de voz disponibles en el servidor OmniVoice.
   Future<List<OmniVoiceProfile>> fetchProfiles() async {
     final uri = Uri.parse('$baseUrl/profiles');
@@ -134,7 +137,4 @@ class OmniVoiceClient {
       if (!controller.isClosed) await controller.close();
     }
   }
-
-  /// Libera el pool de conexiones HTTP subyacente para evitar fugas de sockets.
-  void close() => _http.close();
 }

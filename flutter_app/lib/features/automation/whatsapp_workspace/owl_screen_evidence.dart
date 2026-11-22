@@ -3,7 +3,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../core/services/nano_runtime_api.dart';
 import '../../../core/services/owl_surface_bridge.dart';
-import '../../chat/infrastructure/mlkit_chat_vision_adapter.dart';
+import '../../chat/domain/chat_vision_adapter.dart';
 import '../engine/perception/nano_snapshot.dart';
 import 'owl_screen_retention.dart';
 

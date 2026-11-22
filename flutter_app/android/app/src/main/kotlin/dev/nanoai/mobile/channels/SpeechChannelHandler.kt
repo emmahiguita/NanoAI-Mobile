@@ -81,13 +81,8 @@ class SpeechChannelHandler(
             "convertAudioToWav" -> {
                 val input = call.argument<String>("inputPath").orEmpty()
                 val output = call.argument<String>("outputPath").orEmpty()
-                // Ejecuta decodificación MediaCodec fuera del Main Thread para prevenir ANR.
                 wavExecutor.execute {
-                    val ok = try {
-                        AudioWavConverter.convertToWav(input, output)
-                    } catch (_: Exception) {
-                        false
-                    }
+                    val ok = AudioWavConverter.convertToWav(input, output)
                     mainHandler.post {
                         if (ok) result.success(output)
                         else result.error("convert_error", "No se pudo convertir audio a WAV", null)

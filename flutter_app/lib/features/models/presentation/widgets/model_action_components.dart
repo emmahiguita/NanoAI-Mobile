@@ -4,7 +4,6 @@
 // POR QUÉ: Estandariza la estética en tarjetas de modelos cumpliendo la regla de modularidad (<200 líneas).
 import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
-import '../../../../core/widgets/nano_liquid_button_surface.dart';
 export 'model_filter_pill.dart';
 export 'model_section_header.dart';
 
@@ -27,44 +26,46 @@ class IosActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fg = filled
-        ? NanoPaletteBrightness.buttonForeground(
-            color ?? colors.primary,
-            isDark,
-          )
-        : colors.onSurface;
+    final effectiveColor = color ?? colors.primary;
 
-    return NanoLiquidButtonSurface(
-      colors: colors,
-      isDark: isDark,
-      radius: NanoRadius.small,
-      filled: filled,
-      disabled: onTap == null,
-      accentOverride: color,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(NanoRadius.small),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 13, color: fg),
-                const SizedBox(width: 4),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: fg,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(NanoRadius.small),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          decoration: BoxDecoration(
+            color: filled
+                ? effectiveColor
+                : effectiveColor.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(NanoRadius.small),
+            border: filled
+                ? null
+                : Border.all(
+                    color: effectiveColor.withValues(alpha: 0.25),
+                    width: 0.8,
                   ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 13,
+                color: filled ? colors.surface : effectiveColor,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: filled ? colors.surface : effectiveColor,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

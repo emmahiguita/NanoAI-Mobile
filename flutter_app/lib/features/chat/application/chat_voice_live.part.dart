@@ -22,8 +22,9 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
           prefs.getString('nano_omnivoice_server_url')?.trim() ??
           'http://127.0.0.1:3900';
       if (profileId != null && profileId.isNotEmpty) {
+        final client = OmniVoiceClient(baseUrl: serverUrl);
         final backend = OmniVoiceSynthesisBackend(
-          client: OmniVoiceClient(baseUrl: serverUrl),
+          client: client,
           profileIdProvider: () => profileId,
           fallback: _synthesis,
           rmsOut: liveAudioLevel,
@@ -36,7 +37,7 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
           if (identical(_activeOmniBackend, backend)) {
             _activeOmniBackend = null;
           }
-          backend.close();
+          client.dispose();
         }
       }
     } catch (_) {}
@@ -167,11 +168,6 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
       final clean = tx.text.trim();
       if (clean.isEmpty) return;
       liveStatusText.value = tx.isUser ? '"$clean"' : clean;
-      // Registra el turno en historial observable sin disparar doble inferencia LLM.
-      liveTranscriptHistory.value = [
-        ...liveTranscriptHistory.value,
-        (isUser: tx.isUser, text: clean),
-      ];
     });
 
     live.micRms.addListener(syncRms);
