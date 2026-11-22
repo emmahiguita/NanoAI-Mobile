@@ -42,6 +42,13 @@ class _Nano3dFlipTransitionState extends State<Nano3dFlipTransition>
       duration: widget.duration,
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        alignment: widget.expanded ? Alignment.topCenter : Alignment.center,
+        children: [
+          ...previousChildren,
+          if (currentChild != null) currentChild,
+        ],
+      ),
       transitionBuilder: (current, animation) => FadeTransition(
         opacity: animation,
         child: ScaleTransition(

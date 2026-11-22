@@ -68,9 +68,12 @@ class NanoDockViewport extends StatelessWidget {
             child: SafeArea(
               top: protectTop && !fullBleed,
               bottom: false,
-              child: reserveInLayout
-                  ? NanoShellBarScope.consumed(child: child)
-                  : child,
+              // Mantiene un ancestro estable para no desmontar editores ni el
+              // Búho AI flotante cuando aparece o se oculta el teclado virtual.
+              child: NanoShellBarScope.consumed(
+                consumed: reserveInLayout,
+                child: child,
+              ),
             ),
           ),
         ),

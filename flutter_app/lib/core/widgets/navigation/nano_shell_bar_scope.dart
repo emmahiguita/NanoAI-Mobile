@@ -29,15 +29,23 @@ class NanoShellBarScope extends ConsumerWidget {
   final bool hasFloatingBar;
   final String? slotId;
 
-  /// Marca que el layout padre (NanoDockViewport) ya reservó físicamente el alto del dock.
-  static Widget consumed({required Widget child}) =>
-      _ConsumedDockSpace(child: child);
+  /// Marca si el layout padre (NanoDockViewport) ya reservó físicamente el alto del dock.
+  /// Mantiene siempre el mismo tipo de ancestro para no desmontar subárboles al abrir el teclado.
+  static Widget consumed({required Widget child, bool consumed = true}) =>
+      _ConsumedDockSpace(consumed: consumed, child: child);
 
   /// Propaga la reserva inferior en `MediaQuery` manteniendo el área de pintado a pantalla completa.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!hasFloatingBar || _ConsumedDockSpace.maybeOf(context)) return child;
+    if (!hasFloatingBar) return child;
+    final alreadyConsumed = _ConsumedDockSpace.maybeOf(context);
     final media = MediaQuery.of(context);
+    if (alreadyConsumed) {
+      return _ConsumedDockSpace(
+        consumed: true,
+        child: MediaQuery(data: media, child: child),
+      );
+    }
     final bottomBar = ref.watch(
       nanoNavModeProvider.select((s) => s.isBottomBarMode),
     );
@@ -51,6 +59,7 @@ class NanoShellBarScope extends ConsumerWidget {
             bottomBar ? kNanoInitialDockHeight + 16 + safeBottom : safeBottom,
           );
     return _ConsumedDockSpace(
+      consumed: true,
       child: MediaQuery(
         data: media.copyWith(
           padding: media.padding.copyWith(bottom: bottom),
@@ -62,11 +71,14 @@ class NanoShellBarScope extends ConsumerWidget {
   }
 }
 
-/// Marca en el árbol de widgets que la reserva inferior del dock ya fue aplicada.
+/// Marca en el árbol de widgets si la reserva inferior del dock ya fue aplicada.
 class _ConsumedDockSpace extends InheritedWidget {
-  const _ConsumedDockSpace({required super.child});
+  const _ConsumedDockSpace({required this.consumed, required super.child});
+  final bool consumed;
   static bool maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_ConsumedDockSpace>() != null;
+      context.dependOnInheritedWidgetOfExactType<_ConsumedDockSpace>()?.consumed ??
+      false;
   @override
-  bool updateShouldNotify(_ConsumedDockSpace oldWidget) => false;
+  bool updateShouldNotify(_ConsumedDockSpace oldWidget) =>
+      consumed != oldWidget.consumed;
 }
