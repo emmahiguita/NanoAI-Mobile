@@ -54,13 +54,16 @@ class _ToolSelectorState extends State<NanoAssistantToolSelector> {
                   trailing: widget.activeTool == tool.key
                       ? const Icon(Icons.check_rounded, size: 18)
                       : null,
-                  onTap: () => Navigator.of(menu).pop(tool.key),
+                  onTap: () {
+                    Navigator.of(menu, rootNavigator: true).pop(tool.key);
+                    if (mounted && widget.enabled) widget.onSelected(tool.key);
+                  },
                 ),
             ],
           ),
         ),
       );
-      if (mounted && widget.enabled && choice != null) {
+      if (mounted && widget.enabled && choice != null && choice != widget.activeTool) {
         widget.onSelected(choice);
       }
     } finally {
