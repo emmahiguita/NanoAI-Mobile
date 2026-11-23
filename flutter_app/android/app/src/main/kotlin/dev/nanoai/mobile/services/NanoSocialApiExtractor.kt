@@ -21,6 +21,7 @@ object NanoSocialApiExtractor {
         val lower = url.lowercase()
         return try {
             when {
+                lower.contains("youtube.com/") || lower.contains("youtu.be/") -> NanoYouTubeApiExtractor.extract(url)
                 lower.contains("x.com/") || lower.contains("twitter.com/") -> extractTwitter(url)
                 lower.contains("tiktok.com/") -> extractTikTok(url)
                 lower.contains("reddit.com/") || lower.contains("redd.it/") -> extractReddit(url)
