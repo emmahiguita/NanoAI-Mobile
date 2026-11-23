@@ -89,6 +89,11 @@ class NanoAiController extends ChangeNotifier {
       NanoMode.media => NanoMode.media,
       _ => NanoMode.quick,
     };
+    // Al cambiar de herramienta limpia avisos de error heredados del modo anterior.
+    if (activity == NanoActivity.error) {
+      activity = NanoActivity.idle;
+      status = '';
+    }
     _emit();
   }
 
