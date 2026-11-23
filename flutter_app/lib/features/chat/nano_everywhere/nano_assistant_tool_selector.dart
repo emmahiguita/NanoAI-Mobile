@@ -77,13 +77,13 @@ class _ToolSelectorState extends State<NanoAssistantToolSelector> {
       builder: (anchor) => Material(
         color: colors.surface.withValues(alpha: .34),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(18),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: widget.enabled ? () => _open(anchor) : null,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             child: Row(
               children: [
                 if (tool.key == 'WhatsApp' && widget.onOptions != null)

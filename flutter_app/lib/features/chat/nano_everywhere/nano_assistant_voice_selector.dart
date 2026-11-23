@@ -19,10 +19,16 @@ class NanoAssistantVoiceSelector extends StatelessWidget {
     return ListenableBuilder(
       listenable: preference,
       builder: (context, _) {
+        final colors = Theme.of(context).colorScheme;
         final active = preference.selectedProfile;
         final label = preference.loading
-            ? 'Cargando voces…'
-            : active?.name ?? 'Voz sistema';
+            ? 'Cargando…'
+            : active?.name ?? 'Sistema';
+        final fg = busy
+            ? colors.onSurfaceVariant.withValues(alpha: 0.45)
+            : active != null
+            ? colors.onSurface
+            : colors.onSurfaceVariant;
         return PopupMenuButton<String>(
           enabled: !busy,
           tooltip: preference.error ?? 'Elegir voz clonada (OmniVoice)',
@@ -84,17 +90,37 @@ class NanoAssistantVoiceSelector extends StatelessWidget {
               ),
             ),
           ],
-          child: Chip(
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            avatar: Icon(
-              active != null
-                  ? Icons.record_voice_over_rounded
-                  : Icons.tune_rounded,
-              size: 14,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              color: colors.onSurface.withValues(
+                alpha: active != null ? 0.13 : 0.06,
+              ),
+              borderRadius: BorderRadius.circular(16),
             ),
-            label: Text(label, style: const TextStyle(fontSize: 11)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  active != null
+                      ? Icons.record_voice_over_outlined
+                      : Icons.tune_rounded,
+                  size: 14,
+                  color: fg,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: active != null
+                        ? FontWeight.w600
+                        : FontWeight.w500,
+                    color: fg,
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },

@@ -22,7 +22,7 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
             child: SingleChildScrollView(
-              padding: EdgeInsets.all(compact ? 12 : 16),
+              padding: EdgeInsets.all(compact ? 10 : 13),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -52,7 +52,7 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
                     );
                   },
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 NanoAssistantToolSelector(
                   activeTool: _activeTool,
                   enabled: !_busy,
@@ -60,12 +60,13 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
                   onOptions: _openWorkspaceMenu,
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 12),
+                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
                   child: Text(
                     tool.description,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
-                      height: 1.4,
+                      fontSize: 12,
+                      height: 1.35,
                     ),
                   ),
                 ),
@@ -163,17 +164,6 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
                       ? 'Buscar archivos'
                       : 'Ejecutar',
                 ),
-                if (!_busy)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      'Seleccionar prepara. Ejecutar inicia la acción.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),
