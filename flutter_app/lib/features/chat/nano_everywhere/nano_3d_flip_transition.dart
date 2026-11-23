@@ -37,9 +37,11 @@ class _Nano3dFlipTransitionState extends State<Nano3dFlipTransition>
       key: ValueKey<bool>(widget.expanded),
       child: widget.expanded ? widget.panelChild : widget.orbChild,
     );
-    if (!motionEnabled) return child;
+    // Mantiene siempre AnimatedSwitcher en el árbol (con Duration.zero si no hay
+    // movimiento) para nunca desmontar NanoAssistantPanel cuando un popover pausa TickerMode.
     return AnimatedSwitcher(
-      duration: widget.duration,
+      duration: motionEnabled ? widget.duration : Duration.zero,
+      reverseDuration: motionEnabled ? widget.duration : Duration.zero,
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       layoutBuilder: (currentChild, previousChildren) => Stack(
@@ -49,13 +51,15 @@ class _Nano3dFlipTransitionState extends State<Nano3dFlipTransition>
           if (currentChild != null) currentChild,
         ],
       ),
-      transitionBuilder: (current, animation) => FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.95, end: 1.0).animate(animation),
-          child: current,
-        ),
-      ),
+      transitionBuilder: (current, animation) => motionEnabled
+          ? FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.95, end: 1.0).animate(animation),
+                child: current,
+              ),
+            )
+          : current,
       child: child,
     );
   }
