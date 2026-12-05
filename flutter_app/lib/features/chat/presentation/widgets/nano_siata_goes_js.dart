@@ -76,7 +76,7 @@ function loadMergedGoes(opt,ver,fallbackLibre){
     // Encuadre real (con 10% de margen) para que la textura tenga resolución suficiente
     // al hacer zoom-in y las nubes NO desaparezcan por sobredimensionado.
     var spanLon=Math.max(0.02,b.getEast()-b.getWest()),spanLat=Math.max(0.02,b.getNorth()-b.getSouth());
-    var padLon=Math.max(0.02,spanLon*0.10),padLat=Math.max(0.02,spanLat*0.10);
+    var padLon=Math.max(0.015,spanLon*0.04),padLat=Math.max(0.015,spanLat*0.04);
     var west=Math.max(-179.5,b.getWest()-padLon),east=Math.min(179.5,b.getEast()+padLon);
     var south=Math.max(-65,b.getSouth()-padLat),north=Math.min(65,b.getNorth()+padLat);
     lastGoesBounds={w:west,e:east,s:south,n:north};lastGoesZoom=map.getZoom();
@@ -84,8 +84,9 @@ function loadMergedGoes(opt,ver,fallbackLibre){
     if(sig===wxSig&&wxFrames.length)return;
     var sw=to3857(west,south),ne=to3857(east,north),coords=[[west,north],[east,north],[east,south],[west,south]];
     // Ajusta la resolución al aspecto real en Mercator 3857 para evitar nubes estiradas en vertical.
-    var dx=Math.max(1,ne[0]-sw[0]),dy=Math.max(1,ne[1]-sw[1]),wPx=512,hPx=512;
-    if(dx>=dy){hPx=Math.max(256,Math.round(512*(dy/dx)));}else{wPx=Math.max(256,Math.round(512*(dx/dy)));}
+    var base=(typeof lowRam!=='undefined'&&lowRam)?512:1024;
+    var dx=Math.max(1,ne[0]-sw[0]),dy=Math.max(1,ne[1]-sw[1]),wPx=base,hPx=base;
+    if(dx>=dy){hPx=Math.max(256,Math.round(base*(dy/dx)));}else{wPx=Math.max(256,Math.round(base*(dx/dy)));}
     var frms=feats.map(function(ft){
       var a=ft.attributes,mr=JSON.stringify({mosaicMethod:'esriMosaicLockRaster',lockRasterIds:[a.objectid]});
       var url=base+'/exportImage?bbox='+[sw[0],sw[1],ne[0],ne[1]].join(',')+'&bboxSR=3857&imageSR=3857&size='+wPx+','+hPx+'&adjustAspectRatio=false&format=png32&f=image&mosaicRule='+encodeURIComponent(mr);
@@ -93,9 +94,8 @@ function loadMergedGoes(opt,ver,fallbackLibre){
     });
     preloadBlobs(frms,opt,ver).then(function(ready){
       if(ver!==wxVersion){ready.forEach(function(f){try{URL.revokeObjectURL(f.imgUrl);}catch(_){}});return;}
-      // Con una sola captura no hay animación; usa el IR (6 frames) como respaldo.
-      if(ready.length<2&&fallbackLibre){loadLibreWxrSat(opt,ver);return;}
-      if(!ready.length){setWxBar('Sin capturas satelitales','OFFLINE','badge-stale');return;}
+      // Usa IR solo si NOAA no entregó NINGUNA captura (con 1+ mantiene color y anima).
+      if(!ready.length){if(fallbackLibre){loadLibreWxrSat(opt,ver);}else{setWxBar('Sin capturas satelitales','OFFLINE','badge-stale');}return;}
       wxSig=sig;
       mountWxFrames(ready,'Satélite',null);
     });
@@ -104,9 +104,9 @@ function loadMergedGoes(opt,ver,fallbackLibre){
 function loadNoaaSat(force){
   var ver=wxVersion;
   if(!wxFrames.length)setWxBar('Cargando nubes en vivo…','CARGANDO','badge-hist');
-  // Cancela la descarga satelital previa para no acumular fetches/imágenes en memoria.
-  if(wxAbort)try{wxAbort.abort();}catch(_){}
-  wxAbort=typeof AbortController!=='undefined'?new AbortController():null;
+  // No abortamos la descarga en curso: abortar durante el zoom dejaba <2 frames NOAA
+  // y forzaba el IR gris. Los blobs viejos se revocan al montar (clearWxLayers).
+  if(!wxAbort)wxAbort=typeof AbortController!=='undefined'?new AbortController():null;
   var opt=wxAbort?{signal:wxAbort.signal,cache:'no-store'}:{cache:'no-store'};
   var ctr=map?map.getCenter():null;
   if(ctr&&ctr.lng>=-135&&ctr.lng<=-15){loadMergedGoes(opt,ver,true);return;}

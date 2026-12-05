@@ -160,7 +160,7 @@ function loadBogotaFotodeteccion(){
   fetch(u).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(gj){
     if(!map||!gj||!gj.features)return;
     map.addSource('nano-fotodeteccion',{type:'geojson',data:gj});
-    map.addLayer({id:'nano-fotodeteccion-dots',type:'circle',source:'nano-fotodeteccion',minzoom:10,
+    map.addLayer({id:'nano-fotodeteccion-dots',type:'circle',source:'nano-fotodeteccion',minzoom:10,layout:{visibility:camsVisible?'visible':'none'},
       paint:{'circle-radius':4.5,'circle-color':'#F59E0B','circle-stroke-width':1,'circle-stroke-color':'#0F172A','circle-opacity':0.92}});
     map.on('click','nano-fotodeteccion-dots',function(e){
       var p=e.features[0].properties||{};

@@ -116,11 +116,12 @@ function syncCameraMarkers(cams){
   }
 }
 
+// Sincroniza el botón de cámaras con SIATA y las capas oficiales de Bogotá/Cali.
 function toggleCamerasLayer(on){
   camsVisible=!!on;
-  if(map&&map.getLayer('nano-cam-points')){
-    map.setLayoutProperty('nano-cam-points','visibility',camsVisible?'visible':'none');
-  }
+  ['nano-cam-points','nano-fotodeteccion-dots','nano-cali-fotodeteccion-dots'].forEach(function(id){
+    if(map&&map.getLayer(id))map.setLayoutProperty(id,'visibility',camsVisible?'visible':'none');
+  });
 }
 
 function ensureSiataSources(){

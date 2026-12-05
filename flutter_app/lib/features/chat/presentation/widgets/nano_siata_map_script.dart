@@ -8,6 +8,7 @@ import 'nano_siata_radar_bridge_js.dart';
 import 'nano_siata_stations_js.dart';
 import 'nano_siata_video_js.dart';
 import 'nano_siata_wind_js.dart';
+import 'nano_public_camera_layers_js.dart';
 /// Genera el `<script>` unificado MapLibre GL JS v5 con mapa base vectorial limpio sin vegetación.
 abstract final class NanoSiataMapScript {
   static String build({
@@ -29,7 +30,7 @@ abstract final class NanoSiataMapScript {
     final radarBridgeJs = NanoSiataRadarBridgeJs.build();
     final stationsJs = NanoSiataStationsJs.build();
     final windJs = NanoSiataWindJs.build();
-    final hudJs = NanoSiataHudJs.build();
+    final hudJs = NanoSiataHudJs.build(); final publicCameraJs = NanoPublicCameraLayersJs.build();
     final videoJs = NanoSiataVideoJs.build();
     return '''
 if(typeof maplibregl==='undefined'){
@@ -76,9 +77,8 @@ $hudJs
 ${NanoSiataPhotoJs.build()}
 ${NanoSiataPhotoZoomJs.build()}
 ${NanoSiataCameraCardJs.build()}
-$videoJs
+$publicCameraJs$videoJs
 wxMode='$initWx';if(wxMode!=='none'&&!wxReduced)wxPlaying=true;
-
 function reverseName(lat,lon){
   var key=lat.toFixed(3)+','+lon.toFixed(3);
   if(nomCache[key]){document.getElementById('hud-title').textContent=nomCache[key];return;}
@@ -170,7 +170,7 @@ window.nanoDispose=function(){
 map.on('error',function(e){
   if(e&&e.sourceId==='gmaps-road'){if(++satErrs===4&&!usingFallback){usingFallback=true;map.setLayoutProperty('gmaps-road-layer','visibility','none');map.setLayoutProperty('osm-fallback-layer','visibility','visible');}}
 });
-map.on('click',function(e){if(map.getLayer('nano-cam-points')&&map.queryRenderedFeatures(e.point,{layers:['nano-cam-points']}).length)return;curLat=e.lngLat.lat;curLon=e.lngLat.lng;curAcc=null;hasFix=true;syncUserMarker();reverseName(curLat,curLon);loadLiveMetrics(curLat,curLon);requestNativeSiata(curLat,curLon);});
+map.on('click',function(e){if(['nano-cam-points','nano-fotodeteccion-dots','nano-cali-fotodeteccion-dots'].some(function(id){return map.getLayer(id)&&map.queryRenderedFeatures(e.point,{layers:[id]}).length;}))return;curLat=e.lngLat.lat;curLon=e.lngLat.lng;curAcc=null;hasFix=true;syncUserMarker();reverseName(curLat,curLon);loadLiveMetrics(curLat,curLon);requestNativeSiata(curLat,curLon);});
 // Un zoom también inicia movimiento en MapLibre; pausa hasta que termine la cámara.
 map.on('movestart',function(){mapBusy=true;windDragging=true;stopWxAnim();stopWindPulse();});
 map.on('move',function(){if(windActive)drawRealWindVectors();});

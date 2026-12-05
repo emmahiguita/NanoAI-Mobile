@@ -45,7 +45,8 @@ function prepareWxFrame(i){
 // El fundido simétrico evita que el eco se corte o se quede duplicado al pausar.
 function applyWxOpacity(previous,animate){
   if(wxOutgoing!==previous&&wxOutgoing!==wxIdx)setWxOpacity(wxOutgoing,0,0);
-  var duration=animate&&wxMode==='radar'&&!wxReduced&&!lowRam?350:0;
+  // Fundido suave también en Nubes para que las nubes se transformen con fluidez entre cuadros.
+  var duration=animate&&(wxMode==='radar'||wxMode==='nubes')&&!wxReduced&&!lowRam?700:0;
   if(previous!==wxIdx)setWxOpacity(previous,0,duration);
   setWxOpacity(wxIdx,targetOpacity(),duration);
   wxOutgoing=duration?previous:-1;

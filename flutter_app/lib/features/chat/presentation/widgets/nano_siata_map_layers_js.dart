@@ -16,7 +16,7 @@ var wxAbort=null,wxSig='',wxSource='',wxVersion=0,mapBusy=false;
 
 function wxLayerId(i){return'wx-lyr-'+i;}
 function wxSrcId(i){return'wx-src-'+i;}
-function targetOpacity(){return wxMode==='nubes'?0.84:0.78;}
+function targetOpacity(){return wxMode==='nubes'?0.9:0.8;}
 function setWxBar(text,badgeTxt,badgeCls){
   var t=document.getElementById('radar-time');if(t&&text!=null)t.textContent=text;
   var b=document.getElementById('radar-badge');
@@ -92,6 +92,8 @@ function mountWxFrames(frames,srcLabel,covUrl){
     if(f.imgUrl){map.addSource(wxSrcId(i),{type:'image',url:f.imgUrl,coordinates:f.coords});}
     else{map.addSource(wxSrcId(i),{type:'raster',tiles:[f.tileUrl],tileSize:256,maxzoom:f.maxz||7});}
     var paint={'raster-opacity':0,'raster-opacity-transition':{duration:0},'raster-fade-duration':0,'raster-resampling':'linear'};
+    // Nubes: alleen contraste suave para reducir el "barro" sin perder el color.
+    if(wxMode==='nubes'){paint['raster-contrast']=0.15;paint['raster-brightness-min']=0.03;}
       map.addLayer({id:wxLayerId(i),type:'raster',source:wxSrcId(i),paint:paint},before);
   });
   if(map.getLayer('nano-cam-points'))map.moveLayer('nano-cam-points');
@@ -122,7 +124,7 @@ function loadWxLayer(force){
   if(typeof syncSiataVisibility==='function')syncSiataVisibility();
   if(wxMode==='radar'&&inSiataRadarScope()){
     var rd=siataState&&siataState.radar;
-    // Solo usa SIATA cuando hay >=2 barridos; si no, no hay animación posible.
+    // SIATA (nítido) solo si ya hay >=2 barridos (permite animar); si no, LibreWXR animado.
     if(rd&&rd.isFresh&&rd.frames.length>=2){
       var b=rd.bounds,sig='SIATA|'+rd.lastFrameTime;
       if(!force&&sig===wxSig&&wxFrames.length)return;
@@ -132,7 +134,7 @@ function loadWxLayer(force){
       var frms=rd.frames.slice(-8).map(function(fr){return{imgUrl:fr.image,coords:coords,time:siataFrameEpoch(fr.time),receipt:rd.timesAreReceipts,nowcast:false};});
       mountWxFrames(frms,'SIATA');return;
     }
-    // Con 0-1 barridos SIATA, cae al radar global (histórico real animado) para que se mueva.
+    // Sin datos SIATA: cae al radar global animado como respaldo.
   }
   if(wxMode==='nubes'){loadNoaaSat(force);return;}
   loadGlobalRadar(force);
