@@ -1,76 +1,14 @@
-// nano_siata_map_components.dart — Controles HUD adaptativos del visor cartográfico.
-// QUÉ HACE: Renderiza la barra de capas meteorológicas y el HUD de zoom/GPS usando tokens del tema.
-// POR QUÉ: Reutiliza controles entre el visor modal y la ventana PiP bajo 150 líneas.
+// nano_siata_map_components.dart — Controles HUD adaptativos del visor cartográfico único.
+// QUÉ HACE: Renderiza los botones de zoom (+/-) y centrado GPS usando tokens reales del tema.
+// CÓMO FUNCIONA: Expone acciones semánticas accesibles reutilizables entre modal y ventana PiP.
+// POR QUÉ EXISTE: Evita duplicar controles de mapa y mantiene archivos modulares < 200 líneas.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:nanoai/core/theme/nano_motion.dart';
-
-import 'nano_siata_map_controller.dart';
 
 export 'nano_siata_map_controller.dart';
 
-/// Barra horizontal adaptativa para seleccionar capas meteorológicas en vivo.
-class NanoSiataLayerBar extends StatelessWidget {
-  const NanoSiataLayerBar({
-    super.key,
-    required this.selectedLayer,
-    required this.onSelect,
-    required this.isDark,
-  });
-
-  final SiataLayer selectedLayer;
-  final ValueChanged<SiataLayer> onSelect;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final activeBg = scheme.primary.withValues(alpha: isDark ? 0.22 : 0.12);
-    final inactiveBg = scheme.onSurface.withValues(alpha: 0.05);
-    final activeBorder = scheme.primary.withValues(alpha: 0.45);
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Row(
-        children: SiataLayer.values.map((layer) {
-          final active = selectedLayer == layer;
-          return Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: InkWell(
-              onTap: () => onSelect(layer),
-              borderRadius: BorderRadius.circular(12),
-              child: AnimatedContainer(
-                duration: NanoMotion.adapt(context, NanoMotionDurations.standard),
-                curve: NanoMotionCurves.emphasized,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: active ? activeBg : inactiveBg,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: active ? activeBorder : Colors.transparent,
-                    width: 0.9,
-                  ),
-                ),
-                child: Text(
-                  layer.label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    color: active ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-}
-
-/// HUD compacto y adaptativo de controles de zoom y GPS para el mapa interactivo.
+/// Cápsula vertical compacta de controles de zoom y GPS para evitar colisión con el HUD inferior.
 class NanoSiataZoomHud extends StatelessWidget {
   const NanoSiataZoomHud({
     super.key,
@@ -99,14 +37,15 @@ class NanoSiataZoomHud extends StatelessWidget {
           color: scheme.outlineVariant.withValues(alpha: 0.45),
           width: 0.8,
         ),
+        boxShadow: const [BoxShadow(color: Color(0x28000000), blurRadius: 8, offset: Offset(0, 2))],
       ),
-      child: Row(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           _hudBtn(Icons.add_rounded, 'Acercar', onZoomIn, color: scheme.onSurface),
-          Container(width: 1, height: 14, color: dividerColor),
+          Container(width: 18, height: 1, color: dividerColor),
           _hudBtn(Icons.remove_rounded, 'Alejar', onZoomOut, color: scheme.onSurface),
-          Container(width: 1, height: 14, color: dividerColor),
+          Container(width: 18, height: 1, color: dividerColor),
           _hudBtn(
             locationShared
                 ? Icons.my_location_rounded
@@ -126,8 +65,9 @@ class NanoSiataZoomHud extends StatelessWidget {
         button: true,
         child: InkWell(
           onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
             child: Icon(icon, size: 16, color: color),
           ),
         ),

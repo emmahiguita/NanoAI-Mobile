@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/widgets/glass_surface.dart';
 import 'package:nanoai/core/widgets/nano_components.dart';
 import '../../../../core/services/ambient_context_service.dart';
+import '../../domain/nano_map_target.dart';
 import 'nano_siata_radar_sheet.dart';
 
 part 'nano_rich_weather_data.part.dart';
@@ -13,43 +15,8 @@ class NanoRichWeatherCard extends StatelessWidget {
 
   final NanoWeatherData data;
 
-  static NanoWeatherData? parse(String text) {
-    final lower = text.toLowerCase();
-    final isWeather =
-        lower.contains('clima') ||
-        lower.contains('temperatura') ||
-        lower.contains('lluvia') ||
-        lower.contains('humedad');
-    if (!isWeather) return null;
-
-    final temperature = RegExp(
-      r'-?\d{1,2}(?:[\.,]\d+)?\s*°\s*[cC]',
-    ).firstMatch(text)?.group(0)?.replaceAll(' ', '');
-    final humidity = RegExp(
-      r'\d{1,3}\s*%',
-    ).firstMatch(text)?.group(0)?.replaceAll(' ', '');
-    if (temperature == null || humidity == null) return null;
-
-    final condition = lower.contains('tormenta')
-        ? 'Tormenta'
-        : lower.contains('lluvia')
-        ? 'Lluvia'
-        : lower.contains('nublado')
-        ? 'Nublado'
-        : 'Condiciones actuales';
-    final live = AmbientContextService.instance.latestForUi;
-    final resolvedLocation = live != null && !live.isEmpty
-        ? (live.providerArea.isNotEmpty ? live.providerArea : live.location)
-        : null;
-    return NanoWeatherData(
-      temperature: temperature,
-      condition: condition,
-      humidity: 'Humedad $humidity',
-      location: resolvedLocation,
-      observedAt: live?.observationTime,
-      consultedAt: live?.lastUpdated,
-    );
-  }
+  /// Extrae las métricas y, en Windows, el punto documentado en el mismo mensaje.
+  static NanoWeatherData? parse(String text) => _parseWeatherCard(text);
 
   @override
   Widget build(BuildContext context) {
@@ -86,10 +53,14 @@ class NanoRichWeatherCard extends StatelessWidget {
                 ),
               ),
               InkWell(
-                onTap: () => NanoSiataRadarSheet.show(context),
+                onTap: () =>
+                    NanoSiataRadarSheet.show(context, target: data.mapTarget),
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: colors.onSurface.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(10),
@@ -100,7 +71,11 @@ class NanoRichWeatherCard extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.map_outlined, size: 12, color: colors.onSurface),
+                      Icon(
+                        Icons.map_outlined,
+                        size: 12,
+                        color: colors.onSurface,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         'Mapa del clima',
@@ -160,7 +135,10 @@ class NanoRichWeatherCard extends StatelessWidget {
           if (data.observedAt?.isNotEmpty == true ||
               data.consultedAt != null) ...[
             const SizedBox(height: 8),
-            Divider(height: 1, color: colors.outlineVariant.withValues(alpha: 0.3)),
+            Divider(
+              height: 1,
+              color: colors.outlineVariant.withValues(alpha: 0.3),
+            ),
             const SizedBox(height: 7),
             Text(
               _timeLine(data),
@@ -179,7 +157,9 @@ class NanoRichWeatherCard extends StatelessWidget {
   static String _timeLine(NanoWeatherData data) {
     final parts = <String>[];
     if (data.observedAt?.isNotEmpty == true) {
-      parts.add('Observación ${data.observedAt}');
+      parts.add(
+        '${data.isModeled ? 'Modelo Open-Meteo' : 'Observación'} ${data.observedAt}',
+      );
     }
     if (data.consultedAt case final value?) {
       final hour = value.hour.toString().padLeft(2, '0');

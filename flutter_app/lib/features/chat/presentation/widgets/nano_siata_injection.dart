@@ -1,12 +1,18 @@
-// nano_siata_injection.dart — Constructor del mapa interactivo (Clima + Explorador de lugares).
-// QUÉ HACE: Genera un visor HTML5 + Leaflet con soporte de 4 capas reales (radar, tormentas,
-//           nubes satélite IR y anillo AQI/PM2.5) más geocodificación de lugares por búsqueda.
-// POR QUÉ: Corrige el mapeo duplicado de capas, elimina publicidad y soporta lugares generales (< 199 líneas).
+// nano_siata_injection.dart — Shell HTML5/CSS limpio y minimalista estilo SIATA.
+// QUÉ HACE: Renderiza un mapa vectorial limpio sin vegetación con solo 3 modos (Lluvia, Nubes,
+//           Viento), barra temporal compacta y HUD con coordenadas visibles en primer plano.
+// CÓMO FUNCIONA: Carga MapLibre GL JS v5.24.0, delega el motor a `NanoSiataMapScript` y
+//                redimensiona el lienzo GL al montar o ajustar el WebView (`inject`).
+// POR QUÉ EXISTE: Prioriza claridad cartográfica, coordenadas y nubes limpias (< 200 líneas).
 library;
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:nanoai/core/performance/nano_device_performance_tier.dart';
 
-/// Constructor e inyector JS para el visor cartográfico en vivo de Nano.
+import 'nano_siata_css.dart';
+import 'nano_siata_map_script.dart';
+
+/// Constructor e inyector del visor meteorológico minimalista estilo SIATA.
 class NanoSiataInjection {
   const NanoSiataInjection._();
 
@@ -23,11 +29,12 @@ class NanoSiataInjection {
       .replaceAll('\n', ' ')
       .replaceAll('\r', ' ');
 
-  /// Construye el HTML autónomo con Leaflet, RainViewer, Open-Meteo y búsqueda geocodificada.
+  /// Construye el HTML único estilo SIATA con mapa vectorial limpio y coordenadas visibles.
   static String buildRealWeatherMapHtml({
     required double lat,
     required double lon,
     required bool isDark,
+    bool hasLocationFix = true,
     double? accuracyMeters,
     String areaLabel = 'Ubicación actual',
     String? initialQuery,
@@ -35,121 +42,117 @@ class NanoSiataInjection {
   }) {
     final safeArea = _escapeHtml(areaLabel);
     final safeQuery = initialQuery == null ? '' : _escapeJs(initialQuery.trim());
-    final acc = (accuracyMeters ?? 35).clamp(10, 2500).round();
-    final bg = isDark ? '#0B0F17' : '#F4F5F7';
-    final hudBg = isDark ? 'rgba(15,18,24,0.90)' : 'rgba(255,255,255,0.94)';
-    final hudText = isDark ? '#F3F4F6' : '#111827';
-    final hudSub = isDark ? '#9CA3AF' : '#4B5563';
-    final hudBorder = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.10)';
-    final tileSub = isDark ? 'dark_all' : 'light_all';
-    final initMode = weatherMode ? 'radar' : 'place';
+    final int? acc = (accuracyMeters != null && accuracyMeters.isFinite && accuracyMeters > 0)
+        ? accuracyMeters.clamp(1, 5000).round()
+        : null;
+    final css = NanoSiataCss.build(isDark: isDark);
+    final latDir = lat >= 0 ? 'N' : 'S';
+    final lonDir = lon >= 0 ? 'E' : 'O';
+    final coordsText = '${lat.abs().toStringAsFixed(4)}° $latDir, ${lon.abs().toStringAsFixed(4)}° $lonDir';
+    final coordsInitial = hasLocationFix
+        ? '$coordsText${acc != null ? ' · ±$acc m' : ''}'
+        : 'Toca el mapa para ver coordenadas';
+    final script = NanoSiataMapScript.build(
+      lat: lat,
+      lon: lon,
+      acc: acc,
+      hasLocationFix: hasLocationFix,
+      safeQuery: safeQuery,
+      isDark: isDark,
+      weatherMode: weatherMode,
+      lowRam: NanoDevicePerformanceTier.instance.isLowRam,
+    );
+    final wxCls = weatherMode ? ' active' : '';
 
     return '''
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body,#map{width:100%;height:100%;margin:0;padding:0;background:$bg;font-family:-apple-system,BlinkMacSystemFont,"Inter",sans-serif;overflow:hidden}
-.leaflet-control-attribution,.leaflet-control-zoom{display:none!important}
-#hud{position:absolute;left:12px;bottom:14px;right:124px;z-index:900;background:$hudBg;color:$hudText;border:1px solid $hudBorder;border-radius:14px;padding:10px 12px;backdrop-filter:blur(12px);font-size:11.5px;line-height:1.4}
-#hud-title{font-weight:700;font-size:12.5px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#hud-metrics{color:$hudText;font-weight:500}
-#hud-sub{color:$hudSub;font-size:10.5px;margin-top:3px}
-.user-dot{width:14px;height:14px;border-radius:50%;background:$hudText;border:2.5px solid $bg;box-shadow:0 0 0 4px rgba(128,128,128,0.32)}
-</style></head><body>
-<div id="map"></div>
-<div id="hud">
-  <div id="hud-title">$safeArea</div>
-  <div id="hud-metrics">Cargando telemetría y capa cartográfica…</div>
-  <div id="hud-sub">GPS ${lat.toStringAsFixed(4)}, ${lon.toStringAsFixed(4)} · ±$acc m</div>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin/>
+<link rel="preconnect" href="https://mt0.google.com" crossorigin/>
+<link rel="preconnect" href="https://mt1.google.com" crossorigin/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css"/>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<style>$css</style></head><body>
+<div id="map"></div><canvas id="wind-canvas"></canvas>
+<div id="layer-bar">
+  <button class="lyr-pill wx-pill$wxCls" data-layer="radar">Lluvia</button>
+  <button class="lyr-pill wx-pill" data-layer="nubes">Nubes</button>
+  <button class="lyr-pill" data-layer="viento">Viento</button>
+  <button class="lyr-pill active" data-layer="camaras">Cáms</button>
+  <button id="legend-btn" class="lyr-pill" type="button">Colores</button>
 </div>
-<script>
-var curLat=$lat,curLon=$lon,curAcc=$acc,activeMode='$initMode',lastAqi=null,lastPm25=null;
-var map=L.map('map',{zoomControl:false,attributionControl:false}).setView([curLat,curLon],13);
-window.map=map;
-L.tileLayer('https://{s}.basemaps.cartocdn.com/$tileSub/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19}).addTo(map);
-var userIcon=L.divIcon({className:'',html:'<div class="user-dot"></div>',iconSize:[14,14],iconAnchor:[7,7]});
-var marker=L.marker([curLat,curLon],{icon:userIcon}).addTo(map);
-var circle=L.circle([curLat,curLon],{radius:curAcc,color:'$hudSub',weight:1,fillOpacity:0.08}).addTo(map);
-var radarLayer=null,satLayer=null,aqiRing=null,radarPath=null,satPath=null;
-
-function aqiColor(v){if(v==null)return'#64748B';if(v<=50)return'#10B981';if(v<=100)return'#F59E0B';if(v<=150)return'#F97316';return'#EF4444';}
-function clearOverlays(){
-  if(radarLayer){map.removeLayer(radarLayer);radarLayer=null;}
-  if(satLayer){map.removeLayer(satLayer);satLayer=null;}
-  if(aqiRing){map.removeLayer(aqiRing);aqiRing=null;}
-}
-function applyOverlay(){
-  clearOverlays();
-  if(activeMode==='radar'&&radarPath){
-    radarLayer=L.tileLayer('https://tilecache.rainviewer.com'+radarPath+'/256/{z}/{x}/{y}/2/1_1.png',{opacity:0.65,maxZoom:19}).addTo(map);
-  }else if(activeMode==='rayos'&&radarPath){
-    radarLayer=L.tileLayer('https://tilecache.rainviewer.com'+radarPath+'/256/{z}/{x}/{y}/6/1_1.png',{opacity:0.80,maxZoom:19}).addTo(map);
-  }else if(activeMode==='nivel'&&satPath){
-    satLayer=L.tileLayer('https://tilecache.rainviewer.com'+satPath+'/256/{z}/{x}/{y}/0/0_0.png',{opacity:0.64,maxZoom:19}).addTo(map);
-  }else if(activeMode==='calidad_aire'){
-    var c=aqiColor(lastAqi);
-    aqiRing=L.circle([curLat,curLon],{radius:3200,color:c,weight:2,fillColor:c,fillOpacity:0.24}).addTo(map);
-  }
-}
-function loadRainViewer(){
-  fetch('https://api.rainviewer.com/public/weather-maps.json').then(function(r){return r.json();}).then(function(d){
-    if(d.radar&&d.radar.past&&d.radar.past.length)radarPath=d.radar.past[d.radar.past.length-1].path;
-    if(d.satellite&&d.satellite.infrared&&d.satellite.infrared.length)satPath=d.satellite.infrared[d.satellite.infrared.length-1].path;
-    applyOverlay();
-  }).catch(function(){});
-}
-function loadLiveMetrics(lat,lon){
-  var wUrl='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,cloud_cover,wind_speed_10m&timezone=auto';
-  var aUrl='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+lat+'&longitude='+lon+'&current=pm2_5,us_aqi';
-  Promise.all([fetch(wUrl).then(function(r){return r.json();}),fetch(aUrl).then(function(r){return r.json();}).catch(function(){return null;})]).then(function(res){
-    var w=res[0]&&res[0].current?res[0].current:null;
-    var a=res[1]&&res[1].current?res[1].current:null;
-    if(a){lastAqi=a.us_aqi;lastPm25=a.pm2_5;}
-    if(activeMode==='calidad_aire')applyOverlay();
-    if(!w)return;
-    var parts=[Math.round(w.temperature_2m)+' °C (sensación '+Math.round(w.apparent_temperature)+' °C)','Humedad '+w.relative_humidity_2m+'%','Lluvia '+(w.precipitation||0)+' mm','Nubes '+(w.cloud_cover||0)+'%','Viento '+Math.round(w.wind_speed_10m||0)+' km/h'];
-    if(lastPm25!=null)parts.push('PM2.5 '+Math.round(lastPm25)+' µg/m³ (AQI '+(lastAqi||'-')+')');
-    document.getElementById('hud-metrics').textContent=parts.join(' · ');
-    var t=(w.time||'').split('T');
-    document.getElementById('hud-sub').textContent='Coordenadas '+lat.toFixed(4)+', '+lon.toFixed(4)+(t.length>1?' · Actualizado '+t[1]:'')+' · Toca el mapa para consultar';
-  }).catch(function(){document.getElementById('hud-metrics').textContent='Sin conexión con telemetría abierta.';});
-}
-window.nanoSetPosition=function(lat,lon,acc,label){
-  curLat=lat;curLon=lon;curAcc=acc||35;
-  if(label)document.getElementById('hud-title').textContent=label;
-  marker.setLatLng([lat,lon]);circle.setLatLng([lat,lon]).setRadius(curAcc);
-  map.setView([lat,lon],13);applyOverlay();loadLiveMetrics(lat,lon);
-};
-window.nanoSelectLayer=function(id){activeMode=id||'radar';applyOverlay();loadLiveMetrics(curLat,curLon);};
-window.nanoSearchPlace=function(q){
-  if(!q||!q.trim())return;
-  fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q.trim())+'&count=1&language=es&format=json')
-    .then(function(r){return r.json();}).then(function(d){
-      if(d&&d.results&&d.results.length){
-        var p=d.results[0];
-        var lbl=[p.name,p.admin1,p.country].filter(Boolean).join(', ');
-        window.nanoSetPosition(p.latitude,p.longitude,120,lbl);
-      }else{document.getElementById('hud-sub').textContent='No se encontró el lugar: '+q;}
-    }).catch(function(){document.getElementById('hud-sub').textContent='Sin conexión para buscar lugares.';});
-};
-map.on('click',function(e){
-  curLat=e.latlng.lat;curLon=e.latlng.lng;marker.setLatLng([curLat,curLon]);
-  document.getElementById('hud-title').textContent='Punto seleccionado en el mapa';
-  applyOverlay();loadLiveMetrics(curLat,curLon);
-});
-loadRainViewer();
-if('$safeQuery'.length>0){window.nanoSearchPlace('$safeQuery');}else{loadLiveMetrics(curLat,curLon);}
-</script></body></html>
+<div id="radar-bar" class="mini">
+  <div class="rb-row">
+    <button id="radar-prev" aria-label="Anterior">◀</button>
+    <button id="radar-play" aria-label="Pausar">||</button>
+    <button id="radar-next" aria-label="Siguiente">▶</button>
+    <span id="radar-badge" class="badge-live">EN VIVO</span>
+    <span id="radar-time">Cargando…</span>
+    <button id="radar-min" type="button" aria-label="Expandir barra">▸</button>
+  </div>
+  <div class="rb-row rb-scrub">
+    <button id="radar-current" type="button">Última toma</button>
+    <input id="radar-scrub" type="range" min="0" max="0" value="0"/>
+  </div>
+</div>
+<div id="legend-card" role="dialog">
+  <div class="leg-head"><span>Colores de nubes, lluvia y cáms</span><button id="legend-close" type="button">✕</button></div>
+  <div class="leg-sec">Nubes · GeoColor de NOAA o infrarrojo</div>
+  <div class="leg-row"><i class="dot" style="background:#FFFFFF;border:1px solid #94A3B8"></i><span><b>Blanco brillante:</b> Nube densa / tope frío alto (tormenta o lluvia probable)</span></div>
+  <div class="leg-row"><i class="dot" style="background:#CBD5E1"></i><span><b>Gris suave / translúcido:</b> Nube baja/media o cirros altos ligeros</span></div>
+  <div class="leg-row"><i class="dot" style="background:#38BDF8"></i><span>En el Valle de Aburrá, Lluvia muestra los barridos de SIATA. Última toma vuelve al barrido más reciente recibido.</span></div>
+  <div class="leg-sec">Precipitación · escala según el proveedor</div>
+  <div class="leg-row"><i class="dot" style="background:#38BDF8"></i><span><b>Azul / Cian:</b> Eco de precipitación débil</span></div>
+  <div class="leg-row"><i class="dot" style="background:#22C55E"></i><span><b>Verde:</b> Eco de precipitación</span></div>
+  <div class="leg-row"><i class="dot" style="background:#EAB308"></i><span><b>Amarillo–Naranja:</b> Eco más intenso</span></div>
+  <div class="leg-row"><i class="dot" style="background:#EF4444"></i><span><b>Rojo / Magenta:</b> Eco de alta intensidad</span></div>
+  <div class="leg-sec">Cámaras en mapa</div>
+  <div class="leg-row"><i class="dot" style="background:#38BDF8"></i><span><b>CAM</b> Cielo · <b style="color:#10B981">NIV</b> Quebrada · <b style="color:#F59E0B">VÍA</b> Vial · <b style="color:#A855F7">VID</b> Vídeo</span></div>
+</div>
+<div id="cam-card" role="dialog">
+  <div class="leg-head"><span id="cam-title">Cámara</span><div class="cam-acts"><button id="cam-fly" type="button" aria-label="Ver en mapa">⌖</button><button id="cam-full" type="button" aria-label="Ampliar foto">⤢</button><button id="cam-min" type="button" aria-label="Ocultar cámara">―</button><button id="cam-close" type="button" aria-label="Cerrar">✕</button></div></div>
+  <select id="cam-picker" aria-label="Elegir cámara" style="width:100%;margin:3px 0" hidden></select>
+  <div id="cam-loc"></div>
+  <div id="cam-media-wrap">
+    <div id="cam-zoom-stage"><img id="cam-img" alt="Imagen de cámara"/></div>
+    <div class="cam-zoom-pill"><button id="cam-zout" type="button" aria-label="Alejar foto">−</button><button id="cam-zreset" type="button" aria-label="Restablecer zoom">1×</button><button id="cam-zin" type="button" aria-label="Acercar foto">+</button></div>
+  </div>
+  <video id="cam-vid" controls autoplay muted playsinline style="display:none"></video>
+  <iframe id="cam-yt" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+  <div id="cam-meta"></div>
+  <div id="cam-ctrls"><button id="cam-tl" type="button">▶ Timelapse</button><button id="cam-ref" type="button">↻ Actualizar</button></div>
+</div>
+<div id="vid-hub" role="dialog">
+  <div class="leg-head"><span>Vídeos de cámaras</span><button id="vid-close" type="button">✕</button></div>
+  <div class="vid-note">Elige una fuente pública o añade la dirección de tu cámara.</div>
+  <div id="vid-presets"></div>
+  <div class="vid-form"><input id="vid-name-in" class="vid-in" placeholder="Nombre"/><input id="vid-url-in" class="vid-in" placeholder="https://… (.m3u8/YT)"/><button id="vid-add-btn" type="button">+Ver</button></div>
+  <div id="vid-custom"></div>
+</div>
+<div id="hud" class="collapsed">
+  <div class="hud-top"><div id="hud-title">$safeArea</div><span id="hud-sev">ANALIZANDO</span><button id="hud-toggle" type="button" aria-label="Expandir panel">▴</button><button id="hud-hide" type="button" aria-label="Ocultar panel">―</button></div>
+  <div class="hud-row2"><div id="hud-mini">Cargando clima en tiempo real…</div><div class="hud-acts"><button id="vid-btn" type="button">Vídeo</button><button id="cam-btn" type="button">Cámara</button></div></div>
+  <div id="hud-body">
+    <div id="hud-coords">$coordsInitial</div>
+    <div id="hud-eta"></div>
+    <div id="hud-metrics">Cargando clima en tiempo real…</div>
+    <div class="hud-grid">
+      <div class="hud-cell" id="hud-c1"><b>Lluvia:</b> --</div>
+      <div class="hud-cell" id="hud-c2"><b>Viento:</b> --</div>
+      <div class="hud-cell" id="hud-c3"><b>Alerta:</b> --</div>
+      <div class="hud-cell" id="hud-c4"><b>Aire/Hum:</b> --</div>
+    </div>
+    <div id="hud-sub">SIATA en vivo + Open-Meteo</div>
+  </div>
+</div>
+<script>$script</script></body></html>
 ''';
   }
 
-  /// Ajusta el tamaño del lienzo Leaflet tras montar o redimensionar el WebView.
+  /// Ajusta el tamaño del lienzo MapLibre tras montar o redimensionar el WebView.
   static void inject(InAppWebViewController? controller) {
     controller?.evaluateJavascript(
-      source: 'if (window.map && window.map.invalidateSize) { window.map.invalidateSize(); }',
+      source: 'if (window.map && window.map.resize) { window.map.resize(); }',
     );
   }
 }

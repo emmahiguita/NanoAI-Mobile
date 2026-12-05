@@ -115,8 +115,15 @@ class NanoChatMapCard extends StatelessWidget {
                 PressableScale(
                   child: OutlinedButton.icon(
                     style: buttonStyle,
-                    icon: const Icon(Icons.map_outlined, size: 14),
-                    label: const Text('Abrir mapa'),
+                    icon: Icon(
+                      target.isWeatherMode
+                          ? Icons.radar_rounded
+                          : Icons.map_outlined,
+                      size: 14,
+                    ),
+                    label: Text(
+                      target.isWeatherMode ? 'Abrir radar' : 'Abrir mapa',
+                    ),
                     onPressed: () {
                       HapticFeedback.selectionClick();
                       NanoSiataRadarSheet.show(context, target: target);

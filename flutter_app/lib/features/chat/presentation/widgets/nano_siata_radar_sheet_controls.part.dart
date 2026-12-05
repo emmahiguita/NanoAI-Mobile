@@ -5,23 +5,27 @@ extension _NanoSiataRadarSheetControls on _NanoSiataRadarSheetState {
   Widget _buildHeader(BuildContext context, bool isDark, NanoColors colors) {
     final target = widget.target;
     final isPlace = target != null && !target.isWeatherMode;
-    final title = isPlace ? target.label : 'Mapa Interactivo en Vivo';
-    final subtitle = _locationShared
-        ? 'GPS activo · Datos reales de tu ubicación'
+    final title = isPlace ? target.label : 'Clima y Radar';
+    final subtitle = defaultTargetPlatform == TargetPlatform.windows
+        ? (_locationShared
+              ? 'Ubicación de Windows · Fuentes meteorológicas'
+              : 'Mapa y fuentes meteorológicas')
+        : _locationShared
+        ? 'GPS · clima actual'
         : (isPlace
-            ? 'Explorador cartográfico · Toca para inspeccionar'
-            : 'Radar de lluvia, tormentas, nubes y calidad de aire');
+              ? 'Explorador satelital · Toca para inspeccionar'
+              : '© Google · Esri · OSM');
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      padding: const EdgeInsets.fromLTRB(10, 5, 4, 3),
       child: Row(
         children: [
           Icon(
             isPlace ? CupertinoIcons.map_pin_ellipse : Icons.radar_rounded,
             color: colors.onSurfaceVariant,
-            size: 20,
+            size: 18,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 7),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -32,7 +36,7 @@ extension _NanoSiataRadarSheetControls on _NanoSiataRadarSheetState {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: colors.onSurface,
-                    fontSize: 14,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -42,34 +46,60 @@ extension _NanoSiataRadarSheetControls on _NanoSiataRadarSheetState {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: colors.onSurfaceVariant,
-                    fontSize: 11,
+                    fontSize: 10.5,
                   ),
                 ),
               ],
             ),
           ),
-          IconButton(
+          _hdrBtn(
+            tooltip: _searchOpen ? 'Ocultar buscador' : 'Buscar lugar',
+            icon: _searchOpen ? Icons.search_off_rounded : CupertinoIcons.search,
+            onPressed: _toggleSearch,
+          ),
+          _hdrBtn(
             tooltip: 'Ventana flotante (PiP)',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.picture_in_picture_alt_rounded, size: 19),
+            icon: Icons.picture_in_picture_alt_rounded,
             onPressed: _openFloatingPip,
           ),
-          IconButton(
+          _hdrBtn(
             tooltip: 'Abrir en Maps externo',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.open_in_new_rounded, size: 19),
+            icon: Icons.open_in_new_rounded,
             onPressed: () => _map.openInExternalMaps(widget.target),
           ),
-          IconButton(
-            tooltip: 'Actualizar ubicación y telemetría',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.refresh_rounded, size: 19),
+          _hdrBtn(
+            tooltip: defaultTargetPlatform == TargetPlatform.windows
+                ? 'Actualizar datos del mapa'
+                : 'Actualizar ubicación y telemetría',
+            icon: Icons.refresh_rounded,
             onPressed: _map.reload,
+          ),
+          _hdrBtn(
+            tooltip: 'Cerrar',
+            icon: Icons.close_rounded,
+            onPressed: () => Navigator.of(context).maybePop(),
           ),
         ],
       ),
     );
   }
+
+  /// Botón compacto de cabecera (32 dp reales sin padding extra de Material 3).
+  Widget _hdrBtn({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onPressed,
+  }) => IconButton(
+    tooltip: tooltip,
+    style: IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      minimumSize: const Size(32, 32),
+      fixedSize: const Size(32, 32),
+      padding: EdgeInsets.zero,
+    ),
+    icon: Icon(icon, size: 17),
+    onPressed: onPressed,
+  );
 
   /// Barra de búsqueda de lugares/ciudades conectada al geocodificador del mapa.
   Widget _buildSearchBar(ColorScheme scheme) => Padding(
@@ -82,7 +112,9 @@ extension _NanoSiataRadarSheetControls on _NanoSiataRadarSheetState {
         onSubmitted: (_) => _submitSearch(),
         style: TextStyle(fontSize: 12.5, color: scheme.onSurface),
         decoration: InputDecoration(
-          hintText: 'Buscar ciudad, dirección o lugar…',
+          hintText: defaultTargetPlatform == TargetPlatform.windows
+              ? 'Buscar localidad o coordenadas…'
+              : 'Buscar ciudad, lugar o coordenadas…',
           hintStyle: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           prefixIcon: Icon(
             CupertinoIcons.search,

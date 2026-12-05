@@ -11,8 +11,6 @@ import 'nano_siata_map_components.dart';
 import 'nano_siata_radar_sheet.dart';
 import 'nano_siata_web_surface.dart';
 
-export 'nano_siata_map_components.dart' show SiataLayer;
-
 part 'nano_siata_floating_overlay.part.dart';
 
 /// Ventana flotante interactiva PiP del mapa de lugares y clima en vivo.
@@ -30,7 +28,6 @@ class NanoSiataFloatingWindow extends StatefulWidget {
 class _NanoSiataFloatingWindowState extends State<NanoSiataFloatingWindow> {
   final NanoSiataMapController _map = NanoSiataMapController();
   NanoFloatingMode _mode = NanoFloatingMode.window;
-  SiataLayer _selectedLayer = SiataLayer.radar;
   Offset _position = const Offset(8, 100);
   int _progress = 0;
   bool _locationShared = false;
@@ -40,16 +37,17 @@ class _NanoSiataFloatingWindowState extends State<NanoSiataFloatingWindow> {
     if (ok && mounted) setState(() => _locationShared = true);
   }
 
-  void _selectLayer(SiataLayer layer) {
-    setState(() => _selectedLayer = layer);
-    _map.selectLayer(layer);
-  }
-
   void _expandToModal() {
     final target = widget.target;
-    final ctx = context;
+    final hostContext = Navigator.of(context, rootNavigator: true).context;
     NanoSiataFloatingOverlay.hide();
-    NanoSiataRadarSheet.show(ctx, target: target);
+    NanoSiataRadarSheet.show(hostContext, target: target);
+  }
+
+  @override
+  void dispose() {
+    _map.dispose();
+    super.dispose();
   }
 
   @override
@@ -58,17 +56,12 @@ class _NanoSiataFloatingWindowState extends State<NanoSiataFloatingWindow> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final size = MediaQuery.sizeOf(context);
     final isPill = _mode == NanoFloatingMode.pill;
-    final winWidth = isPill ? 224.0 : (size.width - 16);
+    final winWidth =
+        isPill ? 224.0 : (size.width > 640 ? 480.0 : size.width - 16);
     final winHeight = isPill ? 52.0 : (size.height * 0.58).clamp(360.0, 540.0);
     final clampedPos = Offset(
-      _position.dx.clamp(
-        8.0,
-        (size.width - winWidth - 4).clamp(0.0, double.infinity),
-      ),
-      _position.dy.clamp(
-        30.0,
-        (size.height - winHeight - 20).clamp(0.0, double.infinity),
-      ),
+      _position.dx.clamp(8.0, (size.width - winWidth - 4).clamp(0.0, double.infinity)),
+      _position.dy.clamp(30.0, (size.height - winHeight - 20).clamp(0.0, double.infinity)),
     );
 
     return Positioned(
@@ -87,11 +80,11 @@ class _NanoSiataFloatingWindowState extends State<NanoSiataFloatingWindow> {
               interactive: false,
               padding: EdgeInsets.zero,
               radius: isPill ? 26 : 24,
-              blur: 20,
-              opacity: isDark ? 0.88 : 0.95,
-              child: isPill
-                  ? _buildPill(scheme)
-                  : _buildWindow(scheme, isDark),
+              // Sin blur sobre el WebView expandido: evita caída de FPS y GPUAUX en Android/iOS.
+              hasBackdropBlur: isPill,
+              blur: isPill ? 20 : 0,
+              opacity: isDark ? 0.94 : 0.98,
+              child: isPill ? _buildPill(scheme) : _buildWindow(scheme, isDark),
             ),
           ),
         ),
@@ -147,11 +140,6 @@ class _NanoSiataFloatingWindowState extends State<NanoSiataFloatingWindow> {
           ),
         ],
       ),
-      NanoSiataLayerBar(
-        selectedLayer: _selectedLayer,
-        onSelect: _selectLayer,
-        isDark: isDark,
-      ),
       if (_progress < 100)
         LinearProgressIndicator(
           value: _progress == 0 ? null : _progress / 100,
@@ -173,8 +161,8 @@ class _NanoSiataFloatingWindowState extends State<NanoSiataFloatingWindow> {
                 },
               ),
               Positioned(
-                bottom: 10,
-                right: 10,
+                top: 78,
+                right: 8,
                 child: NanoSiataZoomHud(
                   isDark: isDark,
                   locationShared: _locationShared,
