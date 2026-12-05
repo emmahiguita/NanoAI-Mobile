@@ -143,7 +143,6 @@ function bindVideoHub(){
   if(pre){
     var presets=[
       {t:'Bogotá Norte · Av. Cra 9 (24/7)',u:'https://www.youtube.com/watch?v=RffSLJ-aRJU',m:'YouTube Live · Bogotá Usaquén · 4.7420, -74.0288'},
-      {t:'Medellín · El Poblado (24/7)',u:'https://www.youtube.com/watch?v=qfnA604-YUo',m:'YouTube Live público · panorámica de Medellín · El Poblado'},
       {t:'Nevado del Ruiz · SGC (24/7)',u:'https://www.youtube.com/live/nG3PLwciH2A',m:'Servicio Geológico Colombiano · cámara térmica OVSMA · PNN Los Nevados'},
       {t:'Explorar PNN Los Nevados y Eje Cafetero',fly:[5.0715,-75.5244,'Manizales · PNN Los Nevados']},
       // Emisiones HLS de Caltrans publicadas en el catálogo CCTV del distrito 3.

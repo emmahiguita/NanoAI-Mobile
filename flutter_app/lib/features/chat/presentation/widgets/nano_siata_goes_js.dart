@@ -61,7 +61,7 @@ function loadLibreWxrSat(opt,ver){
   }).catch(function(e){if(ver===wxVersion&&(!e||e.name!=='AbortError'))setWxBar('Satélite sin conexión','OFFLINE','badge-stale');});
 }
 function loadMergedGoes(opt,ver,fallbackLibre){
-  if(map&&map.getZoom()<4.5){if(fallbackLibre){loadLibreWxrSat(opt,ver);return;}}
+  // NOAA GeoColor cubre toda América: se usa a cualquier zoom (antes, zoom<4.5 caía a IR gris).
   var base='https://satellitemaps.nesdis.noaa.gov/arcgis/rest/services/MERGEDGC_Last_24hr/ImageServer';
   var q=base+'/query?f=json&where=1%3D1&outFields=objectid,start_time&orderByFields=start_time+DESC&resultRecordCount=5&returnGeometry=false';
   fetch(q,opt).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(d){
@@ -84,9 +84,9 @@ function loadMergedGoes(opt,ver,fallbackLibre){
     if(sig===wxSig&&wxFrames.length)return;
     var sw=to3857(west,south),ne=to3857(east,north),coords=[[west,north],[east,north],[east,south],[west,south]];
     // Ajusta la resolución al aspecto real en Mercator 3857 para evitar nubes estiradas en vertical.
-    var base=(typeof lowRam!=='undefined'&&lowRam)?512:1024;
-    var dx=Math.max(1,ne[0]-sw[0]),dy=Math.max(1,ne[1]-sw[1]),wPx=base,hPx=base;
-    if(dx>=dy){hPx=Math.max(256,Math.round(base*(dy/dx)));}else{wPx=Math.max(256,Math.round(base*(dx/dy)));}
+    var pxSize=(typeof lowRam!=='undefined'&&lowRam)?512:1024;
+    var dx=Math.max(1,ne[0]-sw[0]),dy=Math.max(1,ne[1]-sw[1]),wPx=pxSize,hPx=pxSize;
+    if(dx>=dy){hPx=Math.max(256,Math.round(pxSize*(dy/dx)));}else{wPx=Math.max(256,Math.round(pxSize*(dx/dy)));}
     var frms=feats.map(function(ft){
       var a=ft.attributes,mr=JSON.stringify({mosaicMethod:'esriMosaicLockRaster',lockRasterIds:[a.objectid]});
       var url=base+'/exportImage?bbox='+[sw[0],sw[1],ne[0],ne[1]].join(',')+'&bboxSR=3857&imageSR=3857&size='+wPx+','+hPx+'&adjustAspectRatio=false&format=png32&f=image&mosaicRule='+encodeURIComponent(mr);
