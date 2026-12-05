@@ -5,7 +5,8 @@ var wxTimer=null,wxPrepared=-1,wxOutgoing=-1,wxWait=0,wxHold=0,wxDeadline=0,wxRe
 
 // Lluvia abre en observación fija; Nubes conserva su reproducción habitual.
 function selectWxMode(mode){
-  if(wxMode!==mode)wxPlaying=mode==='nubes'&&!lowRam&&!wxReduced;
+  // La animación depende solo de movimiento reducido; lowRam limita frames, no la reproduce.
+  if(wxMode!==mode)wxPlaying=mode==='nubes'&&!wxReduced;
   wxMode=mode;
 }
 
@@ -67,12 +68,12 @@ function startWxAnim(fromStart){
     var observed=wxFrames.findLastIndex(function(f){return !f.nowcast;});
     showWxFrame(observed>=0?observed:(wxFrames.length-1),false);
   }
-  if(!wxPlaying||wxFrames.length<2||mapBusy||document.hidden)return;
+  if(!wxPlaying||wxFrames.length<2||document.hidden||(map.isMoving&&map.isMoving()))return;
   var candidate=nextWxInSeries(wxIdx);
   if(candidate===wxIdx)return;
   prepareWxFrame(candidate);wxDeadline=Date.now()+2400;wxReadySince=0;
   wxTimer=setInterval(function(){
-    if(!wxPlaying||!map||mapBusy||document.hidden){stopWxAnim();return;}
+    if(!wxPlaying||!map||document.hidden||(map.isMoving&&map.isMoving())){stopWxAnim();return;}
     var now=Date.now();if(now<wxDeadline)return;
     if(wxPrepared<0||wxPrepared===wxIdx){prepareWxFrame(nextWxInSeries(wxIdx));wxReadySince=now;}
     if(!map.isSourceLoaded(wxSrcId(wxPrepared))){

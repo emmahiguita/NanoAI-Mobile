@@ -80,7 +80,7 @@ function loadMergedGoes(opt,ver,fallbackLibre){
     var west=Math.max(-179.5,b.getWest()-padLon),east=Math.min(179.5,b.getEast()+padLon);
     var south=Math.max(-65,b.getSouth()-padLat),north=Math.min(65,b.getNorth()+padLat);
     lastGoesBounds={w:west,e:east,s:south,n:north};lastGoesZoom=map.getZoom();
-    var sig='MERGEDGC|'+wxWindow+'|'+map.getZoom().toFixed(1)+'|'+b.toString();
+    var sig='MERGEDGC|'+wxWindow+'|'+map.getZoom().toFixed(1)+'|'+b.toString()+'|'+newest;
     if(sig===wxSig&&wxFrames.length)return;
     var sw=to3857(west,south),ne=to3857(east,north),coords=[[west,north],[east,north],[east,south],[west,south]];
     // Ajusta la resolución al aspecto real en Mercator 3857 para evitar nubes estiradas en vertical.
@@ -93,7 +93,9 @@ function loadMergedGoes(opt,ver,fallbackLibre){
     });
     preloadBlobs(frms,opt,ver).then(function(ready){
       if(ver!==wxVersion){ready.forEach(function(f){try{URL.revokeObjectURL(f.imgUrl);}catch(_){}});return;}
-      if(!ready.length){if(fallbackLibre)loadLibreWxrSat(opt,ver);else setWxBar('Sin capturas satelitales','OFFLINE','badge-stale');return;}
+      // Con una sola captura no hay animación; usa el IR (6 frames) como respaldo.
+      if(ready.length<2&&fallbackLibre){loadLibreWxrSat(opt,ver);return;}
+      if(!ready.length){setWxBar('Sin capturas satelitales','OFFLINE','badge-stale');return;}
       wxSig=sig;
       mountWxFrames(ready,'Satélite',null);
     });
