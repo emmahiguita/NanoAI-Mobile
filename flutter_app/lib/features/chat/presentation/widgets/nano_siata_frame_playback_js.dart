@@ -5,8 +5,8 @@ var wxTimer=null,wxPrepared=-1,wxOutgoing=-1,wxWait=0,wxHold=0,wxDeadline=0,wxRe
 
 // Lluvia abre en observación fija; Nubes conserva su reproducción habitual.
 function selectWxMode(mode){
-  // La animación depende solo de movimiento reducido; lowRam limita frames, no la reproduce.
-  if(wxMode!==mode)wxPlaying=mode==='nubes'&&!wxReduced;
+  // Lluvia y Nubes se reproducen automáticamente (el usuario puede pausar).
+  if(wxMode!==mode)wxPlaying=(mode==='radar'||mode==='nubes')&&!wxReduced;
   wxMode=mode;
 }
 
@@ -15,6 +15,11 @@ function nextWxInSeries(i){
   var projected=wxFrames[i].nowcast;
   for(var next=i+1;next<wxFrames.length;next++){
     if(wxFrames[next].nowcast===projected)return next;
+  }
+  // Envuelve al primer frame del mismo tipo: evita quedarse clavado en el último observado
+  // (era la causa de que el radar/nubes no avanzaran y siempre mostraran la misma forma).
+  for(var first=0;first<i;first++){
+    if(wxFrames[first].nowcast===projected)return first;
   }
   return i;
 }

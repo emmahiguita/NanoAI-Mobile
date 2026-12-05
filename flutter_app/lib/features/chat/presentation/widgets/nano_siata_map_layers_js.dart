@@ -122,18 +122,17 @@ function loadWxLayer(force){
   if(typeof syncSiataVisibility==='function')syncSiataVisibility();
   if(wxMode==='radar'&&inSiataRadarScope()){
     var rd=siataState&&siataState.radar;
-    if(!rd||!rd.isFresh||!rd.frames.length){
-      if(wxSig!=='SIATA|WAIT')clearWxLayers();
-      wxSig='SIATA|WAIT';wxSource='SIATA';
-      setWxBar('Esperando barrido SIATA','SIN SEÑAL','badge-stale');return;
+    // Solo usa SIATA cuando hay >=2 barridos; si no, no hay animación posible.
+    if(rd&&rd.isFresh&&rd.frames.length>=2){
+      var b=rd.bounds,sig='SIATA|'+rd.lastFrameTime;
+      if(!force&&sig===wxSig&&wxFrames.length)return;
+      clearWxLayers();wxSig=sig;
+      var coords=[[b[0],b[3]],[b[2],b[3]],[b[2],b[1]],[b[0],b[1]]];
+      // Conserva el sello temporal de cada imagen oficial para detectar cuadros atrasados.
+      var frms=rd.frames.slice(-8).map(function(fr){return{imgUrl:fr.image,coords:coords,time:siataFrameEpoch(fr.time),receipt:rd.timesAreReceipts,nowcast:false};});
+      mountWxFrames(frms,'SIATA');return;
     }
-    var b=rd.bounds,sig='SIATA|'+rd.lastFrameTime;
-    if(!force&&sig===wxSig&&wxFrames.length)return;
-    clearWxLayers();wxSig=sig;
-    var coords=[[b[0],b[3]],[b[2],b[3]],[b[2],b[1]],[b[0],b[1]]];
-    // Conserva el sello temporal de cada imagen oficial para detectar cuadros atrasados.
-    var frms=rd.frames.slice(-8).map(function(fr){return{imgUrl:fr.image,coords:coords,time:siataFrameEpoch(fr.time),receipt:rd.timesAreReceipts,nowcast:false};});
-    mountWxFrames(frms,'SIATA');return;
+    // Con 0-1 barridos SIATA, cae al radar global (histórico real animado) para que se mueva.
   }
   if(wxMode==='nubes'){loadNoaaSat(force);return;}
   loadGlobalRadar(force);

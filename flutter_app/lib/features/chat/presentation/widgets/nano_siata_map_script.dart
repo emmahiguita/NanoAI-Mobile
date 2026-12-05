@@ -77,7 +77,7 @@ ${NanoSiataPhotoJs.build()}
 ${NanoSiataPhotoZoomJs.build()}
 ${NanoSiataCameraCardJs.build()}
 $videoJs
-wxMode='$initWx';
+wxMode='$initWx';if(wxMode!=='none'&&!wxReduced)wxPlaying=true;
 
 function reverseName(lat,lon){
   var key=lat.toFixed(3)+','+lon.toFixed(3);
