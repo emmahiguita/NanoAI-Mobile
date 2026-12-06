@@ -3,6 +3,7 @@ package dev.nanoai.mobile.channels
 import android.content.Context
 import android.os.Handler
 import android.util.Log
+import dev.nanoai.mobile.runtime.HardwareTuningProfile
 import dev.nanoai.mobile.runtime.NanoModelRuntimeSupervisor
 import dev.nanoai.mobile.telemetry.HardwareCapabilityProbe
 import dev.nanoai.mobile.telemetry.LiteRtTelemetry
@@ -75,11 +76,16 @@ class LiteRtChannelHandler(
                         val response = when (call.method) {
                             "initialize" -> {
                                 val userThreads = call.argument<Int>("threads")
-                                val effectiveThreads = userThreads ?: thermalMonitor?.let {
-                                    (4 * it.getRecommendedThreadScale(it.getCurrentStatus())).toInt().coerceIn(1, 4)
-                                } ?: 4
+                                val thermalScale = thermalMonitor?.let {
+                                    it.getRecommendedThreadScale(it.getCurrentStatus())
+                                } ?: 1.0
+                                val effectiveThreads = userThreads?.coerceIn(1, 8)
+                                    ?: HardwareTuningProfile.optimalLiteRtThreads(context, thermalScale)
                                 val modelPath = call.argument<String>("modelPath") ?: error("Falta modelPath")
-                                val backend = call.argument<String>("backend") ?: "cpu"
+                                val backend = HardwareTuningProfile.resolveLiteRtBackend(
+                                    context,
+                                    call.argument<String>("backend"),
+                                )
                                 val (owner, _) = supervisor.ensureReady(modelPath, backend, effectiveThreads)
                                 mapOf("success" to true, "backend" to owner.backend, "modelPath" to owner.modelPath)
                             }
@@ -89,16 +95,23 @@ class LiteRtChannelHandler(
                             }
                             else -> {
                                 val startNs = System.nanoTime()
-                                performanceEngine?.registerWorkerThreads(intArrayOf(android.os.Process.myTid()))
-                                performanceEngine?.setMode(dev.nanoai.mobile.performance.NanoPerformanceEngine.MODE_TURBO)
+                                val lane = dev.nanoai.mobile.performance.NanoPerformanceEngine.LANE_INFERENCE
+                                performanceEngine?.registerWorkerThreads(intArrayOf(android.os.Process.myTid()), lane)
+                                val mode = if (HardwareTuningProfile.shouldUseTurboMode(context)) {
+                                    dev.nanoai.mobile.performance.NanoPerformanceEngine.MODE_TURBO
+                                } else {
+                                    dev.nanoai.mobile.performance.NanoPerformanceEngine.MODE_BALANCED
+                                }
+                                performanceEngine?.setMode(mode, lane)
                                 try {
                                     supervisor.generate(call.arguments as? Map<*, *> ?: emptyMap<Any, Any>(), cancelled) { event ->
                                         mainHandler.post { sink?.success(event) }
                                     }
                                 } finally {
                                     val durationNs = System.nanoTime() - startNs
-                                    performanceEngine?.reportActualWorkDuration(durationNs)
-                                    performanceEngine?.setMode(dev.nanoai.mobile.performance.NanoPerformanceEngine.MODE_BALANCED)
+                                    performanceEngine?.reportActualWorkDuration(durationNs, lane)
+                                    // Race-to-Idle: cierra solo el carril de inferencia sin pisar navegador/UI.
+                                    performanceEngine?.enterIdlePowerSave(lane)
                                 }
                             }
                         }

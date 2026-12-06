@@ -15,6 +15,7 @@ library;
 import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/network/nano_http_client.dart';
 import 'browser_thermal_guard.dart';
 
 class BrowserNetworkPolicyState {
@@ -108,6 +109,7 @@ class BrowserNetworkPolicyGuard extends StateNotifier<BrowserNetworkPolicyState>
       online: nextOnline,
       epoch: nextEpoch,
     );
+    if (reconnected) NanoHttpClient.reset();
     if (syncWebViews || reconnected) {
       unawaited(_ref.read(browserThermalGuardProvider.notifier).enforcePolicy());
     }

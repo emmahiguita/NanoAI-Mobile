@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 
 import 'core/widgets/error/nano_error_widget_builder.dart';
 import 'core/linux/linux_init.dart';
@@ -11,6 +12,7 @@ import 'core/platform/nano_desktop_interaction_layer.dart';
 import 'core/providers/app_providers.dart';
 import 'core/router/app_router.dart';
 import 'core/router/nano_route_policy.dart';
+import 'core/network/nano_http_client.dart';
 import 'core/performance/nano_device_performance_tier.dart';
 import 'core/services/boot_orchestrator.dart';
 import 'core/projects/project_registry.dart';
@@ -91,11 +93,14 @@ Future<void> main() async {
 
   initializeLinuxDistributions();
 
-  runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const NanoPlatformApp(),
+  http.runWithClient(
+    () => runApp(
+      UncontrolledProviderScope(
+        container: container,
+        child: const NanoPlatformApp(),
+      ),
     ),
+    NanoHttpClient.create,
   );
   _listenSystemNavigation();
   // El audio es opcional al inicio y se conecta después del primer frame.
