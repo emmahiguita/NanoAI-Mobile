@@ -131,8 +131,10 @@ function loadWxLayer(force){
       clearWxLayers();wxSig=sig;
       var coords=[[b[0],b[3]],[b[2],b[3]],[b[2],b[1]],[b[0],b[1]]];
       // Conserva el sello temporal de cada imagen oficial para detectar cuadros atrasados.
-      var frms=rd.frames.slice(-8).map(function(fr){return{imgUrl:fr.image,coords:coords,time:siataFrameEpoch(fr.time),receipt:rd.timesAreReceipts,nowcast:false};});
-      mountWxFrames(frms,'SIATA');return;
+      var frms=rd.frames.slice(-4).map(function(fr){return{imgUrl:fr.image,coords:coords,time:siataFrameEpoch(fr.time),receipt:rd.timesAreReceipts,nowcast:false};});
+      // Nowcast: cuadros intermedios por flujo global entre barridos reales (movimiento continuo).
+      if(frms.length>=2&&typeof buildNowcast==='function'){var vv=wxVersion;buildNowcast(frms,function(exp){if(vv!==wxVersion)return;mountWxFrames(exp,'SIATA');});}else{mountWxFrames(frms,'SIATA');}
+      return;
     }
     // Sin datos SIATA: cae al radar global animado como respaldo.
   }
