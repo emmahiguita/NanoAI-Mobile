@@ -124,8 +124,8 @@ function loadWxLayer(force){
   if(typeof syncSiataVisibility==='function')syncSiataVisibility();
   if(wxMode==='radar'&&inSiataRadarScope()){
     var rd=siataState&&siataState.radar;
-    // SIATA (nítido) solo si ya hay >=2 barridos (permite animar); si no, LibreWXR animado.
-    if(rd&&rd.isFresh&&rd.frames.length>=2){
+    // Prioriza SIATA (nítido, local) con >=1 barrido; anima al acumular >=2.
+    if(rd&&rd.isFresh&&rd.frames.length>=1){
       var b=rd.bounds,sig='SIATA|'+rd.lastFrameTime;
       if(!force&&sig===wxSig&&wxFrames.length)return;
       clearWxLayers();wxSig=sig;
