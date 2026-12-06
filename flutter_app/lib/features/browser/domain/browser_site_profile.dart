@@ -49,9 +49,14 @@ class BrowserSiteProfile {
     required bool userDesktopMode,
   }) => userDesktopMode && isTikTokWebUrl(url);
 
-  /// TikTok y YouTube móvil usan el ancho del dispositivo para un diseño táctil fluido.
-  static bool usesDeviceWidthLayout(String rawUrl) =>
-      isTikTokWebUrl(rawUrl) || isYouTubeUrl(rawUrl);
+  /// TikTok y YouTube en modo móvil usan el ancho nativo del dispositivo; en modo
+  /// escritorio habilitan `useWideViewPort` + `loadWithOverviewMode` para lienzo 1280px.
+  static bool usesDeviceWidthLayout(
+    String rawUrl, {
+    bool userDesktopMode = false,
+  }) =>
+      (isTikTokWebUrl(rawUrl) || isYouTubeUrl(rawUrl)) &&
+      !usesDesktop(url: rawUrl, userDesktopMode: userDesktopMode);
 
   /// WhatsApp Web solo entrega su aplicación completa con identidad desktop.
   static bool requiresDesktopIdentity(String rawUrl) {
@@ -67,8 +72,12 @@ class BrowserSiteProfile {
   }) => userDesktopMode || requiresDesktopIdentity(url);
 
   /// Alinea m.youtube.com <-> www.youtube.com al alternar versión de escritorio
-  /// para evitar el estado híbrido MWEB + UA Windows que rompe la reproducción.
-  static String? alignYouTubeHost(String rawUrl, {required bool desktop}) {
+  /// conservando el instante de reproducción (`t`) para no reiniciar la canción.
+  static String? alignYouTubeHost(
+    String rawUrl, {
+    required bool desktop,
+    int? resumeSeconds,
+  }) {
     final uri = Uri.tryParse(rawUrl);
     if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
       return null;
@@ -76,20 +85,24 @@ class BrowserSiteProfile {
     final host = uri.host.toLowerCase();
     if (desktop && host == 'm.youtube.com') {
       final params = Map<String, String>.from(uri.queryParameters)
-        ..remove('app')
-        ..['app'] = 'desktop';
+        ..['app'] = 'desktop'
+        ..['persist_app'] = '1';
+      if (resumeSeconds != null && resumeSeconds > 1 && uri.path == '/watch') {
+        params['t'] = '${resumeSeconds}s';
+      }
       return uri
           .replace(host: 'www.youtube.com', queryParameters: params)
           .toString();
     }
     if (!desktop && (host == 'www.youtube.com' || host == 'youtube.com')) {
       final params = Map<String, String>.from(uri.queryParameters)
-        ..remove('app');
+        ..['app'] = 'm'
+        ..['persist_app'] = '1';
+      if (resumeSeconds != null && resumeSeconds > 1 && uri.path == '/watch') {
+        params['t'] = '${resumeSeconds}s';
+      }
       return uri
-          .replace(
-            host: 'm.youtube.com',
-            queryParameters: params.isEmpty ? null : params,
-          )
+          .replace(host: 'm.youtube.com', queryParameters: params)
           .toString();
     }
     return null;

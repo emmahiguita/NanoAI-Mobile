@@ -34,31 +34,34 @@ abstract final class BrowserAdblockYtSkipper {
   const createGuard = (${BrowserYouTubeAdAudioGuard.factory});
   let guard = createGuard(isAdMedia);
   let observer = null, observedNode = null, timer = null, fast = null, throttle = null, counted = false;
-  let running = false, skips = 0;
+  let running = false, skips = 0, lastGoodSec = 0;
   function notify() {
     if (counted) return;
     counted = true;
     try { window.flutter_inappwebview?.callHandler('nanoShieldBlocked', 1); } catch (_) {}
   }
   ${rewritePlayerData ? '''
-  function prune(value) {
-    try {
-      if (window.__nanoPruneYouTubeAds) window.__nanoPruneYouTubeAds(value);
-      else for (const k of ['adPlacements','playerAds','adSlots','adBreakHeartbeatParams'])
-        if (value && typeof value === 'object') delete value[k];
-    } catch (_) {}
-    return value;
-  }
-  // También limpia valores que existieran antes de la inyección del WebView.
-  for (const prop of ['ytInitialPlayerResponse','ytInitialData']) {
-    try {
-      let value = prune(window[prop]);
-      Object.defineProperty(window, prop, {
-        configurable: true, get: () => value, set: v => { value = prune(v); }
-      });
-    } catch (_) {}
+  // En www.youtube.com (Desktop) mutar ytInitialPlayerResponse/ytInitialData dispara
+  // "Se produjo un error. Actualizar"; allí el salto 16x + cosmética limpia anuncios sin romper el player.
+  if (host !== 'www.youtube.com') {
+    function prune(value) {
+      try {
+        if (window.__nanoPruneYouTubeAds) window.__nanoPruneYouTubeAds(value);
+        else for (const k of ['adPlacements','playerAds','adSlots','adBreakHeartbeatParams'])
+          if (value && typeof value === 'object') delete value[k];
+      } catch (_) {}
+      return value;
+    }
+    for (const prop of ['ytInitialPlayerResponse','ytInitialData']) {
+      try {
+        let value = prune(window[prop]);
+        Object.defineProperty(window, prop, {
+          configurable: true, get: () => value, set: v => { value = prune(v); }
+        });
+      } catch (_) {}
+    }
   }''' : ''}
-  const ytCleanCss = '.ytp-ad-player-overlay-layout,.ytp-ad-player-overlay,.ytp-ad-text-overlay,.ytp-ad-image-overlay,.ytp-ce-element,ytm-ad-slot-renderer,ad-slot-renderer,ytm-promoted-sparkles-web-renderer,ytm-promoted-video-renderer,ytm-statement-banner-renderer,ytm-companion-slot-renderer,ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-banner-promo-renderer,ytm-app-banner-renderer,.ytm-app-banner-renderer,ytm-upsell-dialog-renderer,.mobile-topbar-header-upsell,ytm-open-app-button,#app-banner,.open-in-app-dialog{display:none!important;pointer-events:none!important;}.ytm-skip-ad-button{opacity:1!important;pointer-events:auto!important;}html,body{overflow-x:hidden!important;}#player-container-id,ytm-player,.player-container{max-width:100%!important;}video{max-width:100%!important;object-fit:contain!important;}';
+  const ytCleanCss = '.ytp-ad-player-overlay-layout,.ytp-ad-player-overlay,.ytp-ad-text-overlay,.ytp-ad-image-overlay,.ytp-ce-element,ytm-ad-slot-renderer,ad-slot-renderer,ytm-promoted-sparkles-web-renderer,ytm-promoted-video-renderer,ytm-statement-banner-renderer,ytm-companion-slot-renderer,ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-banner-promo-renderer,ytm-app-banner-renderer,.ytm-app-banner-renderer,ytm-upsell-dialog-renderer,.mobile-topbar-header-upsell,ytm-open-app-button,#app-banner,.open-in-app-dialog{display:none!important;pointer-events:none!important;}.ytm-skip-ad-button{opacity:1!important;pointer-events:auto!important;}ytm-app{overflow-x:clip!important;}#player-container-id,ytm-player,.player-container{max-width:100%!important;}ytm-player video{max-width:100%!important;object-fit:contain!important;}';
   try {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(ytCleanCss);
@@ -71,14 +74,20 @@ abstract final class BrowserAdblockYtSkipper {
       (document.head || document.documentElement).appendChild(st);
     } catch (_) {}
   }
+  function restoreRate(v) {
+    if (!v || (!v.__nanoAdBoosted && v.playbackRate !== 16)) return;
+    v.__nanoAdBoosted = false;
+    try { v.playbackRate = v.__nanoPrevRate || 1; } catch (_) {}
+  }
   function skip(p, v) {
     // No altera v.currentTime para evitar starvation del decodificador nativo.
     if (!isAd(p) || p !== player() || !v) return;
     try {
-      if (v.playbackRate < 16) {
-        v.__nanoPrevRate = v.playbackRate || 1;
-        v.playbackRate = 16;
+      if (!v.__nanoAdBoosted) {
+        v.__nanoPrevRate = (v.playbackRate > 0 && v.playbackRate <= 2) ? v.playbackRate : 1;
+        v.__nanoAdBoosted = true;
       }
+      if (v.playbackRate < 16) v.playbackRate = 16;
     } catch (_) {}
     skips++;
   }
@@ -101,11 +110,21 @@ abstract final class BrowserAdblockYtSkipper {
       try { if (typeof p?.skipAd === 'function') p.skipAd(); } catch (_) {}
       if (!fast) fast = setInterval(run, 150);
     } else {
-      if (v && v.playbackRate === 16) {
-        try { v.playbackRate = v.__nanoPrevRate || 1; } catch (_) {}
-      }
+      restoreRate(v);
       counted = false;
       if (fast) { clearInterval(fast); fast = null; }
+      if (v && Number.isFinite(v.currentTime) && v.currentTime > 1) lastGoodSec = Math.floor(v.currentTime);
+      const err = document.querySelector('.ytp-error .ytp-error-content-wrap-reason');
+      if (err && err.getClientRects().length) {
+        const vid = new URLSearchParams(location.search).get('v') || '';
+        const key = '__nanoYtErrRecover_' + vid;
+        const last = Number(sessionStorage.getItem(key) || 0);
+        if (vid && Date.now() - last > 30000) {
+          sessionStorage.setItem(key, String(Date.now()));
+          const sec = lastGoodSec || Math.max(0, Math.floor(v?.currentTime || 0));
+          try { if (typeof p?.loadVideoById === 'function') p.loadVideoById({ videoId: vid, startSeconds: sec }); else location.reload(); } catch (_) {}
+        }
+      }
     }
     bindObserver(p);
     window.__nanoYtAdState = { active: ad, skips, version: 6 };
@@ -114,7 +133,7 @@ abstract final class BrowserAdblockYtSkipper {
       const vid = (typeof p?.getVideoData === 'function'
         ? p.getVideoData()?.video_id : '') || location.href;
       if (p?.setPlaybackQualityRange && p.__nanoQualityVid !== vid) {
-        p.setPlaybackQualityRange('tiny', 'tiny');
+        p.setPlaybackQualityRange('small', 'small');
         p.__nanoQualityVid = vid;
       }
     } catch (_) {}''' : ''}
@@ -138,7 +157,10 @@ abstract final class BrowserAdblockYtSkipper {
     'volumechange','ratechange','emptied','ended'];
   function onMedia(event) {
     if (!running) return;
-    if (event.target instanceof HTMLMediaElement) guard.enforce(event.target);
+    if (event.target instanceof HTMLMediaElement) {
+      guard.enforce(event.target);
+      if (!isAdMedia(event.target)) restoreRate(event.target);
+    }
     schedule();
   }
   function start() {
@@ -149,7 +171,8 @@ abstract final class BrowserAdblockYtSkipper {
     bindObserver(player());
     for (const type of mediaEvents) document.addEventListener(type, onMedia, true);
     window.addEventListener('yt-navigate-finish', schedule);
-    timer = setInterval(run, 2500);
+    // 4.5s de respaldo pasivo: MutationObserver y eventos media detectan anuncios al instante.
+    timer = setInterval(run, 4500);
     run();
   }
   function stop() {

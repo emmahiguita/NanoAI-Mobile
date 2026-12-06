@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,10 +8,14 @@ import 'package:nanoai/features/account/application/account_providers.dart';
 import 'package:nanoai/features/account/presentation/google_account_provider.dart';
 import 'package:nanoai/features/browser/application/browser_credential_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_history_notifier.dart';
+import 'package:nanoai/features/browser/application/browser_privacy_shield_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_tab_notifier.dart';
 import 'package:nanoai/features/browser/domain/browser_tab_model.dart';
+import 'package:nanoai/features/browser/domain/browser_zoom_range.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_google_web_session.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_scripts.dart';
+import 'package:nanoai/features/browser/infrastructure/browser_system_web_session.dart';
+import 'package:nanoai/features/browser/infrastructure/browser_youtube_music_mode_script.dart';
 
 /// Sincroniza el estado del navegador tras cargar una página.
 ///
@@ -39,12 +44,16 @@ class BrowserWebViewLoadSynchronizer {
   ) async {
     if (!isAlive()) return;
     try {
-      final title = await controller.getTitle();
+      // Consultamos título y estado de historial en paralelo para reducir round-trips IPC.
+      final results = await Future.wait<Object?>([
+        controller.getTitle(),
+        controller.canGoBack(),
+        controller.canGoForward(),
+      ]);
       if (!isAlive()) return;
-      final canBack = await controller.canGoBack();
-      if (!isAlive()) return;
-      final canForward = await controller.canGoForward();
-      if (!isAlive()) return;
+      final title = results[0] as String?;
+      final canBack = results[1]! as bool;
+      final canForward = results[2]! as bool;
 
       if (url != null) {
         await _syncPage(controller, url, title, canBack, canForward);
@@ -132,25 +141,50 @@ class BrowserWebViewLoadSynchronizer {
   /// el motor pinch-zoom y el viewport ya se inyectan mediante `initialUserScripts`.
   Future<void> _installPageScripts(InAppWebViewController controller) async {
     try {
-      final zoom =
-          ref
-              .read(browserTabProvider)
-              .tabs
-              .where((item) => item.id == tab.id)
-              .firstOrNull
-              ?.zoomLevel ??
-          tab.zoomLevel;
-      if (zoom != 1.0) {
-        await controller.evaluateJavascript(
-          source: BrowserScripts.setZoomLevelScript(zoom),
-        );
+      final currentTab = ref
+          .read(browserTabProvider)
+          .tabs
+          .where((item) => item.id == tab.id)
+          .firstOrNull;
+      final isNativeDesktop =
+          defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.linux;
+      final rawZoom = isNativeDesktop
+          ? currentZoom
+          : (currentTab?.zoomLevel ?? tab.zoomLevel);
+      final isGrid = currentTab?.isGridView ?? tab.isGridView;
+      final normalized = BrowserZoomRange.normalize(rawZoom);
+      // En Escritorio Android, escalas miniatura móviles (< 50%) se normalizan a 100%
+      // para evitar encoger el lienzo 1024px/1280px al alternar desde móvil.
+      final zoom = (!isNativeDesktop && isDesktopMode && normalized < 0.5)
+          ? BrowserZoomRange.normal
+          : normalized;
+      if (!isNativeDesktop && (zoom - rawZoom).abs() > 0.0001) {
+        ref.read(browserTabProvider.notifier).updateTabById(tab.id, zoomLevel: zoom);
       }
-      if (!isAlive()) return;
-      if (isDarkModeWeb) {
-        await controller.evaluateJavascript(
-          source: BrowserScripts.setDarkModeWebScript(true),
-        );
-      }
+      final isMusicMode =
+          ref.read(browserPrivacyShieldProvider).audioOnlyMusicEnabled;
+      final pageUri = Uri.tryParse(currentTab?.url ?? tab.url);
+      // Agrupamos viewport, grid, zoom, música y tema oscuro en un único evaluateJavascript
+      // aislando cada bloque en try/catch para no abortar los siguientes.
+      final batch = <String>[
+        if (!isNativeDesktop)
+          isDesktopMode
+              ? BrowserScripts.desktopViewportAdapterScript
+              : BrowserScripts.mobileViewportAdapterScript,
+        if (isGrid && !isNativeDesktop) BrowserZoomScripts.setGridModeScript(true),
+        if ((zoom - 1.0).abs() > 0.0001 || isNativeDesktop)
+          BrowserScripts.setZoomLevelScript(zoom),
+        if (isMusicMode &&
+            pageUri != null &&
+            BrowserSystemWebSession.isYouTube(pageUri))
+          BrowserYouTubeMusicModeScript.setEnabledScript(true),
+        if (isDarkModeWeb) BrowserScripts.setDarkModeWebScript(true),
+      ];
+      await controller.evaluateJavascript(
+        source: batch.map((s) => 'try {\n$s\n} catch (_) {}').join('\n'),
+      );
     } catch (_) {
       // Un sitio puede bloquear JavaScript; la página permanece navegable.
     }

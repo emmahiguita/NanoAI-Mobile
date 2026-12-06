@@ -4,14 +4,21 @@ abstract final class BrowserAdblockNetworkInterceptor {
   static String get script => buildScript();
 
   /// Instala el filtro antes de cargar los scripts propios del reproductor.
-  static String buildScript({bool blockAds = true}) =>
+  static String buildScript({
+    bool blockAds = true,
+    bool musicAudioEco = false,
+    bool dataSaver = false,
+  }) =>
       'window.__nanoAdsOn = ${blockAds ? 'true' : 'false'};\n'
+      'window.__nanoMusicAudioEco = ${musicAudioEco ? 'true' : 'false'};\n'
+      'window.__nanoMusicUltraSave = ${dataSaver ? 'true' : 'false'};\n'
       r'''
 (function() {
   const youtube = h => /(^|\.)youtube(-nocookie)?\.com$/.test(h);
   const h = location.hostname;
   if (!youtube(h) || window.__nanoNetInterceptorInstalled) return;
   window.__nanoNetInterceptorInstalled = true;
+  window.google_ad_status = 1;
   const AD_PATH = /\/api\/stats\/ads|\/pagead\/|\/get_midroll_info|\/ad_query|\/ytcs\/adinteraction|\/ptracking|\/get_video_info.*ad_flags|adsense_ad|\/api\/stats\/delayplay\?.*ad/;
   const AD_HOSTS = ['googlesyndication.com','doubleclick.net','googleadservices.com'];
   const PLAYER_PATH = /\/youtubei\/v1\/(player|next|get_watch|reel\/reel_item_watch)(\/|$)/;
@@ -38,8 +45,36 @@ abstract final class BrowserAdblockNetworkInterceptor {
     }
     return hit;
   }
+  // En Modo Música poda pistas de vídeo pesadas (720p/1080p) antes del byte #1:
+  // conserva solo el vídeo 144p más ligero (~50 kbps = 0.36 MB/min) + audio Opus (~0.54–1.05 MB/min).
+  function pruneStreamingEco(o) {
+    if (!window.__nanoMusicAudioEco || !o || typeof o !== 'object') return false;
+    const sd = o.streamingData;
+    if (!sd || !Array.isArray(sd.adaptiveFormats) || sd.adaptiveFormats.length < 3) return false;
+    const videos = [], audios = [], others = [];
+    for (const f of sd.adaptiveFormats) {
+      const m = String(f?.mimeType || '');
+      if (m.startsWith('video/')) videos.push(f);
+      else if (m.startsWith('audio/')) audios.push(f);
+      else others.push(f);
+    }
+    if (!audios.length || videos.length <= 1) return false;
+    videos.sort((a, b) => (a.averageBitrate || a.bitrate || 9e9) - (b.averageBitrate || b.bitrate || 9e9));
+    let keptAudios = audios;
+    if (window.__nanoMusicUltraSave) {
+      const lite = audios.filter(a => {
+        const bps = a.averageBitrate || a.bitrate || 0;
+        return bps >= 45000 && bps <= 95000;
+      });
+      if (lite.length) keptAudios = lite;
+    }
+    sd.adaptiveFormats = [videos[0], ...keptAudios, ...others];
+    return true;
+  }
   function clean(o) {
-    return window.__nanoAdsOn !== false && prune(o, 0, new WeakSet(), { nodes: 0 });
+    const adHit = window.__nanoAdsOn !== false && prune(o, 0, new WeakSet(), { nodes: 0 });
+    const ecoHit = pruneStreamingEco(o);
+    return adHit || ecoHit;
   }
   window.__nanoPruneYouTubeAds = clean;
   function notify() {

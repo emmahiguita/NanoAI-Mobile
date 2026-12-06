@@ -136,7 +136,7 @@ class BrowserScripts {
 
   /// User Agent de escritorio alineado con el fallback Chromium de BrowserIdentityHelper.
   static const String desktopUserAgent =
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36';
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36';
 
   // --- Delegaciones de Zoom y Viewport ---
   static String get pinchZoomEngineScript =>
@@ -152,43 +152,8 @@ class BrowserScripts {
   static const String desktopViewportAdapterScript =
       BrowserZoomScripts.desktopViewportAdapterScript;
 
-  /// Comparte el puente por eventos entre pestañas y PiP, sin sondeos permanentes.
+  /// Comparte el puente por eventos entre pestañas, sin sondeos permanentes.
   static const String audioServiceSyncScript = BrowserMediaScript.sync;
-
-  /// Aísla el elemento `<video>` a pantalla completa en PiP y oculta feeds pesados.
-  /// Reduce consumo GPU/CPU en la ventana flotante para evitar lags y cortes de audio.
-  static const String pipIsolationScript = """
-  (function() {
-    var s = document.getElementById('__nano_pip_iso');
-    if (!s) {
-      s = document.createElement('style');
-      s.id = '__nano_pip_iso';
-      s.textContent = `
-        html, body { background: #000 !important; overflow: hidden !important; margin: 0 !important;
-          padding: 0 !important; width: 100vw !important; height: 100vh !important; }
-        ytm-watch-next-results-renderer, ytm-comments-entry-point-header-renderer,
-        ytm-pivot-bar-renderer, ytm-mobile-topbar-renderer, ytm-engagement-panel-section-list-renderer,
-        ytm-playlist-panel-renderer, .watch-below-the-player, tp-yt-paper-dialog,
-        #related, #comments, #secondary, #masthead-container { display: none !important; }
-        video { position: fixed !important; top: 0 !important; left: 0 !important;
-          width: 100vw !important; height: 100vh !important; max-width: none !important;
-          max-height: none !important; object-fit: contain !important; background: #000 !important;
-          z-index: 2147483647 !important; visibility: visible !important; opacity: 1 !important; }
-      `;
-      (document.head || document.documentElement).appendChild(s);
-    }
-    var vs = document.querySelectorAll('video');
-    for (var i = 0; i < vs.length; i++) {
-      var v = vs[i];
-      v.style.setProperty('position', 'fixed', 'important');
-      v.style.setProperty('inset', '0', 'important');
-      v.style.setProperty('width', '100vw', 'important');
-      v.style.setProperty('height', '100vh', 'important');
-      v.style.setProperty('object-fit', 'contain', 'important');
-      v.style.setProperty('z-index', '2147483647', 'important');
-    }
-  })();
-  """;
 
   // --- Delegaciones de Autenticación y Credenciales ---
   static const String credentialManagerScript =

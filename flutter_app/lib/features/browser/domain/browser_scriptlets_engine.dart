@@ -33,7 +33,8 @@ abstract final class BrowserScriptletsEngine {
 (function() {
   if (window.__nanoScriptletsActive) return;
   window.__nanoScriptletsActive = true;
-  const host = (location.hostname || '').toLowerCase();
+  const rawHost = (location.hostname || '').toLowerCase();
+  const host = rawHost || (() => { try { return (window.top?.location?.hostname || '').toLowerCase(); } catch (_) { return ''; } })();
   const isYouTube =
     host === 'youtube.com' || host.endsWith('.youtube.com') ||
     host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com');
@@ -81,8 +82,9 @@ abstract final class BrowserScriptletsEngine {
     try {
       const html = document.documentElement;
       const body = document.body;
-      if (html && getComputedStyle(html).overflow === 'hidden') html.style.setProperty('overflow', 'auto', 'important');
-      if (body && getComputedStyle(body).overflow === 'hidden') body.style.setProperty('overflow', 'auto', 'important');
+      // Usa overflow-y: visible en lugar de overflow: auto para evitar contenedores de scroll dobles.
+      if (html && getComputedStyle(html).overflowY === 'hidden') html.style.setProperty('overflow-y', 'visible', 'important');
+      if (body && getComputedStyle(body).overflowY === 'hidden') body.style.setProperty('overflow-y', 'visible', 'important');
     } catch (_) {}
   };
   if (document.readyState === 'loading') {

@@ -53,11 +53,19 @@ internal class BrowserIdentityHelper {
             }
             settings.userAgentString = appliedUserAgent
             Log.d(TAG, "setDesktopIdentity viewId=$viewId enabled=$enabled forceMobile=$forceMobileLayout")
-            settings.useWideViewPort = true
+            val useNativeDesktopZoom = enabled && !forceMobileLayout
+            settings.useWideViewPort = !forceMobileLayout
             settings.loadWithOverviewMode = !forceMobileLayout
+            settings.builtInZoomControls = useNativeDesktopZoom
+            settings.displayZoomControls = false
             settings.textZoom = 100
         }
         return true
+    }
+
+    /** Elimina metadatos cacheados de vistas WebView que ya fueron destruidas. */
+    fun pruneStale(liveViewIds: Set<String>) {
+        originalIdentities.keys.retainAll(liveViewIds)
     }
 
     fun clear() = originalIdentities.clear()
@@ -72,8 +80,8 @@ internal class BrowserIdentityHelper {
         }
         return UserAgentMetadata.Builder(original)
             .setBrandVersionList(desktopBrands)
-            .setPlatform("Windows")
-            .setPlatformVersion("10.0.0")
+            .setPlatform("Linux")
+            .setPlatformVersion("")
             .setArchitecture("x86")
             .setModel("")
             .setMobile(false)
@@ -98,7 +106,7 @@ internal class BrowserIdentityHelper {
     }
 
     private fun desktopUserAgent(defaultUserAgent: String): String =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+        "Mozilla/5.0 (X11; Linux x86_64) " +
             "AppleWebKit/537.36 (KHTML, like Gecko) " +
             "Chrome/${chromeVersion(defaultUserAgent)} Safari/537.36"
 

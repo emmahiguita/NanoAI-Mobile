@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -61,57 +62,104 @@ abstract final class BrowserResourceReplacements {
   );
 
   /// Construye la respuesta sustituta adecuada para un subrecurso bloqueado.
-  static WebResourceResponse buildResponse(Uri uri, String kind) {
+  static WebResourceResponse buildResponse(
+    Uri uri,
+    String kind, {
+    String? pageUrl,
+  }) {
     final host = uri.host.toLowerCase();
     final path = uri.path.toLowerCase();
+    final headers = _corsHeaders(pageUrl);
 
     if (kind == 'script') {
       if (host.contains('googletagmanager') ||
           host.contains('google-analytics') ||
           path.contains('analytics.js') ||
           path.contains('gtag/js')) {
-        return _ok(_gtagStub, 'application/javascript');
+        return _ok(_gtagStub, 'application/javascript', headers: headers);
       }
       if (path.contains('fbevents.js') || host.contains('connect.facebook.net')) {
-        return _ok(_fbqStub, 'application/javascript');
+        return _ok(_fbqStub, 'application/javascript', headers: headers);
+      }
+      if (path.contains('ad_status.js')) {
+        return _ok(
+          Uint8List.fromList(utf8.encode('window.google_ad_status=1;')),
+          'application/javascript',
+          headers: headers,
+        );
       }
       if (host.contains('googlesyndication') ||
           host.contains('doubleclick') ||
           path.contains('adsbygoogle') ||
           path.contains('gpt.js')) {
-        return _ok(_gptStub, 'application/javascript');
+        return _ok(_gptStub, 'application/javascript', headers: headers);
       }
-      return _ok(_noopJs, 'application/javascript');
+      return _ok(_noopJs, 'application/javascript', headers: headers);
     }
 
     if (kind == 'image') {
-      return _ok(_transparentGif1x1, 'image/gif', encoding: null);
+      return _ok(_transparentGif1x1, 'image/gif', encoding: null, headers: headers);
     }
 
     if (kind == 'stylesheet') {
-      return _ok(_noopCss, 'text/css');
+      return _ok(_noopCss, 'text/css', headers: headers);
+    }
+
+    // Evita ERR_FAILED (status 0) por CORS en fetch/XHR bloqueados (ej. YouTube USDAI /pagead/id y measurement).
+    if (kind == 'xmlhttprequest' &&
+        (path.contains('/pagead/') ||
+            path.contains('/measurement/') ||
+            path.contains('/youtubei/'))) {
+      return _ok(
+        Uint8List.fromList(utf8.encode('{}')),
+        'application/json',
+        headers: headers,
+      );
     }
 
     return WebResourceResponse(
       data: Uint8List(0),
       contentType: 'text/plain',
-      contentEncoding: 'utf-8',
+      // En WebView2 (Windows) contentEncoding se escribe como cabecera HTTP Content-Encoding;
+      // enviar 'utf-8' provoca ERR_CONTENT_DECODING_FAILED en respuestas bloqueadas.
+      contentEncoding: Platform.isWindows ? null : 'utf-8',
       statusCode: 204,
       reasonPhrase: 'No Content',
-      headers: const {'Cache-Control': 'no-store'},
+      headers: headers,
     );
+  }
+
+  static Map<String, String> _corsHeaders(String? pageUrl) {
+    final origin = Uri.tryParse(pageUrl ?? '');
+    if (origin != null &&
+        origin.hasScheme &&
+        origin.host.isNotEmpty &&
+        (origin.scheme == 'http' || origin.scheme == 'https')) {
+      return {
+        'Cache-Control': 'no-store',
+        'Access-Control-Allow-Origin': origin.origin,
+        'Access-Control-Allow-Credentials': 'true',
+      };
+    }
+    return const {'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*'};
   }
 
   static WebResourceResponse _ok(
     Uint8List bytes,
     String contentType, {
     String? encoding = 'utf-8',
-  }) => WebResourceResponse(
-        data: bytes,
-        contentType: contentType,
-        contentEncoding: encoding,
-        statusCode: 200,
-        reasonPhrase: 'OK',
-        headers: const {'Cache-Control': 'no-store'},
-      );
+    Map<String, String> headers = const {'Cache-Control': 'no-store'},
+  }) {
+    final isWindows = Platform.isWindows;
+    final resolvedType =
+        isWindows && encoding == 'utf-8' ? '$contentType; charset=utf-8' : contentType;
+    return WebResourceResponse(
+      data: bytes,
+      contentType: resolvedType,
+      contentEncoding: isWindows ? null : encoding,
+      statusCode: 200,
+      reasonPhrase: 'OK',
+      headers: headers,
+    );
+  }
 }

@@ -21,8 +21,8 @@ abstract final class BrowserEphemeralStorageScript {
   let isThirdPartyFrame = false;
   try {
     if (window.self === window.top) return;
-    // Si podemos leer top.location.origin y coincide, es same-origin: no tocar.
-    if (window.top && window.top.location && window.top.location.origin === location.origin) {
+    // Si podemos leer top.location.href sin SecurityError, es same-origin (incl. about:blank padre).
+    if (window.top && window.top.location && window.top.location.href) {
       return;
     }
     isThirdPartyFrame = true;

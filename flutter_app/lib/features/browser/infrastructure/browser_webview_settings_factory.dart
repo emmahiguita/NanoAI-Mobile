@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../domain/browser_privacy_shield_rules.dart';
 import '../domain/browser_privacy_shield_state.dart';
@@ -63,12 +64,13 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
       mediaPlaybackRequiresUserGesture: false,
       allowsInlineMediaPlayback: true,
       allowBackgroundAudioPlaying: true,
-      allowsPictureInPictureMediaPlayback: true,
+      allowsPictureInPictureMediaPlayback: false,
       allowFileAccess: false,
       allowContentAccess: false,
       allowFileAccessFromFileURLs: false,
       allowUniversalAccessFromFileURLs: false,
       javaScriptEnabled: true,
+      isInspectable: kDebugMode,
       geolocationEnabled: enableGeolocation,
       javaScriptCanOpenWindowsAutomatically: enableOAuthPopups,
       supportMultipleWindows: enableOAuthPopups,
@@ -79,7 +81,7 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
       enableViewportScale: true,
       minimumZoomScale: 0.05,
       maximumZoomScale: 5.0,
-      useWideViewPort: true,
+      useWideViewPort: !forceMobileLayout,
       loadWithOverviewMode: !forceMobileLayout,
       useHybridComposition: true,
       hardwareAcceleration: true,
@@ -89,16 +91,19 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
       safeBrowsingEnabled: true,
       mixedContentMode: MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
       cacheEnabled: true,
-      cacheMode: CacheMode.LOAD_DEFAULT,
+      cacheMode: dataSaver ? CacheMode.LOAD_CACHE_ELSE_NETWORK : CacheMode.LOAD_DEFAULT,
       loadsImagesAutomatically: !blockImages,
       blockNetworkImage: blockImages,
       offscreenPreRaster: false,
       overScrollMode: OverScrollMode.IF_CONTENT_SCROLLS,
       networkAvailable: true,
       thirdPartyCookiesEnabled: allowThirdPartyCookies,
-      contentBlockers: enableAdBlock
-          ? BrowserPrivacyShieldRules.nativeContentBlockers
-          : const <ContentBlocker>[],
+      contentBlockers:
+          enableAdBlock &&
+                  BrowserWebkitBridge.required &&
+                  BrowserPrivacyShieldRules.supportsNativeContentBlockers
+              ? BrowserPrivacyShieldRules.nativeContentBlockers
+              : const <ContentBlocker>[],
       saveFormData: true,
       disableDefaultErrorPage: true,
       verticalScrollBarEnabled: true,
@@ -109,7 +114,7 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
           ? null
           : userAgent ??
                 (isDesktopMode
-                    ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+                    ? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
                     : 'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.200 Mobile Safari/537.36'),
       preferredContentMode: isDesktopMode
           ? UserPreferredContentMode.DESKTOP

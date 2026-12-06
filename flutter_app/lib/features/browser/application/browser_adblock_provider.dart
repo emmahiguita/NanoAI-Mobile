@@ -24,17 +24,30 @@ final browserAdblockProvider = ChangeNotifierProvider<BrowserAdblockService>((
       final source = Uri.tryParse(
         headers['referer'] ?? headers['origin'] ?? '',
       );
+      final tabs = ref.read(browserTabProvider).tabs;
+      final shield = ref.read(browserPrivacyShieldProvider);
       if (source == null || !const {'http', 'https'}.contains(source.scheme)) {
+        // Peticiones desde ServiceWorker (ej. www.youtube.com/sw.js) pueden omitir Referer/Origin.
+        final reqHost = request.url.uriValue.host.toLowerCase();
+        if (shield.shieldEnabled &&
+            (reqHost.contains('doubleclick.net') ||
+                reqHost.contains('googlesyndication.com') ||
+                reqHost.contains('googleadservices.com'))) {
+          final ytTab = tabs.where((t) => t.url.contains('youtube.com')).firstOrNull;
+          if (ytTab != null && shield.isEffectiveForUrl(ytTab.url)) return ytTab.url;
+        }
         return null;
       }
-      for (final tab in ref.read(browserTabProvider).tabs) {
+      for (final tab in tabs) {
         final candidate = Uri.tryParse(tab.url);
         if (candidate == null ||
             !const {'http', 'https'}.contains(candidate.scheme)) {
           continue;
         }
-        if (candidate.origin == source.origin &&
-            ref.read(browserPrivacyShieldProvider).isEffectiveForUrl(tab.url)) {
+        final sameSite = candidate.origin == source.origin ||
+            (candidate.host.endsWith('youtube.com') &&
+                source.host.endsWith('youtube.com'));
+        if (sameSite && shield.isEffectiveForUrl(tab.url)) {
           return tab.url;
         }
       }
@@ -43,7 +56,11 @@ final browserAdblockProvider = ChangeNotifierProvider<BrowserAdblockService>((
     onBlocked: (url) {
       if (!alive) return;
       final tabs = ref.read(browserTabProvider).tabs;
-      final tab = tabs.where((t) => t.url == url).firstOrNull;
+      final origin = Uri.tryParse(url)?.origin;
+      final tab = tabs.where((t) => t.url == url).firstOrNull ??
+          (origin == null
+              ? null
+              : tabs.where((t) => Uri.tryParse(t.url)?.origin == origin).firstOrNull);
       if (tab != null) {
         ref.read(browserPrivacyShieldProvider.notifier).recordBlocked(tab.id);
       }

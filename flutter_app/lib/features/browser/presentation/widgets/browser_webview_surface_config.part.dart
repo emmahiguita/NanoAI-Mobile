@@ -33,6 +33,9 @@ part of 'browser_webview_surface.dart';
       (t) => (eco: t.isThermalEco, guard: t.autoBatteryThermalGuardEnabled),
     ),
   );
+  final isMetered = ref.watch(
+    browserNetworkPolicyProvider.select((n) => n.isMetered),
+  );
   final desktop = identity.usesDesktop(tab.url);
   final forceMobile = identity.requiresMobile(tab.url);
   final adaptiveDesktop = identity.usesAdaptiveDesktop(tab.url);
@@ -72,18 +75,28 @@ part of 'browser_webview_surface.dart';
       enableAdBlock: false,
       allowThirdPartyCookies: allow3pCookies,
       dataSaver:
-          shieldState.dataSaver || shieldState.audioOnlyMusic || thermal.eco,
+          shieldState.dataSaver ||
+          shieldState.audioOnlyMusic ||
+          thermal.eco ||
+          isMetered,
       blockImages: shieldState.blockImages,
     )
-      // Android usa el mismo zoom CSS en el gesto y en el selector.
-      ..builtInZoomControls = !BrowserPinchZoomEngine.usesCssPinch
+      // Android usa zoom nativo Chromium en Escritorio y zoom CSS en Móvil (miniatura/mosaico).
+      ..builtInZoomControls =
+          !BrowserPinchZoomEngine.usesCssPinch || (desktop && !deviceWidth)
       ..useShouldInterceptRequest = true
       ..useOnRenderProcessGone = true
-      ..incognito = BrowserWebkitBridge.required && tab.hasIsolatedProfile,
+      // WebView2 y WebKit soportan aislamiento efímero con `incognito: true`.
+      ..incognito =
+          (BrowserWebkitBridge.required ||
+              Platform.isWindows ||
+              Platform.isMacOS ||
+              Platform.isLinux) &&
+          tab.hasIsolatedProfile,
     initialScripts: BrowserWebViewInitialScripts.build(
       shield: shieldState.effective,
       fingerprint: shieldState.antiFp,
-      dataSaver: shieldState.dataSaver,
+      dataSaver: shieldState.dataSaver || isMetered,
       audioOnlyMusic: shieldState.audioOnlyMusic,
       thermalEco: thermal.eco,
       batteryGuard: thermal.guard,

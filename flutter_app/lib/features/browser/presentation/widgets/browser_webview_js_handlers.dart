@@ -5,6 +5,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import '../../domain/browser_music_discovery.dart';
 import '../../domain/browser_navigation_policy.dart';
 import '../../domain/browser_zoom_range.dart';
 
@@ -71,16 +72,41 @@ class BrowserWebViewJsHandlers {
     return BrowserNavigationPolicy.isOAuthProviderHost(h);
   }
 
+  /// Recibe eventos en vivo (red, consola y selector DOM) desde [BrowserDevToolsJsProbe].
+  static void attachDevToolsHandler({
+    required InAppWebViewController ctrl,
+    required bool Function() isAlive,
+    required void Function(Map<dynamic, dynamic> event) onEvent,
+  }) {
+    ctrl.addJavaScriptHandler(
+      handlerName: 'nanoDevToolsEvent',
+      callback: (args) {
+        if (!isAlive() || args.isEmpty || args.first is! Map) return null;
+        onEvent(args.first as Map);
+        return null;
+      },
+    );
+  }
+
   static void attachHandlers({
     required InAppWebViewController ctrl,
     required bool Function() isAlive,
     required void Function(String domain, String username, String password)
     onPromptSaveCredential,
     void Function(int count)? onBlocked,
+    void Function(Map<dynamic, dynamic> event)? onDevToolsEvent,
   }) {
     if (onBlocked != null) {
       attachShieldHandler(ctrl: ctrl, isAlive: isAlive, onBlocked: onBlocked);
     }
+    if (onDevToolsEvent != null) {
+      attachDevToolsHandler(
+        ctrl: ctrl,
+        isAlive: isAlive,
+        onEvent: onDevToolsEvent,
+      );
+    }
+    attachMusicDiscoveryHandler(ctrl: ctrl, isAlive: isAlive);
     ctrl.addJavaScriptHandler(
       handlerName: 'nanoSaveCredential',
       callback: (args) async {
@@ -98,6 +124,52 @@ class BrowserWebViewJsHandlers {
         if (claimedHost.isNotEmpty && claimedHost != actualHost) return null;
         onPromptSaveCredential(actualHost, args[1]?.toString() ?? '', password);
         return null;
+      },
+    );
+  }
+
+  /// Conecta el motor `BrowserMusicDiscovery` (28 géneros + anillo de gusto) con `musicaTE` en YouTube.
+  static void attachMusicDiscoveryHandler({
+    required InAppWebViewController ctrl,
+    required bool Function() isAlive,
+  }) {
+    ctrl.addJavaScriptHandler(
+      handlerName: 'nanoMusicDiscoveryQuery',
+      callback: (args) async {
+        if (!isAlive()) return null;
+        final currentUrl = await ctrl.getUrl();
+        if (!isAlive() || currentUrl == null) return null;
+        final host = currentUrl.host.trim().toLowerCase();
+        if (host != 'youtube.com' && !host.endsWith('.youtube.com')) return null;
+        final payload = (args.isNotEmpty && args.first is Map)
+            ? args.first as Map
+            : const <dynamic, dynamic>{};
+        final tokens = (payload['tokens'] as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const <String>[];
+        final authors = (payload['authors'] as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const <String>[];
+        final pick = BrowserMusicDiscovery.nextPick(
+          currentTitle: payload['title']?.toString(),
+          currentArtist: payload['artist']?.toString(),
+          preferBeats: payload['intent'] == 'beats'
+              ? true
+              : (payload['intent'] == 'songs' ? false : null),
+          desktopMode: payload['desktop'] == true || host.startsWith('www.'),
+          learnedTokens: tokens,
+          learnedAuthors: authors,
+          playedSec: (payload['playedSec'] as num?)?.toInt() ?? 0,
+          durationSec: (payload['durationSec'] as num?)?.toInt() ?? 0,
+        );
+        return <String, String>{
+          'query': pick.query,
+          'label': pick.label,
+          'tag': pick.tag,
+          'url': pick.url,
+        };
       },
     );
   }

@@ -43,10 +43,13 @@ abstract final class BrowserFingerprintGuardScript {
   window.__nanoFpGuardActive = true;
   const BASE_SEED = $baseSeed >>> 0;
   const STRICT = ${strictMode ? 'true' : 'false'};
-  const host = (location.hostname || '').toLowerCase();
+  const rawHost = (location.hostname || '').toLowerCase();
+  const host = rawHost || (() => { try { return (window.top?.location?.hostname || '').toLowerCase(); } catch (_) { return ''; } })();
   const isMediaAuthSite =
     host === 'youtube.com' || host.endsWith('.youtube.com') ||
-    host === 'youtu.be' || host.endsWith('.youtube-nocookie.com') || host === 'accounts.google.com';
+    host === 'youtu.be' || host.endsWith('.youtube-nocookie.com') ||
+    host === 'google.com' || host.endsWith('.google.com') ||
+    host === 'jnn-pa.googleapis.com';
   // Señales de privacidad seguras (no interfieren con BotGuard/WebPO).
   try {
     Object.defineProperty(navigator, 'globalPrivacyControl', { value: true, configurable: false });
