@@ -16,7 +16,7 @@ var wxAbort=null,wxSig='',wxSource='',wxVersion=0,mapBusy=false;
 
 function wxLayerId(i){return'wx-lyr-'+i;}
 function wxSrcId(i){return'wx-src-'+i;}
-function targetOpacity(){return wxMode==='nubes'?0.9:0.8;}
+function targetOpacity(){return wxMode==='nubes'?0.78:0.8;}
 function setWxBar(text,badgeTxt,badgeCls){
   var t=document.getElementById('radar-time');if(t&&text!=null)t.textContent=text;
   var b=document.getElementById('radar-badge');
@@ -93,7 +93,7 @@ function mountWxFrames(frames,srcLabel,covUrl){
     else{map.addSource(wxSrcId(i),{type:'raster',tiles:[f.tileUrl],tileSize:256,maxzoom:f.maxz||7});}
     var paint={'raster-opacity':0,'raster-opacity-transition':{duration:0},'raster-fade-duration':0,'raster-resampling':'linear'};
     // Nubes: alleen contraste suave para reducir el "barro" sin perder el color.
-    if(wxMode==='nubes'){paint['raster-contrast']=0.15;paint['raster-brightness-min']=0.03;}
+    if(wxMode==='nubes'){paint['raster-contrast']=0.35;paint['raster-brightness-min']=0.02;}
       map.addLayer({id:wxLayerId(i),type:'raster',source:wxSrcId(i),paint:paint},before);
   });
   if(map.getLayer('nano-cam-points'))map.moveLayer('nano-cam-points');
