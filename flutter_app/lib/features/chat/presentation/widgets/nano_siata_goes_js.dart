@@ -17,8 +17,15 @@ function getLibreWxrManifest(opt){
     .catch(function(e){libreWxrInFlight=null;throw e;});
   return libreWxrInFlight;
 }
+// Los mosaicos IR de LibreWXR solo tienen detalle hasta z6. A zoom urbano se
+// perciben como cuadrados enormes, así que ese respaldo queda desactivado.
+function libreWxrAllowed(){
+  return !map||map.getZoom()<6.5;
+}
 function goesCoversViewport(){
-  if(wxFrames.length&&!lastGoesBounds)return true;
+  // Frames de LibreWXR (sin límites NOAA) dejan de cubrir la vista al acercarse:
+  // eso obliga a recargar y pasar a NOAA (nitido) en lugar de dejar cuadrados.
+  if(wxFrames.length&&!lastGoesBounds)return libreWxrAllowed();
   if(!lastGoesBounds||!wxFrames.length||!map)return false;
   // Si el usuario se acerca más de un nivel de zoom, la textura satelital actual queda
   // borrosa (se percibe como "las nubes desaparecen"); hay que re-descargar a mayor detalle.
@@ -47,6 +54,14 @@ function preloadBlobs(frms,opt,ver){
 }
 // Los mosaicos globales se ajustan a cualquier encuadre sin conservar límites de NOAA.
 function loadLibreWxrSat(opt,ver){
+  // Nunca montar mosaicos IR cuadrados en zoom urbano. Si ya hay nubes NOAA se
+  // conservan; si lo visible eran cuadrados, se limpian y se deja un estado sobrio.
+  if(!libreWxrAllowed()){
+    if(!lastGoesBounds)clearWxLayers();
+    wxSig='SAT|NOZOOM';
+    if(ver===wxVersion)setWxBar('Satélite no disponible a este zoom','SIN SEÑAL','badge-stale');
+    return;
+  }
   lastGoesBounds=null;
   getLibreWxrManifest(opt).then(function(d){
     if(ver!==wxVersion)return;
@@ -104,12 +119,18 @@ function loadMergedGoes(opt,ver,fallbackLibre){
 function loadNoaaSat(force){
   var ver=wxVersion;
   if(!wxFrames.length)setWxBar('Cargando nubes en vivo…','CARGANDO','badge-hist');
+  // Si quedaron mosaicos IR de LibreWXR y ya estamos en zoom urbano, se retiran
+  // de inmediato para que no se vean cuadrados mientras llega NOAA.
+  if(wxFrames.length&&!lastGoesBounds&&!libreWxrAllowed()){
+    clearWxLayers();setWxBar('Cargando nubes en vivo…','CARGANDO','badge-hist');
+  }
   // No abortamos la descarga en curso: abortar durante el zoom dejaba <2 frames NOAA
   // y forzaba el IR gris. Los blobs viejos se revocan al montar (clearWxLayers).
   if(!wxAbort)wxAbort=typeof AbortController!=='undefined'?new AbortController():null;
   var opt=wxAbort?{signal:wxAbort.signal,cache:'no-store'}:{cache:'no-store'};
   var ctr=map?map.getCenter():null;
-  if(ctr&&ctr.lng>=-135&&ctr.lng<=-15){loadMergedGoes(opt,ver,true);return;}
+  var fb=libreWxrAllowed();
+  if(ctr&&ctr.lng>=-135&&ctr.lng<=-15){loadMergedGoes(opt,ver,fb);return;}
   loadLibreWxrSat(opt,ver);
 }
 ''';

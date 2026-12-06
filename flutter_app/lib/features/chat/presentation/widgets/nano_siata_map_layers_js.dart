@@ -109,10 +109,17 @@ function syncBaseMapForMode(){
   if(map.getLayer('gmaps-road-layer'))map.setLayoutProperty('gmaps-road-layer','visibility',(!satMode&&!usingFallback)?'visible':'none');
   if(map.getLayer('osm-fallback-layer'))map.setLayoutProperty('osm-fallback-layer','visibility',(!satMode&&usingFallback)?'visible':'none');
 }
+// Caja del radar local ampliada: el GPS suele caer en el borde del valle
+// (p. ej. Montebello/Amagá) y antes quedaba fuera, cayendo al mosaico global
+// cuadriculado. El radar SIATA cubre este margen.
+function nearAburraRadar(){
+  var mc=map?map.getCenter():null;
+  return !!(mc&&mc.lat>=5.78&&mc.lat<=6.65&&mc.lng>=-75.98&&mc.lng<=-75.02);
+}
 // Dentro del valle se muestra reflectividad local con sus límites publicados.
 function inSiataRadarScope(){
   var mc=map?map.getCenter():null;
-  return !!(mc&&map.getZoom()>=7.5&&inAburra(mc.lat,mc.lng));
+  return !!(mc&&map.getZoom()>=7.5&&nearAburraRadar());
 }
 function syncRadarScope(){
   if(wxMode!=='radar'||!map)return;
