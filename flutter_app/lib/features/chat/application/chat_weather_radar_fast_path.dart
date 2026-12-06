@@ -132,7 +132,8 @@ class ChatWeatherRadarFastPath {
         buffer.writeln('Cámara de quebrada cercana (${st.name} · a ${st.distanceKm?.toStringAsFixed(1)} km al ${st.bearingCardinal}, hace ${st.ageMinutes} min) — [Ver nivel actual](${st.url}).');
       }
       if (siata.liveCameras.isNotEmpty) {
-        buffer.writeln('Cámaras con fotografía en el mapa: **${siata.liveCameras.length}** (SIATA + SIMM Medellín).');
+        buffer.writeln('Cámaras y puntos de control oficiales en el mapa: '
+            '**${siata.liveCameras.length}** (SIATA + SIMM Medellín).');
       }
     } else if (globalCams.isNotEmpty) {
       final top = globalCams.first;

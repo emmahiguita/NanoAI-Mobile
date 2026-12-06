@@ -5,7 +5,8 @@ abstract final class NanoSiataCameraCardJs {
 var cameraCatalog=[], defaultCamera=null, shownCamera=null, camLocCache={};
 
 // Una cámara puede tener solo vídeo; se conserva el enlace disponible como identificador.
-function cameraKey(c){return c&&(c.url||c.videoUrl);}
+// Las cámaras oficiales sin foto pública usan sus coordenadas como clave estable.
+function cameraKey(c){return c&&(c.url||c.videoUrl||(c.lat!=null&&c.lon!=null?'p:'+Number(c.lat).toFixed(5)+','+Number(c.lon).toFixed(5):''));}
 
 // El selector usa nodos de texto para los nombres entregados por terceros.
 function fillCameraPicker(cam){
@@ -39,6 +40,8 @@ function setCameraCatalog(cams,recommended){
 // Muestra metadatos técnicos concisos sin repetir la ubicación ya mostrada en `#cam-loc`.
 function cameraDescription(cam){
   var parts=[cam.source,cam.lensLabel];
+  // Ficha técnica de cámaras sin fotografía (fotodetección/ARS): estado y límite.
+  if(cam.detail)parts.push(cam.detail);
   if(typeof cam.ageMinutes==='number'&&cam.ageMinutes>=0)
     parts.push('Hace '+cam.ageMinutes+' min');
   if(cam.visualAnalysis)parts.push(cam.visualAnalysis);
@@ -102,7 +105,7 @@ function openCameraModal(cam){
   function showPhoto(failed){
     if(shownCamera!==cam)return;
     if(failed)stopCamVideo();
-    if(!cam.url){meta.textContent='Vídeo no disponible en esta consulta.';return;}
+    if(!cam.url){title.textContent=cam.name||'Cámara';meta.textContent=cameraDescription(cam)||'Sin fotografía pública';return;}
     title.textContent=cam.name||'Cámara';
     startPhoto(cam.url,[failed?'Vídeo no disponible':null,desc].filter(Boolean).join(' · '));
   }
