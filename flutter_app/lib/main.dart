@@ -7,18 +7,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/widgets/error/nano_error_widget_builder.dart';
 import 'core/linux/linux_init.dart';
+import 'core/platform/nano_desktop_interaction_layer.dart';
 import 'core/providers/app_providers.dart';
 import 'core/router/app_router.dart';
+import 'core/router/nano_route_policy.dart';
 import 'core/performance/nano_device_performance_tier.dart';
 import 'core/services/boot_orchestrator.dart';
+import 'core/projects/project_registry.dart';
 import 'core/services/firebase_service_initializer.dart';
 import 'core/services/ios_resource_optimizer.dart';
 import 'core/services/nano_runtime_api.dart';
+import 'core/services/voice/nano_sherpa_whisper_stt.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/nano_motion.dart';
 import 'core/theme/design_tokens.dart';
 import 'core/theme/nano_universal_typography.dart';
 import 'core/widgets/navigation/nano_universal_drawer_overlay.dart';
+import 'core/widgets/navigation/desktop/nano_universal_desktop_navigation.dart';
 import 'features/automation/headless/automation_headless_runner.dart';
 import 'features/automation/application/automation_coordinator_provider.dart'
     show notificationEventRouterProvider, timeTickSchedulerProvider;
@@ -27,7 +32,9 @@ import 'features/chat/nano_everywhere/nano_floating_wrapper.dart';
 import 'features/chat/nano_everywhere/nano_external_surface.dart';
 import 'features/browser/application/browser_audio_service_initializer.dart';
 import 'features/browser/application/browser_audio_handler.dart';
+import 'features/browser/application/browser_tab_notifier.dart';
 import 'features/browser/application/browser_webview_registry.dart';
+import 'features/skills/lifecycle/nano_lifecycle_engine.dart';
 import 'features/automation/presentation/multimedia_composer/multimedia_composer.dart';
 
 part 'nano_platform_app.dart';
@@ -66,7 +73,21 @@ Future<void> main() async {
   // debe impedir que Flutter dibuje la primera pantalla.
   audioHandler = BrowserAudioHandler(container);
 
-  AppRouter.init(initialRoute == '/' ? null : initialRoute);
+  // Toda ruta externa de arranque en frío pasa por /session-gate?next=...
+  // para validar la sesión antes de abrir la pantalla solicitada.
+  final coldStartRoute = initialRoute == '/' ? null : initialRoute;
+  final sanitizedColdRoute = coldStartRoute == null
+      ? null
+      : NanoRoutePolicy.sanitizeExternalRoute(
+          coldStartRoute,
+          fallback: '/dashboard',
+        );
+  final gatedInitialRoute = sanitizedColdRoute == null
+      ? null
+      : (NanoRoutePolicy.isAuthRoute(sanitizedColdRoute)
+            ? sanitizedColdRoute
+            : '/session-gate?next=${Uri.encodeQueryComponent(sanitizedColdRoute)}');
+  AppRouter.init(gatedInitialRoute);
 
   initializeLinuxDistributions();
 
@@ -90,7 +111,10 @@ void _listenSystemNavigation() {
       NanoFloatingWrapper.expand();
     } else if (call.method == 'openComposer') {
       final routeArg = call.arguments as String?;
-      final route = routeArg ?? '/automation/messages';
+      final route = NanoRoutePolicy.sanitizeExternalRoute(
+        routeArg,
+        fallback: '/automation/messages',
+      );
       final uri = Uri.tryParse(route);
       final sender = uri?.queryParameters['sender'];
       final draftText = uri?.queryParameters['draftText'];
@@ -103,7 +127,9 @@ void _listenSystemNavigation() {
     } else if (call.method == 'navigate') {
       final route = call.arguments as String?;
       if (route != null && route.isNotEmpty) {
-        AppRouter.router.go(route);
+        AppRouter.router.go(
+          NanoRoutePolicy.sanitizeExternalRoute(route, fallback: '/dashboard'),
+        );
       }
     } else if (call.method == 'submitPrompt') {
       final prompt = call.arguments as String?;

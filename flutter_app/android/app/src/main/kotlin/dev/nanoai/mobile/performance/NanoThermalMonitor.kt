@@ -3,6 +3,7 @@ package dev.nanoai.mobile.performance
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -43,6 +44,8 @@ class NanoThermalMonitor(
     // Android nombra oficialmente este callback OnThermalStatusChangedListener.
     private var thermalListener: PowerManager.OnThermalStatusChangedListener? = null
     @Volatile private var isRunning = false
+    @Volatile private var lastHeadroomQueryMs = 0L
+    @Volatile private var cachedHeadroom = Float.NaN
 
     /** Indica si el sistema soporta la API de estado térmico (Android 10 / API 29+). */
     val isSupported: Boolean
@@ -60,6 +63,25 @@ class NanoThermalMonitor(
         } catch (e: Exception) {
             Log.w(TAG, "Error leyendo estado térmico: ${e.message}")
             STATUS_UNKNOWN
+        }
+    }
+
+    /**
+     * Predice cercanía al límite térmico (0.0..1.0+) con proyección a `forecastSeconds` (API 30+).
+     * Respeta intervalo mínimo de 10s entre consultas reales para no saturar al HAL térmico.
+     */
+    fun getThermalHeadroom(forecastSeconds: Int = 10): Float {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || powerManager == null) return Float.NaN
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastHeadroomQueryMs < 10_000L) return cachedHeadroom
+        return try {
+            lastHeadroomQueryMs = now
+            val hr = powerManager?.getThermalHeadroom(forecastSeconds) ?: Float.NaN
+            cachedHeadroom = if (hr.isNaN() || hr < 0f) Float.NaN else hr
+            cachedHeadroom
+        } catch (e: Exception) {
+            Log.d(TAG, "getThermalHeadroom no disponible: ${e.message}")
+            Float.NaN
         }
     }
 

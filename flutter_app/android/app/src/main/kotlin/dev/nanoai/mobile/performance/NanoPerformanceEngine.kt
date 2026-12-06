@@ -90,19 +90,34 @@ class NanoPerformanceEngine(
         currentTargetDurationNs = targetDurationNs
         currentMode = mode
 
-        // En modo ECO o bajo estrés térmico severo, no forzamos sesión turbo
+        // En modo ECO o bajo estrés térmico severo, cerrar sesión ADPF deja caer
+        // los relojes CPU a reposo profundo (ahorro máximo sin mantener piso EAS).
         val thermalStatus = thermalMonitor.getCurrentStatus()
-        if (thermalStatus >= NanoThermalMonitor.STATUS_SEVERE) {
-            Log.w(TAG, "Estrés térmico SEVERE/CRITICAL ($thermalStatus): Modo forzado a ECO.")
+        if (mode == MODE_ECO || thermalStatus >= NanoThermalMonitor.STATUS_SEVERE) {
+            if (thermalStatus >= NanoThermalMonitor.STATUS_SEVERE) {
+                Log.w(TAG, "Estrés térmico SEVERE/CRITICAL ($thermalStatus): Modo forzado a ECO.")
+            }
             closeSession()
             return false
         }
 
+        // Predicción térmica anticipada (10s): degrada TURBO -> BALANCED antes del throttling.
+        val headroom = thermalMonitor.getThermalHeadroom(10)
+        val effectiveMode = if (mode == MODE_TURBO && !headroom.isNaN() && headroom >= 0.85f) {
+            Log.w(TAG, "ThermalHeadroom=$headroom >= 0.85: degradando TURBO -> BALANCED preventivamente.")
+            currentMode = MODE_BALANCED
+            currentTargetDurationNs = DURATION_BALANCED_NS
+            MODE_BALANCED
+        } else mode
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try {
                 closeSession()
-                currentSession = hintManager?.createHintSession(registeredTids, targetDurationNs)
-                Log.i(TAG, "Sesión ADPF iniciada. Modo=$mode, Target=${targetDurationNs / 1_000_000}ms, TIDs=${registeredTids.size}")
+                currentSession = hintManager?.createHintSession(registeredTids, currentTargetDurationNs)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    currentSession?.setPreferPowerEfficiency(effectiveMode == MODE_BALANCED && !headroom.isNaN() && headroom >= 0.70f)
+                }
+                Log.i(TAG, "Sesión ADPF iniciada. Modo=$effectiveMode, Target=${currentTargetDurationNs / 1_000_000}ms, TIDs=${registeredTids.size}")
                 return currentSession != null
             } catch (e: Exception) {
                 Log.w(TAG, "Fallo al crear sesión ADPF: ${e.message}")
@@ -152,6 +167,17 @@ class NanoPerformanceEngine(
                 closeSession()
             }
         }
+    }
+
+    /**
+     * Cierra de inmediato el boost ADPF tras terminar una ráfaga de cómputo (Race-to-Idle)
+     * para pasar a ahorro extremo en reposo sin perder velocidad en el siguiente turno.
+     */
+    @Synchronized
+    fun enterIdlePowerSave() {
+        currentMode = MODE_ECO
+        currentTargetDurationNs = DURATION_ECO_NS
+        closeSession()
     }
 
     @Synchronized

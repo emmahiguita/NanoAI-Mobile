@@ -61,6 +61,7 @@ class PerformanceChannelHandler(
                         "status" to status,
                         "name" to thermalMonitor.statusToString(status),
                         "threadScale" to thermalMonitor.getRecommendedThreadScale(status),
+                        "thermalHeadroom" to thermalMonitor.getThermalHeadroom(10),
                     )
                 )
             }
@@ -84,6 +85,7 @@ class PerformanceChannelHandler(
                         "thermalStatus" to status,
                         "thermalStatusName" to thermalMonitor.statusToString(status),
                         "threadScale" to thermalMonitor.getRecommendedThreadScale(status),
+                        "thermalHeadroom" to thermalMonitor.getThermalHeadroom(10),
                         "cpuCores" to Runtime.getRuntime().availableProcessors(),
                     )
                 )

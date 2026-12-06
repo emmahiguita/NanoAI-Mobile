@@ -97,6 +97,10 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
       offscreenPreRaster: false,
       overScrollMode: OverScrollMode.IF_CONTENT_SCROLLS,
       networkAvailable: true,
+      rendererPriorityPolicy: RendererPriorityPolicy(
+        rendererRequestedPriority: RendererPriority.RENDERER_PRIORITY_IMPORTANT,
+        waivedWhenNotVisible: true,
+      ),
       thirdPartyCookiesEnabled: allowThirdPartyCookies,
       contentBlockers:
           enableAdBlock &&

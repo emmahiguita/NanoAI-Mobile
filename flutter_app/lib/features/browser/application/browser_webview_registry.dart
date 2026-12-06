@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import '../../../core/performance/nano_device_performance_tier.dart';
 import 'browser_thumbnail_validator.dart';
 
 part 'browser_webview_registry_power.part.dart';
+part 'browser_webview_registry_thumbnails.part.dart';
 
 /// Registro central del estado nativo de cada pestaña con gestión LRU y energía (< 200 líneas).
 /// Mantiene vivos keepAlives, controladores y miniaturas válidas sin cortes de audio.
@@ -24,7 +26,7 @@ class BrowserWebViewRegistry {
   final Map<String, InAppWebViewKeepAlive> _keepAlives = {};
   final Map<String, InAppWebViewController> _controllers = {};
   final Map<String, Uint8List> _tabScreenshots = {};
-  /// Notifica a carruseles y vistas previas cuando termina una captura nueva.
+  final Map<String, ValueNotifier<double>> _tabProgress = {};
   final ValueNotifier<int> thumbnailRevision = ValueNotifier<int>(0);
   final Set<String> _capturingThumbnails = {};
   final Set<String> _initializedTabs = {};
@@ -44,9 +46,12 @@ class BrowserWebViewRegistry {
     _lruOrder.add(tabId);
   }
 
-  /// Devuelve o crea el token keep-alive para una pestaña y actualiza su orden LRU.
-  InAppWebViewKeepAlive keepAliveFor(String tabId) {
+  /// Token keep-alive (nulo en escritorio; WebView2 falla con WebMessageChannel).
+  InAppWebViewKeepAlive? keepAliveFor(String tabId) {
     _touchLru(tabId);
+    if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+      return null;
+    }
     return _keepAlives.putIfAbsent(tabId, InAppWebViewKeepAlive.new);
   }
 
@@ -55,47 +60,6 @@ class BrowserWebViewRegistry {
   InAppWebViewController? controllerFor(String tabId) => _controllers[tabId];
 
   Uint8List? screenshotFor(String tabId) => _tabScreenshots[tabId];
-
-  /// Comparte la captura entre navegación y carrusel, con una sola por pestaña.
-  /// Descarta resultados de documentos invalidados o controladores retirados.
-  Future<void> captureThumbnail(
-    String tabId,
-    InAppWebViewController controller, {
-    bool Function()? isCurrent,
-  }) async {
-    if (!identical(_controllers[tabId], controller) ||
-        !_capturingThumbnails.add(tabId)) {
-      return;
-    }
-    try {
-      final tier = NanoDevicePerformanceTier.instance;
-      final bytes = await controller.takeScreenshot(
-        screenshotConfiguration: ScreenshotConfiguration(
-          compressFormat: CompressFormat.JPEG,
-          quality: tier.isLowRam ? 70 : 80,
-          snapshotWidth: tier.browserThumbnailWidth,
-        ),
-      );
-      if (bytes != null &&
-          identical(_controllers[tabId], controller) &&
-          (isCurrent?.call() ?? true) &&
-          await BrowserThumbnailValidator.isUsable(bytes) &&
-          !_disposed &&
-          identical(_controllers[tabId], controller) &&
-          (isCurrent?.call() ?? true)) {
-        _tabScreenshots.remove(tabId);
-        _tabScreenshots[tabId] = bytes;
-        while (_tabScreenshots.length > tier.maxCachedTabThumbnails) {
-          _tabScreenshots.remove(_tabScreenshots.keys.first);
-        }
-        thumbnailRevision.value++;
-      }
-    } catch (_) {
-      // La vista puede cerrarse antes de que Android termine la captura.
-    } finally {
-      _capturingThumbnails.remove(tabId);
-    }
-  }
 
   /// Registra el controlador nativo al ser creado el WebView y aplica poda LRU.
   void attachController(
@@ -127,6 +91,10 @@ class BrowserWebViewRegistry {
     );
   }
 
+  /// Reanuda únicamente si la pestaña estaba pausada, evitando IPC sobre audio activo.
+  Future<void> resumeIfPaused(String tabId) =>
+      _pausedTabs.contains(tabId) ? resumeTab(tabId) : Future.value();
+
   /// Limpia la marca de pausa y reanuda únicamente la vista restaurada.
   Future<void> resumeTab(String tabId) async {
     _pauseRequests.remove(tabId);
@@ -134,21 +102,34 @@ class BrowserWebViewRegistry {
     final controller = _controllers[tabId];
     if (controller == null) return;
     _touchLru(tabId);
+    unawaited(pauseOtherTabsMedia(tabId));
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return;
     try {
       await controller.resume();
     } catch (_) {}
   }
 
-  /// Elimina la pestaña y libera su keep-alive nativo y miniatura.
   Future<void> removeTab(String tabId) async {
     onMediaSourceRemoved?.call(tabId);
     _pauseRequests.remove(tabId);
     _pausedTabs.remove(tabId);
-    _controllers.remove(tabId);
+    final ctrl = _controllers.remove(tabId);
     _tabScreenshots.remove(tabId);
+    _tabProgress.remove(tabId)?.dispose();
     _initializedTabs.remove(tabId);
     _lruOrder.remove(tabId);
     final keepAlive = _keepAlives.remove(tabId);
+    // En escritorio detiene audio/video y limpia el documento antes de soltar WebView2.
+    if (ctrl != null &&
+        (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+      try {
+        await ctrl.evaluateJavascript(
+          source:
+              "try{document.querySelectorAll('video,audio').forEach(function(m){m.pause();m.muted=true;m.src='';});}catch(_){}",
+        );
+        await ctrl.loadUrl(urlRequest: URLRequest(url: WebUri('about:blank')));
+      } catch (_) {}
+    }
     if (keepAlive != null) {
       try {
         await InAppWebViewController.disposeKeepAlive(keepAlive);
@@ -158,10 +139,18 @@ class BrowserWebViewRegistry {
     }
   }
 
-  /// Limpia pestañas cuyo ID ya no existe en el state (evita leaks de memoria).
+  /// Limpia pestañas cuyo ID ya no existe en el state (evita leaks en móvil y escritorio).
   void removeMissing(Set<String> liveTabIds) {
+    if (_disposed) return;
     _evictedTabs.removeWhere((id) => !liveTabIds.contains(id));
-    final staleIds = _keepAlives.keys
+    final tracked = <String>{
+      ..._keepAlives.keys,
+      ..._controllers.keys,
+      ..._initializedTabs,
+      ..._tabProgress.keys,
+      ..._tabScreenshots.keys,
+    };
+    final staleIds = tracked
         .where((id) => !liveTabIds.contains(id))
         .toList(growable: false);
     for (final id in staleIds) {
@@ -169,21 +158,31 @@ class BrowserWebViewRegistry {
     }
   }
 
-  /// Libera miniaturas en RAM ante presión de memoria del SO (4 GB RAM).
-  void trimMemory() {
-    if (_tabScreenshots.isEmpty) return;
-    _tabScreenshots.clear();
-    thumbnailRevision.value++;
+  /// Libera miniaturas y renderers inactivos en RAM ante presión de memoria del SO (sin cortar audio).
+  void trimMemory({String? activeTabId}) {
+    if (_disposed) return;
+    if (_tabScreenshots.isNotEmpty) {
+      _tabScreenshots.clear();
+      thumbnailRevision.value++;
+    }
+    unawaited(applyPowerPolicy(activeTabId: activeTabId, maxKeepAlives: 1, pauseInactive: true, allowPauseLiveMessaging: true));
   }
 
-  /// Descarta capturas pendientes y libera todos los tokens nativos del proveedor.
   Future<void> dispose() async {
+    if (_disposed) return;
     _disposed = true;
     thumbnailRevision.dispose();
     _capturingThumbnails.clear();
     _evictedTabs.clear();
     _evictionListeners.clear();
-    await Future.wait(_keepAlives.keys.toList().map(removeTab));
+    final allTracked = <String>{
+      ..._keepAlives.keys,
+      ..._controllers.keys,
+      ..._initializedTabs,
+      ..._tabProgress.keys,
+      ..._tabScreenshots.keys,
+    };
+    await Future.wait(allTracked.map(removeTab));
   }
 }
 

@@ -36,6 +36,8 @@ abstract final class BrowserShieldControllerSync {
   static final _applied = Expando<_ShieldOptions>();
   static const _compatibility = BrowserWebCompatibilityBridge();
 
+  /// Si [seedOnly] es `true`, registra las opciones ya aplicadas en `initialSettings`/`initialScripts`
+  /// para ahorrar ~18 llamadas IPC duplicadas en el primer `onLoadStart`.
   static Future<void> sync(
     InAppWebViewController? controller, {
     required String url,
@@ -51,6 +53,7 @@ abstract final class BrowserShieldControllerSync {
     BrowserShieldLevel shieldLevel = BrowserShieldLevel.standard,
     Set<String> cookieExceptionHosts = const {},
     String profileId = 'default',
+    bool seedOnly = false,
   }) async {
     if (controller == null) return;
     final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
@@ -74,6 +77,10 @@ abstract final class BrowserShieldControllerSync {
       images: blockImages,
       blockers: BrowserPrivacyShieldRules.nativeContentBlockers,
     );
+    if (seedOnly) {
+      _applied[controller] = options;
+      return;
+    }
     final previous = _pending[controller] ?? Future<void>.value();
     final operation = previous.then((_) async {
       if (_applied[controller] == options) return;
@@ -88,6 +95,10 @@ abstract final class BrowserShieldControllerSync {
     await operation;
     if (identical(_pending[controller], operation)) _pending[controller] = null;
   }
+
+  static const Set<String> _crossOriginAuthHosts = {
+    'whatsapp.com', 'youtube.com', 'facebook.com', 'instagram.com', 'messenger.com', 'threads.net',
+  };
 
   /// Determina si se permiten cookies de terceros según el nivel de escudo.
   static bool allowsThirdPartyCookies(
@@ -106,10 +117,7 @@ abstract final class BrowserShieldControllerSync {
     }
     return BrowserNavigationPolicy.isOAuthProviderHost(host) ||
         BrowserSchemeOriginTrust.isAuthCapableHost(host) ||
-        host == 'whatsapp.com' ||
-        host.endsWith('.whatsapp.com') ||
-        host == 'youtube.com' ||
-        host.endsWith('.youtube.com');
+        _crossOriginAuthHosts.any((d) => host == d || host.endsWith('.$d'));
   }
 
   /// Conserva opciones del WebView, refuerza CookieManager nativo y actualiza scripts.
@@ -124,8 +132,9 @@ abstract final class BrowserShieldControllerSync {
       current.contentBlockers = const [];
     }
     current.thirdPartyCookiesEnabled = options.cookies;
-    // Conserva la revalidación HTTP de páginas, APIs y descargas autenticadas.
-    current.cacheMode = CacheMode.LOAD_DEFAULT;
+    current.cacheMode = options.dataSaver
+        ? CacheMode.LOAD_CACHE_ELSE_NETWORK
+        : CacheMode.LOAD_DEFAULT;
     current.mediaPlaybackRequiresUserGesture = false;
     current.blockNetworkImage = options.images;
     current.loadsImagesAutomatically = !options.images;
@@ -147,6 +156,7 @@ abstract final class BrowserShieldControllerSync {
       BrowserScriptletsEngine.scriptGroup,
       BrowserDataSaverScript.scriptGroup,
       BrowserThermalSaverScript.scriptGroup,
+      'nano_yt_music_mode',
       BrowserPrivacyShieldRules.youtubeSkipperScriptGroup,
       BrowserPrivacyShieldRules.networkInterceptorScriptGroup,
     ]) {
@@ -171,5 +181,13 @@ abstract final class BrowserShieldControllerSync {
         await controller.addUserScript(userScript: script);
       }
     }
+    try {
+      await controller.evaluateJavascript(
+        source: BrowserDataSaverScript.build(
+          dataSaver: options.dataSaver,
+          audioOnlyMusic: options.audioOnlyMusic,
+        ),
+      );
+    } catch (_) {}
   }
 }

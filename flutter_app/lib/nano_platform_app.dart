@@ -56,14 +56,20 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
     super.dispose();
   }
 
+  void _trimAppMemory({bool aggressive = false}) {
+    PaintingBinding.instance.imageCache.clear();
+    if (aggressive) {
+      PaintingBinding.instance.imageCache.clearLiveImages();
+      NanoSherpaWhisperStt.instance.dispose();
+    }
+    ref.read(browserWebViewRegistryProvider).trimMemory(activeTabId: ref.read(browserTabProvider).activeTabId);
+    ref.read(nanoLifecycleEngineProvider).trimMemory();
+  }
+
   @override
   void didHaveMemoryPressure() {
     super.didHaveMemoryPressure();
-    PaintingBinding.instance.imageCache.clear();
-    PaintingBinding.instance.imageCache.clearLiveImages();
-    NanoSherpaWhisperStt.instance.dispose();
-    ref.read(browserWebViewRegistryProvider).trimMemory();
-    ref.read(nanoLifecycleEngineProvider).trimMemory();
+    _trimAppMemory(aggressive: true);
   }
 
   @override
@@ -76,9 +82,7 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
       NanoSherpaWhisperStt.instance.dispose();
       unawaited(NanoRuntimeApi.instance.engineStop());
     } else if (state == AppLifecycleState.paused && NanoDevicePerformanceTier.instance.isLowRam) {
-      PaintingBinding.instance.imageCache.clear();
-      ref.read(browserWebViewRegistryProvider).trimMemory();
-      ref.read(nanoLifecycleEngineProvider).trimMemory();
+      _trimAppMemory();
     } else if (state == AppLifecycleState.resumed && defaultTargetPlatform == TargetPlatform.android) {
       _applyAndroidImmersiveMode();
       ref.read(notificationEventRouterProvider).drainPendingEvents();

@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/performance/nano_device_performance_tier.dart';
 import '../../../core/performance/nano_performance_engine.dart';
 import '../../../core/services/device_metrics.dart';
+import 'browser_network_policy_guard.dart';
 import 'browser_privacy_shield_notifier.dart';
 import 'browser_tab_notifier.dart';
 import 'browser_webview_registry.dart';
@@ -21,13 +22,10 @@ part 'browser_thermal_guard_state.part.dart';
 /// QUÉ HACE:
 /// - Escucha eventos térmicos del hardware y el ciclo de vida de la app para limitar
 ///   keep-alives LRU, pausar pestañas inactivas sin audio y activar ADPF `eco`.
-/// - Inyecta en caliente el modo térmico JS (`__nanoSetThermalEco`) sin romper
-///   reproducción musical en segundo plano ni chats en vivo salvo carga crítica.
+/// - Inyecta en caliente `__nanoSetThermalEco` sin cortar música en segundo plano.
 class BrowserThermalGuardNotifier extends StateNotifier<BrowserThermalGuardState>
     with WidgetsBindingObserver {
   static const _prefsKey = 'nano_browser_thermal_battery_guard';
-
-  /// Instantánea estática para llamadas síncronas desde [BrowserPrivacyShieldNotifier].
   static bool currentThermalEco = false;
   static bool currentBatteryGuard = true;
 
@@ -102,7 +100,9 @@ class BrowserThermalGuardNotifier extends StateNotifier<BrowserThermalGuardState
   Future<void> enforcePolicy({
     bool? browserVisible,
   }) {
-    if (browserVisible != null) _browserVisible = browserVisible;
+    if (browserVisible != null) {
+      _browserVisible = browserVisible;
+    }
     _policyQueue = _policyQueue.then((_) async {
       try {
         await _runEnforcePolicy();
@@ -127,6 +127,7 @@ class BrowserThermalGuardNotifier extends StateNotifier<BrowserThermalGuardState
     final effectiveHot = guardOn && state.tier != BrowserThermalTier.normal;
     final criticalHot = guardOn && state.tier == BrowserThermalTier.critical;
     _syncSnapshots();
+    unawaited(BrowserNetworkPolicyGuard.setWifiLowLatency(!_appInBackground && _browserVisible && !effectiveHot && !BrowserNetworkPolicyGuard.currentMetered));
 
     final budget = _resolveBrowserPowerBudget(
       guardOn: guardOn,
