@@ -1,10 +1,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+    xmlns:tools="http://schemas.android.com/tools"
+    android:installLocation="auto">
     <!-- Conexion al motor llama.cpp local (loopback 127.0.0.1) y descarga de modelos -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Consulta factual del estado real de red y WiFi para el agente (@dispositivo) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <!-- Android 13+: getScanResults()/startScan() de apps target 33+ exigen este
+         permiso runtime. Sin neverForLocation porque el auditor usa los APs como
+         contexto del entorno; ACCESS_FINE_LOCATION se conserva como respaldo. -->
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES"
+        tools:targetApi="33"/>
     <!-- Clima local solicitado desde Chat. Solo foreground; no se declara
          ACCESS_BACKGROUND_LOCATION. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -21,9 +30,12 @@
     <!-- Autenticación biométrica (BiometricPrompt / Huella / Face Unlock) para MFA -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <!-- Acceso a medios compartidos (Android 13+, runtime grant) -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"
+        tools:ignore="PhotoAndVideoPolicy" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"
+        tools:ignore="PhotoAndVideoPolicy,SelectedPhotoAccess" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"
+        tools:ignore="SelectedPhotoAccess" />
     <!-- Fallback <= API 32 (READ_MEDIA_* no existe): runtime grant también. -->
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
@@ -47,6 +59,7 @@
          stopSelf; nunca notificación eterna. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
     <!-- audio_service mantiene la reproducción real con pantalla apagada y
          libera su wake lock al detenerla. Android 14+ exige el tipo multimedia. -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
@@ -59,12 +72,10 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <!-- SHIZUKU-01: Permiso obligatorio de Shizuku API para interactuar con Shizuku Manager -->
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23"/>
-    <!-- Permisos de sistema otorgables por Shizuku/ADB para automatización completa -->
-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions"/>
+    <!-- Permiso de estadísticas de uso para contexto de apps en primer plano -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
-    <uses-permission android:name="android.permission.DUMP" tools:ignore="ProtectedPermissions"/>
     <!-- Acceso a almacenamiento completo para modelos GGUF en SD card (Android 11+) -->
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage"/>
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="AllFilesAccessPolicy,ScopedStorage"/>
 
     <!-- A-30: el agente lanza apps Android por packageName (elegido por el
          LLM en runtime — imposible declararlas una a una). Android 11+
@@ -88,11 +99,12 @@
         <intent>
             <action android:name="android.intent.action.SET_ALARM"/>
         </intent>
+        <!-- Visibilidad de PCAPdroid (Android 11+) para controlar su API de captura. -->
+        <package android:name="com.emanuelef.remote_capture"/>
     </queries>
 
-    <!-- extractNativeLibs=true es INTENCIONAL: nanoshell.c usa dlopen() con
-         paths absolutos del filesystem. Con false, el linker usa paths internos
-         del APK que no son compatibles con dlopen explícito. -->
+    <!-- extractNativeLibs=true se aplica vía packaging.jniLibs.useLegacyPackaging=true
+         en app/build.gradle.kts (nanoshell.c usa dlopen() con paths absolutos). -->
     <application
         android:label="NanoAI Local"
         android:name=".NanoApplication"
@@ -101,9 +113,9 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:description="@string/app_settings_description"
         android:networkSecurityConfig="@xml/network_security_config"
-        android:extractNativeLibs="true"
         android:hardwareAccelerated="true"
-        android:enableOnBackInvokedCallback="true">
+        android:enableOnBackInvokedCallback="true"
+        tools:ignore="UnusedAttribute">
         <activity android:name=".NanoWhatsAppImportActivity"
             android:exported="true" android:label="Importar chat en Nano"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
@@ -122,7 +134,6 @@
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
-            android:supportsPictureInPicture="true"
             android:hardwareAccelerated="true"
             android:allowEmbedded="true"
             android:resizeableActivity="true"
@@ -142,21 +153,29 @@
                 <action android:name="android.intent.action.APPLICATION_PREFERENCES"/>
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
+            <!-- PILAR-5: Permite elegir a Nano como Asistente digital predeterminado de Android
+                 (botón de encendido o gesto de esquina, igual que Gemini/Siri). -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
         </activity>
         <activity
             android:name=".NanoBubbleActivity"
-            android:exported="true"
+            android:exported="false"
             android:allowEmbedded="true"
             android:resizeableActivity="true"
             android:documentLaunchMode="always"
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
+            android:windowSoftInputMode="adjustResize" />
+        <!-- Vista nativa interna para cinemática interactiva (no exportada a terceros). -->
+        <activity
+            android:name=".NanoOwlAnimationActivity"
+            android:exported="false"
+            android:label="Nano Hero Cinematic"
+            android:theme="@style/Theme.Nanoai"
+            android:configChanges="orientation|screenSize|screenLayout|density|uiMode" />
         <!-- Worker process for nanoshell: runs fork()+dlopen() in a SEPARATE
              process WITHOUT the GPU/Flutter engine. Fork in the main process
              (with Impeller/Vulkan + Mali driver threads) crashes the GPU
@@ -174,7 +193,8 @@
             android:name=".services.AgentAccessibilityService"
             android:exported="true"
             android:label="@string/app_settings_description"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            tools:ignore="AccessibilityPolicy">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService"/>
             </intent-filter>
@@ -208,12 +228,23 @@
             android:name=".services.NanoFloatingService"
             android:exported="false"
             android:stopWithTask="true" />
+        <!-- PILAR-5: Quick Settings Tile en la barra superior de Android (0% CPU en espera). -->
+        <service
+            android:name=".services.NanoQuickAssistTileService"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="Nano AI"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
         <!-- Acción local de la notificación de gobernanza. No es exportada y
              solo reanuda la confirmación firmada que Flutter mantiene activa. -->
         <receiver
             android:name=".channels.AutomationConfirmationActionReceiver"
             android:enabled="true"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="dev.nanoai.mobile.action.CONFIRM_AUTOMATION" />
                 <action android:name="dev.nanoai.mobile.action.CANCEL_AUTOMATION" />
@@ -286,6 +317,14 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <service
+            android:name=".services.NanoVoiceForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="microphone"/>
+        <service
+            android:name=".audio.NanoAudioDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

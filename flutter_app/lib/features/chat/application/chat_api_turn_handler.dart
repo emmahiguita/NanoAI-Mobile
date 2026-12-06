@@ -11,6 +11,7 @@ import '../domain/chat_suggestion_engine.dart';
 import 'chat_action_listener.dart';
 import 'chat_persistent_memory.dart';
 import 'chat_progressive_reveal.dart';
+import 'chat_resilience_guard.dart';
 import 'chat_stream_session.dart';
 
 // QUÉ HACE:
@@ -23,8 +24,8 @@ import 'chat_stream_session.dart';
 class ChatApiTurnHandler {
   const ChatApiTurnHandler();
 
-  /// Ejecuta la llamada hacia el proveedor de API configurado con evidencia viva del dispositivo.
-  Future<void> execute({
+  /// Ejecuta la llamada hacia el proveedor API con watchdog, reintento y soporte de cascada.
+  Future<bool> execute({
     required Ref ref,
     required String prompt,
     List<String> imagePaths = const [],
@@ -34,12 +35,14 @@ class ChatApiTurnHandler {
     required bool Function() isMounted,
     required ChatStreamSession streamSession,
     required ChatActionListener listener,
+    bool allowFallback = false,
   }) async {
     if (!apiSettings.hasApiKey) {
+      if (allowFallback) return false;
       listener.onTurnError(
         'Agrega la clave de ${apiSettings.provider.label} en Skills y MCP → Conexiones → Proveedor del agente.',
       );
-      return;
+      return true;
     }
 
     final messages = getMessages();
@@ -47,8 +50,14 @@ class ChatApiTurnHandler {
         ? messages.sublist(0, messages.length - 1)
         : const <ChatMessage>[];
 
+    // Excluye mensajes de error previos para no contaminar el contexto del modelo cloud.
     final history = previousMessages
-        .where((message) => message.text.trim().isNotEmpty)
+        .where(
+          (message) =>
+              message.text.trim().isNotEmpty &&
+              !(message.sender == MessageSender.ai &&
+                  message.status == MessageStatus.error),
+        )
         .toList(growable: false)
         .reversed
         .take(24)
@@ -66,21 +75,36 @@ class ChatApiTurnHandler {
       prompt: prompt,
       previousMessages: previousMessages,
     );
-    if (!streamSession.isGenerationCurrent(generationId, isMounted())) return;
+    if (!streamSession.isGenerationCurrent(generationId, isMounted())) return true;
 
     final settings = ref.read(settingsProvider);
-    final response = await ref
-        .read(apiProviderChatServiceProvider)
-        .generate(
+    final String response;
+    try {
+      response = await ChatResilienceGuard.instance.runWithWatchdog(
+        providerKey: apiSettings.provider.name,
+        isCancelled: () => !streamSession.isGenerationCurrent(generationId, isMounted()),
+        action: () => ref.read(apiProviderChatServiceProvider).generate(
           prompt: enrichedPrompt,
           history: history,
           imagePaths: imagePaths,
           temperature: settings.temperature,
-          maxTokens: settings.maxTokens.clamp(32, 4096),
+          maxTokens: settings.maxTokens < 32 ? 32 : settings.maxTokens,
           configOverride: apiSettings,
-        );
+        ),
+      );
+    } catch (e) {
+      if (allowFallback && ChatResilienceGuard.isRecoverableError(e)) return false;
+      rethrow;
+    }
 
-    if (!streamSession.isGenerationCurrent(generationId, isMounted())) return;
+    if (!streamSession.isGenerationCurrent(generationId, isMounted())) return true;
+    if (response.trim().isEmpty) {
+      if (allowFallback) return false;
+      listener.onTurnError(
+        'El proveedor ${apiSettings.provider.label} devolvió una respuesta vacía.',
+      );
+      return true;
+    }
 
     final completed = await ChatProgressiveReveal.streamText(
       fullText: response,
@@ -89,8 +113,13 @@ class ChatApiTurnHandler {
       streamSession: streamSession,
       listener: listener,
     );
-    if (!completed) return;
+    if (!completed) return true;
 
+    ChatPersistentMemory.instance.rememberTurn(
+      sessionId: 'cloud_api',
+      userText: prompt,
+      assistantText: response,
+    );
     listener.onMessageAppended(
       ChatMessage(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -102,9 +131,10 @@ class ChatApiTurnHandler {
         source: MessageSource.model,
       ),
     );
+    return true;
   }
 
-  /// Adjunta reloj, hardware/batería, clima real y memoria cuando el turno no es un saludo simple.
+  /// Adjunta reloj, clima real, memoria y hardware (solo si se pregunta por el equipo).
   Future<String> _enrichPromptWithLiveContext({
     required String prompt,
     required List<ChatMessage> previousMessages,
@@ -130,6 +160,9 @@ class ChatApiTurnHandler {
       final turnCtx = ChatSystemPrompt.buildTurnContext(
         now: DateTime.now(),
         device: DeviceInfo.read(),
+        includeDeviceInfo: ConversationalIntentMatcher.isSystemStatusRequest(
+          lower,
+        ),
         ambientContext: live.block,
         memoryContext: memory,
       );

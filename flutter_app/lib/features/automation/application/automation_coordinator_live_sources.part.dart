@@ -5,6 +5,10 @@ part of 'automation_coordinator_provider.dart';
 /// turnos por chat. La usa el router de eventos vivos Y el drenado headless.
 final burstTurnGateProvider = Provider<BurstTurnGate>((ref) {
   final gate = BurstTurnGate(
+    // Cadencia humana: espera ~1.8s tras el último fragmento (máx 5.5s) para
+    // agrupar ráfagas de 2-3 mensajes seguidos sin disparar inferencias prematuras.
+    settle: const Duration(milliseconds: 1800),
+    maxWait: const Duration(milliseconds: 5500),
     // LOOP-2 — sombra durable metadata-first: un kill durante la ventana de
     // asentamiento no pierde la identidad de la ráfaga (sin texto).
     durability: ref.read(burstShadowStoreProvider),
@@ -65,7 +69,10 @@ final notificationEventRouterProvider = Provider<NotificationEventRouter>((
 /// que el router) y alimenta el MISMO pipeline que las notificaciones.
 final timeTickSchedulerProvider = Provider<TimeTickScheduler>((ref) {
   final scheduler = TimeTickScheduler(
-    onMinute: (event) => ref.read(rulePipelineProvider).onTick(event),
+    onMinute: (event) async {
+      ref.read(nanoBackgroundMissionRunnerProvider).onMinuteTick(event.now);
+      await ref.read(rulePipelineProvider).onTick(event);
+    },
   )..start();
   ref.onDispose(scheduler.stop);
   return scheduler;

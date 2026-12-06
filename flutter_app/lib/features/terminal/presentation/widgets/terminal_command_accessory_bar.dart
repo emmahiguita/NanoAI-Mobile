@@ -97,18 +97,6 @@ class TerminalCommandAccessoryBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           chip(
-            tooltip: 'Mover cursor a la izquierda',
-            onTap: onMoveCursor != null ? () => onMoveCursor!(-1) : null,
-            child: const Icon(CupertinoIcons.arrow_left),
-          ),
-          const SizedBox(width: 5),
-          chip(
-            tooltip: 'Mover cursor a la derecha',
-            onTap: onMoveCursor != null ? () => onMoveCursor!(1) : null,
-            child: const Icon(CupertinoIcons.arrow_right),
-          ),
-          const SizedBox(width: 8),
-          chip(
             tooltip: 'Borrar hacia atrás',
             onTap: onDeleteChar,
             child: const Icon(CupertinoIcons.delete_left),
@@ -132,32 +120,6 @@ class TerminalCommandAccessoryBar extends StatelessWidget {
             fg: colors.error,
             onTap: onInterrupt,
             child: const Text('Ctrl+C'),
-          ),
-          const SizedBox(width: 5),
-          chip(
-            tooltip: 'Tabulación / Autocompletar',
-            onTap: onInsertSnippet != null ? () => onInsertSnippet!('\t') : null,
-            child: const Text('Tab'),
-          ),
-          const SizedBox(width: 8),
-          chip(
-            onTap: onInsertSnippet != null ? () => onInsertSnippet!('clear') : null,
-            child: const Text('clear'),
-          ),
-          const SizedBox(width: 5),
-          chip(
-            onTap: onInsertSnippet != null ? () => onInsertSnippet!('ls -la') : null,
-            child: const Text('ls -la'),
-          ),
-          const SizedBox(width: 5),
-          chip(
-            onTap: onInsertSnippet != null ? () => onInsertSnippet!('cd ..') : null,
-            child: const Text('cd ..'),
-          ),
-          const SizedBox(width: 5),
-          chip(
-            onTap: onInsertSnippet != null ? () => onInsertSnippet!('help') : null,
-            child: const Text('help'),
           ),
           const SizedBox(width: 5),
           chip(

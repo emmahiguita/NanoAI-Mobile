@@ -10,6 +10,10 @@ class NanoPlatformApp extends ConsumerStatefulWidget {
 
 class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
     with WidgetsBindingObserver {
+  (String, bool, double, double, double)? _cachedVisualKey;
+  ThemeData? _cachedLightTheme;
+  ThemeData? _cachedDarkTheme;
+
   @override
   void initState() {
     super.initState();
@@ -26,6 +30,7 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
     };
     _applyAndroidImmersiveMode();
     unawaited(ref.read(settingsProvider.notifier).init());
+    unawaited(ProjectRegistry.instance.init());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _applyAndroidImmersiveMode();
@@ -56,68 +61,77 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
     super.didHaveMemoryPressure();
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
-    // En equipos de 4 GB libera también las miniaturas JPEG del navegador ante presión del SO.
+    NanoSherpaWhisperStt.instance.dispose();
     ref.read(browserWebViewRegistryProvider).trimMemory();
+    ref.read(nanoLifecycleEngineProvider).trimMemory();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused &&
-        NanoDevicePerformanceTier.instance.isLowRam) {
-      // En equipos de ≤ 4 GB libera cachés de UI y miniaturas al minimizar la app.
+    if (state == AppLifecycleState.detached &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS)) {
+      if (defaultTargetPlatform == TargetPlatform.windows) NanoRuntimeApi.instance.shutdownDesktopSpeech();
+      NanoSherpaWhisperStt.instance.dispose();
+      unawaited(NanoRuntimeApi.instance.engineStop());
+    } else if (state == AppLifecycleState.paused && NanoDevicePerformanceTier.instance.isLowRam) {
       PaintingBinding.instance.imageCache.clear();
       ref.read(browserWebViewRegistryProvider).trimMemory();
-    } else if (state == AppLifecycleState.resumed &&
-        defaultTargetPlatform == TargetPlatform.android) {
+      ref.read(nanoLifecycleEngineProvider).trimMemory();
+    } else if (state == AppLifecycleState.resumed && defaultTargetPlatform == TargetPlatform.android) {
       _applyAndroidImmersiveMode();
-      // Recupera mensajes durables al volver a la app sin esperar el ticker de 20 s.
       ref.read(notificationEventRouterProvider).drainPendingEvents();
     }
   }
 
-  /// Conserva el modo inmersivo de Android y los controles de sistema de iOS.
   void _applyAndroidImmersiveMode() {
     if (defaultTargetPlatform == TargetPlatform.android) {
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-      );
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     }
   }
 
-  /// Aplica la paleta global y conserva las preferencias de cristal.
+  /// Aplica la paleta global y conserva las preferencias de cristal en caché.
+  /// Solo reconstruye `ThemeData` cuando cambia la tupla visual real.
   @override
   Widget build(BuildContext context) {
-    final settings = ref.watch(settingsProvider);
-
-    final darkColors = switch (settings.themeMode) {
-      'Negro y Violeta' => const NanoVioletDarkColors(),
-      'Gris Espacial' || 'Grisáceo' || 'Opaco' => const NanoSpaceGrayColors(),
-      'Sistema' => const NanoSystemDarkColors(),
-      _ => const NanoBlueDarkColors(),
-    };
-
-    final lightColors = switch (settings.themeMode) {
-      'Violeta y Blanco' => const NanoVioletLightColors(),
-      'Esmeralda y Blanco' => const NanoLightColors(),
-      'Sistema' => const NanoSystemLightColors(),
-      _ => const NanoClassicLightColors(),
-    };
-
-    final lightTheme = AppTheme.buildTheme(
-      lightColors,
-      glassEnabled: settings.glassEnabled,
-      glassOpacity: settings.glassOpacity,
-      glassClarity: settings.glassClarity,
-      glassBlur: settings.glassBlur,
+    final visual = ref.watch(
+      settingsProvider.select(
+        (s) => (
+          s.themeMode,
+          s.glassEnabled,
+          s.glassOpacity,
+          s.glassClarity,
+          s.glassBlur,
+        ),
+      ),
     );
+    final (themeMode, glassEnabled, glassOpacity, glassClarity, glassBlur) =
+        visual;
 
-    final darkTheme = AppTheme.buildTheme(
-      darkColors,
-      glassEnabled: settings.glassEnabled,
-      glassOpacity: settings.glassOpacity,
-      glassClarity: settings.glassClarity,
-      glassBlur: settings.glassBlur,
-    );
+    if (_cachedVisualKey != visual ||
+        _cachedLightTheme == null ||
+        _cachedDarkTheme == null) {
+      final darkColors = NanoThemeCatalog.darkColorsFor(themeMode);
+      final lightColors = NanoThemeCatalog.lightColorsFor(themeMode);
+
+      _cachedLightTheme = AppTheme.buildTheme(
+        lightColors,
+        glassEnabled: glassEnabled,
+        glassOpacity: glassOpacity,
+        glassClarity: glassClarity,
+        glassBlur: glassBlur,
+      );
+
+      _cachedDarkTheme = AppTheme.buildTheme(
+        darkColors,
+        glassEnabled: glassEnabled,
+        glassOpacity: glassOpacity,
+        glassClarity: glassClarity,
+        glassBlur: glassBlur,
+      );
+      _cachedVisualKey = visual;
+    }
 
     // Sin wrapper de orientación aquí: rotar forzaba rebuild del MaterialApp
     // completo y producía flicker ("pantalla dañada al voltearse"). La
@@ -126,8 +140,9 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
     return MaterialApp.router(
       title: 'NanoPlatform',
       debugShowCheckedModeBanner: false,
-      theme: lightTheme,
-      darkTheme: darkTheme,
+      scrollBehavior: const NanoDesktopScrollBehavior(),
+      theme: _cachedLightTheme,
+      darkTheme: _cachedDarkTheme,
       // TEMA REACTIVO: Sincronizado reactivamente con las preferencias del usuario (Claro / Oscuro / Sistema).
       themeMode: ref.watch(themeModeProvider),
       themeAnimationDuration: MediaQuery.disableAnimationsOf(context)
@@ -152,7 +167,12 @@ class _NanoPlatformAppState extends ConsumerState<NanoPlatformApp>
                         drawerVisible: drawerVisible,
                         hasInlineHeader: hasInlineHeader,
                       ),
-                  child: child ?? const SizedBox.shrink(),
+                  child: NanoDesktopScaleWrapper(
+                    child: NanoUniversalDesktopNavigation(
+                      router: AppRouter.router,
+                      child: child ?? const SizedBox.shrink(),
+                    ),
+                  ),
                 ),
               ),
             ),

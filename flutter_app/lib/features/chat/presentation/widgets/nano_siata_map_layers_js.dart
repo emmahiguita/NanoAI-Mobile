@@ -123,7 +123,10 @@ function inSiataRadarScope(){
 }
 function syncRadarScope(){
   if(wxMode!=='radar'||!map)return;
-  if(inSiataRadarScope()!==(wxSig.indexOf('SIATA|')===0))loadWxLayer(false);
+  var rd=siataState&&siataState.radar;
+  var hasFreshSiata=!!(rd&&rd.isFresh&&rd.frames&&rd.frames.length>=1);
+  var wantSiata=inSiataRadarScope()&&hasFreshSiata;
+  if(wantSiata!==(wxSig.indexOf('SIATA|')===0))loadWxLayer(false);
 }
 function loadWxLayer(force){
   if(!map)return;
@@ -131,7 +134,7 @@ function loadWxLayer(force){
   if(typeof syncSiataVisibility==='function')syncSiataVisibility();
   if(wxMode==='radar'&&inSiataRadarScope()){
     var rd=siataState&&siataState.radar;
-    // SIATA nítido siempre que haya >=1 barrido. Sin mosaicos globales (cuadrados).
+    // SIATA nítido cuando hay >=1 barrido fresco; si está sin señal, cae al radar global (RainViewer/LibreWXR).
     if(rd&&rd.isFresh&&rd.frames.length>=1){
       var b=rd.bounds,sig='SIATA|'+rd.lastFrameTime;
       if(!force&&sig===wxSig&&wxFrames.length)return;
@@ -143,9 +146,6 @@ function loadWxLayer(force){
       if(frms.length>=2&&typeof buildNowcast==='function'){var vv=wxVersion;buildNowcast(frms,function(exp){if(vv!==wxVersion)return;mountWxFrames(exp,'SIATA');});}else{mountWxFrames(frms,'SIATA');}
       return;
     }
-    // Aburrá sin SIATA: NO usar mosaicos (cuadrados). Estado limpio.
-    clearWxLayers();wxSig='SIATA|WAIT';wxSource='SIATA';
-    setWxBar('Esperando barrido SIATA','SIN SEÑAL','badge-stale');return;
   }
   if(wxMode==='nubes'){loadNoaaSat(force);return;}
   loadGlobalRadar(force);
@@ -172,12 +172,12 @@ function loadGlobalRadar(force){
     var cov=withCov?'https://tilecache.rainviewer.com/v2/coverage/0/256/{z}/{x}/{y}/0/0_0.png':null;
     mountWxFrames(frms,src,cov);return true;
   }
-  getLibreWxrManifest(opt)
-    .then(function(d){if(!apply(d,'LibreWXR','https://api.librewxr.net',6,false))throw new Error('empty');})
+  fetch('https://api.rainviewer.com/public/weather-maps.json',opt).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+    .then(function(d){if(!apply(d,'RainViewer','https://tilecache.rainviewer.com',2,true))throw new Error('empty');})
     .catch(function(e){
       if(e&&e.name==='AbortError')return;
-      fetch('https://api.rainviewer.com/public/weather-maps.json',opt).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
-        .then(function(d){if(!apply(d,'RainViewer','https://tilecache.rainviewer.com',2,true))setWxBar('Sin señal de radar','OFFLINE','badge-stale');})
+      getLibreWxrManifest(opt)
+        .then(function(d){if(!apply(d,'LibreWXR','https://api.librewxr.net',6,false))setWxBar('Sin señal de radar','OFFLINE','badge-stale');})
         .catch(function(){if(ver===wxVersion)setWxBar('Radar sin conexión','OFFLINE','badge-stale');});
     });
 }

@@ -31,6 +31,7 @@ class TimeTickScheduler {
   /// Marca hhmm del último minuto emitido — dedupe de ticks dentro del
   /// mismo minuto (el timer pulsa cada 30s, el tick sale cada 60s).
   int _lastMinuteKey = -1;
+  int _lastPersistedKey = -1;
 
   void start() {
     if (_timer != null) return;
@@ -43,7 +44,11 @@ class TimeTickScheduler {
       final key = now.millisecondsSinceEpoch ~/ 60000;
       if (key <= _lastMinuteKey) return;
       _lastMinuteKey = key;
-      _persistLastKey(key);
+      // Persiste a SharedPreferences cada 5 min en lugar de cada 60s para evitar escrituras eMMC ociosas.
+      if (_lastPersistedKey < 0 || key - _lastPersistedKey >= 5) {
+        _lastPersistedKey = key;
+        _persistLastKey(key);
+      }
       _running = true;
       try {
         await onMinute(TickEvent(now));

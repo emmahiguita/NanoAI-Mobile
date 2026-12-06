@@ -23,9 +23,12 @@ import 'chat_api_turn_handler.dart';
 import 'chat_attachment_evidence.dart';
 import 'chat_inference_coordinator.dart';
 import 'chat_progressive_reveal.dart';
+import 'chat_resilience_guard.dart';
 import 'chat_stream_session.dart';
 import 'chat_tool_approval_use_case.dart';
 import 'chat_tool_coordinator.dart';
+import '../../skills/lifecycle/nano_chat_lifecycle_bridge.dart';
+import '../../skills/lifecycle/nano_lifecycle_engine.dart';
 import 'chat_turn_router.dart';
 import 'chat_web_ai_fallback.dart';
 
@@ -116,20 +119,23 @@ class ChatSendUseCase {
         listener.onTurnError(attachmentError);
         return;
       }
+      final sw = Stopwatch()..start();
       final routeRes = await turnRouter.tryRoute(
-        text: text,
-        coordinator: coordinator,
+        text: text, coordinator: coordinator,
         engineOnline: engineOnline || remoteCfg.isRemote,
-        activeModelPath: effectiveModelPath,
-        lastLinuxFilePath: lastLinuxFilePath,
+        activeModelPath: effectiveModelPath, lastLinuxFilePath: lastLinuxFilePath,
         preferConfiguredApi: apiProviderSelected || remoteCfg.isRemote,
-        hasAttachments: attachments.isNotEmpty,
-        chatHistory: getMessages(),
+        hasAttachments: attachments.isNotEmpty, chatHistory: getMessages(),
         browserAiGateway: ref.read(browserAiGatewayProvider),
         engine: ref.read(runtimeEngineProvider.notifier).client,
       );
+      sw.stop();
       if (!streamSession.isGenerationCurrent(generationId, isMounted())) return;
       if (routeRes.isHandled) {
+        NanoChatLifecycleBridge.observeRoutedTurn(
+          engine: ref.read(nanoLifecycleEngineProvider),
+          userText: text, result: routeRes, elapsedMs: sw.elapsedMilliseconds,
+        );
         if (routeRes.updatedLastLinuxFilePath != null) {
           onUpdateLastLinuxFilePath(routeRes.updatedLastLinuxFilePath);
         }
@@ -146,25 +152,23 @@ class ChatSendUseCase {
           return;
         }
       }
+      final imagePaths = [
+        for (final a in attachments)
+          if (a.kind == ChatAttachmentKind.photo && (a.mediaPath?.trim().isNotEmpty ?? false)) a.mediaPath!.trim(),
+      ];
       if (apiProviderSelected) {
-        final imagePaths = [
-          for (final a in attachments)
-            if (a.kind == ChatAttachmentKind.photo && (a.mediaPath?.trim().isNotEmpty ?? false))
-              a.mediaPath!.trim(),
-        ];
-        await _apiHandler.execute(
-          ref: ref, prompt: _promptWithAttachments(text, attachments),
-          imagePaths: imagePaths, getMessages: getMessages, apiSettings: apiSettings,
-          generationId: generationId, isMounted: isMounted,
-          streamSession: streamSession, listener: listener,
+        final canFallback = ChatResilienceGuard.instance.canCascadeToLocal(effectiveModelPath);
+        final ok = await _apiHandler.execute(
+          ref: ref, prompt: _promptWithAttachments(text, attachments), imagePaths: imagePaths,
+          getMessages: getMessages, apiSettings: apiSettings, generationId: generationId,
+          isMounted: isMounted, streamSession: streamSession, listener: listener, allowFallback: canFallback,
         );
-        return;
+        if (ok || !canFallback) return;
       }
       if (effectiveModelPath?.trim().isNotEmpty != true) {
         await _webAiFallback.handleFallback(
-          gateway: ref.read(browserAiGatewayProvider), text: text,
-          listener: listener, generationId: generationId,
-          isMounted: isMounted, streamSession: streamSession,
+          gateway: ref.read(browserAiGatewayProvider), text: text, listener: listener,
+          generationId: generationId, isMounted: isMounted, streamSession: streamSession,
         );
         return;
       }
@@ -172,18 +176,24 @@ class ChatSendUseCase {
       final ready = await engine.ensureReady(modelPath: effectiveModelPath);
       if (!streamSession.isGenerationCurrent(generationId, isMounted())) return;
       if (!ready) {
+        if (!apiProviderSelected && apiSettings.hasApiKey) {
+          await _apiHandler.execute(
+            ref: ref, prompt: _promptWithAttachments(text, attachments), imagePaths: imagePaths,
+            getMessages: getMessages, apiSettings: apiSettings, generationId: generationId,
+            isMounted: isMounted, streamSession: streamSession, listener: listener,
+          );
+          return;
+        }
         listener.onEngineError(
           errorText: 'El motor ${remoteCfg.isRemote ? remoteCfg.targetLabel : engine.currentBackendType.name} no está listo: ${engine.reason ?? "verifica su configuración"}.',
-          degraded: engine.phase == EnginePhase.degraded,
-          engineOnline: engine.isLive,
+          degraded: engine.phase == EnginePhase.degraded, engineOnline: engine.isLive,
         );
         return;
       }
       listener.onEngineReady();
       await resumeInference(
-        text: text, trace: const [], attachments: attachments,
-        generationId: generationId, activeModel: effectiveModel,
-        sessionId: sessionId, isMounted: isMounted,
+        text: text, trace: const [], attachments: attachments, generationId: generationId,
+        activeModel: effectiveModel, sessionId: sessionId, isMounted: isMounted,
         getMessages: getMessages, listener: listener,
       );
     } on ApiProviderException catch (error) {

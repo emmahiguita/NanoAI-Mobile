@@ -1,11 +1,15 @@
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nanoai/core/theme/design_tokens.dart';
 import 'package:nanoai/core/widgets/nano_screen_shell.dart';
 import 'package:nanoai/core/widgets/navigation/nano_glyph.dart';
 import 'package:nanoai/core/widgets/navigation/nano_nav_constants.dart'
     show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
+
+part 'terminal_desktop_workspace.part.dart';
 
 /// Entrada de Terminal. Abre cada herramienta por su ruta y carga el entorno
 /// solo cuando se entra en él.
@@ -26,6 +30,26 @@ class TerminalHubScreen extends StatelessWidget {
       backgroundColor: scheme.surface,
       body: LayoutBuilder(
         builder: (context, constraints) {
+          final isDesktopHost =
+              !kIsWeb &&
+              (defaultTargetPlatform == TargetPlatform.windows ||
+                  defaultTargetPlatform == TargetPlatform.linux ||
+                  defaultTargetPlatform == TargetPlatform.macOS);
+          if (isDesktopHost && constraints.maxWidth >= 820) {
+            final desktopDests = [
+              for (final d in _destinations)
+                d.route == '/terminal/shell'
+                    ? (
+                        title: 'Consola PC',
+                        subtitle:
+                            'Ejecuta comandos PowerShell, Shell y automatización nativa en tu PC.',
+                        icon: d.icon,
+                        route: d.route,
+                      )
+                    : d,
+            ];
+            return _TerminalDesktopWorkspace(destinations: desktopDests);
+          }
           const horizontalPadding = 16.0;
           const columnGap = 16.0;
           final width = math.max(
@@ -50,26 +74,32 @@ class TerminalHubScreen extends StatelessWidget {
               ),
             ),
             children: [
-              Wrap(
-                spacing: columnGap,
-                runSpacing: 4,
-                children: [
-                  for (final destination in _destinations)
-                    SizedBox(
-                      width: tileWidth,
-                      child: _TerminalDestinationTile(
-                        destination: isIos && destination.route == '/terminal/shell'
-                            ? (
-                                title: 'Consola iOS',
-                                subtitle:
-                                    'Shell POSIX en sandbox iOS (archivos, pipes, HTTP y utilidades).',
-                                icon: destination.icon,
-                                route: destination.route,
-                              )
-                            : destination,
-                      ),
-                    ),
-                ],
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: Wrap(
+                    spacing: columnGap,
+                    runSpacing: 4,
+                    children: [
+                      for (final destination in _destinations)
+                        SizedBox(
+                          width: math.min(tileWidth, (960 - columnGap) / 2),
+                          child: _TerminalDestinationTile(
+                            destination:
+                                isIos && destination.route == '/terminal/shell'
+                                ? (
+                                    title: 'Consola iOS',
+                                    subtitle:
+                                        'Shell POSIX en sandbox iOS (archivos, pipes, HTTP y utilidades).',
+                                    icon: destination.icon,
+                                    route: destination.route,
+                                  )
+                                : destination,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ],
           );
@@ -86,7 +116,7 @@ typedef _TerminalDestination = ({
   String route,
 });
 
-// Mantiene los destinos activos de consola, agente CLI Antigravity y datos.
+// Mantiene los destinos activos de consola y agente CLI Antigravity.
 const List<_TerminalDestination> _destinations = [
   (
     title: 'Consola',
@@ -99,12 +129,6 @@ const List<_TerminalDestination> _destinations = [
     subtitle: 'Inicia el agente interactivo agy en consola PTY.',
     icon: NanoGlyphType.assistant,
     route: '/terminal/shell?cmd=agy',
-  ),
-  (
-    title: 'Base de datos',
-    subtitle: 'Crea, depura y exporta tablas a Excel.',
-    icon: NanoGlyphType.files,
-    route: '/database',
   ),
 ];
 
