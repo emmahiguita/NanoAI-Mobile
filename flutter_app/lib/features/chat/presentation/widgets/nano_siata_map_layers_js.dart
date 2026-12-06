@@ -124,8 +124,8 @@ function loadWxLayer(force){
   if(typeof syncSiataVisibility==='function')syncSiataVisibility();
   if(wxMode==='radar'&&inSiataRadarScope()){
     var rd=siataState&&siataState.radar;
-    // >=2 barridos reales SIATA -> SIATA nítido animado; si <2 -> LibreWXR (pasado+nowcast reales).
-    if(rd&&rd.isFresh&&rd.frames.length>=2){
+    // SIATA nítido siempre que haya >=1 barrido. Sin mosaicos globales (cuadrados).
+    if(rd&&rd.isFresh&&rd.frames.length>=1){
       var b=rd.bounds,sig='SIATA|'+rd.lastFrameTime;
       if(!force&&sig===wxSig&&wxFrames.length)return;
       clearWxLayers();wxSig=sig;
@@ -136,7 +136,9 @@ function loadWxLayer(force){
       if(frms.length>=2&&typeof buildNowcast==='function'){var vv=wxVersion;buildNowcast(frms,function(exp){if(vv!==wxVersion)return;mountWxFrames(exp,'SIATA');});}else{mountWxFrames(frms,'SIATA');}
       return;
     }
-    // Sin datos SIATA: cae al radar global animado como respaldo.
+    // Aburrá sin SIATA: NO usar mosaicos (cuadrados). Estado limpio.
+    clearWxLayers();wxSig='SIATA|WAIT';wxSource='SIATA';
+    setWxBar('Esperando barrido SIATA','SIN SEÑAL','badge-stale');return;
   }
   if(wxMode==='nubes'){loadNoaaSat(force);return;}
   loadGlobalRadar(force);
