@@ -8,6 +8,7 @@ import '../../domain/nano_map_target.dart';
 import 'nano_siata_floating_window.dart';
 import 'nano_siata_map_components.dart';
 import 'nano_siata_web_surface.dart';
+import 'nano_siata_animation_dialog.dart';
 
 part 'nano_siata_radar_sheet_controls.part.dart';
 

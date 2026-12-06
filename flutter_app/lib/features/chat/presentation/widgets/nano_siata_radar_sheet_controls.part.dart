@@ -63,6 +63,11 @@ extension _NanoSiataRadarSheetControls on _NanoSiataRadarSheetState {
             onPressed: _openFloatingPip,
           ),
           _hdrBtn(
+            tooltip: 'Animación oficial SIATA (radar/nowcast)',
+            icon: Icons.movie_rounded,
+            onPressed: () => NanoSiataAnimationDialog.show(context),
+          ),
+          _hdrBtn(
             tooltip: 'Abrir en Maps externo',
             icon: Icons.open_in_new_rounded,
             onPressed: () => _map.openInExternalMaps(widget.target),
