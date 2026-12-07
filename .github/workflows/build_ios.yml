@@ -82,4 +82,4 @@ jobs:
             --draft \
             --target "$GITHUB_SHA" \
             --title "NanoAI iOS unsigned build ${GITHUB_RUN_ID}" \
-            --notes "IPA temporal sin firma para validar la compilación iOS."
+            --notes "IPA temporal sin firma para validar la compilación iOS. Commit: ${GITHUB_SHA}."
