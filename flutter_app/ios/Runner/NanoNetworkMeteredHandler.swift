@@ -9,7 +9,7 @@ import Network
 /// `BrowserNetworkPolicyGuard` para activar el ahorro de datos.
 /// POR QUÉ: NWPathMonitor es la API oficial de Apple y no requiere permisos;
 /// `setWifiLowLatency` no existe en iOS y responde false sin fingir soporte.
-internal final class NanoNetworkMeteredHandler: NanoChannelHandler, FlutterStreamHandler {
+internal final class NanoNetworkMeteredHandler: NSObject, NanoChannelHandler, FlutterStreamHandler {
   private var methodChannel: FlutterMethodChannel?
   private var eventChannel: FlutterEventChannel?
   private var sink: FlutterEventSink?
