@@ -5,7 +5,7 @@ import 'package:archive/archive.dart';
 /// Lee solo un TXT sin extraer archivos. La descompresión tiene límite real
 /// de salida, además del tamaño declarado, para evitar ZIP bombs en el móvil.
 List<int> readExportZip(List<int> bytes) {
-  final directory = ZipDirectory.read(InputStream(bytes));
+  final directory = ZipDirectory()..read(InputMemoryStream(bytes));
   if (directory.fileHeaders.length > 512) {
     throw const FormatException('Demasiados archivos en el ZIP.');
   }
@@ -16,17 +16,16 @@ List<int> readExportZip(List<int> bytes) {
     throw const FormatException('El ZIP debe contener un único TXT.');
   }
   final header = entries.single;
-  if ((((header.externalFileAttributes ?? 0) >> 16) & 0xf000) == 0xa000 ||
-      (header.uncompressedSize ?? 0) > 8 * 1024 * 1024) {
+  if (((header.externalFileAttributes >> 16) & 0xf000) == 0xa000 ||
+      header.uncompressedSize > 8 * 1024 * 1024) {
     throw const FormatException('TXT enlazado o demasiado grande.');
   }
   final file = header.file!;
-  final raw = file.rawContent?.toUint8List();
-  if (raw == null) throw const FormatException('ZIP sin contenido legible.');
+  final raw = file.getStream(decompress: false).toUint8List();
   final sink = _BoundedBytes();
-  if (file.compressionMethod == ZipFile.zipCompressionStore) {
+  if (file.compressionMethod == CompressionType.none) {
     sink.add(raw);
-  } else if (file.compressionMethod == ZipFile.zipCompressionDeflate) {
+  } else if (file.compressionMethod == CompressionType.deflate) {
     final decoder = io.ZLibDecoder(raw: true).startChunkedConversion(sink);
     try {
       for (var i = 0; i < raw.length; i += 8192) {
