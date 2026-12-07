@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../application/browser_devtools_telemetry.dart';
 import '../../application/browser_privacy_shield_notifier.dart';
 import '../../application/browser_tab_notifier.dart';
 import '../../application/browser_webview_registry.dart';
@@ -16,6 +17,7 @@ import '../../infrastructure/browser_webkit_bridge.dart';
 import 'browser_external_app_dispatcher.dart';
 import 'browser_download_prompt.dart';
 import 'browser_https_interstitial_dialog.dart';
+import 'browser_security_dialogs.dart';
 import 'browser_web_identity_coordinator.dart';
 import 'browser_webview_dialog_guard.dart';
 
@@ -66,12 +68,7 @@ class BrowserWebViewNavigationGuard {
       final evaluation = BrowserSecurityFirewall.evaluateUri(uri);
       if (evaluation.isAllowed) return true;
       controller.stopLoading();
-      _dialogs.showBlocked(
-        url: url,
-        reason:
-            evaluation.reason ??
-            'Dirección privada, puerto interno o protocolo no seguro bloqueado.',
-      );
+      BrowserSecurityDialogs.showWebTargetBlocked(dialogs: _dialogs, controller: controller, uri: uri, evaluation: evaluation, allowLocalPrompt: true, isAlive: isAlive);
       return false;
     }
     if (targetType == NavigationTargetType.internalWeb) {
@@ -101,6 +98,15 @@ class BrowserWebViewNavigationGuard {
     if (uri == null) return NavigationActionPolicy.CANCEL;
 
     final scheme = uri.scheme.toLowerCase();
+    final targetType = BrowserNavigationPolicy.classifyUri(uri);
+    if (targetType == NavigationTargetType.web) {
+      final evaluation = BrowserSecurityFirewall.evaluateUri(uri);
+      if (!evaluation.isAllowed) {
+        _reportBlockedToDevTools(uri, action.request.method ?? 'GET', 'Firewall Nano');
+        BrowserSecurityDialogs.showWebTargetBlocked(dialogs: _dialogs, controller: controller, uri: uri, evaluation: evaluation, allowLocalPrompt: action.isForMainFrame && (action.hasGesture ?? false), isAlive: isAlive);
+        return NavigationActionPolicy.CANCEL;
+      }
+    }
     final userGesture = action.hasGesture ??
         (BrowserWebkitBridge.required && action.isForMainFrame &&
             action.navigationType == NavigationType.LINK_ACTIVATED);
@@ -110,26 +116,14 @@ class BrowserWebViewNavigationGuard {
       currentWebUri?.uriValue,
       headers: action.request.headers,
     );
-    final targetType = BrowserNavigationPolicy.classifyUri(uri);
 
     switch (targetType) {
       case NavigationTargetType.web:
-        final evaluation = BrowserSecurityFirewall.evaluateUri(uri);
-        if (!evaluation.isAllowed) {
-          _dispatcher.logNavigation(
-            navigation: evaluation.code.code,
-            scheme: scheme,
-            origin: origin,
-            targetType: targetType,
-            userGesture: userGesture,
-            decision: 'BLOCKED',
-          );
-          _dialogs.showBlocked(
-            url: uri.toString(),
-            reason:
-                evaluation.reason ??
-                'Dirección privada, puerto interno o protocolo no seguro bloqueado.',
-          );
+        // Google bloquea `accounts.google.com` en WebView embebido (rrk=46): deriva a Custom Tabs.
+        if (action.isForMainFrame &&
+            (BrowserSystemWebSession.isGoogleAccountService(uri) ||
+                BrowserSystemWebSession.isYouTubeSignIn(uri, source: currentWebUri?.uriValue))) {
+          unawaited(BrowserSystemWebSession.open(uri));
           return NavigationActionPolicy.CANCEL;
         }
         final shield = await _applyPrivacyShield(
@@ -169,6 +163,19 @@ class BrowserWebViewNavigationGuard {
       case NavigationTargetType.unsupported:
         return _handleUnsupported(uri, scheme, origin, targetType, userGesture);
     }
+  }
+
+  /// Reporta bloqueos del firewall/escudo a DevTools en vivo sin sobrecarga cuando está cerrado.
+  void _reportBlockedToDevTools(Uri uri, String method, String reason) {
+    final telemetry = _ref.read(browserDevToolsTelemetryProvider);
+    if (!telemetry.isCaptureActive) return;
+    telemetry.onNativeRequestIntercepted(
+      tabId: tabId,
+      url: uri.toString(),
+      method: method,
+      initiator: 'document',
+      blockedReason: reason,
+    );
   }
 
   Future<void> onDownloadStartRequest(InAppWebViewController controller, DownloadStartRequest request) =>

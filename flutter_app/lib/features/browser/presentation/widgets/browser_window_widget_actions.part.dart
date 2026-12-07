@@ -14,10 +14,11 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
     if (mounted) setState(change);
   }
 
-  // Limpia solo recursos de pestañas eliminadas; las activas no se recrean.
+  // Limpia solo recursos de pestañas eliminadas (WebViews y telemetría DevTools).
   void _reconcileTabs(BrowserTabState state) {
     final ids = state.tabs.map((tab) => tab.id).toSet();
     ref.read(browserWebViewRegistryProvider).removeMissing(ids);
+    ref.read(browserDevToolsTelemetryProvider).removeMissing(ids);
     _minimizedWindowIds.removeWhere((id) => !ids.contains(id));
     if (!ids.contains(_maximizedWindowId)) _maximizedWindowId = null;
   }
@@ -42,6 +43,10 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
       );
       return;
     }
+    if (uri != null && BrowserSystemWebSession.isGoogleAccountService(uri)) {
+      unawaited(BrowserSystemSessionNotice.open(context, uri));
+      return;
+    }
     final current = state.tabs.where((tab) => tab.id == id).firstOrNull;
     if (current == null) return;
     final controller = ref.read(browserWebViewRegistryProvider).controllerFor(id);
@@ -63,6 +68,7 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
     _minimizedWindowIds.remove(tabId);
     if (_maximizedWindowId == tabId) _maximizedWindowId = null;
     ref.read(browserPrivacyShieldProvider.notifier).resetTabCount(tabId);
+    ref.read(browserDevToolsTelemetryProvider).removeTab(tabId);
     final replace = state.tabs.length > 1 || state.activeTab.hasIsolatedProfile;
     if (!replace) unawaited(registry.resumeTab(tabId));
     ref.read(browserTabProvider.notifier).closeTab(tabId);
@@ -176,8 +182,12 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
               .updateTabById(tab.id, zoomLevel: zoom);
         }
       },
-      onToggleDesktopMode: () =>
-          _mutate(() => _isDesktopMode = !_isDesktopMode),
+      onToggleDesktopMode: () {
+        ref
+            .read(browserTabProvider.notifier)
+            .updateTabById(tab.id, zoomLevel: 1.0);
+        _mutate(() => _isDesktopMode = !_isDesktopMode);
+      },
       onToggleDarkModeWeb: () =>
           _mutate(() => _isDarkModeWeb = !_isDarkModeWeb),
       onFindInPage: () => _mutate(() => _showFindInPage = true),
