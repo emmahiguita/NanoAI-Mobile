@@ -18,8 +18,12 @@ extension _RoutedStreamGeneration on RoutedLlmEngineClient {
       final id = requestId ?? LLMEngineClient.newRequestId();
       return (
         stream: externalApi!.generateTokens(
-          prompt: prompt, temperature: temperature, maxTokens: maxTokens,
-          context: context, history: history, mediaInputs: mediaInputs,
+          prompt: prompt,
+          temperature: temperature,
+          maxTokens: maxTokens,
+          context: context,
+          history: history,
+          mediaInputs: mediaInputs,
           requestId: id,
         ),
         client: _NativeCancellationLease(() => externalApi!.cancel(id)),
@@ -30,9 +34,14 @@ extension _RoutedStreamGeneration on RoutedLlmEngineClient {
       final id = requestId ?? LLMEngineClient.newRequestId();
       return (
         stream: liteRt.generateTokens(
-          prompt: prompt, temperature: temperature, topP: topP,
-          maxTokens: maxTokens, sessionId: sessionId, context: context,
-          history: history, requestId: id,
+          prompt: prompt,
+          temperature: temperature,
+          topP: topP,
+          maxTokens: maxTokens,
+          sessionId: sessionId,
+          context: context,
+          history: history,
+          requestId: id,
         ),
         client: _NativeCancellationLease(() => liteRt.cancel(id)),
         requestId: id,
@@ -42,9 +51,15 @@ extension _RoutedStreamGeneration on RoutedLlmEngineClient {
       final id = requestId ?? LLMEngineClient.newRequestId();
       return (
         stream: mnn.generateTokens(
-          sessionId: sessionId, prompt: prompt, temperature: temperature,
-          topP: topP, maxTokens: maxTokens, context: context,
-          history: history, mediaInputs: mediaInputs, requestId: id,
+          sessionId: sessionId,
+          prompt: prompt,
+          temperature: temperature,
+          topP: topP,
+          maxTokens: maxTokens,
+          context: context,
+          history: history,
+          mediaInputs: mediaInputs,
+          requestId: id,
         ),
         client: _NativeCancellationLease(() => mnn.cancel(id)),
         requestId: id,
@@ -58,10 +73,43 @@ extension _RoutedStreamGeneration on RoutedLlmEngineClient {
         requestId: id,
       );
     }
+    if (useIosGguf()) {
+      final id = requestId ?? LLMEngineClient.newRequestId();
+      if (mediaInputs.isNotEmpty) {
+        return (
+          stream: Stream<LLMStreamToken>.error(
+            LLMEngineException(
+              'GGUF iOS admite texto; aún no tiene entrada de imágenes.',
+            ),
+          ),
+          client: _NativeCancellationLease(() => iosGguf.cancel(id)),
+          requestId: id,
+        );
+      }
+      return (
+        stream: iosGguf.generateTokens(
+          prompt: prompt,
+          temperature: temperature,
+          topP: topP,
+          maxTokens: maxTokens,
+          context: context,
+          history: history,
+          requestId: id,
+        ),
+        client: _NativeCancellationLease(() => iosGguf.cancel(id)),
+        requestId: id,
+      );
+    }
     return llama.generateStream(
-      prompt: prompt, temperature: temperature, topP: topP,
-      maxTokens: maxTokens, sessionId: sessionId, context: context,
-      history: history, requestId: requestId, mediaInputs: mediaInputs,
+      prompt: prompt,
+      temperature: temperature,
+      topP: topP,
+      maxTokens: maxTokens,
+      sessionId: sessionId,
+      context: context,
+      history: history,
+      requestId: requestId,
+      mediaInputs: mediaInputs,
     );
   }
 

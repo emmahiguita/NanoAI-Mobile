@@ -2,6 +2,44 @@ part of 'routed_llm_engine_client.dart';
 
 // Generación nativa conserva un requestId cancelable y métricas reales del dueño activo.
 extension _RoutedNativeGeneration on RoutedLlmEngineClient {
+  /// Adapta la inferencia GGUF nativa iOS al contrato HTTP compartido.
+  Future<LLMResult> _generateIosGguf({
+    String? requestId,
+    required String prompt,
+    required double temperature,
+    required int maxTokens,
+    String? context,
+    List<Map<String, String>>? history,
+    List<InferenceMediaInput> mediaInputs = const [],
+    Duration? requestTimeout,
+  }) async {
+    if (mediaInputs.isNotEmpty) {
+      throw LLMEngineException(
+        'El GGUF iOS conectado admite texto; la entrada multimodal aún no está conectada.',
+      );
+    }
+    final id = requestId ?? LLMEngineClient.newRequestId();
+    final output = StringBuffer();
+    try {
+      await (() async {
+        await for (final token in iosGguf.generateTokens(
+          prompt: prompt,
+          temperature: temperature,
+          maxTokens: maxTokens,
+          context: context,
+          history: history,
+          requestId: id,
+        )) {
+          if (!token.stop) output.write(token.content);
+        }
+      })().timeout(requestTimeout ?? timeout);
+      return LLMResult(text: output.toString());
+    } on TimeoutException {
+      await iosGguf.cancel(id);
+      throw LLMEngineException('GGUF iOS excedió el tiempo de respuesta');
+    }
+  }
+
   Future<LLMResult> _generateLiteRt({
     String? requestId,
     required String prompt,
@@ -85,15 +123,14 @@ extension _RoutedNativeGeneration on RoutedLlmEngineClient {
     Duration? requestTimeout,
   }) async {
     try {
-      final text = await cactus.generate(
-        prompt: prompt,
-        temperature: temperature,
-        maxTokens: maxTokens,
-      ).timeout(requestTimeout ?? timeout);
-      return LLMResult(
-        text: text ?? '',
-        tps: cactus.lastTps,
-      );
+      final text = await cactus
+          .generate(
+            prompt: prompt,
+            temperature: temperature,
+            maxTokens: maxTokens,
+          )
+          .timeout(requestTimeout ?? timeout);
+      return LLMResult(text: text ?? '', tps: cactus.lastTps);
     } on TimeoutException {
       throw LLMEngineException('Cactus excedió el tiempo de respuesta');
     }

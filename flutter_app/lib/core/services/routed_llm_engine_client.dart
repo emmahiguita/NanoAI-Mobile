@@ -8,21 +8,25 @@ import 'package:http/http.dart' as http;
 import 'cactus_inference_adapter.dart';
 import 'external_api_inference_adapter.dart';
 import 'inference_media_input.dart';
+import 'ios_gguf_inference_adapter.dart';
 import 'litert_inference_adapter.dart';
 import 'llm_engine_client.dart';
 import 'mnn_inference_adapter.dart';
 part 'routed_native_generation.dart';
 part 'routed_stream_generation.dart';
+part 'routed_channel_status.part.dart';
 
 class RoutedLlmEngineClient extends LLMEngineClient {
   final LLMEngineClient llama;
   final LiteRtInferenceAdapter liteRt;
   final MnnInferenceAdapter mnn;
   final CactusInferenceAdapter cactus;
+  final IosGgufInferenceAdapter iosGguf;
   final ExternalApiInferenceAdapter? externalApi;
   final bool Function() useLiteRt;
   final bool Function() useMnn;
   final bool Function() useCactus;
+  final bool Function() useIosGguf;
   final bool Function()? useExternalApi;
 
   RoutedLlmEngineClient({
@@ -30,9 +34,11 @@ class RoutedLlmEngineClient extends LLMEngineClient {
     required this.liteRt,
     required this.mnn,
     required this.cactus,
+    required this.iosGguf,
     required this.useLiteRt,
     required this.useMnn,
     required this.useCactus,
+    required this.useIosGguf,
     this.externalApi,
     this.useExternalApi,
   });
@@ -49,55 +55,24 @@ class RoutedLlmEngineClient extends LLMEngineClient {
       (_usesExternal && externalApi!.hasActiveRequest) ||
       liteRt.hasActiveRequest ||
       mnn.hasActiveRequest ||
+      iosGguf.hasActiveRequest ||
       llama.hasActiveStreamRequest;
 
   @override
   Future<bool> isOnline({
     int attempts = 5,
     Duration requestTimeout = const Duration(seconds: 5),
-  }) {
-    if (_usesExternal) return externalApi!.isReady();
-    if (useLiteRt()) return liteRt.isReady();
-    if (useMnn()) return mnn.isReady();
-    if (useCactus()) return cactus.isReady();
-    return llama.isOnline(attempts: attempts, requestTimeout: requestTimeout);
-  }
+  }) => _routedIsOnline(attempts, requestTimeout);
 
   @override
-  Future<bool> hasModel() {
-    if (_usesExternal) return externalApi!.isReady();
-    if (useLiteRt()) return liteRt.isReady();
-    if (useMnn()) return mnn.isReady();
-    if (useCactus()) return cactus.isReady();
-    return llama.hasModel();
-  }
+  Future<bool> hasModel() => _routedHasModel();
 
   @override
-  Future<RuntimeStatus> getStatus() {
-    if (_usesExternal) {
-      return Future.error(LLMEngineException('Motor externo/CLI activo'));
-    }
-    if (useLiteRt()) {
-      return Future.error(LLMEngineException('LiteRT no expone status HTTP'));
-    }
-    if (useMnn()) {
-      return Future.error(LLMEngineException('MNN no expone status HTTP'));
-    }
-    if (useCactus()) {
-      return Future.error(LLMEngineException('Cactus no expone status HTTP'));
-    }
-    return llama.getStatus();
-  }
+  Future<RuntimeStatus> getStatus() => _routedGetStatus();
 
   @override
-  Future<bool> cancelRequest(String requestId) {
-    if (externalApi != null && externalApi!.ownsRequest(requestId)) {
-      return externalApi!.cancel(requestId);
-    }
-    if (liteRt.ownsRequest(requestId)) return liteRt.cancel(requestId);
-    if (mnn.ownsRequest(requestId)) return mnn.cancel(requestId);
-    return llama.cancelRequest(requestId);
-  }
+  Future<bool> cancelRequest(String requestId) =>
+      _routedCancelRequest(requestId);
 
   @override
   Future<LLMResult> generate({
@@ -114,36 +89,72 @@ class RoutedLlmEngineClient extends LLMEngineClient {
   }) async {
     if (_usesExternal) {
       return externalApi!.generate(
-        prompt: prompt, temperature: temperature, maxTokens: maxTokens,
-        context: context, history: history, mediaInputs: mediaInputs,
-        requestId: requestId, requestTimeout: requestTimeout,
+        prompt: prompt,
+        temperature: temperature,
+        maxTokens: maxTokens,
+        context: context,
+        history: history,
+        mediaInputs: mediaInputs,
+        requestId: requestId,
+        requestTimeout: requestTimeout,
       );
     }
     if (useLiteRt()) {
       return _generateLiteRt(
-        requestId: requestId, prompt: prompt, temperature: temperature,
-        maxTokens: maxTokens, sessionId: sessionId, context: context,
-        history: history, requestTimeout: requestTimeout,
+        requestId: requestId,
+        prompt: prompt,
+        temperature: temperature,
+        maxTokens: maxTokens,
+        sessionId: sessionId,
+        context: context,
+        history: history,
+        requestTimeout: requestTimeout,
       );
     }
     if (useMnn()) {
       return _generateMnn(
-        sessionId: sessionId, requestId: requestId, prompt: prompt,
-        temperature: temperature, maxTokens: maxTokens, context: context,
-        history: history, requestTimeout: requestTimeout, mediaInputs: mediaInputs,
+        sessionId: sessionId,
+        requestId: requestId,
+        prompt: prompt,
+        temperature: temperature,
+        maxTokens: maxTokens,
+        context: context,
+        history: history,
+        requestTimeout: requestTimeout,
+        mediaInputs: mediaInputs,
       );
     }
     if (useCactus()) {
       return _generateCactus(
-        prompt: prompt, temperature: temperature, maxTokens: maxTokens,
+        prompt: prompt,
+        temperature: temperature,
+        maxTokens: maxTokens,
+        requestTimeout: requestTimeout,
+      );
+    }
+    if (useIosGguf()) {
+      return _generateIosGguf(
+        requestId: requestId,
+        prompt: prompt,
+        temperature: temperature,
+        maxTokens: maxTokens,
+        context: context,
+        history: history,
+        mediaInputs: mediaInputs,
         requestTimeout: requestTimeout,
       );
     }
     return llama.generate(
-      prompt: prompt, temperature: temperature, maxTokens: maxTokens,
-      sessionId: sessionId, context: context, history: history,
-      requestTimeout: requestTimeout, requestId: requestId,
-      queuedAtMs: queuedAtMs, mediaInputs: mediaInputs,
+      prompt: prompt,
+      temperature: temperature,
+      maxTokens: maxTokens,
+      sessionId: sessionId,
+      context: context,
+      history: history,
+      requestTimeout: requestTimeout,
+      requestId: requestId,
+      queuedAtMs: queuedAtMs,
+      mediaInputs: mediaInputs,
     );
   }
 
@@ -160,9 +171,15 @@ class RoutedLlmEngineClient extends LLMEngineClient {
     String? requestId,
     List<InferenceMediaInput> mediaInputs = const [],
   }) => _dispatchStream(
-    prompt: prompt, temperature: temperature, topP: topP,
-    maxTokens: maxTokens, sessionId: sessionId, context: context,
-    history: history, requestId: requestId, mediaInputs: mediaInputs,
+    prompt: prompt,
+    temperature: temperature,
+    topP: topP,
+    maxTokens: maxTokens,
+    sessionId: sessionId,
+    context: context,
+    history: history,
+    requestId: requestId,
+    mediaInputs: mediaInputs,
   );
 
   @override

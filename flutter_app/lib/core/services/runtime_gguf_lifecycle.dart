@@ -4,9 +4,13 @@ part of 'runtime_engine.dart';
 mixin _RuntimeGgufLifecycle on StateNotifier<EngineStatus> {
   NanoRuntimeApi get _api;
   LLMEngineClient get _client;
+  IosGgufInferenceAdapter get iosGguf;
   bool get isRemoteInference;
   Future<EngineStatus> refresh();
-  Future<EngineStatus> start({String? modelPath, ModelBackendType? backendType});
+  Future<EngineStatus> start({
+    String? modelPath,
+    ModelBackendType? backendType,
+  });
   static const startTimeout = RuntimeEngineNotifier.startTimeout;
 
   /// Arranca el motor (spawn vía supervisor Kotlin o validación de socket PC) y espera hasta un estado terminal.
@@ -105,7 +109,9 @@ mixin _RuntimeGgufLifecycle on StateNotifier<EngineStatus> {
       await start(modelPath: modelPath);
       s = state;
     }
-    if (s.phase == EnginePhase.degraded && !isRemoteInference && modelPath != null) {
+    if (s.phase == EnginePhase.degraded &&
+        !isRemoteInference &&
+        modelPath != null) {
       s = await _awaitLocalModelReady();
     } else if (s.isLive) {
       s = await refresh();
@@ -130,6 +136,7 @@ mixin _RuntimeGgufLifecycle on StateNotifier<EngineStatus> {
       state = EngineStatus(port: state.port);
       return true;
     }
+    if (Platform.isIOS) return iosGguf.release();
     final ok = await _api.engineStop();
     if (ok) state = EngineStatus(port: state.port);
     return ok;

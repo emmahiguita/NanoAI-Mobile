@@ -8,6 +8,7 @@ const _iosDevicePermissionLabels = <String, (String, IconData)>{
   'photos': ('Fototeca', CupertinoIcons.photo_on_rectangle),
   'contacts': ('Contactos para mensajería', CupertinoIcons.person_2),
   'location': ('Ubicación para el clima', CupertinoIcons.location),
+  'shortcuts': ('Automatizaciones con Atajos de Siri', CupertinoIcons.bolt),
 };
 
 /// Presenta permisos con filas táctiles de al menos 44 puntos y bloquea las acciones durante una solicitud.
@@ -118,7 +119,9 @@ class _DevicePermissionsCardBody extends StatelessWidget {
   /// Renderiza una fila individual de permiso con altura mínima uniforme de 44 px.
   Widget _buildPermissionRow(MapEntry<String, (String, IconData)> entry) {
     final isGranted = status[entry.key] == true;
-    final stateLabel = limited.contains(entry.key)
+    final stateLabel = entry.key == 'shortcuts'
+        ? (isGranted ? 'Abrir' : 'No disponible')
+        : limited.contains(entry.key)
         ? 'Limitado'
         : (isGranted ? 'Activo' : 'Pendiente');
     final stateColor = isGranted ? colors.primary : colors.onSurfaceVariant;

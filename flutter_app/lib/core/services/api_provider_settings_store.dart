@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/services.dart';
 import 'api_provider_models.dart';
 import 'nano_keystore_storage.dart';
 
@@ -15,6 +16,7 @@ final class ApiProviderSettingsStore {
   static const _providerKey = 'nanoai.api.provider.v1';
   static const _configPrefix = 'nanoai.api.config.v1.';
   static const _credentialPrefix = 'nanoai.api.credential.v1.';
+  static Future<void> _writeQueue = Future<void>.value();
 
   final FlutterSecureStorage _storage;
   Future<void>? _migration;
@@ -36,23 +38,43 @@ final class ApiProviderSettingsStore {
         key: 'nano_cloud_${provider.name}_keys',
       );
       final keys = splitApiKeys('${existing ?? ''}\n${legacy ?? ''}');
-      if (keys.isNotEmpty) {
-        await _storage.write(
-          key: _credentialKey(provider),
-          value: keys.join('\n'),
-        );
+      final merged = keys.join('\n');
+      if (merged.isNotEmpty &&
+          merged != splitApiKeys(existing ?? '').join('\n')) {
+        await _write(_credentialKey(provider), merged);
         if ((existing == null || existing.isEmpty) &&
             await _storage.read(key: _modelKey(provider)) == null) {
-          await _storage.write(
-            key: _modelKey(provider),
-            value: provider == ApiProviderKind.groq
+          await _write(
+            _modelKey(provider),
+            provider == ApiProviderKind.groq
                 ? 'llama-3.3-70b-versatile'
                 : 'gemini-2.5-flash',
           );
         }
       }
     }
-    await _storage.write(key: 'nanoai.api.legacy_import.v1', value: 'done');
+    await _write('nanoai.api.legacy_import.v1', 'done');
+  }
+
+  /// Serializa escrituras y recupera duplicados de Keychain sin exponer OSStatus.
+  Future<void> _write(String key, String value) {
+    final next = _writeQueue.then((_) => _writeRecoveringDuplicate(key, value));
+    _writeQueue = next.catchError((Object _) {});
+    return next;
+  }
+
+  /// Trata -25299 como éxito idempotente o lo convierte a error legible sin borrar datos.
+  Future<void> _writeRecoveringDuplicate(String key, String value) async {
+    try {
+      await _storage.write(key: key, value: value);
+    } on PlatformException catch (error) {
+      if (error.code != '-25299') rethrow;
+      final previous = await _storage.read(key: key);
+      if (previous == value) return;
+      throw const ApiProviderException(
+        'iOS detectó un conflicto en el llavero seguro. Los datos guardados se conservaron; cierra y vuelve a abrir NanoAI antes de reintentar.',
+      );
+    }
   }
 
   /// Divide múltiples claves separadas por salto de línea, coma o punto y coma.
@@ -100,22 +122,16 @@ final class ApiProviderSettingsStore {
   /// Guarda proveedor activo, modelo, endpoint y (si se provee) claves cifradas.
   Future<void> save(ApiProviderConfig config, {String? apiKey}) async {
     await migrateLegacyKeys();
-    await _storage.write(key: _providerKey, value: config.provider.name);
-    await _storage.write(
-      key: _modelKey(config.provider),
-      value: config.model.trim(),
-    );
-    await _storage.write(
-      key: _baseUrlKey(config.provider),
-      value: config.baseUrl.trim(),
-    );
+    await _write(_providerKey, config.provider.name);
+    await _write(_modelKey(config.provider), config.model.trim());
+    await _write(_baseUrlKey(config.provider), config.baseUrl.trim());
     final trimmedKey = apiKey?.trim();
     if (config.provider != ApiProviderKind.local &&
         trimmedKey != null &&
         trimmedKey.isNotEmpty) {
-      await _storage.write(
-        key: _credentialKey(config.provider),
-        value: splitApiKeys(trimmedKey).join('\n'),
+      await _write(
+        _credentialKey(config.provider),
+        splitApiKeys(trimmedKey).join('\n'),
       );
     }
   }

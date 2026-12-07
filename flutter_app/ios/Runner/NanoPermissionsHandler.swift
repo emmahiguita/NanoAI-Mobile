@@ -38,6 +38,9 @@ internal final class NanoPermissionsHandler: NanoChannelHandler {
         "camera": Self.isUsable(permissions["camera"]),
         "speech": Self.isUsable(permissions["speech"]),
         "contacts": Self.isUsable(permissions["contacts"]),
+        "shortcutsAvailable": URL(string: "shortcuts://").map {
+          UIApplication.shared.canOpenURL($0)
+        } ?? false,
         "details": permissions,
         "accessibility": false,
         "notificationAccess": false,
@@ -56,6 +59,10 @@ internal final class NanoPermissionsHandler: NanoChannelHandler {
         return
       }
       UIApplication.shared.open(settings, options: [:]) { result($0) }
+
+    case "openShortcuts":
+      guard let shortcuts = URL(string: "shortcuts://") else { result(false); return }
+      UIApplication.shared.open(shortcuts, options: [:]) { result($0) }
 
     case "openAccessibility", "openNotificationAccess", "openAllFilesAccess":
       result(false)

@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 import 'dart:ffi' as ffi;
+import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import 'execution_budget.dart';
 import 'external_api_inference_adapter.dart';
 import 'litert_inference_adapter.dart';
 import 'llm_engine_client.dart';
+import 'ios_gguf_inference_adapter.dart';
 import 'mnn_inference_adapter.dart';
 import 'nano_runtime_api.dart';
 import 'remote_inference_config.dart';
@@ -23,6 +25,8 @@ import 'desktop_ollama_runtime.dart';
 export 'engine_status.dart';
 part 'runtime_gguf_lifecycle.dart';
 part 'runtime_local_lifecycle.dart';
+part 'runtime_local_lifecycle_support.dart';
+part 'runtime_ios_gguf_lifecycle.dart';
 part 'runtime_engine_lifecycle.part.dart';
 
 /// En Android de 32 bits no hay binarios LiteRT/MNN/Cactus; evita invocar JNI inexistente.
@@ -48,6 +52,14 @@ class RuntimeEngineNotifier extends StateNotifier<EngineStatus>
   @override
   final CactusInferenceAdapter cactus = CactusInferenceAdapter();
   @override
+  final IosGgufInferenceAdapter iosGguf = IosGgufInferenceAdapter();
+  @override
+  bool get _usesLocalRuntime =>
+      _usesLiteRt ||
+      _usesMnn ||
+      _usesCactus ||
+      (Platform.isIOS && _usesGguf && iosGguf.isConfigured);
+  @override
   final ExternalApiInferenceAdapter externalApi = ExternalApiInferenceAdapter();
   @override
   late final RoutedLlmEngineClient _routedClient;
@@ -72,10 +84,12 @@ class RuntimeEngineNotifier extends StateNotifier<EngineStatus>
       liteRt: liteRt,
       mnn: mnn,
       cactus: cactus,
+      iosGguf: iosGguf,
       externalApi: externalApi,
       useLiteRt: () => !_is32BitNative && !externalApi.isEnabled && _usesLiteRt,
       useMnn: () => !_is32BitNative && !externalApi.isEnabled && _usesMnn,
       useCactus: () => !_is32BitNative && !externalApi.isEnabled && _usesCactus,
+      useIosGguf: () => Platform.isIOS && !externalApi.isEnabled && _usesGguf,
       useExternalApi: () => externalApi.isEnabled,
     );
     _watchdog = EngineWatchdogCoordinator(
@@ -157,6 +171,13 @@ class RuntimeEngineNotifier extends StateNotifier<EngineStatus>
       return (await refresh()).phase == EnginePhase.ready;
     }
     if (target != ModelBackendType.gguf) {
+      return (await start(modelPath: modelPath, backendType: target)).phase ==
+          EnginePhase.ready;
+    }
+    if (Platform.isIOS) {
+      if (iosGguf.isConfigured && iosGguf.modelPath == modelPath) {
+        return iosGguf.isReady();
+      }
       return (await start(modelPath: modelPath, backendType: target)).phase ==
           EnginePhase.ready;
     }

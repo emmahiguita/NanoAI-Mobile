@@ -11,7 +11,7 @@ on:
           - draft-release
         default: artifact
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'codex/ios-parity-20261207' ]
 
 jobs:
   build-ios:
@@ -32,7 +32,7 @@ jobs:
       - name: Configurar Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.38.4'
+          flutter-version: '3.44.9'
           channel: 'stable'
           cache: true
 

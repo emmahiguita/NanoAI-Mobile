@@ -6,6 +6,8 @@ mixin _RuntimeLocalLifecycle
   LiteRtInferenceAdapter get liteRt;
   MnnInferenceAdapter get mnn;
   CactusInferenceAdapter get cactus;
+  @override
+  IosGgufInferenceAdapter get iosGguf;
   ModelBackendType get _selectedBackend;
   set _selectedBackend(ModelBackendType value);
   EngineWatchdogCoordinator get _watchdog;
@@ -13,24 +15,6 @@ mixin _RuntimeLocalLifecycle
   set _selectedPath(String? value);
   Future<void> get _lifecycleTail;
   set _lifecycleTail(Future<void> value);
-  bool get _usesLiteRt => _selectedBackend == ModelBackendType.litertlm;
-  bool get _usesMnn => _selectedBackend == ModelBackendType.mnn;
-  bool get _usesCactus => _selectedBackend == ModelBackendType.cactus;
-  bool get _usesLocalRuntime => _usesLiteRt || _usesMnn || _usesCactus;
-
-  Future<T> _serialize<T>(Future<T> Function() action) {
-    final result = _lifecycleTail.then((_) {
-      // No comienza una carga cuyo solicitante ya agotó el plazo en la cola.
-      ExecutionBudget.current?.check();
-      return action();
-    });
-    _lifecycleTail = result.then<void>(
-      (_) {},
-      onError: (Object _, StackTrace __) {},
-    );
-    return result;
-  }
-
   @override
   Future<EngineStatus> start({
     String? modelPath,
@@ -77,6 +61,9 @@ mixin _RuntimeLocalLifecycle
         throw StateError('No se pudo liberar el motor Cactus');
       }
       _selectedPath = path;
+      if (Platform.isIOS && path != null) {
+        return _startIosGguf(path);
+      }
       _watchdog.start();
       return _startGguf(modelPath: path);
     }
@@ -138,7 +125,10 @@ mixin _RuntimeLocalLifecycle
         final prefersGpu =
             available['hasGpuOpenCl'] == true &&
             (entry?.sizeGb ?? double.infinity) >= 1.0;
-        if (!await liteRt.initializeWithFallback(modelPath: path, prefersGpu: prefersGpu)) {
+        if (!await liteRt.initializeWithFallback(
+          modelPath: path,
+          prefersGpu: prefersGpu,
+        )) {
           throw StateError('LiteRT no confirmó la carga');
         }
       } else if (target == ModelBackendType.cactus) {
@@ -177,19 +167,27 @@ mixin _RuntimeLocalLifecycle
     }
     return state;
   });
-
   // Detener cancela inferencia y espera close nativo; no inventa una liberación de memoria.
   Future<bool> stop() => _serialize(() async {
     _watchdog.pause();
     final liteRtStopped = !liteRt.isConfigured || await liteRt.release();
     final mnnStopped = !mnn.isConfigured || await mnn.release();
     final cactusStopped = !cactus.isConfigured || await cactus.release();
+    final iosGgufStopped = !iosGguf.isConfigured || await iosGguf.release();
     final gguf = await _stopGguf();
-    if (liteRtStopped && mnnStopped && cactusStopped && gguf) {
+    if (liteRtStopped &&
+        mnnStopped &&
+        cactusStopped &&
+        iosGgufStopped &&
+        gguf) {
       _selectedPath = null;
       _selectedBackend = ModelBackendType.gguf;
       state = EngineStatus(port: state.port);
     }
-    return liteRtStopped && mnnStopped && cactusStopped && gguf;
+    return liteRtStopped &&
+        mnnStopped &&
+        cactusStopped &&
+        iosGgufStopped &&
+        gguf;
   });
 }

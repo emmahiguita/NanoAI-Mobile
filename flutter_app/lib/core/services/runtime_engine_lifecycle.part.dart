@@ -12,6 +12,7 @@ mixin _RuntimeEngineStateLifecycle on StateNotifier<EngineStatus> {
   LiteRtInferenceAdapter get liteRt;
   MnnInferenceAdapter get mnn;
   CactusInferenceAdapter get cactus;
+  IosGgufInferenceAdapter get iosGguf;
   RoutedLlmEngineClient get _routedClient;
   bool get _usesLocalRuntime;
   bool get isRemoteInference;
@@ -164,6 +165,7 @@ mixin _RuntimeEngineStateLifecycle on StateNotifier<EngineStatus> {
     _api.clearEngineStateListener();
     unawaited(liteRt.release().catchError((Object _) => false));
     unawaited(cactus.release().catchError((Object _) => false));
+    unawaited(iosGguf.release().catchError((Object _) => false));
     mnn.dispose();
     _routedClient.dispose();
     super.dispose();

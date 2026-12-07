@@ -77,7 +77,11 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
     setState(() {
       _status = {
         for (final key in _labels.keys)
-          key: key == 'location' ? location : raw[key] == true,
+          key: key == 'location'
+              ? location
+              : key == 'shortcuts'
+              ? raw['shortcutsAvailable'] == true
+              : raw[key] == true,
       };
       _limited = _isIos
           ? _IosDevicePermissions.limitedFrom(raw['details'])
@@ -101,6 +105,7 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
 
     if (_isIos) {
       for (final key in _iosDevicePermissionLabels.keys) {
+        if (key == 'shortcuts') continue;
         if (!mounted) return;
         if (_status[key] != true) await _IosDevicePermissions.request(key);
       }
@@ -161,6 +166,13 @@ class _DevicePermissionsSectionState extends State<DevicePermissionsSection>
   Future<void> _openSingle(String key) async {
     HapticFeedback.selectionClick();
     if (_isIos) {
+      if (key == 'shortcuts') {
+        final opened = await _IosDevicePermissions.configureShortcuts(context);
+        if (!opened && mounted) {
+          setState(() => _message = 'No se pudo abrir Atajos de Apple.');
+        }
+        return;
+      }
       if (_busy) return;
       setState(() => _busy = true);
       final openSettings =
