@@ -36,9 +36,6 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Habilitar Swift Package Manager
-        run: flutter config --enable-swift-package-manager
-
       - name: Instalar dependencias de Flutter
         run: flutter pub get
 
@@ -57,7 +54,7 @@ jobs:
           pod install --repo-update
 
       - name: Compilar aplicación iOS (sin firma)
-        run: flutter build ios --release --no-codesign
+        run: flutter build ios --release --no-codesign --verbose
 
       - name: Empaquetar IPA sin firma
         run: |
