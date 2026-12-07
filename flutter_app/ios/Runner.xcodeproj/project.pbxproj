@@ -33,6 +33,10 @@
 		74858F202026102700000005 /* NanoAgentHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000005 /* NanoAgentHandler.swift */; };
 		74858F202026102700000006 /* NanoSpeechHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000006 /* NanoSpeechHandler.swift */; };
 		74858F202026102700000007 /* NanoDataStudioHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000007 /* NanoDataStudioHandler.swift */; };
+		74858F202026102700000010 /* NanoMediaCaptureHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000010 /* NanoMediaCaptureHandler.swift */; };
+		74858F202026102700000011 /* NanoMediaCapturePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000011 /* NanoMediaCapturePicker.swift */; };
+		74858F202026102700000012 /* NanoMediaCaptureStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000012 /* NanoMediaCaptureStore.swift */; };
+		74858F202026102700000013 /* NanoNetworkMeteredHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000013 /* NanoNetworkMeteredHandler.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
@@ -93,6 +97,10 @@
 		74858F102026102700000005 /* NanoAgentHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoAgentHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000006 /* NanoSpeechHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoSpeechHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000007 /* NanoDataStudioHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoDataStudioHandler.swift; sourceTree = "<group>"; };
+		74858F102026102700000010 /* NanoMediaCaptureHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoMediaCaptureHandler.swift; sourceTree = "<group>"; };
+		74858F102026102700000011 /* NanoMediaCapturePicker.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoMediaCapturePicker.swift; sourceTree = "<group>"; };
+		74858F102026102700000012 /* NanoMediaCaptureStore.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoMediaCaptureStore.swift; sourceTree = "<group>"; };
+		74858F102026102700000013 /* NanoNetworkMeteredHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoNetworkMeteredHandler.swift; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
@@ -188,6 +196,10 @@
 				74858F102026102700000005 /* NanoAgentHandler.swift */,
 				74858F102026102700000006 /* NanoSpeechHandler.swift */,
 				74858F102026102700000007 /* NanoDataStudioHandler.swift */,
+				74858F102026102700000010 /* NanoMediaCaptureHandler.swift */,
+				74858F102026102700000011 /* NanoMediaCapturePicker.swift */,
+				74858F102026102700000012 /* NanoMediaCaptureStore.swift */,
+				74858F102026102700000013 /* NanoNetworkMeteredHandler.swift */,
 				A4DB10C12026111100000011 /* NanoSpeechRecognition.swift */,
 				A4DB10C12026111100000012 /* NanoSpeechAudioFiles.swift */,
 				A4DB10C12026111100000013 /* NanoCanonicalStore.swift */,
@@ -366,6 +378,10 @@
 				74858F202026102700000005 /* NanoAgentHandler.swift in Sources */,
 				74858F202026102700000006 /* NanoSpeechHandler.swift in Sources */,
 				74858F202026102700000007 /* NanoDataStudioHandler.swift in Sources */,
+				74858F202026102700000010 /* NanoMediaCaptureHandler.swift in Sources */,
+				74858F202026102700000011 /* NanoMediaCapturePicker.swift in Sources */,
+				74858F202026102700000012 /* NanoMediaCaptureStore.swift in Sources */,
+				74858F202026102700000013 /* NanoNetworkMeteredHandler.swift in Sources */,
 				A4DB10C12026111100000001 /* NanoSpeechRecognition.swift in Sources */,
 				A4DB10C12026111100000002 /* NanoSpeechAudioFiles.swift in Sources */,
 				A4DB10C12026111100000003 /* NanoCanonicalStore.swift in Sources */,

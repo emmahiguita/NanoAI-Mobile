@@ -27,6 +27,8 @@ internal final class NanoChannelRegistrar {
       NanoPermissionsHandler(),
       NanoContactsHandler(controller: controller),
       NanoAgentHandler(),
+      NanoMediaCaptureHandler(),
+      NanoNetworkMeteredHandler(),
       NanoNotificationsHandler(),
       NanoSpeechHandler(),
       NanoLiveAudioHandler(),

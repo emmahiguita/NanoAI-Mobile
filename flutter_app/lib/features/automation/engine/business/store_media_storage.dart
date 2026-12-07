@@ -114,7 +114,7 @@ abstract final class StoreMediaStorage {
   /// Obtiene y cachea con límite LRU la miniatura JPEG real para un video local.
   static Future<String?> getVideoThumbnail(String videoPath) {
     final clean = videoPath.trim();
-    if (clean.isEmpty || !Platform.isAndroid) return Future.value(null);
+    if (clean.isEmpty) return Future.value(null);
     final cached = _thumbCache.remove(clean);
     if (cached != null) {
       _thumbCache[clean] = cached;
