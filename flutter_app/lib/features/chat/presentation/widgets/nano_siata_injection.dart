@@ -123,7 +123,8 @@ class NanoSiataInjection {
   <div id="cam-ctrls"><button id="cam-tl" type="button">▶ Timelapse</button><button id="cam-ref" type="button">↻ Actualizar</button></div>
 </div>
 <div id="vid-hub" role="dialog">
-  <div class="leg-head"><span>Vídeos de cámaras</span><button id="vid-close" type="button">✕</button></div>
+  <div class="leg-head"><span>Fotos y vídeos de cámaras</span><button id="vid-close" type="button">✕</button></div>
+  <div id="srv-status"></div>
   <div class="vid-note">Elige una fuente pública o añade la dirección de tu cámara.</div>
   <div id="vid-presets"></div>
   <div class="vid-form"><input id="vid-name-in" class="vid-in" placeholder="Nombre"/><input id="vid-url-in" class="vid-in" placeholder="https://… (.m3u8/YT)"/><button id="vid-add-btn" type="button">+Ver</button></div>
@@ -131,7 +132,7 @@ class NanoSiataInjection {
 </div>
 <div id="hud" class="collapsed">
   <div class="hud-top"><div id="hud-title">$safeArea</div><span id="hud-sev">ANALIZANDO</span><button id="hud-toggle" type="button" aria-label="Expandir panel">▴</button><button id="hud-hide" type="button" aria-label="Ocultar panel">―</button></div>
-  <div class="hud-row2"><div id="hud-mini">Cargando clima en tiempo real…</div><div class="hud-acts"><button id="vid-btn" type="button">Vídeo</button><button id="cam-btn" type="button">Cámara</button></div></div>
+  <div class="hud-row2"><div id="hud-mini">Cargando clima en tiempo real…</div><div class="hud-acts"><button id="vid-btn" type="button">Fuentes</button><button id="cam-btn" type="button">Cámara</button></div></div>
   <div id="hud-body">
     <div id="hud-coords">$coordsInitial</div>
     <div id="hud-eta"></div>

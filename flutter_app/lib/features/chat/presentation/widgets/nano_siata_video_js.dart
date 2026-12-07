@@ -6,9 +6,11 @@
 // POR QUÉ EXISTE: Permite ver vídeo continuo real 24/7 sin sobrecargar el mapa base (< 150 líneas).
 library;
 
+import 'nano_siata_server_status_js.dart';
+
 /// Genera el reproductor multiprotocolo de vídeo en vivo y el hub de cámaras 24/7.
 abstract final class NanoSiataVideoJs {
-  static String build() => r'''
+  static String build() => '${NanoSiataServerStatusJs.build()}\n${r'''
 var videoSession=0,activeHls=null,hlsLoading=null,vidStorageKey='nano_live_cams_v1';
 
 function loadHlsLib(){
@@ -138,10 +140,16 @@ function renderCustomVideoList(){
 function bindVideoHub(){
   var btn=document.getElementById('vid-btn'),hub=document.getElementById('vid-hub'),close=document.getElementById('vid-close');
   var addBtn=document.getElementById('vid-add-btn'),pre=document.getElementById('vid-presets');
-  if(btn&&hub)btn.onclick=function(){var open=hub.style.display!=='block';if(open&&typeof closeOtherDialogs==='function')closeOtherDialogs('vid-hub');hub.style.display=open?'block':'none';if(typeof syncDialogChrome==='function')syncDialogChrome();};
+  if(btn&&hub)btn.onclick=function(){var open=hub.style.display!=='block';if(open&&typeof closeOtherDialogs==='function')closeOtherDialogs('vid-hub');hub.style.display=open?'block':'none';if(open&&typeof checkWeatherServerStatus==='function')checkWeatherServerStatus(false);if(typeof syncDialogChrome==='function')syncDialogChrome();};
   if(close&&hub)close.onclick=function(){hub.style.display='none';if(typeof syncDialogChrome==='function')syncDialogChrome();};
   if(pre){
     var presets=[
+      {t:'Näätämö, Finlandia · Foto vial',photo:{
+        name:'Inari · Carretera 92, Näätämö',source:'Fintraffic / Digitraffic · CC BY 4.0',
+        url:'https://weathercam.digitraffic.fi/C1451601.jpg',lensLabel:'Actualización aproximada cada 10 min'
+      }},
+      {t:'FAA · Abrir mapa de cámaras meteorológicas',official:'faa'},
+      {t:'Windy · Abrir directorio de webcams',official:'windy'},
       {t:'Bogotá Norte · Av. Cra 9 (24/7)',u:'https://www.youtube.com/watch?v=RffSLJ-aRJU',m:'YouTube Live · Bogotá Usaquén · 4.7420, -74.0288'},
       {t:'Nevado del Ruiz · SGC (24/7)',u:'https://www.youtube.com/live/nG3PLwciH2A',m:'Servicio Geológico Colombiano · cámara térmica OVSMA · PNN Los Nevados'},
       {t:'Explorar PNN Los Nevados y Eje Cafetero',fly:[5.0715,-75.5244,'Manizales · PNN Los Nevados']},
@@ -150,7 +158,7 @@ function bindVideoHub(){
       {t:'Sacramento · I-5 Florin Rd',u:'https://wzmedia.dot.ca.gov/D3/5_Florin_Rd_SAC5_MD.stream/playlist.m3u8',m:'Caltrans D3 · Vídeo HLS en directo'},
       {t:'Sacramento · I-5 Gloria Dr',u:'https://wzmedia.dot.ca.gov/D3/5_Gloria_Dr_SAC5_SB.stream/playlist.m3u8',m:'Caltrans D3 · Vídeo HLS en directo'},
       {t:'Londres · Piccadilly Circus (clip)',u:'https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07450.mp4',m:'Transport for London · Clip de tráfico · 51.50960, -0.13484'},
-      {t:'Yellowstone · En directo en el sitio del parque',official:true},
+      {t:'Yellowstone · En directo en el sitio del parque',official:'yellowstone'},
       {t:'Tierra en vivo · NASA ISS (HD 24/7)',u:'yt-channel:UCLA_DiR1FfKNvjuUpBHmylQ',m:'NASA ISS · Vídeo orbital en directo 24/7'},
       {t:'Tierra 4K · Sen Espacio (24/7)',u:'yt-channel:UCkvW_7kp9LJrztmgA4q4bJQ',m:'Sen 4K · Transmisión en vivo 24/7'},
       {t:'Explorar cámaras en el mapa de Londres',fly:[51.5074,-0.1278,'Londres, Reino Unido']},
@@ -159,12 +167,13 @@ function bindVideoHub(){
     pre.innerHTML='';
     presets.forEach(function(p){
       var b=document.createElement('button');b.type='button';b.className='vid-go';b.style.width='100%';b.style.marginTop='4px';
-      b.textContent='▶ '+p.t;
+      b.textContent=p.t;
       b.onclick=function(){
+        if(p.photo){openCameraModal(p.photo);return;}
         if(p.official){
           var bridge=window.flutter_inappwebview;
-          if(bridge)bridge.callHandler('nanoOpenParkCamera').then(function(opened){
-            if(!opened)b.textContent='No se pudo abrir el sitio del parque';
+          if(bridge)bridge.callHandler('nanoOpenCameraProvider',p.official).then(function(opened){
+            if(!opened)b.textContent='No se pudo abrir el visor oficial';
           });
           return;
         }
@@ -184,5 +193,5 @@ function bindVideoHub(){
     openLiveVideoStream(name,url,'Cámara conectada en vivo');
   };
 }
-''';
+'''}';
 }
