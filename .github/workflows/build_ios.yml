@@ -2,11 +2,21 @@ name: Build iOS (NanoAI)
 
 on:
   workflow_dispatch:
+    inputs:
+      delivery:
+        description: Dónde publicar la IPA compilada
+        type: choice
+        options:
+          - artifact
+          - draft-release
+        default: artifact
   push:
     branches: [ main, master ]
 
 jobs:
   build-ios:
+    permissions:
+      contents: write
     # macOS 14 se retiró de GitHub Actions. macOS 15 ofrece el SDK iOS de Xcode 26.
     runs-on: macos-15
     env:
@@ -52,10 +62,22 @@ jobs:
           cp -r build/ios/iphoneos/Runner.app Payload/
           zip -ry "$GITHUB_WORKSPACE/NanoAI.ipa" Payload
 
-      - name: Publicar artefacto IPA sin firma
+      - name: Publicar artefacto de Actions
+        if: github.event_name != 'workflow_dispatch' || inputs.delivery == 'artifact'
         uses: actions/upload-artifact@v4
         with:
           name: NanoAI-iOS-IPA-unsigned
           path: NanoAI.ipa
           if-no-files-found: error
           retention-days: 7
+
+      - name: Publicar Draft Release temporal
+        if: github.event_name == 'workflow_dispatch' && inputs.delivery == 'draft-release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "ios-build-${GITHUB_RUN_ID}" "$GITHUB_WORKSPACE/NanoAI.ipa" \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "NanoAI iOS unsigned build ${GITHUB_RUN_ID}" \
+            --notes "IPA temporal sin firma para validar la compilación iOS."
