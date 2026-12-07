@@ -13,13 +13,23 @@
 // Complementa el motor Rust Brave/EasyList y el interceptor de YouTube para navegar sin anuncios.
 library;
 
+import 'dart:convert';
+
 abstract final class BrowserSocialAdblockScript {
   static const String scriptGroup = 'nano_social_adblock';
 
-  /// Script ligero de ocultación de publicaciones promocionadas (ES/EN/PT/FR).
-  static String build() => r'''
+  /// Script ligero de ocultación de anuncios y personalización local por gustos (ES/EN/PT/FR).
+  static String build({
+    List<String> boostTopics = const [],
+    List<String> muteTopics = const [],
+  }) {
+    final boostJson = jsonEncode(boostTopics.where((t) => t.trim().isNotEmpty).take(24).toList());
+    final muteJson = jsonEncode(muteTopics.where((t) => t.trim().isNotEmpty).take(24).toList());
+    return 'const __NANO_BOOST = $boostJson, __NANO_MUTE = $muteJson;\n' + r'''
 (function() {
   if (window.top !== window || window.__nanoSocialAdblockInstalled) return;
+  const BOOST = __NANO_BOOST.map(s => s.toLowerCase());
+  const MUTE = __NANO_MUTE.map(s => s.toLowerCase());
   const host = (location.hostname || '').toLowerCase();
   const match = (d) => host === d || host.endsWith('.' + d);
   const site =
@@ -72,6 +82,7 @@ abstract final class BrowserSocialAdblockScript {
     return false;
   }
 
+  const seen = new WeakMap();
   let scheduled = false;
   let lastRun = 0;
   function sweep() {
@@ -81,11 +92,20 @@ abstract final class BrowserSocialAdblockScript {
     const cards = document.querySelectorAll(CARD_SEL);
     for (let i = 0; i < cards.length; i++) {
       const card = cards[i];
-      if (card.dataset.nanoAdHidden === '1') continue;
-      if (isSponsoredCard(card)) {
+      const fp = (card.innerText || '').slice(0, 140);
+      if (seen.get(card) === fp) continue;
+      seen.set(card, fp);
+      const low = fp.toLowerCase();
+      const muted = MUTE.length > 0 && MUTE.some(k => low.includes(k));
+      if (isSponsoredCard(card) || muted) {
         card.dataset.nanoAdHidden = '1';
+        card.setAttribute('hidden', '');
+        card.setAttribute('aria-hidden', 'true');
         card.style.setProperty('display', 'none', 'important');
         hidden++;
+      } else if (BOOST.length > 0 && BOOST.some(k => low.includes(k))) {
+        card.dataset.nanoPriority = '1';
+        card.style.outline = '2px solid rgba(56, 189, 248, 0.65)';
       }
     }
     notify(hidden);
@@ -111,4 +131,5 @@ abstract final class BrowserSocialAdblockScript {
   window.addEventListener('pagehide', () => obs.disconnect(), { once: true });
 })();
 ''';
+  }
 }
