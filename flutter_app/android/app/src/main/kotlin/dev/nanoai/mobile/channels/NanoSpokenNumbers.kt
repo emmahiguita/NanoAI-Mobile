@@ -11,30 +11,10 @@ internal object NanoSpokenNumbers {
     private val date = Regex("""(?<![\p{L}\d])(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})([/.-])(\d{1,2})\5(\d{4}))(?![\p{L}\d])""")
     private val time = Regex("""(?<![\p{L}\d:])(\d{1,2}):([0-5]\d)(?:\s*([ap])\s*\.?\s*m\.?)?(?![\p{L}\d:])""", RegexOption.IGNORE_CASE)
     private val number = Regex("""(?<![\p{L}\d_])([+−-]?\d+(?:[.,]\d+)*)([ \u00a0]*%)?(?![\p{L}\d_])""")
-    private val unitRules: List<Pair<Regex, String>> = listOf(
-        Regex("""~\s*(?=\d)""") to "aproximadamente ",
-        Regex("""\bkm\s*/\s*h\b""", RegexOption.IGNORE_CASE) to "kilómetros por hora",
-        Regex("""\bm\s*/\s*s\b""", RegexOption.IGNORE_CASE) to "metros por segundo",
-        Regex("""\bmm\s*/\s*15\s*m(?:in)?\b""", RegexOption.IGNORE_CASE) to "milímetros cada quince minutos",
-        Regex("""\bmm\s*/\s*h\b""", RegexOption.IGNORE_CASE) to "milímetros por hora",
-        Regex("""(?<![\p{L}])1\s+km\b""", RegexOption.IGNORE_CASE) to "un kilómetro",
-        Regex("""\bkm\b""", RegexOption.IGNORE_CASE) to "kilómetros",
-        Regex("""(?<![\p{L}])1\s+mm\b""", RegexOption.IGNORE_CASE) to "un milímetro",
-        Regex("""\bmm\b""", RegexOption.IGNORE_CASE) to "milímetros",
-        Regex("""\bhPa\b""", RegexOption.IGNORE_CASE) to "hectopascales",
-        Regex("""°\s*C\b""", RegexOption.IGNORE_CASE) to " grados Celsius",
-        Regex("""°\s*F\b""", RegexOption.IGNORE_CASE) to " grados Fahrenheit",
-        Regex("""\bPM\s*2[.,]5\b""", RegexOption.IGNORE_CASE) to "material particulado 2,5",
-        Regex("""\bráf\.""", RegexOption.IGNORE_CASE) to "ráfagas",
-        Regex("""\bpluv\.""", RegexOption.IGNORE_CASE) to "pluviómetro",
-    )
 
     /** El orden impide que una fecha o una hora se divida en números sueltos. */
     fun expand(text: String): String {
-        var withUnits = text
-        for ((pattern, spoken) in unitRules) {
-            withUnits = pattern.replace(withUnits, spoken)
-        }
+        val withUnits = NanoSpokenUnits.expand(text)
         val dates = date.replace(withUnits) { match ->
             val parts = match.groupValues
             val iso = parts[1].isNotEmpty()
