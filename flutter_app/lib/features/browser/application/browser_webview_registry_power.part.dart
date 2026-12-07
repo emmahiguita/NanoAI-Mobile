@@ -128,7 +128,7 @@ extension BrowserWebViewRegistryPower on BrowserWebViewRegistry {
   }) async {
     var evicted = 0;
     while (_initializedTabs.length > _activeKeepAliveLimit &&
-        _lruOrder.length > 1) {
+        (_activeKeepAliveLimit == 0 || _lruOrder.length > 1)) {
       final candidate = _lruOrder.firstWhere(
         (id) =>
             id != protectedTabId &&
@@ -153,10 +153,12 @@ extension BrowserWebViewRegistryPower on BrowserWebViewRegistry {
     required bool pauseInactive,
     required bool allowPauseLiveMessaging,
   }) async {
-    // Permite reducir a 1 keep-alive real en equipos de ≤ 4 GB o bajo presión térmica
-    // para liberar superficies gralloc duplicadas de 1080x2400.
-    _activeKeepAliveLimit =
-        maxKeepAlives.clamp(1, BrowserWebViewRegistry.maxActiveKeepAlives);
+    // Permite bajar a 0 keep-alives sin audio cuando la app está oculta/bajo presión,
+    // manteniendo 1 keep-alive en uso normal en <= 4 GB para liberar gralloc.
+    _activeKeepAliveLimit = maxKeepAlives.clamp(
+      activeTabId == null ? 0 : 1,
+      BrowserWebViewRegistry.maxActiveKeepAlives,
+    );
     final evicted = await _evictLeastRecentlyUsedIfNeeded(
       protectedTabId: activeTabId ?? '',
     );
