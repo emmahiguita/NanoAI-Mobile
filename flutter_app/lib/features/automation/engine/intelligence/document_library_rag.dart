@@ -1,3 +1,16 @@
+// document_library_rag.dart
+//
+// QUÉ HACE:
+// Indexa de forma incremental y consulta con BM25 los documentos textuales de la Biblioteca.
+//
+// CÓMO FUNCIONA:
+// - Omite binarios multimedia (imágenes/videos) y archivos > 25 MB para prevenir OOM al calcular SHA-256.
+// - Depura del índice persistente las rutas borradas o renombradas cuando consulta toda la biblioteca.
+//
+// POR QUÉ:
+// Protege RAM y almacenamiento persistente manteniendo recuperación real multi-documento (< 120 líneas).
+
+import 'package:flutter/foundation.dart';
 import '../business/business_document_library.dart';
 import 'document_intelligence_engine.dart';
 import 'document_rag_search.dart';
@@ -19,6 +32,8 @@ final class LibraryChunkHit {
 /// Buscador RAG multi-documento sobre toda la biblioteca local con índice
 /// BM25 incremental persistente en disco (`DocumentVectorIndex`).
 final class DocumentLibraryRag {
+  static const int _maxIndexableBytes = 25 * 1024 * 1024;
+
   DocumentLibraryRag({
     BusinessDocumentLibrary? library,
     DocumentIntelligenceEngine? engine,
@@ -41,11 +56,15 @@ final class DocumentLibraryRag {
   }) async {
     await _index.load();
     final resolvedBusiness = await _library.resolveStorageBusiness(business);
-    final docs = (await _library.list(resolvedBusiness, category)).take(maxDocuments).toList();
+    final allDocs = await _library.list(resolvedBusiness, category);
+    final docs = allDocs.take(maxDocuments).toList();
     final allowedPaths = <String>{};
     var dirty = false;
 
     for (final doc in docs) {
+      if (doc.isVideo || doc.isImage || doc.sizeBytes <= 0 || doc.sizeBytes > _maxIndexableBytes) {
+        continue;
+      }
       allowedPaths.add(doc.file.path);
       try {
         final check = await _index.checkFile(doc.file.path);
@@ -61,9 +80,16 @@ final class DocumentLibraryRag {
           );
           dirty = true;
         }
-      } catch (_) {}
+      } on Object catch (error) {
+        debugPrint('DocumentLibraryRag: error indexando ${doc.name}: $error');
+      }
     }
 
+    if (category == BusinessDocumentLibrary.allCategory && allDocs.length <= maxDocuments) {
+      if (_index.prunePaths(allDocs.map((d) => d.file.path).toSet())) {
+        dirty = true;
+      }
+    }
     if (dirty) await _index.save();
     final results = _index.searchBm25(query, allowedPaths: allowedPaths, topK: topK);
     return [

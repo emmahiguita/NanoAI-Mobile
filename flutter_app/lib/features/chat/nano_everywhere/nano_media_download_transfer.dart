@@ -41,11 +41,13 @@ extension _NanoMediaDownloadTransfer on NanoMediaDownloader {
       NanoMediaType.audio => 'Audios',
       NanoMediaType.document => 'Documentos',
     };
-    final directory = Directory('$_basePath/$subfolder');
+    final directory = Directory(
+      p.join(await resolveRootDirectory(), subfolder),
+    );
     await directory.create(recursive: true);
     operation.check();
     final name = _sanitizeFilename(resource);
-    final target = File('${directory.path}/$name');
+    final target = File(p.join(directory.path, name));
     final partial = File('${target.path}.part');
     var downloaded = await partial.exists() ? await partial.length() : 0;
     operation.check();

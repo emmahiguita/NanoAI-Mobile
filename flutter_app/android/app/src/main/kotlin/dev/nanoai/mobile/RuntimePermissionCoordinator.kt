@@ -59,6 +59,21 @@ internal class RuntimePermissionCoordinator(private val activity: Activity) {
         request(permissions.toTypedArray(), REQUEST_WEB_MEDIA, result)
     }
 
+    /**
+     * Solicita ubicación y, desde Android 13, dispositivos Wi‑Fi cercanos.
+     * Sin NEARBY_WIFI_DEVICES, getScanResults()/startScan() de una app target 33+
+     * pueden fallar; sin ubicación no se expone SSID/BSSID.
+     */
+    fun requestWifiAudit(result: MethodChannel.Result) {
+        val permissions = buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (Build.VERSION.SDK_INT >= 33) {
+                add(Manifest.permission.NEARBY_WIFI_DEVICES)
+            }
+        }
+        request(permissions.toTypedArray(), REQUEST_WIFI_AUDIT, result)
+    }
+
     /** Resuelve exclusivamente la solicitud que sigue pendiente. */
     fun onRequestPermissionsResult(requestCode: Int, grantResults: IntArray): Boolean {
         val current = pending ?: return false
@@ -108,5 +123,6 @@ internal class RuntimePermissionCoordinator(private val activity: Activity) {
         const val REQUEST_STORAGE = 4101
         const val REQUEST_DEFAULTS = 4102
         const val REQUEST_WEB_MEDIA = 4103
+        const val REQUEST_WIFI_AUDIT = 4104
     }
 }

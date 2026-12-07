@@ -1,18 +1,28 @@
+// single_browser_instance_lifecycle.part.dart — Ciclo de vida por pestaña WebView y recuperación.
+//
+// QUÉ HACE:
+// Administra activación perezosa, pausa selectiva sin cortar audio/PiP, rotación de pantalla
+// y reconstrucción limpia ante expulsión LRU o caída del proceso renderer de Chromium.
+//
+// POR QUÉ EXISTE:
+// Separa la máquina de estados del ciclo de vida nativo de `SingleBrowserInstanceWidget` (< 199 líneas).
+
 part of 'single_browser_instance_widget.dart';
 
-/// Gestiona controlador, montaje perezoso, recuperación tras expulsión LRU/renderer y orientación.
 mixin _BrowserInstanceLifecycle
     on ConsumerState<SingleBrowserInstanceWidget>, _BrowserInstancePromptState {
   Orientation? _lastOrientation;
   late BrowserWebViewLifecycleHandler _handler;
   late BrowserWebIdentityCoordinator _identity;
+  late BrowserFullscreenNotifier _fullscreenNotifier;
+  late final BrowserWebViewRegistry _cachedRegistry;
+  PullToRefreshController? _pullToRefresh;
   int _webViewGeneration = 0;
   bool _recoveringRenderer = false;
   bool _hasBeenActivated = false;
   bool _evictedSuspended = false;
 
-  BrowserWebViewRegistry get _registry =>
-      ref.read(browserWebViewRegistryProvider);
+  BrowserWebViewRegistry get _registry => ref.read(browserWebViewRegistryProvider);
   BrowserTabNotifier get _tabs => ref.read(browserTabProvider.notifier);
 
   /// Monta el WebView solo cuando la pestaña se activa o es visible (evita vistas muertas).
@@ -22,21 +32,30 @@ mixin _BrowserInstanceLifecycle
           widget.isCurrentActive ||
           (widget.showCardHeader && !widget.isMinimized));
 
-  /// Pausa si la pestaña está oculta sin audio activo.
-  bool get _shouldPause =>
-      (widget.isMinimized || !widget.isCurrentActive) &&
-      !(_registry.isTabMediaActive?.call(widget.tab.id) ?? false);
+  bool _isPausedState({
+    required bool minimized,
+    required bool active,
+    required String id,
+  }) => (minimized || !active) && !(_registry.isTabMediaActive?.call(id) ?? false);
 
-  bool _wasPaused(SingleBrowserInstanceWidget oldWidget) =>
-      (oldWidget.isMinimized || !oldWidget.isCurrentActive) &&
-      !(_registry.isTabMediaActive?.call(oldWidget.tab.id) ?? false);
+  /// Pausa únicamente si la pestaña está oculta y no reproduce audio/video ni está en PiP.
+  bool get _shouldPause => _isPausedState(
+    minimized: widget.isMinimized,
+    active: widget.isCurrentActive,
+    id: widget.tab.id,
+  );
 
-  /// Crea coordinación de callbacks y suscribe monitores de renderer y expulsión LRU.
   @override
   void initState() {
     super.initState();
     final registry = _registry;
+    _cachedRegistry = registry;
     final tabId = widget.tab.id;
+    _fullscreenNotifier = ref.read(browserFullscreenVideoTabProvider.notifier);
+    _pullToRefresh = BrowserPullToRefresh.create(
+      initialUrl: widget.tab.url,
+      onRefresh: _reload,
+    );
     _hasBeenActivated =
         widget.isCurrentActive ||
         registry.isInitialized(tabId) ||
@@ -44,12 +63,19 @@ mixin _BrowserInstanceLifecycle
     _evictedSuspended = !widget.isCurrentActive && registry.isEvicted(tabId);
     registry.registerEvictionListener(tabId, _onTabEvicted);
     _identity = BrowserWebIdentityCoordinator(
-      isAlive: () => mounted, userDesktopMode: () => widget.isDesktopMode,
+      isAlive: () => mounted,
+      userDesktopMode: () => widget.isDesktopMode,
     );
     _handler = BrowserWebViewLifecycleHandler(
-      getContext: () => context, ref: ref, tab: widget.tab, identity: _identity,
-      isDarkModeWeb: widget.isDarkModeWeb, currentZoom: widget.currentZoom,
-      onPageZoomChanged: _triggerZoomBadge, isAlive: () => mounted,
+      getContext: () => context,
+      ref: ref,
+      tab: widget.tab,
+      identity: _identity,
+      isDarkModeWeb: widget.isDarkModeWeb,
+      currentZoom: widget.currentZoom,
+      onPageZoomChanged: _triggerZoomBadge,
+      isAlive: () => mounted,
+      registry: registry,
       onPromptSaveCredential: _showCredentialPrompt,
       onRenderProcessLost: () => unawaited(_recoverRenderer(registry, tabId)),
       onControllerCreated: widget.onControllerCreated,
@@ -61,41 +87,41 @@ mixin _BrowserInstanceLifecycle
     });
   }
 
-  /// Desmonta limpiamente el PlatformView cuando LRU expulsa la pestaña en segundo plano.
   void _onTabEvicted() {
     if (!mounted) return;
     _handler.cancelThumbnail();
-    setState(() { _evictedSuspended = true; _webViewGeneration++; });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _evictedSuspended = true;
+        _webViewGeneration++;
+      });
+    });
   }
 
   void _unregisterEviction() =>
-      _registry.unregisterEvictionListener(widget.tab.id, _onTabEvicted);
+      _cachedRegistry.unregisterEvictionListener(widget.tab.id, _onTabEvicted);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final orientation = MediaQuery.orientationOf(context);
     if (_lastOrientation != null && _lastOrientation != orientation) {
-      final controller = _registry.controllerFor(widget.tab.id);
-      if (controller != null) {
-        controller.evaluateJavascript(
-          source: 'window.dispatchEvent(new Event("resize"));',
-        );
-        if (!_shouldPause) controller.resume();
+      // Android WebView ya propaga onSizeChanged nativo al rotar; evitar JS resize
+      // sincrónico y controller.resume() redundante previene micro-cortes de audio.
+      if (!_shouldPause) {
+        unawaited(_registry.resumeIfPaused(widget.tab.id));
       }
     }
     _lastOrientation = orientation;
   }
 
-  /// Reactiva pestañas perezosas/expulsadas al volver a foco y sincroniza cambios de URL/modo.
   @override
   void didUpdateWidget(covariant SingleBrowserInstanceWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final wantsVisible =
-        widget.isCurrentActive || (widget.showCardHeader && !widget.isMinimized);
+    final wantsVisible = widget.isCurrentActive || (widget.showCardHeader && !widget.isMinimized);
     final selected = widget.isCurrentActive && !oldWidget.isCurrentActive;
-    if ((wantsVisible && !_hasBeenActivated) ||
-        (selected && _evictedSuspended)) {
+    if ((wantsVisible && !_hasBeenActivated) || (selected && _evictedSuspended)) {
       _hasBeenActivated = true;
       if (_evictedSuspended) {
         _evictedSuspended = false;
@@ -103,46 +129,17 @@ mixin _BrowserInstanceLifecycle
       }
     }
     final controller = _registry.controllerFor(widget.tab.id);
-    if (_wasPaused(oldWidget) != _shouldPause) {
+    final wasPaused = _isPausedState(
+      minimized: oldWidget.isMinimized, active: oldWidget.isCurrentActive, id: oldWidget.tab.id,
+    );
+    if (wasPaused != _shouldPause) {
       _shouldPause ? _registry.pauseTab(widget.tab.id) : _registry.resumeTab(widget.tab.id);
     }
     _handler
       ..tab = widget.tab
       ..isDarkModeWeb = widget.isDarkModeWeb
       ..currentZoom = widget.currentZoom;
-    final urlChanged =
-        !_BrowserInstanceNavigation.areUrlsEquivalent(widget.tab.url, oldWidget.tab.url);
-    final notReported =
-        !_BrowserInstanceNavigation.areUrlsEquivalent(widget.tab.url, _handler.reportedUrl);
-    if (urlChanged && notReported) {
-      if (controller == null && wantsVisible && !_recoveringRenderer) {
-        _evictedSuspended = false;
-        _hasBeenActivated = true;
-        _webViewGeneration++;
-      } else {
-        final address = BrowserNavigationPrivacy.prepareAddress(
-          widget.tab.url,
-          ref.read(browserPrivacyShieldProvider),
-        );
-        final target = widget.tab.hasIsolatedProfile ? address :
-            GoogleSessionCookieBridge.prepareGoogleUrl(
-              address, activeEmail: ref.read(googleAccountProvider).email.trim(),
-            );
-        controller?.loadUrl(urlRequest: URLRequest(url: WebUri(target)));
-      }
-    }
-    if (widget.tab.zoomLevel != oldWidget.tab.zoomLevel) {
-      controller?.evaluateJavascript(source: BrowserScripts.setZoomLevelScript(widget.tab.zoomLevel));
-    }
-    if (widget.isDarkModeWeb != oldWidget.isDarkModeWeb) {
-      controller?.evaluateJavascript(source: BrowserScripts.setDarkModeWebScript(widget.isDarkModeWeb));
-    }
-    final oldDesktop = BrowserSiteProfile.usesDesktop(
-      url: oldWidget.tab.url, userDesktopMode: oldWidget.isDesktopMode,
-    );
-    if (oldDesktop != _identity.usesDesktop(widget.tab.url) && controller != null) {
-      unawaited(_identity.applyPreference(controller, widget.tab.url));
-    }
+    _syncUrlAndAppearance(oldWidget, controller, wantsVisible);
   }
 
   void _restartUnresponsiveRenderer() {
@@ -163,11 +160,7 @@ mixin _BrowserInstanceLifecycle
       await registry.removeTab(tabId);
       if (!mounted || widget.tab.id != tabId) return;
       _tabs.updateTabById(tabId, isRendererUnresponsive: false);
-      setState(() {
-        _evictedSuspended = false;
-        _hasBeenActivated = true;
-        _webViewGeneration++;
-      });
+      setState(() { _evictedSuspended = false; _hasBeenActivated = true; _webViewGeneration++; });
     } finally {
       _recoveringRenderer = false;
     }
@@ -175,20 +168,13 @@ mixin _BrowserInstanceLifecycle
 
   void _updateProgress(int progress) {
     if (!mounted) return;
-    // Evita reconstruir toda la barra y el IndexedStack de pestañas en cada 1% de carga.
-    final prevPct = (widget.tab.progress * 100).round();
+    final normalized = (progress / 100).clamp(0.0, 1.0);
+    _registry.setTabProgress(widget.tab.id, normalized);
     final nextLoading = progress < 100;
-    if (nextLoading == widget.tab.isLoading &&
-        progress != 0 &&
-        progress != 100 &&
-        (progress - prevPct).abs() < 8) {
-      return;
+    if (!nextLoading) BrowserPullToRefresh.endRefreshing(_pullToRefresh);
+    if (nextLoading != widget.tab.isLoading) {
+      _tabs.updateTabById(widget.tab.id, progress: normalized, isLoading: nextLoading);
     }
-    _tabs.updateTabById(
-      widget.tab.id,
-      progress: progress / 100,
-      isLoading: nextLoading,
-    );
   }
 
   void _updateTitle(String? title) {

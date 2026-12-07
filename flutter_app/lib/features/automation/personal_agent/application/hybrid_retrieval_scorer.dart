@@ -18,27 +18,10 @@ import 'package:nanoai/features/automation/engine/language/conversational_intent
 import 'package:nanoai/features/automation/engine/language/intent_prediction.dart';
 import 'package:nanoai/features/automation/engine/language/semantic_similarity_engine.dart';
 import 'package:nanoai/features/automation/personal_agent/domain/persona_example.dart';
+import 'hybrid_retrieval_scorer_helpers.dart';
 import 'personal_learning_text.dart' show normalizePersonalLearningText;
 
-final class HybridScorerWeights {
-  final double exact;
-  final double storedVariant;
-  final double fts;
-  final double lexical;
-  final double semantic;
-  final double intent;
-  final double context;
-
-  const HybridScorerWeights({
-    this.exact = 0.25,
-    this.storedVariant = 0.25,
-    this.fts = 0.10,
-    this.lexical = 0.10,
-    this.semantic = 0.15,
-    this.intent = 0.10,
-    this.context = 0.05,
-  });
-}
+export 'hybrid_retrieval_scorer_helpers.dart' show HybridScorerWeights;
 
 final class HybridRetrievalScorer {
   final HybridScorerWeights weights;
@@ -130,10 +113,10 @@ final class HybridRetrievalScorer {
     // before the actual question. Treat that preamble as optional when the
     // remaining trigger matches exactly.
     final inputWithoutGreeting = normalizePersonalLearningText(
-      _withoutLeadingGreeting(rawInput),
+      stripLeadingGreeting(rawInput),
     );
     final storedWithoutGreeting = normalizePersonalLearningText(
-      _withoutLeadingGreeting(example.incomingText),
+      stripLeadingGreeting(example.incomingText),
     );
     final greetingMatch =
         (inputWithoutGreeting != normInput ||
@@ -158,7 +141,7 @@ final class HybridRetrievalScorer {
 
     // 3. Similitud semántica pragmática (paráfrasis / sinónimos)
     // 4. Similitud léxica basada en tokens significativos
-    final lexicalScore = _computeLexicalOverlap(normInput, normStored);
+    final lexicalScore = computeLexicalOverlap(normInput, normStored);
 
     // 5. Compatibilidad de intención predicha vs intención almacenada
     final storedIntent = ConversationalIntentId.fromId(example.tone['intent']);
@@ -208,25 +191,5 @@ final class HybridRetrievalScorer {
     }
 
     return totalScore.clamp(0.0, 1.0);
-  }
-
-  static String _withoutLeadingGreeting(
-    String text,
-  ) => text.trim().replaceFirst(
-    RegExp(
-      r'^(?:hola|hol|ola|holi|holaa|hey|hi|buenas\s+(?:tardes|noches)|buen(?:os)?\s+d[ií]as|buenas|qu[eé]\s+m[aá]s|quiubo)\b(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+,)?[\s,¡!¿?]*',
-      caseSensitive: false,
-    ),
-    '',
-  );
-
-  static double _computeLexicalOverlap(String a, String b) {
-    if (a.isEmpty || b.isEmpty) return 0.0;
-    final setA = a.split(' ').where((t) => t.length > 2).toSet();
-    final setB = b.split(' ').where((t) => t.length > 2).toSet();
-    if (setA.isEmpty || setB.isEmpty) return 0.0;
-    final inter = setA.intersection(setB).length;
-    final union = setA.union(setB).length;
-    return union > 0 ? inter / union : 0.0;
   }
 }

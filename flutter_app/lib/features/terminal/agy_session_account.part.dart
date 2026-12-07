@@ -99,9 +99,16 @@ abstract final class _AgySessionAccountSync {
     }
   }
 
+  /// Limpia el estado de cuenta en memoria y elimina los archivos OAuth locales.
+  ///
+  /// Devuelve `true` solo si se eliminó al menos un archivo o había sesión en memoria,
+  /// evitando falsos positivos cuando no existía sesión previa.
   static bool logoutAndClearSession(String baseDir) {
+    final hadMemoryEmail =
+        (AgyBridgeServer.instance.accountEmail ?? '').isNotEmpty;
+    AgyBridgeServer.instance.setAccountEmail(null);
     final home = AgySessionHelper.resolveHomeDir(baseDir);
-    var removed = false;
+    var removed = hadMemoryEmail;
     final paths = <String>[
       '$home/.gemini/antigravity-cli/antigravity-oauth-token',
       '$home/.config/antigravity/plugin-secrets.json',
@@ -109,8 +116,10 @@ abstract final class _AgySessionAccountSync {
     for (final path in paths) {
       try {
         final f = File(path);
-        if (f.existsSync()) f.deleteSync();
-        removed = true;
+        if (f.existsSync()) {
+          f.deleteSync();
+          removed = true;
+        }
       } catch (_) {}
     }
     return removed;

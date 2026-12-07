@@ -32,18 +32,9 @@ extension AgentToolCommandRouter on AgentToolDispatcher {
         call = const ToolCall(tool: 'back');
       case 'notificaciones' || 'notifications':
         call = const ToolCall(tool: 'notifications');
-      case 'bateria' ||
-          'battery' ||
-          'dispositivo' ||
-          'device_state' ||
-          'wifi' ||
-          'red':
+      case 'bateria' || 'battery' || 'dispositivo' || 'device_state' || 'wifi' || 'red':
         return _deviceHandler.deviceState();
-      case 'diagnostico' ||
-          'diagnóstico' ||
-          'diagnostics' ||
-          'device.diagnostics' ||
-          'device_diagnostics':
+      case 'diagnostico' || 'diagnóstico' || 'diagnostics' || 'device.diagnostics' || 'device_diagnostics':
         return _diagnosticsHandler.handleCommand(rest);
       case 'git':
         call = ToolCall(
@@ -60,23 +51,6 @@ extension AgentToolCommandRouter on AgentToolDispatcher {
           return 'Sintaxis: @agy <instrucción>. Ejecuta Antigravity CLI en modo headless sobre NanoShell.';
         }
         call = ToolCall(tool: 'linux.agy', text: rest.trim());
-      case 'dom' || 'inspect_dom':
-        call = const ToolCall(tool: 'browser.inspect_dom');
-      case 'fill' || 'fill_form':
-        final sep = rest.indexOf(' | ');
-        if (sep < 0) {
-          return 'Sintaxis: @fill <selector> | <valor>. Ej: @fill input[name="q"] | Nano AI';
-        }
-        call = ToolCall(
-          tool: 'browser.fill_form',
-          selector: rest.substring(0, sep).trim(),
-          text: rest.substring(sep + 3).trim(),
-        );
-      case 'click' || 'browser_click':
-        if (rest.trim().isEmpty) {
-          return 'Sintaxis: @click <selector_o_texto>. Ej: @click Buscar';
-        }
-        call = ToolCall(tool: 'browser.click', selector: rest.trim());
       case 'home' || 'inicio':
         call = const ToolCall(tool: 'home');
       case 'recents' || 'recientes':
@@ -129,6 +103,14 @@ extension AgentToolCommandRouter on AgentToolDispatcher {
           executionId: executionId,
           cancellation: cancellation,
         );
+      case 'cerrar' || 'close' || 'salir':
+        final closed = await VoiceAppLifecycleController.closeApp(
+          rawApp: rest.trim().isEmpty ? null : rest.trim(),
+        );
+        return (closed['message'] ?? 'Acción de cierre ejecutada.').toString();
+      case 'scroll' || 'swipe' || 'deslizar':
+        final dir = rest.trim().isEmpty ? 'down' : rest.trim().toLowerCase();
+        call = ToolCall(tool: 'scroll', args: {'direction': dir});
       case 'mcp':
         return _mcpHandler.handleMcpCommand(
           rest,
@@ -183,7 +165,13 @@ extension AgentToolCommandRouter on AgentToolDispatcher {
       case 'benchmark' || 'run_benchmark':
         return _benchmarkHandler.runBenchmark();
       default:
-        return 'Comando desconocido "@$verb". Disponibles: @linux <comando>, @git, @agy <prompt>, @dom, @fill <selector> | <valor>, @click <selector>, @benchmark, @diagnostico, @inspeccionar <app>, @adb, @alarma, @whatsapp, @contactos, @ip, @gemini, @gpt, @deepseek, @claude, @web <url>, @url <enlace>, @buscar <consulta>, @abrir <app>, @mcp, @pantalla, @leer_pantalla, @resolver, @tap, @escribir.';
+        final browserCmd = _tryResolveBrowserCommand(verb, rest);
+        if (browserCmd != null) {
+          if (browserCmd.tool == '_syntax_error') return browserCmd.textArg ?? 'Sintaxis inválida.';
+          call = browserCmd;
+          break;
+        }
+        return 'Comando desconocido "@$verb". Disponibles: @linux <comando>, @git, @agy <prompt>, @dom, @devtools, @audit_web, @pc7, @fill <selector> | <valor>, @click <selector>, @benchmark, @diagnostico, @inspeccionar <app>, @adb, @alarma, @whatsapp, @contactos, @ip, @gemini, @gpt, @deepseek, @claude, @web <url>, @url <enlace>, @buscar <consulta>, @abrir <app>, @mcp, @pantalla, @leer_pantalla, @resolver, @tap, @escribir.';
     }
     return (await runToolGuarded(
       call,

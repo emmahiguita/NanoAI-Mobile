@@ -44,6 +44,7 @@ import 'package:nanoai/features/automation/engine/messaging/pending_reply.dart';
 import 'package:nanoai/features/automation/engine/messaging/pending_reply_store.dart';
 import 'package:nanoai/features/automation/engine/storage/automation_db_store_client.dart';
 
+import 'package:nanoai/features/skills/lifecycle/nano_background_mission_runner.dart';
 import '../ledger/action_ledger_provider.dart';
 import 'automation_coordinator.dart';
 import 'automation_planner_provider.dart';

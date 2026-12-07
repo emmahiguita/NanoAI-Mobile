@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:go_router/go_router.dart';
 import '../automation/engine/mcp/nano_phone_mcp_controller.dart';
 import '../browser_ai/application/browser_ai_gateway.dart';
+import '../browser_ai/application/browser_ai_provider_registry.dart';
+import '../browser_ai/application/browser_ai_session_manager.dart';
 import '../browser_ai/domain/browser_ai_query.dart';
 import '../chat/application/web_ai_turn_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +24,8 @@ import '../../core/services/pty_shell.dart';
 import '../../core/linux/linux_distribution.dart';
 import '../../core/services/hardware_info_service.dart';
 import '../../core/services/terminal_dependencies.dart';
+import 'agy_account_actions.dart';
+import 'agy_gemini_subscription.dart';
 import 'agy_session_helper.dart';
 import 'agy_bridge_server.dart';
 import 'i_bin_executor.dart';
@@ -55,12 +59,14 @@ import 'presentation/widgets/terminal_keys_row.dart';
 import 'presentation/widgets/terminal_text_style.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
 import 'package:nanoai/core/widgets/navigation/nano_contextual_drawer_registry.dart';
+import '../../core/projects/project_registry.dart';
 
 part 'terminal_operations.dart';
 part 'terminal_state_base.dart';
 part 'terminal_lifecycle.part.dart';
 part 'terminal_shell_init.part.dart';
 part 'terminal_registry.part.dart';
+part 'terminal_registry_cli.part.dart';
 part 'terminal_diagnostics.part.dart';
 part 'terminal_inference.part.dart';
 part 'terminal_tuning.part.dart';
@@ -121,6 +127,7 @@ class NanoTerminal extends StatefulWidget {
 /// Estado público preservado: métodos heredados y recursos con un solo dueño.
 class NanoTerminalState extends _TerminalStateBase
     with
+        _TerminalCliRegistry,
         _TerminalLifecycle,
         _TerminalShellInit,
         _TerminalRegistry,

@@ -1,7 +1,7 @@
 name: nanoai
 description: NanoAI — Local LLM Engine Observer. Flutter Material3 professional design.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.2.2+3
 
 environment:
   sdk: '>=3.10.3 <4.0.0'
@@ -16,6 +16,9 @@ dependencies:
   shared_preferences: 2.3.2
   http: ^1.2.2
   ffi: ^2.1.0
+  # Compila y empaqueta el motor Brave Rust para cada plataforma de destino.
+  hooks: 2.0.2
+  code_assets: 1.2.1
   crypto: ^3.0.7
   # Valida argumentos MCP con JSON Schema; no ejecuta herramientas ni descarga modelos.
   json_schema: 5.2.2
@@ -24,6 +27,8 @@ dependencies:
   pdf: ^3.11.1
   printing: ^5.13.2
   path_provider: ^2.1.4
+  # Canonicalización y confinamiento de rutas para el workspace de proyectos.
+  path: ^1.9.0
   share_plus: ^12.0.2
   url_launcher: ^6.3.0
   flutter_inappwebview: ^6.1.5
@@ -36,6 +41,11 @@ dependencies:
   # Ubicación puntual para clima local; nunca se solicita en segundo plano.
   geolocator: ^14.0.2
   local_auth: ^3.0.2
+  firebase_core: ^3.12.0
+  firebase_crashlytics: ^4.3.0
+  # Visualización automática de árboles, grafos dirigidos (Sugiyama) y mapas mentales de agentes.
+  graphview: ^1.5.1
+  sherpa_onnx: ^2.0.3
 
 dev_dependencies:
   flutter_test:
@@ -63,19 +73,51 @@ flutter:
     - assets/bin/
     - assets/exe/
     - assets/config/
-    - assets/terminal/
-    - assets/promo/
+    # Solo los 5 banners de assets/promo/ realmente referenciados en Dart;
+    # los banners heredados (ad1..3, ad_messaging_1..4) permanecen en disco (-0.60 MB APK).
+    - assets/promo/banner_hero_cosmic.webp
+    - assets/promo/card_business_runtime.webp
+    - assets/promo/card_messaging_crystal.webp
+    - assets/promo/card_night_companion.webp
+    - assets/promo/card_productivity_inspire.webp
     - assets/owl/states/
     - assets/owl/blink/
     - assets/owl/fly/
-    - assets/owl/idle/
     - assets/owl/sleep/
     - assets/owl/takeoff/
-    - assets/owl/
-    - assets/nano/
-    - assets/buho/portrait/
+    # Solo los frames raíz realmente referenciados en Dart (NanoOwlFrames); evita 440 KB sin uso.
+    - assets/owl/drowsy.webp
+    - assets/owl/welcome.webp
+    # Solo los archivos raíz de assets/nano/ realmente referenciados en Dart;
+    # los PNGs maestros originales (nano_original_*.png, etc.) permanecen intactos en disco.
+    - assets/nano/antigravity_logo.png
+    - assets/nano/bre_b_nu.webp
+    - assets/nano/gemma_official.webp
+    - assets/nano/nano_feather.webp
+    - assets/nano/nano_models_owl.webp
+    - assets/nano/qwen_official.webp
+    # Las carpetas de frames heredados y los PNGs originales 1024x1024 de living_character/
+    # se conservan intactos en disco; el APK empaqueta copias WebP 384px (-155 MB totales).
+    - assets/nano/living_character_webp/idle/
+    - assets/nano/living_character_webp/mirada/
+    - assets/nano/living_character_webp/giro_cabeza/
+    - assets/nano/living_character_webp/parpadeo/
+    - assets/nano/living_character_webp/feliz/
+    - assets/nano/living_character_webp/enojado/
+    - assets/nano/living_character_webp/sorprendido/
+    - assets/nano/living_character_webp/enamorado/
+    - assets/nano/living_character_webp/enamorado_nv2/
+    - assets/nano/living_character_webp/dormido/
+    - assets/nano/living_character_webp/pensando/
+    - assets/nano/living_character_webp/textures/
+    - assets/buho/portrait/buho_portrait_main.webp
     - assets/buho/horizontal/
-    - assets/automation/
+    - assets/automation/automation_bg_portrait.jpg
+    - assets/automation/messaging_ice_header.webp
+    - assets/automation/messaging_wallpaper_dark.jpg
+    - assets/automation/messaging_wallpaper_light.jpg
+    - assets/automation/whatsapp_business_icon.webp
+    - assets/automation/whatsapp_personal_icon.webp
     - assets/automation/icons/
     - assets/browser_adapters/whatsapp/
   fonts:
@@ -86,4 +128,8 @@ flutter:
       fonts:
         - asset: assets/fonts/JetBrainsMono-Regular.ttf
   shaders:
-    - shaders/product_depth_parallax.frag
+    - shaders/mcp_neural_field.frag
+    - shaders/nano_owl_liquid_water.frag
+    - shaders/nano_bar_liquid_glass.frag
+    - shaders/nano_plasma.frag
+    - shaders/nano_plasma_owl.frag

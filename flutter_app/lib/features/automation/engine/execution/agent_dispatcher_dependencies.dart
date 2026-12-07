@@ -2,6 +2,7 @@
 export 'dart:async';
 export 'package:flutter/foundation.dart';
 export '../../../../core/services/nano_runtime_api.dart';
+export '../../../../core/services/voice/voice_app_lifecycle_controller.dart';
 export '../agent_tools/registry/tool_registry.dart' show DynamicToolRegistry;
 export '../governance/action_confirmation.dart';
 export '../governance/rule_execution_authority.dart';
@@ -28,6 +29,7 @@ export 'handlers/adb_tool_handler.dart';
 export 'handlers/benchmark_tool_handler.dart';
 export 'handlers/device_system_handler.dart';
 export 'handlers/linux_tool_handler.dart';
+export 'handlers/project_tool_handler.dart';
 export 'handlers/mcp_tool_handler.dart';
 export 'handlers/notification_tool_handler.dart';
 export 'handlers/semantic_linux_tool_handler.dart';

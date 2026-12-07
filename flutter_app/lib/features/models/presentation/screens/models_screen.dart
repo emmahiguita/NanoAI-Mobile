@@ -73,10 +73,12 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen>
 
     final state = ref.watch(modelsProvider);
     final notifier = ref.read(modelsProvider.notifier);
-    // Selección guardada y motor cargado son estados distintos.
-    final engine = ref.watch(runtimeEngineProvider);
-    final chatModel = engine.phase == EnginePhase.ready
-        ? ref.watch(chatProvider).activeModel
+    // Selección guardada y motor cargado son estados distintos; evita rebuilds al streamear en Chat.
+    final engineReady = ref.watch(
+      runtimeEngineProvider.select((e) => e.phase == EnginePhase.ready),
+    );
+    final chatModel = engineReady
+        ? ref.watch(chatProvider.select((s) => s.activeModel))
         : '';
 
     final query = _search.text.trim().toLowerCase();
@@ -145,8 +147,6 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen>
                       onOpenBenchmark: () => _openBenchmark(state.models),
                       onRefreshCatalog: () => notifier.refreshCatalogAndStorage(),
                       onShowDetails: (it) => _showDetails(context, it, items),
-                      onSelectRecommendedModel: (name) =>
-                          _onSelectModelByName(items, name),
                     )
                   : ModelsPortraitView(
                       state: state,
@@ -167,8 +167,6 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen>
                       onOpenBenchmark: () => _openBenchmark(state.models),
                       onRefreshCatalog: () => notifier.refreshCatalogAndStorage(),
                       onShowDetails: (it) => _showDetails(context, it, items),
-                      onSelectRecommendedModel: (name) =>
-                          _onSelectModelByName(items, name),
                     );
             },
           ),

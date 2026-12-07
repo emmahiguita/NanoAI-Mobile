@@ -3,7 +3,6 @@ import 'package:nanoai/core/theme/design_tokens.dart';
 
 import 'nano_glyph_painter.dart';
 import 'nano_glyph_types.dart';
-import 'nano_nav_tokens.dart';
 
 export 'nano_glyph_painter.dart' show NanoGlyph;
 export 'nano_glyph_types.dart' show NanoGlyphType, NanoIconState;
@@ -81,18 +80,16 @@ class _NanoIconState extends State<NanoIcon>
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final themeColors = Theme.of(context).extension<NanoThemeExtension>()?.colors;
-    final themeColor =
-        themeColors?.accent ?? NanoNavTokens.activeAccent(brightness);
+    final theme = Theme.of(context);
+    final themeColors = theme.extension<NanoThemeExtension>()?.colors;
+    final themeColor = themeColors?.primary ?? theme.colorScheme.primary;
     final effectiveColor = widget.color ??
         switch (widget.state) {
           NanoIconState.selected || NanoIconState.active => themeColor,
-          NanoIconState.disabled => Colors.grey.withValues(alpha: 0.4),
+          NanoIconState.disabled =>
+            theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
           NanoIconState.normal =>
-            brightness == Brightness.dark
-                ? const Color(0xFFE6EDF6)
-                : const Color(0xFF0F172A),
+            themeColors?.onSurface ?? theme.colorScheme.onSurface,
         };
     final effectiveGlow = widget.glow ??
         (widget.state == NanoIconState.active ||

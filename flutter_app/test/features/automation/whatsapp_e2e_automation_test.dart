@@ -53,6 +53,7 @@ class _RecordingMediaShare extends WhatsAppMediaShare {
     required String contact,
     String text = '',
     String? packageName,
+    String? expectedAlias,
     bool autoSend = true,
   }) async {
     lastOpenedContact = contact;

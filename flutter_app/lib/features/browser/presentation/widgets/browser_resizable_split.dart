@@ -5,11 +5,14 @@
 import 'package:flutter/material.dart';
 
 class BrowserResizableSplit extends StatefulWidget {
-  final Widget left, right;
+  final Widget left;
+  final Widget? right;
+  final double initialPrimaryFraction;
   const BrowserResizableSplit({
     super.key,
     required this.left,
-    required this.right,
+    this.right,
+    this.initialPrimaryFraction = 0.5,
   });
 
   @override
@@ -17,10 +20,18 @@ class BrowserResizableSplit extends StatefulWidget {
 }
 
 class _BrowserResizableSplitState extends State<BrowserResizableSplit> {
-  static const _dividerThickness = 18.0;
-  static const _minimumPaneExtent = 180.0;
+  static const _dividerThickness = 14.0;
+  static const _minimumPaneExtent = 160.0;
   static const _sideBySideBreakpoint = 520.0;
-  double _primaryFraction = 0.5;
+  late double _primaryFraction = widget.initialPrimaryFraction;
+
+  @override
+  void didUpdateWidget(covariant BrowserResizableSplit oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.right == null && widget.right != null) {
+      _primaryFraction = widget.initialPrimaryFraction;
+    }
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -61,20 +72,28 @@ class _BrowserResizableSplitState extends State<BrowserResizableSplit> {
         ),
       );
 
+      final hasRight = widget.right != null;
+      final leftFlex = hasRight ? (fraction * 1000).round().clamp(200, 800) : 1000;
+      final rightFlex = 1000 - leftFlex;
+
       if (isSideBySide) {
         return Row(
           children: [
-            SizedBox(width: available * fraction, child: widget.left),
-            handle,
-            Expanded(child: widget.right),
+            Expanded(flex: leftFlex, child: widget.left),
+            if (hasRight) ...[
+              handle,
+              Expanded(flex: rightFlex, child: widget.right!),
+            ],
           ],
         );
       }
       return Column(
         children: [
-          SizedBox(height: available * fraction, child: widget.left),
-          handle,
-          Expanded(child: widget.right),
+          Expanded(flex: leftFlex, child: widget.left),
+          if (hasRight) ...[
+            handle,
+            Expanded(flex: rightFlex, child: widget.right!),
+          ],
         ],
       );
     },

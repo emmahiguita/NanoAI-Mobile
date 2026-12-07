@@ -1,13 +1,32 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../../../../core/services/api_provider_models.dart';
+import '../../../../core/services/api_provider_settings_store.dart';
+import '../../../../core/services/nano_runtime_api.dart';
+import '../../../../core/services/voice/live_audio_channel.dart';
+import '../../../../core/services/voice/live_voice_factory.dart';
+import '../../../../core/services/voice/live_voice_session.dart';
+import '../../../../core/services/voice/nano_pcm_wav_encoder.dart';
+import '../../../chat/application/chat_voice_action_interceptor.dart';
+import '../../../chat/nano_everywhere/nano_voice_command_classifier.dart';
 import '../../domain/automation_result.dart';
 import '../../engine/perception/current_situation.dart';
+import '../../engine/voice/openai_speech_synthesis_backend.dart';
+import '../../engine/voice/sherpa_tts_synthesis_backend.dart';
+import '../../engine/voice/voice_backends.dart';
 import '../../engine/voice/voice_runtime.dart';
 import 'automation_dashboard_runner.dart';
 import 'automation_dashboard_voice.dart';
 
-/// Posee únicamente la interacción de voz del dashboard. La sesión compartida
-/// identifica al dueño; desmontar no detiene audio iniciado por otro módulo.
+part 'automation_dashboard_live_voice.part.dart';
+
+/// Controlador de voz del dashboard de Inicio (módulo Automatización).
+///
+/// QUÉ HACE: activa y detiene el modo voz en vivo directamente en Inicio
+/// (Gemini Live full-duplex o bucle continuo por turnos con orquestador).
+/// CÓMO FUNCIONA: notifica el estado inmediato a la UI (`onFeedback`,
+/// `liveStatusText`, `liveAudioLevel`) sin navegar a `/chat`.
+/// POR QUÉ EXISTE: permite operar todo Nano por voz desde Inicio (< 160 líneas).
 class AutomationVoiceController {
   AutomationVoiceController({
     required this.voiceSession,
@@ -15,10 +34,17 @@ class AutomationVoiceController {
     required this.isSensing,
     required this.onFeedback,
   });
+
   final VoiceSessionManager voiceSession;
   final ValueGetter<bool> isRunning, isSensing;
   final ValueChanged<String?> onFeedback;
   final Object _owner = Object();
+  final ValueNotifier<double> liveAudioLevel = ValueNotifier<double>(0.0);
+  final ValueNotifier<String> liveStatusText = ValueNotifier<String>('');
+
+  LiveVoiceSession? _liveSession;
+  OpenAiSpeechSynthesisBackend? _openAiSpeech;
+  SherpaTtsSynthesisBackend? _sherpaTts;
   bool conversationActive = false, _capturing = false, _disposed = false;
   int _generation = 0;
 
@@ -28,19 +54,27 @@ class AutomationVoiceController {
     _generation++;
     conversationActive = false;
     unawaited(_release());
+    liveAudioLevel.dispose();
+    liveStatusText.dispose();
   }
 
-  /// La identidad de operación impide ejecutar una orden reconocida tarde.
   bool _current(int generation) =>
       !_disposed && generation == _generation && voiceSession.isOwnedBy(_owner);
 
-  /// Nunca cierra VoiceSessionManager: también lo utilizan Chat y otros módulos.
+  bool _active(int generation) =>
+      !_disposed && conversationActive && generation == _generation;
+
+  /// Libera sesiones de voz activas de este controlador sin cerrar el global.
   Future<void> _release() async {
+    await _liveSession?.stop();
+    await _openAiSpeech?.stop();
+    _sherpaTts?.dispose();
+    _sherpaTts = null;
     if (!voiceSession.isOwnedBy(_owner)) return;
     try {
       await voiceSession.stop(owner: _owner);
     } on Object {
-      // La captura del sistema tiene además su propio límite de inactividad.
+      // El recognizer nativo tiene su propio timeout defensivo.
     }
   }
 
@@ -75,8 +109,7 @@ class AutomationVoiceController {
     }
   }
 
-  /// Reutiliza el turno que devuelve respondAndListen: no lo descarta ni abre
-  /// una segunda escucha que obligue al usuario a repetir su frase.
+  /// Activa o detiene la conversación de voz en vivo directamente en Inicio.
   Future<void> activateConversation({
     required Future<dynamic> Function(String transcript) onTurn,
   }) async {
@@ -84,45 +117,33 @@ class AutomationVoiceController {
     if (conversationActive) {
       conversationActive = false;
       _generation++;
+      liveStatusText.value = '';
+      liveAudioLevel.value = 0.0;
+      onFeedback('Conversación detenida.');
       await _release();
-      if (!_disposed) onFeedback('Conversación detenida.');
       return;
     }
     if (_capturing || isRunning() || isSensing()) return;
     conversationActive = true;
     final generation = ++_generation;
+    liveStatusText.value = 'Iniciando voz…';
+    onFeedback('Iniciando voz…');
     try {
-      await voiceSession.respond(
-        'Hola, soy Nano. Dime qué quieres que haga.',
-        owner: _owner,
-      );
-      await voiceSession.waitForSpeechEnd(
-        isCancelled: () => !_current(generation),
-      );
-      VoiceTurn? next;
-      while (conversationActive && _current(generation)) {
-        onFeedback('Conversación activa · habla…');
-        next ??= await voiceSession.pushToTalk(owner: _owner);
-        if (!_current(generation) || !conversationActive) break;
-        final transcript = next?.transcript.trim() ?? '';
-        if (transcript.isEmpty) break;
-        final result = await onTurn(transcript);
-        if (!_current(generation) ||
-            !conversationActive ||
-            result is! AutomationResult) {
-          break;
-        }
-        next = await voiceSession.respondAndListen(
-          AutomationDashboardRunner.spokenResult(result),
-          owner: _owner,
-        );
-        if (next == null) break;
+      final ranLive = await _tryStartFullDuplex(generation);
+      if (!ranLive && _active(generation)) {
+        await _runTurnBasedConversation(generation, onTurn: onTurn);
       }
-    } on Object {
-      if (_current(generation)) onFeedback('La conversación de voz se detuvo.');
+    } on Object catch (e, st) {
+      debugPrint('[voice-dash] activateConversation error: $e\n$st');
+      if (_active(generation)) {
+        liveStatusText.value = 'La conversación de voz se detuvo.';
+        onFeedback('La conversación de voz se detuvo.');
+      }
     } finally {
       if (!_disposed && generation == _generation) {
         conversationActive = false;
+        liveAudioLevel.value = 0.0;
+        liveStatusText.value = '';
         onFeedback(null);
       }
       await _release();

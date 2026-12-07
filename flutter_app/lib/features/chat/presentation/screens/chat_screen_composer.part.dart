@@ -10,9 +10,15 @@ extension _ChatScreenComposer on _ChatScreenState {
     required bool compact,
   }) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
-    final bottomInset = (compact ? NanoSpacing.xs : NanoSpacing.sm) + safeBottom;
+    final width = MediaQuery.sizeOf(context).width;
+    final isWide = width >= 900;
+    final sideInset = width < 600 ? 12.0 : NanoSpacing.md;
+    final bottomInset =
+        (compact ? NanoSpacing.xs : (isWide ? NanoSpacing.md : NanoSpacing.sm)) +
+        safeBottom;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: EdgeInsets.fromLTRB(NanoSpacing.md, NanoSpacing.xs, NanoSpacing.md, bottomInset),
+      padding: EdgeInsets.fromLTRB(sideInset, NanoSpacing.xs, sideInset, bottomInset),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -39,13 +45,22 @@ extension _ChatScreenComposer on _ChatScreenState {
                   ),
                   const SizedBox(height: NanoSpacing.xs),
                 ],
+                // Muestra accesos rápidos solo en chat vacío para no apilarlos sobre follow-ups.
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: _textController,
                   builder: (context, val, _) {
-                    if (val.text.trim().isNotEmpty || state.generating) {
+                    if (state.messages.isNotEmpty ||
+                        val.text.trim().isNotEmpty ||
+                        state.generating) {
                       return const SizedBox.shrink();
                     }
-                    return _buildComposerQuickPrompts(context, notifier, colors);
+                    return ChatComposerQuickPrompts(
+                      colors: colors,
+                      onPromptSelected: (promptText) {
+                        _textController.text = promptText;
+                        _sendComposerMessage(notifier);
+                      },
+                    );
                   },
                 ),
               ],
@@ -54,10 +69,14 @@ extension _ChatScreenComposer on _ChatScreenState {
           DecoratedBox(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainer,
-              borderRadius: NanoShapes.large,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: colors.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.36),
+                width: 0.85,
+              ),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(NanoSpacing.xs),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -72,35 +91,66 @@ extension _ChatScreenComposer on _ChatScreenState {
                     ),
                   ),
                   Expanded(
-                    child: TextField(
-                      controller: _textController,
-                      focusNode: _focusNode,
-                      minLines: 1,
-                      maxLines: compact ? 2 : 4,
-                      enableSuggestions: true,
-                      autocorrect: true,
-                      textCapitalization: TextCapitalization.sentences,
-                      keyboardType: TextInputType.multiline,
-                      textInputAction: TextInputAction.newline,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: colors.onSurface,
-                      ),
-                      cursorColor: colors.onSurface,
-                      decoration: InputDecoration(
-                        hintText: _conversationActive
-                            ? 'Conversación por voz'
-                            : _listening
-                            ? 'Escuchando…'
-                            : 'Mensaje a Nano',
-                        hintStyle: TextStyle(color: colors.onSurfaceVariant),
-                        filled: false,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: NanoSpacing.xs,
-                          vertical: NanoSpacing.md,
+                    child: Focus(
+                      // En escritorio: Enter envía, Shift+Enter inserta salto de línea,
+                      // Ctrl+J alterna Terminal integrada y Esc detiene generación activa.
+                      onKeyEvent: (node, event) {
+                        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+                        final platform = Theme.of(context).platform;
+                        final isDesktop =
+                            platform == TargetPlatform.windows ||
+                            platform == TargetPlatform.linux ||
+                            platform == TargetPlatform.macOS;
+                        if (!isDesktop) return KeyEventResult.ignored;
+                        final keys = HardwareKeyboard.instance.logicalKeysPressed;
+                        final ctrl = keys.contains(LogicalKeyboardKey.controlLeft) ||
+                            keys.contains(LogicalKeyboardKey.controlRight);
+                        final shift = keys.contains(LogicalKeyboardKey.shiftLeft) ||
+                            keys.contains(LogicalKeyboardKey.shiftRight);
+                        if (event.logicalKey == LogicalKeyboardKey.enter && !shift) {
+                          _sendComposerMessage(notifier);
+                          return KeyEventResult.handled;
+                        }
+                        if (ctrl && event.logicalKey == LogicalKeyboardKey.keyJ) {
+                          setState(() => _desktopTerminalOpen = !_desktopTerminalOpen);
+                          return KeyEventResult.handled;
+                        }
+                        if (event.logicalKey == LogicalKeyboardKey.escape && state.generating) {
+                          notifier.stop();
+                          return KeyEventResult.handled;
+                        }
+                        return KeyEventResult.ignored;
+                      },
+                      child: TextField(
+                        controller: _textController,
+                        focusNode: _focusNode,
+                        minLines: 1,
+                        maxLines: compact ? 2 : 4,
+                        enableSuggestions: true,
+                        autocorrect: true,
+                        textCapitalization: TextCapitalization.sentences,
+                        keyboardType: TextInputType.multiline,
+                        textInputAction: TextInputAction.newline,
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: colors.onSurface,
+                        ),
+                        cursorColor: colors.onSurface,
+                        decoration: InputDecoration(
+                          hintText: _conversationActive
+                              ? 'Conversación por voz'
+                              : _listening
+                              ? 'Escuchando…'
+                              : 'Mensaje a Nano',
+                          hintStyle: TextStyle(color: colors.onSurfaceVariant),
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: NanoSpacing.xs,
+                            vertical: NanoSpacing.md,
+                          ),
                         ),
                       ),
                     ),
@@ -134,65 +184,15 @@ extension _ChatScreenComposer on _ChatScreenState {
     if (!_isReadingMode) _focusNode.requestFocus();
   }
 
-  /// Envía el borrador por el mismo enrutador de chat, herramientas y modelos.
+  /// Envía el borrador (o solo adjuntos) por el mismo enrutador de chat y modelos.
   void _sendComposerMessage(ChatNotifier notifier) {
     final text = _textController.text.trim();
-    if (text.isEmpty || ref.read(chatProvider).generating) return;
+    final chatState = ref.read(chatProvider);
+    if ((text.isEmpty && chatState.attachments.isEmpty) || chatState.generating) {
+      return;
+    }
     notifier.send(text);
     _textController.clear();
     setState(() => _dictatedText = '');
-  }
-
-  /// Tira deslizable de accesos rápidos con iconos vectoriales reales (sin emojis).
-  Widget _buildComposerQuickPrompts(
-    BuildContext context,
-    ChatNotifier notifier,
-    NanoColors colors,
-  ) {
-    const prompts = [
-      (CupertinoIcons.battery_charging, 'Estado hardware', '¿Cómo está la batería, CPU y temperatura del teléfono?'),
-      (CupertinoIcons.cloud_sun, 'Clima y radar', '¿Cómo está el radar meteorológico y clima actual?'),
-      (CupertinoIcons.chat_bubble_2, 'WhatsApp', '¿Cuáles son los mensajes más recientes del Centro de Mensajería?'),
-      (CupertinoIcons.chevron_left_slash_chevron_right, 'Terminal CLI', 'Explícame qué comandos rápidos puedo ejecutar en el Terminal de Nano.'),
-      (CupertinoIcons.speedometer, 'Rendimiento TPS', 'Analiza el rendimiento actual de inferencia y uso de memoria.'),
-    ];
-    final chipBg = Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.65);
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final p in prompts)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ActionChip(
-                  avatar: Icon(p.$1, size: 13.5, color: colors.onSurfaceVariant),
-                  label: Text(
-                    p.$2,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  backgroundColor: chipBg,
-                  side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.35)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    _textController.text = p.$3;
-                    _sendComposerMessage(notifier);
-                  },
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
   }
 }

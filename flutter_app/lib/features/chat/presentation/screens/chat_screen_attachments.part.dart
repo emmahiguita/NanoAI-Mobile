@@ -55,34 +55,32 @@ extension _ChatScreenAttachments on _ChatScreenState {
         );
       case NanoAttachKind.document:
         await _attachTextDocument(picked, notifier);
+      case NanoAttachKind.folder:
+        await _attachProjectFolder(picked, notifier);
     }
   }
 
-  /// Adjunta un documento recortando su contenido a `_maxAttachChars`.
+  /// Sin tope artificial de caracteres/bytes en escritorio PC; conservador en móvil.
+  bool get _isDesktopAttach =>
+      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
   void _commitDocumentAttachment(
     NanoAttachResult picked,
     ChatNotifier notifier,
     String rawContent, {
     String suffix = '…[truncado]',
   }) {
-    final clipped = rawContent.length > _ChatScreenState._maxAttachChars
+    final clipped =
+        !_isDesktopAttach && rawContent.length > _ChatScreenState._maxAttachChars
         ? '${rawContent.substring(0, _ChatScreenState._maxAttachChars)}\n$suffix'
         : rawContent;
-    notifier.addAttachment(
-      ChatAttachment(
-        name: picked.name,
-        content: clipped,
-        kind: ChatAttachmentKind.document,
-        sizeBytes: picked.sizeBytes,
-      ),
-    );
+    notifier.addAttachment(ChatAttachment(
+      name: picked.name, content: clipped,
+      kind: ChatAttachmentKind.document, sizeBytes: picked.sizeBytes,
+    ));
   }
 
-  /// Documento → texto real y análisis estructurado (PDF, Office OOXML, CSV o texto).
-  Future<void> _attachTextDocument(
-    NanoAttachResult picked,
-    ChatNotifier notifier,
-  ) async {
+  Future<void> _attachTextDocument(NanoAttachResult picked, ChatNotifier notifier) async {
     try {
       final selected = File(picked.path);
       if (picked.name.toLowerCase().endsWith('.pdf')) {
@@ -93,11 +91,8 @@ extension _ChatScreenAttachments on _ChatScreenState {
         await _attachOfficeDocument(picked, notifier);
         return;
       }
-      if (picked.sizeBytes > _ChatScreenState._maxAttachBytes) {
-        _showHonestError(
-          'El archivo supera ${_ChatScreenState._maxAttachBytes ~/ 1024} KB. '
-          'Adjunta un fragmento de texto más pequeño.',
-        );
+      if (!_isDesktopAttach && picked.sizeBytes > _ChatScreenState._maxAttachBytes) {
+        _showHonestError('El archivo supera ${_ChatScreenState._maxAttachBytes ~/ 1024} KB.');
         return;
       }
       final bytes = await selected.readAsBytes();

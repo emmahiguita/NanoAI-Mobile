@@ -41,7 +41,9 @@ class _StyleEditDialogState extends State<_StyleEditDialog> {
       if (e['tone'] case final String raw) {
         tone = ToneProfile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
       }
-    } catch (_) {}
+    } catch (err) {
+      debugPrint('[StyleEditDialog] tone JSON inválido: $err');
+    }
   }
 
   @override

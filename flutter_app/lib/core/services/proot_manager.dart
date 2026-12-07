@@ -21,15 +21,26 @@ class ProotManager {
   final IBinExecutor _shell;
   final Set<String> _activeTags = {};
   String? _prootPath;
+  String? _nativeLibDir;
   bool _ready = false;
   bool get isReady => _ready;
 
   ProotManager(this._shell);
 
-  /// Extrae `proot` de assets a `filesDir` y le asigna permiso de ejecución.
+  /// Resuelve `libproot.so` en `nativeLibraryDir` (SELinux W^X) o extrae `assets/bin/proot`.
   Future<void> init() async {
     if (_ready) return;
     try {
+      final nativeDir = await NanoRuntimeApi.instance.getNativeLibDir();
+      if (nativeDir != null && nativeDir.isNotEmpty) {
+        _nativeLibDir = nativeDir;
+        final nativeProot = File('$nativeDir/libproot.so');
+        if (nativeProot.existsSync()) {
+          _prootPath = nativeProot.path;
+          _ready = true;
+          return;
+        }
+      }
       final binDir = await NanoRuntimeApi.instance.getFilesDir();
       if (binDir == null || binDir.isEmpty) return;
 
@@ -96,13 +107,16 @@ class ProotManager {
       env: env,
     );
 
+    final prootTmpDir = '${_shell.baseDir ?? '/data/local/tmp'}/tmp';
+    Directory(prootTmpDir).createSync(recursive: true);
+
     final effectiveTag = tag ?? 'proot_${DateTime.now().microsecondsSinceEpoch}';
     _activeTags.add(effectiveTag);
     try {
       return await _shell.stream(
         full.first,
         full.sublist(1),
-        env: {},
+        env: _prootEnv(prootTmpDir),
         onOut: onOut,
         onErr: onErr,
         timeout: timeout,
@@ -171,13 +185,15 @@ class ProotManager {
         File('$rootfs/bin/bash').existsSync() ||
         File('$rootfs/usr/bin/bash').existsSync();
     return exec(
-      rootfs: rootfs,
-      command: hasBash ? '/bin/bash' : '/bin/sh',
-      args: const [],
-      env: env,
-      bindMounts: bindMounts,
-      onOut: onOut,
-      onErr: onErr,
+      rootfs: rootfs, command: hasBash ? '/bin/bash' : '/bin/sh',
+      args: const [], env: env, bindMounts: bindMounts, onOut: onOut, onErr: onErr,
     );
   }
+
+  Map<String, String> _prootEnv(String tmpDir) => {
+    if (_nativeLibDir != null) 'LD_LIBRARY_PATH': _nativeLibDir!,
+    if (_nativeLibDir != null) 'PROOT_LOADER': '$_nativeLibDir/libproot-loader.so',
+    'PROOT_TMP_DIR': tmpDir,
+    'PROOT_NO_SECCOMP': '1',
+  };
 }

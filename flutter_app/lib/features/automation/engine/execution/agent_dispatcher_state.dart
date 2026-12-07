@@ -30,6 +30,7 @@ abstract class _AgentDispatcherBase implements _AgentDispatcherOperations {
     ShizukuToolHandler? shizukuHandler,
     NotificationToolHandler? notificationHandler,
     LinuxToolHandler? linuxHandler,
+    ProjectToolHandler? projectHandler,
     SemanticLinuxToolHandler? semanticLinuxHandler,
     McpToolHandler? mcpHandler,
     WebToolHandler? webHandler,
@@ -79,7 +80,7 @@ abstract class _AgentDispatcherBase implements _AgentDispatcherOperations {
            ),
        _diagnosticsHandler =
            diagnosticsHandler ?? SystemDiagnosticsToolHandler(),
-       _adbHandler = adbHandler ?? AdbToolHandler(),
+       _adbHandler = adbHandler ?? const AdbToolHandler(),
        _benchmarkHandler = benchmarkHandler ?? BenchmarkToolHandler(),
        _documentIntelligenceHandler =
            documentIntelligenceHandler ?? DocumentIntelligenceToolHandler(),
@@ -92,6 +93,7 @@ abstract class _AgentDispatcherBase implements _AgentDispatcherOperations {
              adapter: linuxAdapter,
              platformStateReader: platformStateReader,
            ),
+       _projectHandler = projectHandler ?? const ProjectToolHandler(),
        _semanticLinuxHandler =
            semanticLinuxHandler ?? const SemanticLinuxToolHandler(),
        _mcpHandler =
@@ -163,6 +165,7 @@ abstract class _AgentDispatcherBase implements _AgentDispatcherOperations {
   final ShizukuToolHandler _shizukuHandler;
   final NotificationToolHandler _notificationHandler;
   final LinuxToolHandler _linuxHandler;
+  final ProjectToolHandler _projectHandler;
   final SemanticLinuxToolHandler _semanticLinuxHandler;
   final McpToolHandler _mcpHandler;
   final WebToolHandler _webHandler;

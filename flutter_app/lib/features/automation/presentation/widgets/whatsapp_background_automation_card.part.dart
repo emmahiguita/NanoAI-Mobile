@@ -71,8 +71,10 @@ class _BackgroundAutomationCardState
     await _refresh();
   }
 
-  Future<void> _setAlwaysShowInPanel(bool enabled) async {
-    await NanoOwnNotificationsClient.setAlwaysShowInPanel(enabled);
+  /// Activa/desactiva los borradores IA en notificaciones (apagado por defecto).
+  /// Persiste en la preferencia compartida que también lee el presentador nativo.
+  Future<void> _setDraftNotifications(bool enabled) async {
+    await NotificationDraftPreference.setEnabled(enabled);
     await _refresh();
   }
 
@@ -103,7 +105,7 @@ class _BackgroundAutomationCardState
       onOpenListenerSettings: _openListenerSettings,
       onOpenOwnNotificationSettings: _openOwnNotificationSettings,
       onOpenBatteryExemption: _openBatteryExemption,
-      onSetAlwaysShowInPanel: _setAlwaysShowInPanel,
+      onSetDraftNotifications: _setDraftNotifications,
     );
   }
 }

@@ -99,4 +99,22 @@ final class MessagingCapabilities {
     canMarkRead: true,
     canSendAutomatically: true,
   );
+
+  /// Preset para Telegram Bot API oficial (BotFather HTTPS / long polling).
+  static const MessagingCapabilities telegramBotApi = MessagingCapabilities(
+    canReceiveText: true,
+    canSendText: true,
+    canReceiveImages: true,
+    canSendImages: true,
+    canReceiveVideo: true,
+    canSendVideo: true,
+    canReceiveAudio: true,
+    canSendAudio: true,
+    canReceiveDocuments: true,
+    canSendDocuments: true,
+    canReply: true,
+    canReact: false,
+    canMarkRead: false,
+    canSendAutomatically: true,
+  );
 }

@@ -23,7 +23,6 @@ class RealFsHostRunner {
   static bool? _haveBusybox;
 
   Process? _activeProcess;
-  Timer? _killEscalationTimer;
 
   bool get hasRealShell => hostSh != null;
 
@@ -112,10 +111,8 @@ class RealFsHostRunner {
     );
   }
 
-  /// Termina de inmediato cualquier proceso activo y cancela timers pendientes.
+  /// Termina de inmediato cualquier proceso activo.
   void killActiveProcess() {
-    _killEscalationTimer?.cancel();
-    _killEscalationTimer = null;
     try {
       _activeProcess?.kill(ProcessSignal.sigkill);
     } catch (_) {}
@@ -164,15 +161,19 @@ class RealFsHostRunner {
     try {
       await process.exitCode.timeout(
         timeout,
-        onTimeout: () {
+        onTimeout: () async {
           try {
             process.kill(ProcessSignal.sigterm);
-            _killEscalationTimer?.cancel();
-            _killEscalationTimer = Timer(const Duration(milliseconds: 500), () {
-              try {
-                process.kill(ProcessSignal.sigkill);
-              } catch (_) {}
-            });
+            // Espera salida ordenada antes de escalar a SIGKILL para no dejar procesos zombis.
+            await process.exitCode.timeout(
+              const Duration(milliseconds: 500),
+              onTimeout: () {
+                try {
+                  process.kill(ProcessSignal.sigkill);
+                } catch (_) {}
+                return -1;
+              },
+            );
           } catch (_) {}
           out(
             'sh: proceso interrumpido por timeout (${timeout.inSeconds}s)',
@@ -186,8 +187,6 @@ class RealFsHostRunner {
         process.kill(ProcessSignal.sigkill);
       } catch (_) {}
     } finally {
-      _killEscalationTimer?.cancel();
-      _killEscalationTimer = null;
       await subOut.cancel();
       await subErr.cancel();
       if (_activeProcess == process) _activeProcess = null;

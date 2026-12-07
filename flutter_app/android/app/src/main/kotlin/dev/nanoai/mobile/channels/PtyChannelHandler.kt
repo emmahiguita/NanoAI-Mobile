@@ -68,7 +68,7 @@ class PtyChannelHandler : MethodChannel.MethodCallHandler {
         val rows = call.argument<Int>("rows") ?: 24
         val cols = call.argument<Int>("cols") ?: 80
         val id = NanoshellBridge.ptySpawn(argv, envp, ldPreload, rows, cols)
-        Log.i(TAG, "spawn argv=$argv id=$id")
+        Log.i(TAG, "spawn argv=${argv.contentToString()} id=$id")
         result.success(id)
     }
 

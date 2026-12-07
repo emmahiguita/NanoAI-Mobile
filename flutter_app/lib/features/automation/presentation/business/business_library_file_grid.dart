@@ -11,6 +11,7 @@ class BusinessLibraryFileGrid extends StatelessWidget {
   final ValueChanged<BusinessDocument> onSelectDocument, onOpen, onShare;
   final ValueChanged<BusinessDocument> onAnalyzeDocument;
   final ValueChanged<BusinessDocument> onRenameDocument, onDeleteDocument;
+  final VoidCallback? onDocumentSaved;
 
   const BusinessLibraryFileGrid({
     super.key,
@@ -24,6 +25,7 @@ class BusinessLibraryFileGrid extends StatelessWidget {
     required this.onAnalyzeDocument,
     required this.onRenameDocument,
     required this.onDeleteDocument,
+    this.onDocumentSaved,
   });
 
   /// Calcula columnas y altura con el espacio disponible y la escala de texto.
@@ -37,12 +39,12 @@ class BusinessLibraryFileGrid extends StatelessWidget {
       return SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         sliver: SliverGrid.builder(
-          // El ancho máximo agrega columnas en horizontal sin estirar tarjetas.
+          // Reserva espacio real para miniatura (84 px) + cabecera + 3 líneas escaladas.
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
             mainAxisExtent:
-                114 +
-                scaler.scale(13) * 2.4 +
+                144 +
+                scaler.scale(13) * 2.5 +
                 scaler.scale(11) * 1.4,
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
@@ -61,6 +63,7 @@ class BusinessLibraryFileGrid extends StatelessWidget {
               onAnalyze: onAnalyzeDocument,
               onRename: onRenameDocument,
               onDelete: onDeleteDocument,
+              onDocumentSaved: onDocumentSaved,
             );
           },
         ),

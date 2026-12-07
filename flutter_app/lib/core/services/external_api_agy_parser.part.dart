@@ -20,16 +20,12 @@ extension _ExternalApiAgyRunner on ExternalApiInferenceAdapter {
     required Duration timeout,
   }) async {
     final cliModel = _config.apiModel.trim();
-    final modelLabel = (cliModel.isNotEmpty && cliModel != 'gpt-4o-mini')
-        ? cliModel
-        : 'Antigravity CLI (agy)';
     final executable = File('$_usrDir/bin/agy');
     if (!executable.existsSync() || _isNanoBridgeClient(executable)) {
-      final reply = const AgyAgentLogic().analyze(
-        prompt: prompt.trim(),
-        model: modelLabel,
+      throw LLMEngineException(
+        'No hay un binario externo independiente de Antigravity CLI en $_usrDir/bin/agy. '
+        'Selecciona un modelo local, configura una API Cloud o usa @gemini / @deepseek / @chatgpt.',
       );
-      return LLMResult(text: reply, tps: 48.0);
     }
 
     if (!_shell.initialized) await _shell.init();

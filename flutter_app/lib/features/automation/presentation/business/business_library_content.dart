@@ -14,13 +14,14 @@ class BusinessLibraryContent extends StatelessWidget {
   final List<BusinessFolderInfo> folders;
   final List<BusinessDocument> documents;
   final Set<String> selectedPaths;
-  final bool isSelectionMode, isGridView, isChatPicker;
+  final bool isSelectionMode, isGridView, isChatPicker, isModal;
   final ValueChanged<String> onCategory, onSortChange, onFileTypeChange;
   final ValueChanged<String> onRenameFolder, onDeleteFolder;
   final ValueChanged<BusinessDocument> onSelectDocument, onOpen, onShare;
   final ValueChanged<BusinessDocument> onAnalyzeDocument;
   final ValueChanged<BusinessDocument> onRenameDocument, onDeleteDocument;
   final VoidCallback onToggleSelectionMode, onToggleGridView, onShowAll;
+  final VoidCallback? onDocumentSaved;
 
   const BusinessLibraryContent({
     super.key,
@@ -34,6 +35,7 @@ class BusinessLibraryContent extends StatelessWidget {
     required this.isSelectionMode,
     required this.isGridView,
     required this.isChatPicker,
+    this.isModal = false,
     required this.onCategory,
     required this.onSortChange,
     required this.onFileTypeChange,
@@ -48,6 +50,7 @@ class BusinessLibraryContent extends StatelessWidget {
     required this.onToggleSelectionMode,
     required this.onToggleGridView,
     required this.onShowAll,
+    this.onDocumentSaved,
   });
 
   @override
@@ -68,21 +71,24 @@ class BusinessLibraryContent extends StatelessWidget {
       ),
       if (query.isEmpty)
         SliverToBoxAdapter(
-          child: BusinessLibraryFoldersCarousel(
-            folders: folders,
-            isDark: Theme.of(context).brightness == Brightness.dark,
-            onCategory: onCategory,
-            onRenameFolder: onRenameFolder,
-            onDeleteFolder: onDeleteFolder,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: BusinessLibraryFoldersCarousel(
+              folders: folders,
+              selectedCategory: category,
+              isDark: Theme.of(context).brightness == Brightness.dark,
+              onCategory: onCategory,
+              onRenameFolder: onRenameFolder,
+              onDeleteFolder: onDeleteFolder,
+            ),
           ),
         ),
-      _section(
-        context,
-        category == BusinessDocumentLibrary.allCategory ? 'Archivos recientes' : category,
-        (category != BusinessDocumentLibrary.allCategory || fileType != 'all' || query.isNotEmpty)
-            ? onShowAll
-            : null,
-      ),
+      if (category != BusinessDocumentLibrary.allCategory || fileType != 'all' || query.isNotEmpty)
+        _section(
+          context,
+          category == BusinessDocumentLibrary.allCategory ? 'Resultados filtrados' : category,
+          onShowAll,
+        ),
       if (documents.isEmpty)
         _empty(context)
       else if (isGridView)
@@ -97,6 +103,7 @@ class BusinessLibraryContent extends StatelessWidget {
           onAnalyzeDocument: onAnalyzeDocument,
           onRenameDocument: onRenameDocument,
           onDeleteDocument: onDeleteDocument,
+          onDocumentSaved: onDocumentSaved,
         )
       else
         BusinessLibraryFileList(
@@ -111,10 +118,11 @@ class BusinessLibraryContent extends StatelessWidget {
           onAnalyzeDocument: onAnalyzeDocument,
           onRenameDocument: onRenameDocument,
           onDeleteDocument: onDeleteDocument,
+          onDocumentSaved: onDocumentSaved,
         ),
       SliverToBoxAdapter(
         child: SizedBox(
-          height: (!isSelectionMode && selectedPaths.isEmpty && !isChatPicker)
+          height: (!isSelectionMode && selectedPaths.isEmpty && !isModal)
               ? (MediaQuery.orientationOf(context) == Orientation.landscape
                     ? kNanoBarScrollReserveLandscape
                     : kNanoBarScrollReserve)

@@ -11,6 +11,7 @@ import 'package:nanoai/features/models/domain/local_model.dart';
 import 'package:nanoai/features/terminal/agy_session_helper.dart';
 import 'agy_models_discovery.dart';
 import '../domain/chat_selectable_model.dart';
+import '../../models/data/desktop_model_storage_scanner.dart';
 
 part 'chat_model_activation.part.dart';
 
@@ -60,9 +61,15 @@ final chatSelectableModelsProvider =
         );
       }
 
-      for (final detected in modelsState.detected.where((d) => d.usable)) {
+      final detectedList = modelsState.detected.isNotEmpty
+          ? modelsState.detected
+          : (Platform.isWindows || Platform.isLinux || Platform.isMacOS
+                ? await DesktopModelStorageScanner.scanDesktopModels()
+                : const []);
+      for (final detected in detectedList.where((d) => d.usable)) {
         final targetPath = detected.path ?? detected.uri;
         if (result.any((m) => m.localPath == targetPath)) continue;
+        final isActive = targetPath == chatState.activeModelPath;
         result.add(
           ChatSelectableModel(
             id: detected.uri,
@@ -70,7 +77,9 @@ final chatSelectableModelsProvider =
             subtitle: 'Almacenamiento local GGUF',
             provider: ApiProviderKind.local,
             origin: ChatModelOrigin.device,
-            statusLabel: 'Instalado',
+            statusLabel: isActive && chatState.engineOnline
+                ? 'Listo'
+                : 'Instalado',
             isLocal: true,
             isInstalled: true,
             localPath: targetPath,

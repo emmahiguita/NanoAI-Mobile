@@ -15,18 +15,20 @@ extension _ChatScreenConversation on _ChatScreenState {
       );
   }
 
-  /// Añade parciales al borrador original. Detener invalida resultados tardíos.
+  /// Captura dictado profesional corto o de párrafo completo sin perder lo hablado al detener.
+  ///
+  /// QUÉ HACE:
+  /// Si `_listening` está activo y el usuario pulsa Detener, invoca `finishVoiceRecognition()`
+  /// para cerrar el micrófono y transcribir todo el audio capturado (en lugar de cancelarlo).
   Future<void> _toggleMic() async {
     if (!_listening && _conversationActive) await _toggleConversation();
     if (!mounted) return;
+    final notifier = ref.read(chatProvider.notifier);
+
     if (_listening) {
-      ++_dictationEpoch;
-      setState(() => _listening = false);
-      NanoFloatingWrapper.activeController?.setListening(false);
-      final subscription = _partialSub;
-      _partialSub = null;
-      await subscription?.cancel();
-      await NanoRuntimeApi.instance.cancelVoiceRecognition();
+      notifier.liveVoiceStatusText.value = 'Transcribiendo tu dictado…';
+      notifier.liveVoiceAudioLevel.value = 0.0;
+      await NanoRuntimeApi.instance.finishVoiceRecognition();
       return;
     }
 
@@ -34,41 +36,71 @@ extension _ChatScreenConversation on _ChatScreenState {
     final draft = _textController.text;
     String lastApplied = draft;
     _dictatedText = '';
+
     void apply(String speech) {
-      if (!mounted || epoch != _dictationEpoch || speech.trim().isEmpty) return;
-      _dictatedText = speech.trim();
+      final clean = speech.trim();
+      if (!mounted || epoch != _dictationEpoch || clean.isEmpty) return;
+      _dictatedText = clean;
       if (_textController.text != lastApplied) return;
-      final text = draft.isEmpty
-          ? speech.trim()
-          : '${draft.trimRight()} ${speech.trim()}';
-      lastApplied = text;
+      final merged = draft.isEmpty ? clean : '${draft.trimRight()} $clean';
+      lastApplied = merged;
       _textController.value = TextEditingValue(
-        text: text,
-        selection: TextSelection.collapsed(offset: text.length),
+        text: merged,
+        selection: TextSelection.collapsed(offset: merged.length),
       );
     }
 
     setState(() => _listening = true);
     NanoFloatingWrapper.activeController?.setListening(true);
-    final subscription = NanoRuntimeApi.instance.voicePartialStream.listen(
-      apply,
-    );
-    _partialSub = subscription;
-    final text = await NanoRuntimeApi.instance.startVoiceRecognition();
-    await subscription.cancel();
-    if (!mounted || epoch != _dictationEpoch) return;
-    _partialSub = null;
-    if (text != null) apply(text);
-    setState(() => _listening = false);
-    NanoFloatingWrapper.activeController?.setListening(false);
-    if (_dictatedText.isEmpty) {
-      _showHonestError('No se pudo reconocer el audio. Inténtalo de nuevo.');
+    notifier.liveVoiceStatusText.value =
+        'Escuchando… toca Detener cuando termines';
+
+    final partialSub = NanoRuntimeApi.instance.voicePartialStream.listen(apply);
+    final rmsSub = NanoRuntimeApi.instance.voiceRmsStream.listen((rms) {
+      if (mounted && epoch == _dictationEpoch) {
+        notifier.liveVoiceAudioLevel.value = rms;
+      }
+    });
+    _partialSub = partialSub;
+
+    try {
+      final contacts = VoiceActionOrchestrator.shared.cachedContactNames;
+      final hints = VoiceTranscriptRescorer.buildBiasingHints(
+        contactNames: contacts,
+      );
+      final text = await NanoHybridSttService.instance.captureAndTranscribe(
+        manualDictation: true,
+        biasingHints: hints,
+        knownContacts: contacts,
+        onStatus: (status) {
+          if (mounted && epoch == _dictationEpoch) {
+            notifier.liveVoiceStatusText.value = status;
+          }
+        },
+      );
+      if (!mounted || epoch != _dictationEpoch) return;
+      if (text != null && text.trim().isNotEmpty) {
+        apply(text);
+      }
+      if (_dictatedText.isEmpty) {
+        _showHonestError(
+          'No se detectó voz clara. Acércate al micrófono e inténtalo de nuevo.',
+        );
+      }
+    } finally {
+      await partialSub.cancel();
+      await rmsSub.cancel();
+      if (epoch == _dictationEpoch) {
+        _partialSub = null;
+        notifier.liveVoiceAudioLevel.value = 0.0;
+        notifier.liveVoiceStatusText.value = '';
+        if (mounted) setState(() => _listening = false);
+        NanoFloatingWrapper.activeController?.setListening(false);
+      }
     }
   }
 
-  /// VOICE-NATURAL-01 — activa/detiene el modo conversación continua. Tap en ∞
-  /// inicia el ciclo (hablar ↔ responder ↔ volver a escuchar); tap en ■ lo
-  /// detiene con barge-in. El dictado del mic sigue intacto.
+  /// Activa o detiene la conversación continua por voz (Gemini Live o bucle por turnos).
   Future<void> _toggleConversation() async {
     final notifier = ref.read(chatProvider.notifier);
     if (notifier.isVoiceConversationActive) {
@@ -76,16 +108,12 @@ extension _ChatScreenConversation on _ChatScreenState {
       if (mounted) setState(() => _conversationActive = false);
       return;
     }
-    if (_listening) return; // dictado en curso: no pisar el micrófono
-    await ref.read(settingsProvider.notifier).setVoiceEnabled(true);
-    if (!mounted) return;
+    if (_listening) return;
     notifier.liveVoiceStatusText.value = 'Iniciando voz…';
     setState(() => _conversationActive = true);
     final completed = await notifier.startVoiceConversation();
     if (mounted) setState(() => _conversationActive = false);
     if (!completed && mounted) {
-      // El ciclo terminó sin escuchar nada: fallo del reconocedor o silencio
-      // instantáneo. Aviso honesto en vez de "no pasó nada".
       _showHonestError(
         'No se pudo escuchar nada. Verifica el micrófono y la conexión.',
       );
@@ -95,10 +123,7 @@ extension _ChatScreenConversation on _ChatScreenState {
   /// Desplaza al final tras insertar un mensaje o recuperar el historial.
   void _scrollToBottom({bool forceJump = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Guard: el widget puede desmontarse antes de que se ejecute el callback.
-      if (!mounted || _isReadingMode || !_scrollController.hasClients) {
-        return;
-      }
+      if (!mounted || _isReadingMode || !_scrollController.hasClients) return;
       final target = _scrollController.position.maxScrollExtent;
       if (forceJump || MediaQuery.disableAnimationsOf(context)) {
         _scrollController.jumpTo(target);
@@ -123,9 +148,7 @@ extension _ChatScreenConversation on _ChatScreenState {
     _streamScrollScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _streamScrollScheduled = false;
-      if (!mounted || _isReadingMode || !_scrollController.hasClients) {
-        return;
-      }
+      if (!mounted || _isReadingMode || !_scrollController.hasClients) return;
       final position = _scrollController.position;
       if (!position.isScrollingNotifier.value) {
         position.jumpTo(position.maxScrollExtent);
@@ -133,9 +156,7 @@ extension _ChatScreenConversation on _ChatScreenState {
     });
   }
 
-  /// QUÉ HACE: Inicia una nueva sesión limpia archivando la anterior en el historial soberano.
-  /// CÓMO FUNCIONA: Si hay mensajes, los persiste en ChatHistoryStore y resetea ChatNotifier.
-  /// POR QUÉ: Permite al usuario comenzar un nuevo tema sin diálogos destructivos confusos.
+  /// Inicia una nueva sesión limpia archivando la anterior en el historial soberano.
   Future<void> _startNewConversation(ChatNotifier notifier) async {
     final state = ref.read(chatProvider);
     if (state.messages.isEmpty) return;

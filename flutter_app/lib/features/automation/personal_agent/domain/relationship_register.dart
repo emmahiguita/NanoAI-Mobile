@@ -170,7 +170,14 @@ final class RelationshipRegister {
     Map<String, dynamic> tone = {};
     try {
       tone = jsonDecode(facts['tone'] ?? '{}') as Map<String, dynamic>;
-    } catch (_) {}
+    } catch (e) {
+      assert(() {
+        // Ignorado en release solo si el JSON heredado está corrupto; trazado en debug.
+        // ignore: avoid_print
+        print('[RelationshipRegister] tone JSON inválido: $e');
+        return true;
+      }());
+    }
     final formal = facts['styleRegister']?.toLowerCase() == 'formal';
     return 'Trato ${formal ? 'formal' : 'natural'}. '
         '${tone['verbosity'] == 'breve'

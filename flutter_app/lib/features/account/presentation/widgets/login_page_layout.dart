@@ -18,11 +18,12 @@ class LoginPageLayout extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, size) {
       final isLandscape = size.maxWidth >= 700 && size.maxWidth > size.maxHeight;
+      final compact = size.maxHeight < 660;
       final horizontalPad = size.maxWidth < 360 ? 16.0 : 22.0;
-      final verticalPad = size.maxHeight < 620 ? 14.0 : 20.0;
+      final verticalPad = compact ? 8.0 : (size.maxHeight < 620 ? 14.0 : 20.0);
       final access = Column(
         mainAxisSize: MainAxisSize.min,
-        children: [form, const SizedBox(height: 14), footer],
+        children: [form, SizedBox(height: compact ? 10 : 14), footer],
       );
 
       return SingleChildScrollView(
@@ -40,7 +41,7 @@ class LoginPageLayout extends StatelessWidget {
           ),
           child: Center(
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: isLandscape ? 820 : 410),
+              constraints: BoxConstraints(maxWidth: isLandscape ? 760 : 340),
               child: isLandscape
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -58,7 +59,7 @@ class LoginPageLayout extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const LoginAuthHeader(isLandscape: false),
-                        const SizedBox(height: 14),
+                        SizedBox(height: compact ? 10 : 14),
                         access,
                       ],
                     ),

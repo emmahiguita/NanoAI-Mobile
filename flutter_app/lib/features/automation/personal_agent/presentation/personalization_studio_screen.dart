@@ -27,6 +27,7 @@ import '../../presentation/widgets/conversation_semantic_badge.dart';
 import '../application/personal_style_seed.dart';
 
 part 'personalization_studio_actions.dart';
+part 'personalization_studio_content_actions.part.dart';
 part 'personalization_studio_actions_dialogs.dart';
 part 'personalization_studio_actions_crud.part.dart';
 part 'personalization_studio_actions_import.dart';

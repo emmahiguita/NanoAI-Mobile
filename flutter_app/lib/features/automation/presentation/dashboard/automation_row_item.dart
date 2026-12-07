@@ -53,10 +53,12 @@ class _AutomationRowItemState extends State<AutomationRowItem> {
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWide = screenWidth >= 600;
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
-    final verticalPadding = isLandscape ? 3.0 : 3.5;
-    final minHeight = isLandscape ? 40.0 : 42.0;
+    final verticalPadding = isWide ? 6.5 : (isLandscape ? 3.0 : 3.5);
+    final minHeight = isWide ? 48.0 : (isLandscape ? 40.0 : 42.0);
 
     return AnimatedScale(
       scale: _pressed ? 0.985 : 1.0,

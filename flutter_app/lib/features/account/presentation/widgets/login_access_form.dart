@@ -4,14 +4,11 @@ import 'frost_login_surface.dart';
 import 'login_social_actions.dart';
 import 'nano_glass_field.dart';
 
-/// Formulario principal de acceso con estética Liquid Glass sobre blanco hielo.
+/// Formulario de acceso compacto con superficie Liquid Glass sutil.
 ///
-/// Qué hace: Gestiona los campos de correo y contraseña, el enlace de recuperación,
-/// el botón de inicio de sesión y las acciones alternativas en una única superficie
-/// translúcida esmerilada sin anidar tarjetas dentro de tarjetas.
-/// Cómo se conecta: Recibe controladores y callbacks desde `LoginScreen`.
-/// Por qué toma estas decisiones: Aplica bordes finos azulados (`#C6D9F7`),
-/// texto en azul marino profundo (`#091B4A`) y foco en azul Nano (`#1765F5`).
+/// - Campos de 48 dp, tipografía 14 sp e iconos 18–20 dp.
+/// - Márgenes internos 16 dp y separación 10–12 dp.
+/// - Conserva validación, recuperación, Google y acceso local sin cambios funcionales.
 class LoginAccessForm extends StatelessWidget {
   const LoginAccessForm({
     super.key,
@@ -30,10 +27,40 @@ class LoginAccessForm extends StatelessWidget {
   final VoidCallback onLogin, onGoogle, onLocal, onForgot;
   final String? error;
 
-  static OutlineInputBorder _fieldBorder(Color color, [double width = 1.0]) =>
+  static OutlineInputBorder _border(Color color, [double width = 1.0]) =>
       OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide(color: color, width: width),
+      );
+
+  /// Mensaje de error legible sin romper el flujo del formulario.
+  Widget _errorBox(String message) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: FrostLoginSurface.errorRed.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: FrostLoginSurface.errorRed.withValues(alpha: 0.28),
+          ),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.info_outline_rounded,
+                color: FrostLoginSurface.errorRed, size: 17),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  color: FrostLoginSurface.errorRed,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
       );
 
   @override
@@ -41,24 +68,16 @@ class LoginAccessForm extends StatelessWidget {
     const borderTint = Color(0xFFC6D9F7);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.64),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.92),
-          width: 1.2,
-        ),
+        color: Colors.white.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.85)),
         boxShadow: [
           BoxShadow(
-            color: FrostLoginSurface.deepNavy.withValues(alpha: 0.06),
-            blurRadius: 28,
-            offset: const Offset(0, 12),
-          ),
-          BoxShadow(
-            color: FrostLoginSurface.nanoBlue.withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
+            color: FrostLoginSurface.deepNavy.withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -66,33 +85,39 @@ class LoginAccessForm extends StatelessWidget {
         data: Theme.of(context).copyWith(
           inputDecorationTheme: InputDecorationTheme(
             filled: true,
-            fillColor: Colors.white.withValues(alpha: 0.84),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            fillColor: Colors.white.withValues(alpha: 0.78),
+            isDense: true,
+            constraints: const BoxConstraints(minHeight: 48),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             labelStyle: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 13.5,
+              fontSize: 14,
               fontWeight: FontWeight.w500,
               color: FrostLoginSurface.slateBlueGrey,
             ),
             hintStyle: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 13.5,
-              color: FrostLoginSurface.slateBlueGrey.withValues(alpha: 0.65),
+              fontSize: 14,
+              color: FrostLoginSurface.slateBlueGrey.withValues(alpha: 0.60),
             ),
             floatingLabelStyle: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 13.5,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
               color: FrostLoginSurface.nanoBlue,
             ),
             prefixIconColor: FrostLoginSurface.slateBlueGrey,
             suffixIconColor: FrostLoginSurface.slateBlueGrey,
-            prefixIconConstraints: const BoxConstraints(minWidth: 46),
-            border: _fieldBorder(borderTint),
-            enabledBorder: _fieldBorder(borderTint),
-            focusedBorder: _fieldBorder(FrostLoginSurface.nanoBlue, 1.5),
-            errorBorder: _fieldBorder(FrostLoginSurface.errorRed.withValues(alpha: 0.75)),
-            focusedErrorBorder: _fieldBorder(FrostLoginSurface.errorRed, 1.4),
+            prefixIconConstraints:
+                const BoxConstraints(minWidth: 42, minHeight: 42),
+            border: _border(borderTint),
+            enabledBorder: _border(borderTint),
+            focusedBorder: _border(FrostLoginSurface.nanoBlue, 1.5),
+            errorBorder:
+                _border(FrostLoginSurface.errorRed.withValues(alpha: 0.75)),
+            focusedErrorBorder:
+                _border(FrostLoginSurface.errorRed, 1.4),
           ),
         ),
         child: AutofillGroup(
@@ -101,41 +126,8 @@ class LoginAccessForm extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (error != null) ...[
-                Semantics(
-                  liveRegion: true,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    decoration: BoxDecoration(
-                      color: FrostLoginSurface.errorRed.withValues(alpha: 0.09),
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(
-                        color: FrostLoginSurface.errorRed.withValues(alpha: 0.30),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.info_outline_rounded,
-                          color: FrostLoginSurface.errorRed,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            error!,
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              color: FrostLoginSurface.errorRed,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
+                Semantics(liveRegion: true, child: _errorBox(error!)),
+                const SizedBox(height: 10),
               ],
               NanoGlassField(
                 controller: email,
@@ -147,7 +139,7 @@ class LoginAccessForm extends StatelessWidget {
                     ? 'Ingresa un correo válido'
                     : null,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               NanoGlassField(
                 controller: password,
                 label: 'Contraseña',
@@ -166,7 +158,8 @@ class LoginAccessForm extends StatelessWidget {
                 child: TextButton(
                   onPressed: busy ? null : onForgot,
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 4, vertical: 2),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -183,8 +176,12 @@ class LoginAccessForm extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               FrostLoginButton(busy: busy, onPressed: onLogin),
-              const SizedBox(height: 16),
-              LoginSocialActions(busy: busy, onGoogle: onGoogle, onLocal: onLocal),
+              const SizedBox(height: 12),
+              LoginSocialActions(
+                busy: busy,
+                onGoogle: onGoogle,
+                onLocal: onLocal,
+              ),
             ],
           ),
         ),

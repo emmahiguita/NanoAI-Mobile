@@ -76,3 +76,35 @@ class _NanoGlassWindowTransitionState
     );
   }
 }
+
+/// Botón de cierre compacto superpuesto sin agregar franja superior desperdiciada.
+///
+/// QUÉ HACE: Expone un cierre accesible de 28×28 en la esquina superior derecha
+///           de cualquier ventana `NanoWindowChrome.managed` sin añadir 40 px vacíos arriba.
+/// POR QUÉ EXISTE: Unifica el borde superior profesional en todos los modales de Nano Mobile.
+class _ManagedGlassCloseButton extends StatelessWidget {
+  const _ManagedGlassCloseButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 28,
+      height: 28,
+      child: Semantics(
+        label: 'Cerrar ventana',
+        button: true,
+        child: IconButton(
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          onPressed: () => Navigator.of(context).pop(),
+          icon: Icon(
+            CupertinoIcons.xmark_circle_fill,
+            size: 20,
+            color: scheme.onSurfaceVariant.withValues(alpha: 0.68),
+          ),
+        ),
+      ),
+    );
+  }
+}

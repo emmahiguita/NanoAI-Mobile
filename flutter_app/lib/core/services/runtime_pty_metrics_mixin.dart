@@ -1,11 +1,15 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'runtime_channels.dart';
+import 'windows_pty_backend.dart';
 
 /// Primitivas PTY (`com.nanoai/pty`) y métricas de dispositivo (`com.nanoai/device_metrics`).
 mixin RuntimePtyMetricsMixin on RuntimeChannelSupport {
   static const _pty = MethodChannel(NanoRuntimeChannels.pty);
   static const _metrics = MethodChannel(NanoRuntimeChannels.deviceMetrics);
+  static bool get _useDesktopPty =>
+      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
   Future<num?> ptySpawn({
     required List<String> argv,
@@ -14,6 +18,9 @@ mixin RuntimePtyMetricsMixin on RuntimeChannelSupport {
     int rows = 24,
     int cols = 80,
   }) async {
+    if (_useDesktopPty) {
+      return WindowsPtyBackend.instance.spawn(argv: argv, envp: envp);
+    }
     try {
       return await _pty.invokeMethod<num?>('ptySpawn', {
         'argv': argv,
@@ -29,6 +36,7 @@ mixin RuntimePtyMetricsMixin on RuntimeChannelSupport {
   }
 
   Future<int> ptyWrite(int id, Uint8List data) async {
+    if (_useDesktopPty) return WindowsPtyBackend.instance.write(id, data);
     try {
       return await _pty.invokeMethod<int>('ptyWrite', {
             'id': id,
@@ -42,6 +50,9 @@ mixin RuntimePtyMetricsMixin on RuntimeChannelSupport {
   }
 
   Future<Uint8List?> ptyRead(int id, {int maxBytes = 4096}) async {
+    if (_useDesktopPty) {
+      return WindowsPtyBackend.instance.read(id, maxBytes: maxBytes);
+    }
     try {
       return await _pty.invokeMethod<Uint8List?>('ptyRead', {
         'id': id,
@@ -54,6 +65,7 @@ mixin RuntimePtyMetricsMixin on RuntimeChannelSupport {
   }
 
   Future<void> ptyResize(int id, int rows, int cols) async {
+    if (_useDesktopPty) return;
     try {
       await _pty.invokeMethod('ptyResize', {
         'id': id,
@@ -66,6 +78,10 @@ mixin RuntimePtyMetricsMixin on RuntimeChannelSupport {
   }
 
   Future<void> ptyKill(int id, {int signal = 2}) async {
+    if (_useDesktopPty) {
+      WindowsPtyBackend.instance.kill(id);
+      return;
+    }
     try {
       await _pty.invokeMethod('ptyKill', {'id': id, 'signal': signal});
     } catch (e) {
@@ -74,6 +90,10 @@ mixin RuntimePtyMetricsMixin on RuntimeChannelSupport {
   }
 
   Future<void> ptyClose(int id) async {
+    if (_useDesktopPty) {
+      WindowsPtyBackend.instance.close(id);
+      return;
+    }
     try {
       await _pty.invokeMethod('ptyClose', {'id': id});
     } catch (e) {
@@ -82,6 +102,7 @@ mixin RuntimePtyMetricsMixin on RuntimeChannelSupport {
   }
 
   Future<int?> ptyGetPid(int id) async {
+    if (_useDesktopPty) return WindowsPtyBackend.instance.getPid(id);
     try {
       return await _pty.invokeMethod<int>('ptyGetPid', {'id': id});
     } catch (e) {
@@ -91,6 +112,7 @@ mixin RuntimePtyMetricsMixin on RuntimeChannelSupport {
   }
 
   Future<int> ptyIsAlive(int id) async {
+    if (_useDesktopPty) return WindowsPtyBackend.instance.isAlive(id);
     try {
       return await _pty.invokeMethod<int>('ptyIsAlive', {'id': id}) ?? 1;
     } catch (e) {
@@ -100,9 +122,13 @@ mixin RuntimePtyMetricsMixin on RuntimeChannelSupport {
     }
   }
 
-  Future<Map<dynamic, dynamic>?> getMetrics() =>
-      invokeMapNullable(_metrics, 'getMetrics');
+  Future<Map<dynamic, dynamic>?> getMetrics() async {
+    if (_useDesktopPty) return WindowsPtyBackend.instance.getMetrics();
+    return invokeMapNullable(_metrics, 'getMetrics');
+  }
 
-  Future<Map<dynamic, dynamic>?> getDeviceIdentity() =>
-      invokeMapNullable(_metrics, 'getDeviceIdentity');
+  Future<Map<dynamic, dynamic>?> getDeviceIdentity() async {
+    if (_useDesktopPty) return WindowsPtyBackend.instance.getDeviceIdentity();
+    return invokeMapNullable(_metrics, 'getDeviceIdentity');
+  }
 }

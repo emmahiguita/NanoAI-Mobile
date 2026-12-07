@@ -98,7 +98,9 @@ extension _TerminalLayout on _TerminalTabScreenState {
                     TerminalTopBar(
                       sessions: _sessions,
                       activeIndex: _active,
-                      compact: compact,
+                      compact: compact || widget.embedded,
+                      embedded: widget.embedded,
+                      extraTrailing: widget.embeddedTrailing,
                       onSelectTab: (index) => _update(() => _active = index),
                       onCloseTab: _closeTab,
                       onAddTab: _addNewTab,

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
+import 'engine_liveness_contract.dart';
 import 'llm_engine_models.dart';
 
 /// Sondas de salud, carga de modelo, telemetría `/api/status` y viabilidad `/api/viability`.
@@ -24,10 +26,8 @@ class LlmEngineHealthProbe {
         final r = await client
             .get(Uri.parse('$baseUrl/health'), headers: authHeaders)
             .timeout(requestTimeout);
-        if (r.statusCode == 200) {
-          if (r.body.contains('"status":"ok"')) return true;
-          debugPrint('[llm] health check response inválido: ${r.body}');
-          return false;
+        if (engineLivenessIsHealthy(statusCode: r.statusCode, body: r.body)) {
+          return true;
         }
         debugPrint('[llm] health check HTTP ${r.statusCode}');
         return false;

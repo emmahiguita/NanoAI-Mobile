@@ -7,69 +7,34 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
-import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.Log
 import java.io.File
 
 /**
- * Generación procedural de recursos gráficos estáticos (wallpaper e iconos PNG
- * del panel tint2) adaptados a la resolución real del framebuffer VNC.
+ * QUÉ HACE: Genera de forma procedural el fondo de pantalla PNG del escritorio Linux
+ * adaptado a la resolución del framebuffer VNC y delega la creación de iconos `tint2`.
+ *
+ * CÓMO FUNCIONA: Renderiza degradados, malla geométrica y emblema NANO sobre un
+ * [Bitmap] reciclado determinísticamente en `finally`, delegando los iconos de panel
+ * a [DesktopLauncherIconWriter].
+ *
+ * POR QUÉ EXISTE: Provee identidad visual nítida sin empaquetar bitmaps pesados en el
+ * APK, manteniendo el generador por debajo de 200 líneas.
  */
 object DesktopWallpaperGenerator {
     private const val TAG = "desktop-gfx"
 
-    /** Devuelve la ruta del wallpaper generado y el flag para `feh`. */
+    /** Devuelve la ruta del wallpaper generado y el flag de escalado para `feh`. */
     fun wallpaperForLaunch(usrDir: File): Pair<File, String> {
         val homeDir = File(usrDir.parentFile, "home")
         return File(homeDir, ".nano-wallpaper.png") to "--bg-scale"
     }
 
-    /** Genera un icono PNG de 112x112px para los lanzadores de `tint2`. */
-    fun writeLauncherIcon(target: File, kind: String) {
-        target.parentFile?.mkdirs()
-        val bitmap = Bitmap.createBitmap(112, 112, Bitmap.Config.ARGB_8888)
-        try {
-            val canvas = Canvas(bitmap)
-            canvas.scale(1.75f, 1.75f)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            paint.color = Color.rgb(11, 27, 43)
-            canvas.drawRoundRect(RectF(2f, 2f, 62f, 62f), 15f, 15f, paint)
-            paint.color = Color.rgb(91, 218, 241)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 4.5f
-            paint.strokeCap = Paint.Cap.ROUND
-            when (kind) {
-                "terminal" -> {
-                    canvas.drawLine(18f, 22f, 28f, 32f, paint)
-                    canvas.drawLine(28f, 32f, 18f, 42f, paint)
-                    canvas.drawLine(34f, 42f, 47f, 42f, paint)
-                }
-                "files" -> {
-                    val path = Path().apply {
-                        moveTo(14f, 23f); lineTo(28f, 23f); lineTo(33f, 28f)
-                        lineTo(50f, 28f); lineTo(47f, 45f); lineTo(14f, 45f)
-                        close()
-                    }
-                    canvas.drawPath(path, paint)
-                }
-                "editor" -> {
-                    canvas.drawLine(20f, 44f, 43f, 21f, paint)
-                    canvas.drawLine(18f, 46f, 25f, 44f, paint)
-                    canvas.drawLine(43f, 21f, 47f, 25f, paint)
-                }
-                else -> {
-                    canvas.drawCircle(32f, 32f, 18f, paint)
-                    canvas.drawCircle(32f, 23f, 1.5f, paint)
-                    canvas.drawLine(32f, 31f, 32f, 42f, paint)
-                }
-            }
-            target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        } finally {
-            bitmap.recycle()
-        }
-    }
+    /** Genera un icono PNG de 112x112 px para los lanzadores de `tint2`. */
+    fun writeLauncherIcon(target: File, kind: String) =
+        DesktopLauncherIconWriter.write(target, kind)
 
     /** Genera `.nano-wallpaper.png` a la resolución [fbWidth] x [fbHeight]. */
     fun setupWallpaper(usrDir: File, fbWidth: Int, fbHeight: Int) {

@@ -2,11 +2,15 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'nano_ai_models.dart';
 import 'nano_media_format.dart';
+part 'nano_media_download_paths.dart';
 part 'nano_media_download_transfer.dart';
 
-/// Guarda recursos en Android mediante el sistema y conserva el destino inyectado.
+/// Guarda recursos en Android mediante el sistema y, en escritorio, en una
+/// carpeta visible del usuario (Escritorio o Descargas), nunca en el temporal.
 class NanoMediaDownloader {
   NanoMediaDownloader({
     http.Client? client,
@@ -14,7 +18,7 @@ class NanoMediaDownloader {
     MethodChannel? channel,
   }) : _ownsClient = client == null,
        _client = client ?? http.Client(),
-       _basePath = basePath ?? '${Directory.systemTemp.path}/NanoAI',
+       _basePath = basePath,
        _preferNative =
            basePath == null && (channel != null || Platform.isAndroid),
        _channel = channel ?? const MethodChannel('dev.nanoai/floating');
@@ -22,8 +26,11 @@ class NanoMediaDownloader {
   final http.Client _client;
   final bool _ownsClient;
   final bool _preferNative;
-  final String _basePath;
+  final String? _basePath;
   final MethodChannel _channel;
+
+  /// Raíz resuelta una sola vez para escritorio; la ruta inyectada manda.
+  String? _resolvedRoot;
   final _operations = <_NanoDownloadOperation>{};
   static int _nextToken = 0;
   bool _disposed = false;
@@ -50,6 +57,20 @@ class NanoMediaDownloader {
     _operations.add(operation);
     return operation;
   }
+
+  /// Devuelve la carpeta real de destino: la inyectada o la resuelta del
+  /// sistema. En escritorio se memoriza para no repetir el sondeo en cada
+  /// archivo del mismo lote.
+  Future<String> resolveRootDirectory() async {
+    final injected = _basePath;
+    if (injected != null) return injected;
+    return _resolvedRoot ??= await _defaultDownloadRoot();
+  }
+
+  /// Etiqueta breve del destino para la interfaz: Android delega el guardado
+  /// en su descargador del sistema, por eso conserva el texto de Descargas.
+  Future<String> destinationLabel() async =>
+      _preferNative ? 'Descargas/NanoAI' : resolveRootDirectory();
 
   /// Guarda el recurso en su categoría y devuelve el destino confirmado.
   Future<File> download(

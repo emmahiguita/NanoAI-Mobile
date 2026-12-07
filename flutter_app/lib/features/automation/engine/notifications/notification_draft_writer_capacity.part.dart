@@ -43,10 +43,12 @@ String _boundedPersonaText(String text, int maxChars) {
 // No contiene respuestas modelo ni ejemplos a copiar; conserva las barreras.
 String _capacityPersonalSystem({required bool structured}) => [
   PersonalPromptPolicy.base,
+  PersonalLanguagePolicy.instructions,
   if (structured)
     'Devuelve JSON: {"reply":"","intent":"","relation":"",'
-        '"missingFacts":[],"requiresAction":false}. Si falta un dato o '
-        'hace falta actuar, requiresAction=true y explica qué falta en missingFacts.'
+        '"missingFacts":[],"requiresAction":false}. Si falta un dato, hay '
+        'emergencia personal, conflicto grave o pedido de dinero, '
+        'requiresAction=true y explica qué falta en missingFacts.'
   else
     PersonalPromptPolicy.plainOutput,
 ].join('\n');

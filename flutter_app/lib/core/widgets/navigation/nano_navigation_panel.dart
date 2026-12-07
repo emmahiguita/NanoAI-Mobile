@@ -4,16 +4,21 @@
 
 library;
 
-import 'dart:ui' show ImageFilter;
 import 'dart:async';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../theme/nano_breakpoint.dart';
 import '../../performance/nano_device_performance_tier.dart';
-import '../../theme/nano_motion.dart';
 import 'nano_bottom_dock_layer.dart';
+import 'desktop/nano_desktop_nav_rail.dart';
+import 'desktop/nano_universal_desktop_navigation.dart';
 import 'nano_destination.dart';
+import 'nano_dock_geometry.dart';
 import 'nano_dock_viewport.dart';
+import 'nano_fab_backdrop_barrier.dart';
+import 'nano_fab_menu.dart';
 import '../nano_glass_window_tracker.dart';
 import 'nano_nav_constants.dart';
 import 'nano_nav_dock_mode.dart';
@@ -41,11 +46,10 @@ class _NanoFloatingNavigationFrameState
   bool _toolWasRunning = false;
   Offset _dragOffset = Offset.zero;
   Offset? _dragPosition;
-  double _dockHeight = 0;
+  double _dockHeight = kNanoInitialDockHeight;
 
   void _reportDockHeight(double height) {
     if (!mounted || (height - _dockHeight).abs() < .5) return;
-    if (ref.read(nanoNavModeProvider).isFabMenuOpen) return;
     setState(() => _dockHeight = height);
   }
 

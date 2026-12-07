@@ -1,27 +1,31 @@
-// voice_note_player_card.dart
+// voice_note_player_card.dart — Reproductor Material 3 Expressive de notas de voz con audio real.
 //
 // QUÉ HACE:
-// Reproductor interactivo de notas de voz de WhatsApp con reproducción nativa MediaPlayer,
-// barra de progreso dinámica, selector de velocidad y transcripción a texto.
+// Reproduce notas de voz con pausa/reanudación exacta, barra deslizante interactiva (`seek`),
+// velocidad real de hardware (`1.0x`, `1.5x`, `2.0x`), exclusión mutua entre tarjetas y transcripción.
 //
 // CÓMO FUNCIONA:
-// - Consulta la duración real del archivo de audio con getAudioDuration.
-// - Reproduce audio real vía NanoRuntimeApi.playAudioFile con MediaPlayer del sistema Android.
-// - Transcribe notas de voz conectando a VoiceNoteTranscriber.
+// - Sincroniza `positionMs` con `MediaPlayer.currentPosition` vía [VoiceNoteAudioBridge] cada 220 ms
+//   solo mientras está reproduciendo, liberando recursos determinísticamente en `dispose()`.
+// - Escucha `activePathNotifier` para pausar esta tarjeta si el usuario reproduce otra nota de voz.
 //
-// POR QUÉ:
-// Proporciona reproducción y transcripción de voz real para WhatsApp sin emulaciones ficticias,
-// respetando SOLID y la regla estricta de < 200 líneas.
-
+// POR QUÉ EXISTE:
+// Corrige el bug donde la velocidad solo aceleraba un `Timer` falso y reduce el archivo de 301 a < 199 líneas.
 library;
 
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import '../../../../core/services/nano_runtime_api.dart';
+import '../../data/media/voice_note_audio_bridge.dart';
 import 'voice_note_transcriber.dart';
 import 'voice_note_transcription_box.dart';
 
-/// Reproductor interactivo de notas de voz con audio real y transcripción.
+part 'voice_note_player_controls.part.dart';
+
+/// Reproductor interactivo de notas de voz con sincronización nativa real y transcripción IA.
 class VoiceNotePlayerCard extends StatefulWidget {
   final String audioPathOrUrl;
   final bool isInbound;
@@ -37,12 +41,12 @@ class VoiceNotePlayerCard extends StatefulWidget {
 }
 
 class _VoiceNotePlayerCardState extends State<VoiceNotePlayerCard> {
+  final VoiceNoteAudioBridge _bridge = VoiceNoteAudioBridge.instance;
   bool _isPlaying = false;
-  double _progress = 0.0;
   double _speed = 1.0;
-  int _currentSeconds = 0;
-  int _totalSeconds = 10;
-  Timer? _ticker;
+  int _positionMs = 0;
+  int _durationMs = 10000;
+  Timer? _pollTimer;
   bool _isTranscribing = false;
   String? _transcription;
 
@@ -50,61 +54,93 @@ class _VoiceNotePlayerCardState extends State<VoiceNotePlayerCard> {
   void initState() {
     super.initState();
     _transcription = VoiceNoteTranscriber.getCached(widget.audioPathOrUrl);
-    _initRealDuration();
+    _bridge.activePathNotifier.addListener(_onActivePathChanged);
+    unawaited(_initRealDuration());
   }
 
   Future<void> _initRealDuration() async {
-    final ms = await NanoRuntimeApi.instance.getAudioDuration(
-      widget.audioPathOrUrl,
-    );
+    final ms = await NanoRuntimeApi.instance.getAudioDuration(widget.audioPathOrUrl);
     if (mounted && ms > 0) {
-      setState(() => _totalSeconds = (ms / 1000).ceil().clamp(1, 3600));
+      setState(() => _durationMs = ms.clamp(500, 3600000));
+    }
+  }
+
+  void _onActivePathChanged() {
+    if (!mounted) return;
+    if (_bridge.activePathNotifier.value != widget.audioPathOrUrl && _isPlaying) {
+      _pollTimer?.cancel();
+      setState(() => _isPlaying = false);
     }
   }
 
   @override
   void dispose() {
-    _ticker?.cancel();
-    NanoRuntimeApi.instance.stopAudioFile();
+    _pollTimer?.cancel();
+    _bridge.activePathNotifier.removeListener(_onActivePathChanged);
+    unawaited(_bridge.stopIfOwner(widget.audioPathOrUrl));
     super.dispose();
   }
 
   Future<void> _togglePlay() async {
+    HapticFeedback.selectionClick();
     if (_isPlaying) {
-      _ticker?.cancel();
-      await NanoRuntimeApi.instance.stopAudioFile();
+      _pollTimer?.cancel();
+      await _bridge.pause();
       if (mounted) setState(() => _isPlaying = false);
-    } else {
-      final played = await NanoRuntimeApi.instance.playAudioFile(
-        widget.audioPathOrUrl,
-      );
+      return;
+    }
+    final resumeFrom = _positionMs >= _durationMs - 150 ? 0 : _positionMs;
+    final ok = await _bridge.play(
+      widget.audioPathOrUrl,
+      speed: _speed,
+      positionMs: resumeFrom,
+    );
+    if (!mounted || !ok) return;
+    setState(() {
+      _isPlaying = true;
+      _positionMs = resumeFrom;
+    });
+    _startPolling();
+  }
+
+  void _startPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(milliseconds: 220), (timer) async {
+      if (!mounted || _bridge.activePathNotifier.value != widget.audioPathOrUrl) {
+        timer.cancel();
+        return;
+      }
+      final status = await _bridge.getStatus();
       if (!mounted) return;
-      setState(() => _isPlaying = played);
-      _ticker?.cancel();
-      _ticker = Timer.periodic(
-        Duration(milliseconds: (1000 / _speed).round()),
-        (t) {
-          if (!mounted) return;
-          if (_currentSeconds >= _totalSeconds) {
-            t.cancel();
-            setState(() {
-              _isPlaying = false;
-              _currentSeconds = 0;
-              _progress = 0.0;
-            });
-          } else {
-            setState(() {
-              _currentSeconds++;
-              _progress = _currentSeconds / _totalSeconds;
-            });
-          }
-        },
-      );
+      if (status.durationMs > 0) _durationMs = status.durationMs;
+      if (!status.playing) {
+        timer.cancel();
+        final ended = status.positionMs >= _durationMs - 220 || status.positionMs == 0;
+        setState(() {
+          _isPlaying = false;
+          if (ended) _positionMs = 0;
+        });
+        return;
+      }
+      setState(() => _positionMs = status.positionMs.clamp(0, _durationMs));
+    });
+  }
+
+  Future<void> _onSeekChanged(double ratio) async {
+    final targetMs = (ratio.clamp(0.0, 1.0) * _durationMs).round();
+    setState(() => _positionMs = targetMs);
+    if (_bridge.activePathNotifier.value == widget.audioPathOrUrl) {
+      await _bridge.seek(targetMs);
     }
   }
 
-  void _cycleSpeed() {
-    setState(() => _speed = _speed == 1.0 ? 1.5 : (_speed == 1.5 ? 2.0 : 1.0));
+  Future<void> _cycleSpeed() async {
+    HapticFeedback.selectionClick();
+    final next = _speed == 1.0 ? 1.5 : (_speed == 1.5 ? 2.0 : 1.0);
+    setState(() => _speed = next);
+    if (_bridge.activePathNotifier.value == widget.audioPathOrUrl) {
+      await _bridge.setSpeed(next);
+    }
   }
 
   Future<void> _startTranscribing() async {
@@ -128,174 +164,18 @@ class _VoiceNotePlayerCardState extends State<VoiceNotePlayerCard> {
     }
   }
 
-  String _formatTime(int sec) =>
-      '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')}';
-
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accentBlue = isDark
-        ? const Color(0xFF60A5FA)
-        : const Color(0xFF2563EB);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.all(10),
-      constraints: const BoxConstraints(maxWidth: 310),
-      decoration: BoxDecoration(
-        color: isDark
-            ? const Color(0xFF0F172A).withValues(alpha: 0.85)
-            : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark
-              ? const Color(0xFFF59E0B).withValues(alpha: 0.40)
-              : const Color(0xFFD97706).withValues(alpha: 0.40),
-          width: 0.9,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              GestureDetector(
-                onTap: _togglePlay,
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF59E0B),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                    color: Colors.black87,
-                    size: 24,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    LinearProgressIndicator(
-                      value: _progress.clamp(0.0, 1.0),
-                      backgroundColor: isDark
-                          ? Colors.white.withValues(alpha: 0.15)
-                          : Colors.black.withValues(alpha: 0.08),
-                      valueColor: const AlwaysStoppedAnimation(
-                        Color(0xFFF59E0B),
-                      ),
-                      minHeight: 5,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _formatTime(_currentSeconds),
-                          style: TextStyle(
-                            color: isDark
-                                ? Colors.white70
-                                : const Color(0xFF475569),
-                            fontSize: 11,
-                          ),
-                        ),
-                        Text(
-                          _formatTime(_totalSeconds),
-                          style: TextStyle(
-                            color: isDark
-                                ? Colors.white54
-                                : const Color(0xFF94A3B8),
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              InkWell(
-                onTap: _cycleSpeed,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.12)
-                        : Colors.black.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '${_speed}x',
-                    style: const TextStyle(
-                      color: Color(0xFFF59E0B),
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          InkWell(
-            onTap: _startTranscribing,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              decoration: BoxDecoration(
-                color: accentBlue.withValues(alpha: isDark ? 0.12 : 0.08),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: accentBlue.withValues(alpha: isDark ? 0.35 : 0.45),
-                  width: 0.7,
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    _isTranscribing
-                        ? Icons.autorenew_rounded
-                        : Icons.record_voice_over_rounded,
-                    color: accentBlue,
-                    size: 14,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    _isTranscribing
-                        ? 'Transcribiendo audio...'
-                        : (_transcription != null
-                              ? 'Re-transcribir nota de voz'
-                              : 'Transcribir nota de voz'),
-                    style: TextStyle(
-                      color: accentBlue,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_transcription != null && _transcription!.isNotEmpty)
-            VoiceNoteTranscriptionBox(text: _transcription!),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _VoiceNoteCardBody(
+        isInbound: widget.isInbound,
+        isPlaying: _isPlaying,
+        positionMs: _positionMs,
+        durationMs: _durationMs,
+        speed: _speed,
+        isTranscribing: _isTranscribing,
+        transcription: _transcription,
+        onTogglePlay: _togglePlay,
+        onSeekRatio: _onSeekChanged,
+        onCycleSpeed: _cycleSpeed,
+        onTranscribe: _startTranscribing,
+      );
 }

@@ -1,0 +1,5 @@
+# Copia esta sección al config.toml de Codex y conserva sus otras secciones.
+# Usa una ruta absoluta para que funcione aunque Codex abra otro proyecto.
+[mcp_servers.nano_motion]
+command = "C:/Python314/python.exe"
+args = ["-B", "C:/Users/emman/Desktop/Proyectos/Nueva carpeta/Nanoai/products/nanoMOBILE/flutter_app/tool/nano-motion/motion_mcp.py"]

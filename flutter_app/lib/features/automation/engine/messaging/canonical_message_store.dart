@@ -1,11 +1,11 @@
 /// Frontera única de persistencia para mensajes canónicos y cobertura histórica.
 library;
 
-import 'package:flutter/services.dart';
+import '../storage/automation_store_channel.dart';
 import 'canonical_message.dart';
 
 final class CanonicalMessageStore {
-  static const _channel = MethodChannel('com.nanoai/automation_store');
+  static const _channel = AutomationStoreChannel();
   Future<void> _writeQueue = Future<void>.value();
 
   Future<bool> upsert(CanonicalMessage message) {

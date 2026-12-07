@@ -16,6 +16,7 @@ import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/theme/design_tokens.dart';
 import 'package:nanoai/core/theme/nano_motion.dart';
 import 'glass_surface.dart';
 import 'nano_glass_window_tracker.dart';
@@ -37,6 +38,7 @@ Future<T?> showNanoGlassWindow<T>({
   Color? barrierColor,
   AnimationStyle? animationStyle,
   NanoWindowChrome chrome = NanoWindowChrome.managed,
+  bool enableBackdropBlur = true,
 }) async {
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
@@ -61,6 +63,7 @@ Future<T?> showNanoGlassWindow<T>({
               constraints: constraints,
               builder: builder,
               chrome: chrome,
+              enableBackdropBlur: enableBackdropBlur,
             ),
           ),
         ),
@@ -81,22 +84,30 @@ class _NanoGlassWindow extends StatelessWidget {
   const _NanoGlassWindow({
     required this.builder,
     required this.chrome,
+    required this.enableBackdropBlur,
     this.constraints,
   });
 
   final WidgetBuilder builder;
   final BoxConstraints? constraints;
   final NanoWindowChrome chrome;
+  final bool enableBackdropBlur;
 
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colors = NanoThemeExtension.maybeOf(context)?.colors;
+    final isDark = theme.brightness == Brightness.dark;
+    final glassTint = (colors?.surface ?? scheme.surface).withValues(
+      alpha: isDark ? 0.90 : 0.96,
+    );
     final owned = chrome == NanoWindowChrome.contentOwned;
 
     return SafeArea(
       child: AnimatedPadding(
-        padding: media.viewInsets + const EdgeInsets.all(16),
+        padding: media.viewInsets + const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         duration: NanoMotion.adapt(context, NanoMotionDurations.standard),
         curve: NanoMotionCurves.glassSpring,
         child: LayoutBuilder(
@@ -109,10 +120,9 @@ class _NanoGlassWindow extends StatelessWidget {
               available.maxHeight,
               constraints?.maxHeight ?? available.maxHeight,
             );
-            final contentHeight = math.max(0.0, height - (owned ? 0 : 38));
             Widget content = MediaQuery(
               data: media.copyWith(
-                size: Size(width, contentHeight),
+                size: Size(width, height),
                 padding: EdgeInsets.zero,
                 viewPadding: EdgeInsets.zero,
                 viewInsets: EdgeInsets.zero,
@@ -121,64 +131,29 @@ class _NanoGlassWindow extends StatelessWidget {
             );
             if (!owned) {
               content = ClipRRect(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(22),
                 clipBehavior: Clip.antiAlias,
                 child: GlassSurface(
                   interactive: false,
                   padding: EdgeInsets.zero,
-                  radius: 24,
-                  blur: 24,
-                  opacity: 0.96,
-                  tint: isDark
-                      ? const Color(0xFF111827).withValues(alpha: 0.88)
-                      : const Color(0xFFF8FAFC).withValues(alpha: 0.95),
+                  radius: 22,
+                  hasBackdropBlur: enableBackdropBlur,
+                  blur: enableBackdropBlur ? 24 : 0,
+                  opacity: enableBackdropBlur ? 0.96 : 0.98,
+                  tint: glassTint,
                   clarity: 0.65,
                   intensity: 0.60,
                   depth: 1.1,
                   borderWidth: 0.8,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                  child: Stack(
+                    fit: StackFit.passthrough,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 6, 8, 2),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const SizedBox(width: 32),
-                            Container(
-                              width: 36,
-                              height: 4,
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.20)
-                                    : Colors.black.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                            SizedBox(
-                              width: 32,
-                              height: 32,
-                              child: Semantics(
-                                label: 'Cerrar ventana',
-                                button: true,
-                                child: IconButton(
-                                  padding: EdgeInsets.zero,
-                                  visualDensity: VisualDensity.compact,
-                                  onPressed: () => Navigator.of(context).pop(),
-                                  icon: Icon(
-                                    CupertinoIcons.xmark_circle_fill,
-                                    size: 20,
-                                    color: isDark
-                                        ? Colors.white.withValues(alpha: 0.40)
-                                        : Colors.black.withValues(alpha: 0.28),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      content,
+                      const Positioned(
+                        top: 8,
+                        right: 8,
+                        child: _ManagedGlassCloseButton(),
                       ),
-                      Flexible(fit: FlexFit.loose, child: content),
                     ],
                   ),
                 ),

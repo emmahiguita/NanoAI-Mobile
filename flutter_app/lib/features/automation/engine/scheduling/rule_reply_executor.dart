@@ -40,7 +40,7 @@ class RuleReplyExecutor {
     required Future<AutomationResult> Function(AutomationGoal goal, {AutomationOptions? options}) executeGoal,
   }) async {
     if (notif.sender.isEmpty) {
-      return RuleDispatchResult(ruleId: rule.id, outcome: RuleOutcome.failed, reason: 'notificación sin remitente');
+      return _res(rule.id, RuleOutcome.failed, 'notificación sin remitente');
     }
     final conversationId = resolveConversationIdentity(notif).key.id;
     final conversationVersion =
@@ -51,31 +51,28 @@ class RuleReplyExecutor {
     ConversationDraftResult? dynamicDraftResult;
     if (text.trim().isEmpty && rule.dynamicReply) {
       if (composer == null) {
-        return RuleDispatchResult(
-          ruleId: rule.id,
-          outcome: RuleOutcome.failed,
-          reason: 'regla dinámica sin motor de redacción disponible',
-        );
+        return _res(rule.id, RuleOutcome.failed, 'regla dinámica sin motor de redacción disponible');
       }
       final result = await composer.compose(
         notif,
         decisionContext: decisionContext?.call(notif),
       );
       if (result == null || !result.hasReply) {
-        return RuleDispatchResult(
-          ruleId: rule.id,
-          outcome: RuleOutcome.failed,
-          reason: 'compositor sin respuesta o reply vacío',
-        );
+        return _res(rule.id, RuleOutcome.failed, 'compositor sin respuesta o reply vacío');
       }
       dynamicDraftResult = result;
       if (supersedeGuard != null &&
           supersedeGuard.versionOf(conversationId) != conversationVersion) {
         MessagingMetrics.superseded();
-        return RuleDispatchResult(
-          ruleId: rule.id,
-          outcome: RuleOutcome.ignored,
-          reason: 'turno superado: llegó un mensaje nuevo durante el borrador',
+        return _res(rule.id, RuleOutcome.ignored, 'turno superado: llegó un mensaje nuevo durante el borrador');
+      }
+      if (result.decision.action == DialogueDecisionAction.ignore) {
+        return _res(
+          rule.id,
+          RuleOutcome.ignored,
+          result.decision.reasons.isNotEmpty
+              ? result.decision.reasons.join('; ')
+              : 'turno ignorado por política de diálogo/calidad',
         );
       }
       if (!result.decision.autoSend || !permitsSideEffect()) {
@@ -91,19 +88,11 @@ class RuleReplyExecutor {
                 : 'requiere confirmación por política de identidad o control humano',
           );
         }
-        return RuleDispatchResult(
-          ruleId: rule.id,
-          outcome: RuleOutcome.failed,
-          reason: 'decisión automática ${result.decision.disposition.name}',
-        );
+        return _res(rule.id, RuleOutcome.failed, 'decisión automática ${result.decision.disposition.name}');
       }
       text = result.text;
     } else if (text.trim().isEmpty) {
-      return RuleDispatchResult(
-        ruleId: rule.id,
-        outcome: RuleOutcome.failed,
-        reason: 'regla sin mensaje de respuesta',
-      );
+      return _res(rule.id, RuleOutcome.failed, 'regla sin mensaje de respuesta');
     }
     if (decisionContext?.call(notif).autonomyMode ==
             ConversationAutonomyMode.suggestions ||
@@ -191,4 +180,7 @@ class RuleReplyExecutor {
       conversationVersion: conversationVersion,
     );
   }
+
+  static RuleDispatchResult _res(String id, RuleOutcome out, String reason) =>
+      RuleDispatchResult(ruleId: id, outcome: out, reason: reason);
 }

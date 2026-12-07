@@ -43,6 +43,7 @@ class NanoNavDestinationItem extends StatefulWidget {
 
 class _NanoNavDestinationItemState extends State<NanoNavDestinationItem> {
   bool _pressed = false;
+  bool _hovered = false;
 
   /// Ejecuta el feedback háptico y la acción correspondiente (selección o re-selección estilo iOS).
   void _handleTap() {
@@ -64,14 +65,13 @@ class _NanoNavDestinationItemState extends State<NanoNavDestinationItem> {
         ? 'Inicio'
         : widget.destination.label;
 
-    final iconColor = widget.isSelected
-        ? (isDark
-              ? NanoDockPalette.darkForeground
-              : NanoDockPalette.lightForeground)
-        : (isDark
-              ? NanoDockPalette.darkSecondary
-              : NanoDockPalette.lightSecondary);
-    final textColor = iconColor;
+    final accent = NanoDockPalette.accent(context, widget.brightness);
+    final foreground = NanoDockPalette.foreground(context, widget.brightness);
+    final secondary = NanoDockPalette.secondary(context, widget.brightness);
+    final iconColor = widget.isSelected ? accent : secondary;
+    final textColor = widget.isSelected
+        ? (isDark ? foreground : accent)
+        : secondary;
 
     return Semantics(
       button: true,
@@ -79,24 +79,31 @@ class _NanoNavDestinationItemState extends State<NanoNavDestinationItem> {
       label: label,
       excludeSemantics: true,
       onTap: _handleTap,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTap: _handleTap,
-        child: AnimatedScale(
-          scale: !disableAnimations && _pressed
-              ? NanoPressResponse.scaleDown
-              : 1.0,
-          duration: disableAnimations
-              ? Duration.zero
-              : NanoMotionDurations.press,
-          curve: NanoMotionCurves.press,
-          child: SizedBox(
-            height: 36.0,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapUp: (_) => setState(() => _pressed = false),
+          onTapCancel: () => setState(() => _pressed = false),
+          onTap: _handleTap,
+          child: AnimatedScale(
+            scale: disableAnimations
+                ? 1.0
+                : (_pressed
+                      ? NanoPressResponse.scaleDown
+                      : (_hovered && !widget.isSelected ? 1.03 : 1.0)),
+            duration: disableAnimations
+                ? Duration.zero
+                : NanoMotionDurations.press,
+            curve: NanoMotionCurves.press,
+          child: ConstrainedBox(
+            // Evita alturas rígidas que recortan texto al ampliar la escala tipográfica.
+            constraints: const BoxConstraints(minHeight: 46.0),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -110,11 +117,11 @@ class _NanoNavDestinationItemState extends State<NanoNavDestinationItem> {
                     child: NanoDestinationIcon(
                       destination: widget.destination,
                       isSelected: widget.isSelected,
-                      size: 18,
+                      size: 20,
                       color: iconColor,
                     ),
                   ),
-                  const SizedBox(height: 1),
+                  const SizedBox(height: 2),
                   Text(
                     label,
                     maxLines: 1,
@@ -123,11 +130,11 @@ class _NanoNavDestinationItemState extends State<NanoNavDestinationItem> {
                     textAlign: TextAlign.center,
                     textScaler: MediaQuery.textScalerOf(
                       context,
-                    ).clamp(minScaleFactor: 0.85, maxScaleFactor: 1.08),
+                    ).clamp(minScaleFactor: 0.85, maxScaleFactor: 1.15),
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 9.5,
-                      height: 1.0,
+                      fontSize: 10.5,
+                      height: 1.1,
                       fontWeight: widget.isSelected
                           ? FontWeight.w600
                           : FontWeight.w500,
@@ -138,6 +145,7 @@ class _NanoNavDestinationItemState extends State<NanoNavDestinationItem> {
               ),
             ),
           ),
+        ),
         ),
       ),
     );

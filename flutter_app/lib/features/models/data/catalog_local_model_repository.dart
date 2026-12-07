@@ -19,6 +19,13 @@ class CatalogLocalModelRepository implements LocalModelRepository {
     try {
       final base = await NanoRuntimeApi.instance.getFilesDir();
       if (base == null || base.isEmpty) return null;
+      final sep = Platform.pathSeparator;
+      // En escritorio getFilesDir ya apunta a %LOCALAPPDATA%\NanoAI; evita anidar /nano/models.
+      if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+        final dir = Directory('$base${sep}models');
+        if (!dir.existsSync()) dir.createSync(recursive: true);
+        return dir.path;
+      }
       final cleanBase = base.endsWith('/nano') || base.endsWith(r'\nano')
           ? base
           : (base.endsWith('/') || base.endsWith(r'\')

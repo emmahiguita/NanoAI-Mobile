@@ -21,25 +21,33 @@ mixin RuntimeNotificationsMixin on RuntimeChannelSupport {
     'com.nanoai/notification_history_events',
   );
 
-  // El bridge nativo admite un único EventSink por engine; fan-out en Dart.
-  static final Stream<Map<dynamic, dynamic>> _notificationEventStream =
-      _notificationEvents.receiveBroadcastStream().map(
-            (e) => Map<dynamic, dynamic>.from(e as Map),
-          );
+  static bool get _isDesktop =>
+      !kIsWeb && defaultTargetPlatform != TargetPlatform.android && defaultTargetPlatform != TargetPlatform.iOS;
 
-  Future<Map<dynamic, dynamic>> notificationStatus() =>
-      invokeMapOrEmpty(_notifications, 'status');
+  // El bridge nativo admite un único EventSink por engine; fan-out en Dart.
+  static final Stream<Map<dynamic, dynamic>> _notificationEventStream = _isDesktop
+      ? const Stream<Map<dynamic, dynamic>>.empty()
+      : _notificationEvents.receiveBroadcastStream().map(
+          (e) => Map<dynamic, dynamic>.from(e as Map),
+        );
+
+  Future<Map<dynamic, dynamic>> notificationStatus() => _isDesktop
+      ? Future.value(const {'enabled': false, 'desktop': true})
+      : invokeMapOrEmpty(_notifications, 'status');
 
   Future<bool> requestNotificationAccess() =>
-      invokeBool(_notifications, 'requestAccess');
+      _isDesktop ? Future.value(false) : invokeBool(_notifications, 'requestAccess');
 
-  Future<List<dynamic>> listActiveNotifications({int limit = 30}) =>
-      invokeListOrEmpty(_notifications, 'list', {'limit': limit.clamp(1, 100)});
+  Future<List<dynamic>> listActiveNotifications({int limit = 30}) => _isDesktop
+      ? Future.value(const [])
+      : invokeListOrEmpty(_notifications, 'list', {'limit': limit.clamp(1, 100)});
 
-  Future<bool> showAutomationConfirmation() =>
-      invokeBool(_notifications, 'showAutomationConfirmation');
+  Future<bool> showAutomationConfirmation() => _isDesktop
+      ? Future.value(false)
+      : invokeBool(_notifications, 'showAutomationConfirmation');
 
   Future<void> dismissAutomationConfirmation() async {
+    if (_isDesktop) return;
     try {
       await _notifications.invokeMethod<void>('dismissAutomationConfirmation');
     } catch (e) {
@@ -47,21 +55,25 @@ mixin RuntimeNotificationsMixin on RuntimeChannelSupport {
     }
   }
 
-  Stream<String> get automationConfirmationActions =>
-      _automationConfirmationEvents
-          .receiveBroadcastStream()
-          .where((event) => event is String)
-          .cast<String>();
+  Stream<String> get automationConfirmationActions => _isDesktop
+      ? const Stream<String>.empty()
+      : _automationConfirmationEvents
+            .receiveBroadcastStream()
+            .where((event) => event is String)
+            .cast<String>();
 
   Stream<Map<dynamic, dynamic>> get notificationEvents =>
       _notificationEventStream;
 
-  Stream<int> get notificationHistoryEvents => _notificationHistoryEvents
-      .receiveBroadcastStream()
-      .where((event) => event is int)
-      .cast<int>();
+  Stream<int> get notificationHistoryEvents => _isDesktop
+      ? const Stream<int>.empty()
+      : _notificationHistoryEvents
+            .receiveBroadcastStream()
+            .where((event) => event is int)
+            .cast<int>();
 
   Future<void> completeNotificationEvent(Map<dynamic, dynamic> event) async {
+    if (_isDesktop) return;
     final eventId = event['inboxEventId'] ?? event['eventId'];
     final ok = await _notifications
         .invokeMethod<bool>('completeEvent', {
@@ -78,6 +90,7 @@ mixin RuntimeNotificationsMixin on RuntimeChannelSupport {
     int limit = 30,
     int staleClaimMs = 30000,
   }) async {
+    if (_isDesktop) return const [];
     try {
       final raw = await _notifications.invokeMethod<List<dynamic>>(
         'claimInbox',
@@ -92,6 +105,7 @@ mixin RuntimeNotificationsMixin on RuntimeChannelSupport {
   }
 
   Future<int> cleanupInbox({int maxAgeMs = 86400000}) async {
+    if (_isDesktop) return 0;
     try {
       return await _notifications.invokeMethod<int>('cleanupInbox', {
             'maxAgeMs': maxAgeMs,
@@ -106,6 +120,7 @@ mixin RuntimeNotificationsMixin on RuntimeChannelSupport {
   Future<List<Map<dynamic, dynamic>>> listNotifications({
     int limit = 30,
   }) async {
+    if (_isDesktop) return const [];
     try {
       final raw = await _notifications.invokeMethod<List<dynamic>>('list', {
         'limit': limit,
@@ -127,6 +142,9 @@ mixin RuntimeNotificationsMixin on RuntimeChannelSupport {
     String? contextFingerprint,
     int? postTime,
   }) async {
+    if (_isDesktop) {
+      return const {'ok': false, 'code': 'DESKTOP_UNSUPPORTED'};
+    }
     if (!confirmed) {
       return const {'ok': false, 'code': 'CONFIRMATION_REQUIRED'};
     }
@@ -151,18 +169,22 @@ mixin RuntimeNotificationsMixin on RuntimeChannelSupport {
   Future<bool> notifyRuleEvent({
     required String title,
     required String body,
-  }) =>
-      invokeBool(_notifications, 'notifyRuleEvent', {
-        'title': title,
-        'body': body,
-      });
+  }) => _isDesktop
+      ? Future.value(false)
+      : invokeBool(_notifications, 'notifyRuleEvent', {
+          'title': title,
+          'body': body,
+        });
 
-  Future<Map<dynamic, dynamic>?> automationBackgroundStatus() =>
-      invokeMapNullable(_automationBackground, 'status');
+  Future<Map<dynamic, dynamic>?> automationBackgroundStatus() => _isDesktop
+      ? Future.value(const {'enabled': false, 'desktop': true})
+      : invokeMapNullable(_automationBackground, 'status');
 
-  Future<bool> setBackgroundAutomation(bool enabled) =>
-      invokeBool(_automationBackground, 'setEnabled', {'enabled': enabled});
+  Future<bool> setBackgroundAutomation(bool enabled) => _isDesktop
+      ? Future.value(false)
+      : invokeBool(_automationBackground, 'setEnabled', {'enabled': enabled});
 
-  Future<bool> requestBatteryExemption() =>
-      invokeBool(_automationBackground, 'requestBatteryExemption');
+  Future<bool> requestBatteryExemption() => _isDesktop
+      ? Future.value(false)
+      : invokeBool(_automationBackground, 'requestBatteryExemption');
 }

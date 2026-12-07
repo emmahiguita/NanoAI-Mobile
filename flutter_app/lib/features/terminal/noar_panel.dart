@@ -76,7 +76,6 @@ class _NoarPanelState extends State<NoarPanel> {
           style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12),
         ),
         duration: const Duration(seconds: 1),
-        backgroundColor: const Color(0xFF0F172A),
       ),
     );
   }
@@ -141,7 +140,10 @@ class _NoarPanelState extends State<NoarPanel> {
                         Icon(
                           Icons.search_off_rounded,
                           size: 38,
-                          color: isDark ? Colors.white24 : Colors.black26,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant
+                              .withValues(alpha: 0.45),
                         ),
                         const SizedBox(height: 8),
                         Text(
@@ -149,7 +151,7 @@ class _NoarPanelState extends State<NoarPanel> {
                           style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 12.5,
-                            color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],

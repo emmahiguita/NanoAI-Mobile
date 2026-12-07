@@ -16,7 +16,7 @@ mixin _ShieldControllerSettings on StateNotifier<BrowserPrivacyShieldState> {
     blockThirdPartyCookies: state.blockThirdPartyCookies,
     antiFingerprinting: state.antiFingerprintingEnabled,
     blockCookieBanners: state.blockCookieBanners,
-    dataSaver: state.dataSaverEnabled,
+    dataSaver: state.dataSaverEnabled || BrowserNetworkPolicyGuard.currentMetered,
     audioOnlyMusic: state.audioOnlyMusicEnabled,
     thermalEco: thermalEco ?? BrowserThermalGuardNotifier.currentThermalEco,
     batteryGuard: batteryGuard ?? BrowserThermalGuardNotifier.currentBatteryGuard,

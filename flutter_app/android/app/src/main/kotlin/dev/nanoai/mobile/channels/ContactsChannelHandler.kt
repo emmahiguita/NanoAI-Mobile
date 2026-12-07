@@ -71,9 +71,15 @@ class ContactsChannelHandler(
             }
             val uri = data.data!!
             ioScope.launch {
-                val contactMap = PickedContactResolver.resolvePickedContact(activity, uri)
-                withContext(Dispatchers.Main) {
-                    result?.success(contactMap)
+                try {
+                    val contactMap = PickedContactResolver.resolvePickedContact(activity, uri)
+                    withContext(Dispatchers.Main) {
+                        result?.success(contactMap)
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        result?.error("pick_error", e.message ?: "Error al resolver contacto", null)
+                    }
                 }
             }
             return true
@@ -97,6 +103,8 @@ class ContactsChannelHandler(
                 ) == PackageManager.PERMISSION_GRANTED
                 if (has) {
                     result.success(true)
+                } else if (pendingPermissionResult != null) {
+                    result.error("busy", "Ya hay una solicitud de permiso de contactos en curso", null)
                 } else {
                     pendingPermissionResult = result
                     ActivityCompat.requestPermissions(
@@ -116,13 +124,23 @@ class ContactsChannelHandler(
                     return
                 }
                 ioScope.launch {
-                    val contacts = ContactsProviderQuery.queryAllContacts(activity)
-                    withContext(Dispatchers.Main) {
-                        result.success(contacts)
+                    try {
+                        val contacts = ContactsProviderQuery.queryAllContacts(activity)
+                        withContext(Dispatchers.Main) {
+                            result.success(contacts)
+                        }
+                    } catch (e: Exception) {
+                        withContext(Dispatchers.Main) {
+                            result.error("contacts_error", e.message ?: "Error leyendo contactos", null)
+                        }
                     }
                 }
             }
             "pickSingleContact" -> {
+                if (pendingPickResult != null) {
+                    result.error("busy", "Ya hay un selector de contacto abierto", null)
+                    return
+                }
                 pendingPickResult = result
                 try {
                     val pickIntent = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)

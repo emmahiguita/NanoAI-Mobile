@@ -64,10 +64,13 @@ class _BrowserWindowScrollRailState extends State<BrowserWindowScrollRail> {
     if (pos.maxScrollExtent <= 0) return;
 
     final progress = (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
-    setState(() {
-      _scrollProgress = progress;
-      _visible = true;
-    });
+    // Evita reconstrucciones redundantes a 90/120 Hz cuando el desplazamiento es despreciable.
+    if (!_visible || (progress - _scrollProgress).abs() >= 0.002) {
+      setState(() {
+        _scrollProgress = progress;
+        _visible = true;
+      });
+    }
 
     _scheduleFadeOut();
   }
@@ -102,7 +105,7 @@ class _BrowserWindowScrollRailState extends State<BrowserWindowScrollRail> {
   Widget build(BuildContext context) {
     if (widget.totalWindows <= 1) return const SizedBox.shrink();
 
-    final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+    final isLandscape = MediaQuery.orientationOf(context) == Orientation.landscape;
     final topMargin = isLandscape ? 10.0 : 40.0;
     final bottomMargin = isLandscape ? 10.0 : 90.0;
 

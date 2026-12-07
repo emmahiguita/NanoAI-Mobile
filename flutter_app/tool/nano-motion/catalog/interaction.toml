@@ -1,0 +1,56 @@
+[[effect]]
+id = "press-scale"
+name = "Respuesta al pulsar"
+components = ["button"]
+tier = "ready"
+guard = "Conserva la acción, el foco y el área táctil del control existente."
+reduced = "Usa color o elevación estática como respuesta."
+example = "press_scale.dart"
+flutter = { implementation = "Reutiliza NanoPressResponse y el onHighlightChanged del InkWell existente.", source = "https://api.flutter.dev/flutter/material/InkWell-class.html" }
+swiftui = { implementation = "Usa ButtonStyle con configuration.isPressed y accessibilityReduceMotion.", source = "https://developer.apple.com/documentation/swiftui/buttonstyle" }
+compose = { implementation = "Usa InteractionSource del botón y anima graphicsLayer para no relayout.", source = "https://developer.android.com/develop/ui/compose/animation/quick-guide" }
+
+[[effect]]
+id = "morph-action"
+name = "Botón que cambia de estado"
+components = ["button"]
+tier = "review"
+guard = "Revisa que el cambio de forma conserve etiqueta, área, acción y foco."
+reduced = "Sustituye el estado sin interpolarlo."
+flutter = { implementation = "Anima solo la forma o el contenido de un botón. flutter_animate es opcional.", source = "https://pub.dev/packages/flutter_animate" }
+swiftui = { implementation = "Usa withAnimation o PhaseAnimator para una secuencia acotada.", source = "https://developer.apple.com/documentation/swiftui/controlling-the-timing-and-movements-of-your-animations" }
+compose = { implementation = "Usa updateTransition para coordinar propiedades del mismo estado.", source = "https://developer.android.com/develop/ui/compose/animation/value-based" }
+
+[[effect]]
+id = "field-focus"
+name = "Foco y etiqueta del formulario"
+components = ["form"]
+tier = "ready"
+guard = "Mantén montados el editor, el controlador y el nodo de foco al cambiar el teclado."
+reduced = "Muestra al instante el borde, la etiqueta y el mensaje de error."
+flutter = { implementation = "Parte de InputDecoration y del tema del campo existente. Evita animar su posición con el teclado.", source = "https://api.flutter.dev/flutter/material/InputDecoration-class.html" }
+swiftui = { implementation = "Conserva el TextField y conecta FocusState al estilo del campo.", source = "https://developer.apple.com/documentation/swiftui/focusstate" }
+compose = { implementation = "Conserva TextField y refleja el foco en sus colores usando el mismo InteractionSource.", source = "https://developer.android.com/develop/ui/compose/text/user-input" }
+
+[[effect]]
+id = "icon-state"
+name = "Icono que indica un cambio"
+components = ["icon"]
+tier = "ready"
+guard = "Cambia solo el icono visible. Conserva la etiqueta accesible y el foco del botón."
+reduced = "Muestra directamente el icono correspondiente al estado."
+example = "state_fade.dart"
+flutter = { implementation = "Usa AnimatedSwitcher con claves por estado y los tokens Nano.", source = "https://api.flutter.dev/flutter/widgets/AnimatedSwitcher-class.html" }
+swiftui = { implementation = "Usa symbolEffect disparado por un cambio de estado y respeta Reducir movimiento.", source = "https://developer.apple.com/documentation/symbols" }
+compose = { implementation = "Usa Crossfade entre los iconos dentro del mismo IconButton.", source = "https://developer.android.com/develop/ui/compose/animation/composables-modifiers" }
+
+[[effect]]
+id = "rive-machine"
+name = "Icono interactivo con Rive"
+components = ["icon", "button"]
+tier = "review"
+guard = "Necesita un archivo .riv con derechos de uso, una máquina de estados identificada y un icono estático."
+reduced = "Muestra el icono estático. Mantén operable el control."
+flutter = { implementation = "Conecta una máquina de estados de Rive al estado real del widget y libera el controlador.", source = "https://pub.dev/packages/rive" }
+swiftui = { implementation = "Integra el runtime Apple de Rive si el recurso fue aprobado.", source = "https://rive.app/docs/runtimes/apple/apple" }
+compose = { implementation = "Integra el runtime Android de Rive en el componente nativo que lo necesita.", source = "https://rive.app/docs/runtimes/android/android" }

@@ -75,10 +75,13 @@ final class PersonalMemoryFactResolver {
     return null;
   }
 
-  /// Conserva el hecho guardado y deja el turno al modelo si no se puede presentar.
+  /// Conserva el hecho guardado sin exponer claves técnicas internas.
+  /// Si el valor es vacío o demasiado crudo, devuelve null para que redacte el LLM.
   PersonalTurnReply? _composeFromMemory(PersonalMemory m, String query) {
+    final value = m.value.trim();
+    if (value.isEmpty) return null;
     final styled = _formatter.formatKnowledge(
-      rawFacts: '${m.key}: ${m.value}',
+      rawFacts: value,
       query: query,
     );
     if (styled.text.trim().isEmpty) return null;

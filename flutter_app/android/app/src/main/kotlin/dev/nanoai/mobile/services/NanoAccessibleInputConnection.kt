@@ -46,6 +46,22 @@ internal object NanoAccessibleInputConnection {
         }
     }
 
+    /** Inserta [text] directamente en el cursor IME activo (Android 13+, no contraseñas). */
+    fun writeFocused(service: AccessibilityService, text: String): Result {
+        if (Build.VERSION.SDK_INT < 33) return Result.UNAVAILABLE
+        val input = service.inputMethod ?: return Result.UNAVAILABLE
+        if (!input.currentInputStarted) return Result.UNAVAILABLE
+        val info = input.currentInputEditorInfo ?: return Result.UNAVAILABLE
+        if (sensitive(info.inputType)) return Result.UNAVAILABLE
+        val connection = input.currentInputConnection ?: return Result.UNAVAILABLE
+        return try {
+            connection.commitText(text, 1, null)
+            Result.DISPATCHED
+        } catch (_: Exception) {
+            Result.UNCERTAIN
+        }
+    }
+
     /** Excluye contraseñas de texto y numéricas de cualquier inserción. */
     private fun sensitive(type: Int): Boolean {
         val klass = type and InputType.TYPE_MASK_CLASS

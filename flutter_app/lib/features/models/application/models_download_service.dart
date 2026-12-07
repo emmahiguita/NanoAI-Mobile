@@ -77,7 +77,7 @@ class ModelsDownloadService {
           'La carpeta elegida ya no existe: $configuredDir. Elige otra carpeta.',
         );
       }
-      return '$configuredDir/${item.fileName}';
+      return '$configuredDir${Platform.pathSeparator}${item.fileName}';
     }
     final dir = await defaultDirGetter();
     if (dir == null) {
@@ -85,7 +85,7 @@ class ModelsDownloadService {
         'getFilesDir no disponible — no se puede descargar',
       );
     }
-    return '$dir/${item.fileName}';
+    return '$dir${Platform.pathSeparator}${item.fileName}';
   }
 
   void cancel() {

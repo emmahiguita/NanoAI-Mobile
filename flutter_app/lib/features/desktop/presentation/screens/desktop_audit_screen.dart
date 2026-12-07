@@ -41,15 +41,22 @@ class _DesktopAuditScreenState extends ConsumerState<DesktopAuditScreen> {
       _message = '$label...';
     });
 
-    final ok = await action();
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _statusFuture = _pkg.getDesktopStatus();
-      _message = ok
-          ? '$label: completado.'
-          : '$label: fallo. Revisa red, espacio o repositorios Termux.';
-    });
+    var ok = false;
+    try {
+      ok = await action();
+    } catch (_) {
+      ok = false;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _statusFuture = _pkg.getDesktopStatus();
+          _message = ok
+              ? '$label: completado.'
+              : '$label: fallo. Revisa red, espacio o repositorios Termux.';
+        });
+      }
+    }
   }
 
   @override

@@ -15,6 +15,7 @@
 // Aplica Clean Architecture y principio de Responsabilidad Única (SRP), manteniendo cada archivo
 // estrictamente por debajo del límite de 200 líneas de código y facilitando el mantenimiento.
 
+import 'whatsapp_web_desktop_scripts.dart';
 import 'whatsapp_web_rail_scripts.dart';
 import 'whatsapp_web_touch_scripts.dart';
 
@@ -35,8 +36,11 @@ class WhatsAppWebNavigationScripts {
     ''';
   }
 
-  /// Restaura la vista web de escritorio original eliminando los overrides inyectados.
-  static String buildRestoreOriginalScript() {
+  /// Restaura la vista web original: nativa 100% en escritorio o rail adaptado en móvil.
+  static String buildRestoreOriginalScript({bool isNativeDesktop = false}) {
+    if (isNativeDesktop) {
+      return WhatsAppWebDesktopScripts.buildNativeDesktopScript();
+    }
     final railAdapter = WhatsAppWebRailScripts.buildRailAdapterScript();
     final touchScroller = WhatsAppWebTouchScripts.buildTouchScrollerScript();
     final attachGuard = WhatsAppWebTouchScripts.buildAttachMenuGuardScript();
@@ -90,6 +94,37 @@ class WhatsAppWebNavigationScripts {
     ''';
   }
 
+  /// Aplica zoom nativo en escritorio compensando `width`/`height` para llenar 100% sin franjas.
+  static String buildDesktopZoomScript(double scale) {
+    final safe = scale.clamp(0.65, 1.50);
+    if ((safe - 1.0).abs() < 0.005) {
+      return '''
+      (function() {
+        var r = document.documentElement;
+        r.style.removeProperty('zoom');
+        r.style.setProperty('width', '100%', 'important');
+        r.style.setProperty('height', '100%', 'important');
+        window.scrollTo(0, 0);
+        if (window.__nanoWaFitHost) window.__nanoWaFitHost();
+      })();
+      ''';
+    }
+    final pct = (100.0 / safe).toStringAsFixed(4);
+    final z = safe.toStringAsFixed(3);
+    return '''
+    (function() {
+      var r = document.documentElement;
+      r.style.setProperty('zoom', '$z');
+      r.style.setProperty('width', '$pct%', 'important');
+      r.style.setProperty('height', '$pct%', 'important');
+      window.scrollTo(0, 0);
+      r.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+      if (window.__nanoWaFitHost) window.__nanoWaFitHost();
+    })();
+    ''';
+  }
+
   /// Desconexión de observadores para liberar memoria al suspender.
   static String buildSuspendObserverScript() {
     final suspendRail = WhatsAppWebRailScripts.buildSuspendRailAdapterScript();
@@ -102,6 +137,8 @@ class WhatsAppWebNavigationScripts {
     }
     window.__nanoWaObserver = null;
     window.__nanoWaObserverTimer = null;
+    if (window.__nanoWaDesktopObs?.disconnect) window.__nanoWaDesktopObs.disconnect();
+    window.__nanoWaDesktopObs = null;
     $suspendRail
     $suspendTouch
     ''';

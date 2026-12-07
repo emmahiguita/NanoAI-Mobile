@@ -14,6 +14,7 @@ extension _LibraryContents on BusinessDocumentLibraryView {
     isSelectionMode: isSelectionMode,
     isGridView: isGridView,
     isChatPicker: isChatPicker,
+    isModal: documentsOnly || isChatPicker,
     onCategory: onCategory,
     onSortChange: onSortChange,
     onFileTypeChange: onFileTypeChange,
@@ -28,6 +29,7 @@ extension _LibraryContents on BusinessDocumentLibraryView {
     onToggleSelectionMode: onToggleSelectionMode,
     onToggleGridView: onToggleGridView,
     onShowAll: onShowAll,
+    onDocumentSaved: onRetry,
   );
 
   Widget _storeContent() => BusinessStoreContent(
@@ -35,5 +37,6 @@ extension _LibraryContents on BusinessDocumentLibraryView {
     onAddProduct: onAddProduct,
     onEditProduct: onEditProduct,
     onShareProduct: onShareProduct,
+    onDeleteProduct: onDeleteProduct,
   );
 }

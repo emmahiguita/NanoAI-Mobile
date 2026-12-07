@@ -74,7 +74,7 @@ class _LiquidFluidBackgroundState extends State<LiquidFluidBackground>
           painter: _LiquidPainter(
             t: _controller.value,
             colors: colors,
-            isDark: colors is NanoDarkColors,
+            isDark: NanoPaletteBrightness.isDark(colors),
             opacity: widget.opacity,
           ),
         ),

@@ -54,18 +54,23 @@ class AgentAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: ""
         val cls = event.className?.toString() ?: ""
         AgentAccessibilityBridge.notifyEvent(event.eventType, pkg, cls, event.eventTime)
+        FlowScanStepBuffer.onAccessibilityEvent(event)
     }
 
     override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: Intent?): Boolean {
         Log.i(TAG, "onUnbind — service se desvincula, bridge null temporal")
+        FlowScanStepBuffer.abort()
+        FlowScanOverlayHud.dismiss()
         buttonRouter.unregister()
         AgentAccessibilityBridge.onDisconnected(this)
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        FlowScanStepBuffer.abort()
+        FlowScanOverlayHud.dismiss()
         buttonRouter.unregister()
         AgentAccessibilityBridge.onDisconnected(this)
         NanoAtomicSnapshotter.shutdown()
@@ -119,8 +124,9 @@ class AgentAccessibilityService : AccessibilityService() {
     /** Ejecuta una acción global del sistema (`back`, `home`, `recents`, etc.). */
     fun globalAction(action: String): Boolean = AccessibilityActionExecutor.globalAction(this, action)
 
-    /** Lanza una aplicación instalada por su `packageName`. */
-    fun launchPackage(packageName: String): Boolean = AccessibilityActionExecutor.launchPackage(this, packageName)
+    /** Lanza una aplicación instalada por su `packageName` (opcionalmente limpiando su pila). */
+    fun launchPackage(packageName: String, clearTask: Boolean = false): Boolean =
+        AccessibilityActionExecutor.launchPackage(this, packageName, clearTask)
 
     /** Captura pantalla detallada reportando el [Bitmap] y el código de error nativo. */
     fun takeScreenshotDetailed(callback: (Bitmap?, Int) -> Unit) =

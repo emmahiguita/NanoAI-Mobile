@@ -33,6 +33,8 @@ class NotificationEventRouter {
   bool _hasDeferredBatches = false;
   bool _isDrainingBacklog = false;
   bool _thermalDeferred = false;
+  Timer? _coldStartDelayTimer;
+  Completer<bool>? _coldStartDelayWaiter;
 
   // FIX-2: set de fingerprints de snapshots activos ya procesados en esta
   // sesión del router. Evita que _drainBacklog re-inyecte las mismas
@@ -171,28 +173,6 @@ class NotificationEventRouter {
     }
   }
 
-  /// Cancela el canal y espera los lotes activos antes de liberar el router.
-  Future<void> stop() async {
-    _generation++;
-    _periodicDrainTimer?.cancel();
-    _periodicDrainTimer = null;
-    _coldStartSeenKeys.clear();
-    _thermalDeferred = false;
-    final subscription = _sub;
-    _sub = null;
-    _hasDeferredBatches = false;
-    try {
-      await subscription?.cancel();
-    } catch (error, stack) {
-      NotificationEventTrace.failure(
-        'stream_cancel',
-        'event_channel',
-        error,
-        stack,
-      );
-    }
-    for (var attempt = 0; attempt < 15 && _pendingBatches > 0; attempt++) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    }
-  }
+  /// Cancela el canal, los timers y espera los lotes activos antes de liberar.
+  Future<void> stop() => _stopNotificationEventRouter(this);
 }

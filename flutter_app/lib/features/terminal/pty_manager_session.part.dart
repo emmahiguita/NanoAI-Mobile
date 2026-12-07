@@ -11,15 +11,16 @@ extension _PtyManagerSession on PtyManager {
     _activeArgv = List<String>.unmodifiable(resolvedArgv);
 
     final oldAnsi = _ansi;
-    _ansi = AnsiTerminal(rows: 24, cols: 80);
-    _ansi!.onResponse = (data) => _session?.write(data);
-    _ansi!.onClipboard = (text) {
+    final ansi = AnsiTerminal(rows: 24, cols: 80);
+    _ansi = ansi;
+    ansi.onResponse = (data) => _session?.write(data);
+    ansi.onClipboard = (text) {
       try {
         Clipboard.setData(ClipboardData(text: text));
       } catch (_) {}
     };
-    _ansi!.onCwd = onCwd;
-    _ansi!.onFocusChange = ({required bool focused}) {
+    ansi.onCwd = onCwd;
+    ansi.onFocusChange = ({required bool focused}) {
       _session?.write(focused ? '\x1b[I' : '\x1b[O');
     };
 
@@ -32,8 +33,10 @@ extension _PtyManagerSession on PtyManager {
     }
 
     var lastTitle = '';
-    _ansi!.addListener(() {
-      final t = _ansi!.title;
+    // Captura la instancia local para evitar dereferenciar `_ansi` nulo tras cierre.
+    ansi.addListener(() {
+      if (_disposed || !identical(_ansi, ansi)) return;
+      final t = ansi.title;
       if (t.isNotEmpty && t != lastTitle) {
         lastTitle = t;
         onTitle?.call(t);

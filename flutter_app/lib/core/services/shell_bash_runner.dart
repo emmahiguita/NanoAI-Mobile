@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'shell_env_builder.dart';
 import '../utils/security_utils.dart';
 import '../../features/terminal/terminal_types.dart';
@@ -81,9 +82,12 @@ class ShellBashRunner {
       return 126;
     }
 
+    final shellArgs = Platform.isWindows
+        ? <String>['-NoLogo', '-NoProfile', '-Command', sanitized]
+        : <String>['-c', sanitized];
     return _stream(
       ShellEnvBuilder.shPath,
-      ['-c', sanitized],
+      shellArgs,
       env: env,
       onOut: onOut,
       onErr: onErr,

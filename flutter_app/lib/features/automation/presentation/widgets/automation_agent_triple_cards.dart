@@ -11,6 +11,8 @@
 library;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import '../automation_visual_theme.dart';
 import 'automation_agent_avatars.dart';
@@ -132,7 +134,12 @@ class AutomationAgentTripleCards extends StatelessWidget {
             AutomationAgentListRow(
               avatar: AgentModelsAvatar(size: 36, isDark: dark),
               title: 'Modelos locales',
-              subtitle: 'Qwen y Gemma en tu dispositivo',
+              subtitle: (!kIsWeb &&
+                      (defaultTargetPlatform == TargetPlatform.windows ||
+                          defaultTargetPlatform == TargetPlatform.linux ||
+                          defaultTargetPlatform == TargetPlatform.macOS))
+                  ? 'Qwen y Gemma locales en tu PC'
+                  : 'Qwen y Gemma en tu dispositivo',
               onTap: onModelsTap,
             ),
           ],

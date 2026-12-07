@@ -117,7 +117,7 @@ class McpStoreItemCard extends StatelessWidget {
               if (isConnected)
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.redAccent,
+                    foregroundColor: visual.resolvedColors.error,
                     side: BorderSide(
                       color: visual.outline.withValues(alpha: 0.5),
                     ),

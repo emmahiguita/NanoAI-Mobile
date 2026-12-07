@@ -71,13 +71,6 @@ extension _CommandDispatcherSshd on CommandDispatcher {
         return;
       }
       if (a.contains('start')) {
-        if (!hostKey.existsSync()) {
-          o(
-            'sshd: Claves de host no encontradas. Generando con ssh-keygen -A...',
-            Ln.info,
-          );
-          shell?.execRootfs('$usr/bin/ssh-keygen', ['-A']);
-        }
         final hasAuth =
             authKeys.existsSync() &&
             authKeys.readAsStringSync().trim().isNotEmpty;
@@ -93,20 +86,34 @@ extension _CommandDispatcherSshd on CommandDispatcher {
           );
           return;
         }
-        o('Iniciando sshd en puerto 8022...', Ln.info);
-        _sshdRunning = true;
-        shell
-            ?.stream(
-              '$usr/bin/sshd',
-              ['-D', '-p', '8022'],
-              env: rootfsEnv(ldPreload: 'libnanoroot.so'),
-              trackTag: 'sshd_daemon',
-              timeout: const Duration(days: 365),
-              onOut: (l) => o(l, Ln.stdout),
-              onErr: (l) => o(l, Ln.stderr),
-            )
-            .then((_) => _sshdRunning = false);
-        _getIp().then((ip) {
+        // Espera a que ssh-keygen -A termine antes de lanzar sshd para evitar
+        // condición de carrera donde sshd aborta por ausencia de host keys.
+        Future<void> launchDaemon() async {
+          if (!hostKey.existsSync()) {
+            o(
+              'sshd: Claves de host no encontradas. Generando con ssh-keygen -A...',
+              Ln.info,
+            );
+            final keygen = await shell?.execRootfs('$usr/bin/ssh-keygen', ['-A']);
+            if (keygen != null && keygen.exitCode != 0) {
+              o('sshd: falló ssh-keygen (${keygen.stderr}).', Ln.stderr);
+              return;
+            }
+          }
+          o('Iniciando sshd en puerto 8022...', Ln.info);
+          _sshdRunning = true;
+          shell
+              ?.stream(
+                '$usr/bin/sshd',
+                ['-D', '-p', '8022'],
+                env: rootfsEnv(ldPreload: 'libnanoroot.so'),
+                trackTag: 'sshd_daemon',
+                timeout: const Duration(days: 365),
+                onOut: (l) => o(l, Ln.stdout),
+                onErr: (l) => o(l, Ln.stderr),
+              )
+              .then((_) => _sshdRunning = false);
+          final ip = await _getIp();
           if (ip != null) {
             o('  ssh -p 8022 nanoai@$ip', Ln.success);
             o(
@@ -114,7 +121,9 @@ extension _CommandDispatcherSshd on CommandDispatcher {
               Ln.info,
             );
           }
-        });
+        }
+
+        launchDaemon();
         return;
       }
       o('=== SSH Server (Seguridad Endurecida) ===', Ln.header);

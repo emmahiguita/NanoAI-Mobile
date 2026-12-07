@@ -13,6 +13,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../engine/business/business_product.dart';
+import '../../../engine/business/store_media_storage.dart';
 
 part 'business_store_media_image.part.dart';
 

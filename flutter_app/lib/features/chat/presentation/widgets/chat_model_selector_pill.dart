@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,9 +7,11 @@ import 'package:nanoai/core/providers/api_provider_service_provider.dart';
 import 'package:nanoai/core/providers/chat_provider.dart';
 import 'package:nanoai/core/services/api_provider_service.dart';
 import 'package:nanoai/core/services/remote_inference_config.dart';
+import 'package:nanoai/core/services/windows_engine_supervisor.dart';
+import 'package:nanoai/core/theme/design_tokens.dart';
 import 'nano_model_dropdown_menu.dart';
 
-/// Selector compacto del modelo activo para la cabecera del Chat.
+/// Píldora compacta del modelo activo; la selección vive en el dock de escritorio.
 ///
 /// Muestra el nombre legible abreviado cuando el espacio es reducido y el
 /// origen verificable (`Local`, `API` u `Offline`), evitando que la barra
@@ -17,14 +21,17 @@ class ChatModelSelectorPill extends ConsumerWidget {
     super.key,
     this.showPlus = false,
     this.preferBelow = true,
+    this.interactive = true,
   });
 
   final bool showPlus;
   final bool preferBelow;
+  /// El dock desktop asume el cambio de modelo; la píldora conserva solo el estado.
+  final bool interactive;
 
+  /// Abre el menú en tamaños sin dock y mantiene el modelo visible en escritorio.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final activeConn = ref.watch(apiChatConnectionProvider).valueOrNull;
     final remoteCfg = ref.watch(remoteInferenceConfigProvider);
     final chatState = ref.watch(chatProvider);
@@ -58,78 +65,112 @@ class ChatModelSelectorPill extends ConsumerWidget {
     } else if (chatState.engineOnline) {
       label = 'Elegir modelo';
       originTag = 'Local';
+    } else if ((Platform.isWindows || Platform.isLinux || Platform.isMacOS) &&
+        WindowsEngineSupervisor.instance.hasEngineBinary) {
+      label = 'Elegir modelo';
+      originTag = 'Sin modelo';
     } else {
       label = 'Elegir modelo';
       originTag = 'Sin motor';
     }
 
-    final onSurface = theme.colorScheme.onSurface;
+    final colors = NanoThemeExtension.of(context).colors;
+    final onSurface = colors.onSurface;
+    final statusColor = (originTag == 'Sin motor' || originTag == 'Sin modelo')
+        ? colors.onSurfaceVariant.withValues(alpha: 0.45)
+        : (originTag == 'Local' ? colors.success : colors.accent);
 
+    final semanticLabel = interactive
+        ? 'Modelo activo: $label ($originTag). Toca para cambiar de modelo'
+        : 'Modelo activo: $label ($originTag)';
     return Semantics(
-      button: true,
-      label: 'Modelo activo: $label ($originTag). Toca para cambiar de modelo',
-      child: InkWell(
-        onTap: () =>
-            NanoModelDropdownMenu.show(context, preferBelow: preferBelow),
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 32),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: onSurface.withValues(alpha: 0.12),
-              width: 0.8,
+      button: interactive,
+      label: semanticLabel,
+      child: MouseRegion(
+        cursor: interactive
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        child: InkWell(
+          canRequestFocus: interactive,
+          onTap: interactive
+              ? () => NanoModelDropdownMenu.show(
+                  context,
+                  preferBelow: preferBelow,
+                )
+              : null,
+          borderRadius: BorderRadius.circular(999),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: colors.surfaceVariant.withValues(alpha: 0.48),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: colors.outlineVariant.withValues(alpha: 0.32),
+                width: 0.85,
+              ),
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (showPlus) ...[
-                Icon(
-                  CupertinoIcons.plus,
-                  size: 13,
-                  color: onSurface.withValues(alpha: 0.75),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6.5,
+                  height: 6.5,
+                  decoration: BoxDecoration(
+                    color: statusColor,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 6),
+                if (showPlus) ...[
+                  Icon(
+                    CupertinoIcons.plus,
+                    size: 13,
+                    color: onSurface.withValues(alpha: 0.75),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.2,
+                      color: onSurface.withValues(alpha: 0.94),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
+                  decoration: BoxDecoration(
+                    color: colors.accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    originTag,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: colors.accent,
+                    ),
+                  ),
+                ),
+                if (interactive) ...[
+                  const SizedBox(width: 4),
+                  Icon(
+                    CupertinoIcons.chevron_down,
+                    size: 10.5,
+                    color: colors.accent,
+                  ),
+                ],
               ],
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
-                    color: onSurface.withValues(alpha: 0.92),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 5),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Text(
-                  originTag,
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 3),
-              Icon(
-                CupertinoIcons.chevron_down,
-                size: 10,
-                color: onSurface.withValues(alpha: 0.55),
-              ),
-            ],
+            ),
           ),
         ),
       ),

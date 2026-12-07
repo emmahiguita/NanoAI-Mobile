@@ -2,7 +2,6 @@ package dev.nanoai.mobile
 
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -22,7 +21,6 @@ import kotlinx.coroutines.cancel
  * Delega sus responsabilidades concretas en colaboradores especializados:
  * - [MainActivityWindowController]: Edge-to-Edge e inmersión sticky sin fugas de listeners.
  * - [MainActivityNavigationRouter]: rutas iniciales y navegación warm-start por `Intent`.
- * - [MainActivityPipCoordinator]: soporte nativo de Picture-in-Picture del navegador.
  * - [MainActivityChannelRegistry]: registro y liberación ordenada de canales Flutter/Android.
  */
 class MainActivity : AudioServiceActivity() {
@@ -37,7 +35,6 @@ class MainActivity : AudioServiceActivity() {
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     private val windowController by lazy { MainActivityWindowController(this) }
-    private val pipCoordinator by lazy { MainActivityPipCoordinator(this) }
     private val channelRegistry by lazy {
         MainActivityChannelRegistry(
             activity = this,
@@ -74,12 +71,12 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun getInitialRoute(): String? =
-        MainActivityNavigationRouter.resolveInitialRoute(intent, super.getInitialRoute())
+        MainActivityNavigationRouter.resolveInitialRoute(this, intent, super.getInitialRoute())
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        MainActivityNavigationRouter.handleNewIntent(intent, channelRegistry.navigationChannel)
+        MainActivityNavigationRouter.handleNewIntent(this, intent, channelRegistry.navigationChannel)
     }
 
     override fun onStart() {
@@ -106,13 +103,11 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        pipCoordinator.detach()
         channelRegistry.cleanUpFlutterEngine(flutterEngine)
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onDestroy() {
-        pipCoordinator.detach()
         channelRegistry.disposeAll()
         ioScope.cancel()
         runtimeScope.release(RuntimeScope.Holder.UI)
@@ -140,24 +135,11 @@ class MainActivity : AudioServiceActivity() {
         AutomationRuntimeService.onUiEngineAttached()
         super.configureFlutterEngine(flutterEngine)
         channelRegistry.registerAll(flutterEngine)
-        pipCoordinator.register(flutterEngine.dartExecutor.binaryMessenger)
-    }
-
-    override fun onPictureInPictureModeChanged(
-        isInPictureInPictureMode: Boolean,
-        newConfig: Configuration,
-    ) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        pipCoordinator.onPictureInPictureModeChanged(isInPictureInPictureMode)
-    }
-
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        pipCoordinator.onUserLeaveHint()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        dev.nanoai.mobile.channels.PcapdroidChannelHandler.onActivityResult(requestCode, resultCode, data)
         channelRegistry.onActivityResult(requestCode, resultCode, data)
     }
 

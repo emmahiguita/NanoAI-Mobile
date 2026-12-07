@@ -4,6 +4,7 @@ import '../../../engine/mcp/mcp_client_port.dart';
 import '../../../engine/mcp/mcp_connection_registry.dart';
 import '../../../engine/mcp/mcp_server_persistence.dart';
 import '../../automation_visual_theme.dart';
+import 'mcp_status_rows.dart';
 import 'mcp_store_components.dart' show disconnectMcpStoreServer;
 
 /// Muestra nombres y estado observado, también para los servidores personalizados.
@@ -13,11 +14,13 @@ class McpConnectedServersSection extends StatelessWidget {
     required this.registry,
     required this.persistence,
     required this.visual,
+    this.onRetryDiscovery,
   });
 
   final McpConnectionRegistry registry;
   final McpServerPersistence persistence;
   final AutomationVisualPalette visual;
+  final VoidCallback? onRetryDiscovery;
 
   /// Ordena los conectados primero y separa la conexión del catálogo descubierto.
   @override
@@ -73,17 +76,18 @@ class McpConnectedServersSection extends StatelessWidget {
     final state =
         registry.client(server.id)?.state ?? McpConnectionState.disconnected;
     final remote = server.transport == McpTransportKind.streamableHttp;
-    final scheme = Theme.of(context).colorScheme;
+    final failure = snapshot?.failures
+        .where((f) => f.serverId == server.id)
+        .firstOrNull;
+    final capState = capabilityStateFromMcp(state);
     final details = [
-      _stateLabel(state),
+      capabilityBadge(capState),
       remote ? 'Servidor remoto' : 'Integrado en Nano',
-      if (state == McpConnectionState.connected)
+      if (failure != null)
+        failure.reason
+      else if (state == McpConnectionState.connected)
         if (snapshot == null)
           'Catálogo pendiente'
-        else if (snapshot.failures.any(
-          (failure) => failure.serverId == server.id,
-        ))
-          'Catálogo no disponible'
         else
           '${snapshot.tools.values.where((tool) => tool.serverId == server.id).length} herramientas',
     ];
@@ -92,13 +96,9 @@ class McpConnectedServersSection extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
       leading: Icon(
-        state == McpConnectionState.connected
-            ? Icons.link_rounded
-            : Icons.link_off_rounded,
+        capabilityIcon(capState),
         size: 20,
-        color: state == McpConnectionState.connected
-            ? scheme.primary
-            : scheme.onSurfaceVariant,
+        color: capabilityColor(visual, capState),
       ),
       title: Text(
         server.displayName,
@@ -106,6 +106,8 @@ class McpConnectedServersSection extends StatelessWidget {
       ),
       subtitle: Text(
         details.join(' · '),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(color: visual.textMuted, fontSize: 11),
       ),
       trailing: remote
@@ -120,15 +122,12 @@ class McpConnectedServersSection extends StatelessWidget {
                 persistence: persistence,
               ),
             )
+          : state != McpConnectionState.connected && onRetryDiscovery != null
+          ? TextButton(
+              onPressed: onRetryDiscovery,
+              child: const Text('Probar', style: TextStyle(fontSize: 11.5)),
+            )
           : null,
     );
   }
-
-  /// Traduce los estados de conexión reales para que no se confundan con errores técnicos.
-  String _stateLabel(McpConnectionState state) => switch (state) {
-    McpConnectionState.connected => 'conectado',
-    McpConnectionState.connecting => 'conectando',
-    McpConnectionState.failed => 'falló',
-    McpConnectionState.disconnected => 'desconectado',
-  };
 }

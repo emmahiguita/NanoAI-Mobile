@@ -30,7 +30,11 @@ class Business3dFilePreview extends StatelessWidget {
       return (const Color(0xFFDC2626), 'PDF', Icons.picture_as_pdf_rounded);
     }
     if (document.isSheet) {
-      return (const Color(0xFF059669), 'XLSX', Icons.table_chart_rounded);
+      return (
+        const Color(0xFF059669),
+        ext.isEmpty ? 'SHEET' : ext.toUpperCase(),
+        Icons.table_chart_rounded,
+      );
     }
     if (document.isVideo) {
       return (const Color(0xFF64748B), 'VIDEO', Icons.play_circle_outline_rounded);

@@ -1,3 +1,5 @@
+import '../voice/orchestration/voice_ui_input_keywords.dart';
+
 /// Orden literal al chat visible. El destino nunca se resuelve en la agenda
 /// y las palabras del mensaje no seleccionan aplicaciones ni archivos.
 final class WhatsAppCurrentChatRequest {
@@ -13,6 +15,9 @@ final class WhatsAppCurrentChatRequest {
   /// «envía en este chat hola» y «responde aquí: hola».
   /// Escribir prepara el borrador; enviar/responder autoriza el envío al chat observado.
   static WhatsAppCurrentChatRequest? parse(String instruction) {
+    // Si la frase pide pulsar Enviar sobre lo ya escrito ("envía el mensaje", "dale enviar"),
+    // nunca tratar "el mensaje" como texto literal nuevo.
+    if (VoiceUiInputKeywords.isSendActiveDraftCommand(instruction)) return null;
     final verb = RegExp(
       r'^(escribe|env[ií]a|responde|contesta)\s+(.+)$',
       caseSensitive: false,

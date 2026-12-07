@@ -9,12 +9,14 @@ import '../../../core/services/api_provider_settings_store.dart';
 import '../../../core/services/nano_runtime_api.dart';
 import '../../../core/services/voice/live_voice_factory.dart';
 import '../../../core/services/voice/live_voice_session.dart';
+import '../../../core/services/voice/nano_pcm_wav_encoder.dart';
 import '../../../core/services/voice/omnivoice_client.dart';
 import '../../automation/application/automation_feedback_presenter.dart';
 import '../../automation/engine/voice/conversation/conversational_world_state.dart';
 import '../../automation/engine/voice/conversation/grounding_resolver.dart';
 import '../../automation/engine/voice/omnivoice_synthesis_backend.dart';
 import '../../automation/engine/voice/openai_speech_synthesis_backend.dart';
+import '../../automation/engine/voice/sherpa_tts_synthesis_backend.dart';
 import '../../automation/engine/voice/voice_backends.dart';
 import '../../automation/engine/voice/voice_runtime.dart';
 
@@ -42,11 +44,12 @@ class ChatVoiceCoordinator {
     SpeechSynthesisBackend? synthesis,
   }) : _ref = ref,
        _recognition = recognition ?? const AndroidSpeechRecognitionBackend(),
-       _synthesis =
-           synthesis ??
-           AndroidSpeechSynthesisBackend(
-             enabled: () => ref.read(settingsProvider).voiceEnabled,
-           );
+       _synthesis = synthesis ?? _buildDefaultSynthesis(ref);
+
+  static SpeechSynthesisBackend _buildDefaultSynthesis(Ref ref) {
+    final android = AndroidSpeechSynthesisBackend();
+    return SherpaTtsSynthesisBackend(fallback: android);
+  }
 
   bool get isVoiceConversationActive => _voiceConversationActive;
 
@@ -121,6 +124,11 @@ class ChatVoiceCoordinator {
   /// Habla la respuesta si la voz está habilitada.
   Future<void> speakText(String text) async {
     if (!_ref.read(settingsProvider).voiceEnabled) return;
+    await speakMessageNow(text);
+  }
+
+  /// Reproduce un mensaje de chat bajo demanda usando la voz neural offline o fallback.
+  Future<void> speakMessageNow(String text) async {
     if (text.trim().isNotEmpty) {
       await voiceSession.respond(automationSpokenReason(text));
     }
@@ -158,6 +166,9 @@ class ChatVoiceCoordinator {
     _activeOmniBackend = null;
     await _activeOpenAiSpeech?.stop();
     _activeOpenAiSpeech = null;
+    if (_synthesis is SherpaTtsSynthesisBackend) {
+      _synthesis.dispose();
+    }
     _liveSession?.dispose();
     _liveSession = null;
     liveAudioLevel.dispose();

@@ -188,14 +188,8 @@ class C14Benchmark {
 }
 
 /// Construye el coordinator REAL del módulo para el benchmark on-device
-/// (planter LLM + engine + ledger compartido), con el sink de métricas.
+/// (planner LLM + engine + ledger compartido), con el sink de métricas.
 AutomationCoordinator buildBenchmarkCoordinator(
   Ref ref,
   void Function(C14Execution) sink,
-) {
-  // El sink se compone con el provider del coordinator para no duplicar el
-  // cableado del motor. Ver automation_coordinator_provider.dart (fuente de
-  // verdad de la DI del módulo).
-  final base = ref.read(automationCoordinatorProvider);
-  return base.withSink(sink);
-}
+) => ref.read(automationCoordinatorProvider).withSink(sink);

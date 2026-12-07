@@ -39,7 +39,7 @@ final class BusinessDocumentLibraryView extends StatelessWidget {
       onAnalyzeDocument,
       onRenameDocument,
       onDeleteDocument;
-  final ValueChanged<BusinessProduct> onEditProduct, onShareProduct;
+  final ValueChanged<BusinessProduct> onEditProduct, onShareProduct, onDeleteProduct;
   final VoidCallback onAddProduct,
       onToggleSelectionMode,
       onToggleGridView,
@@ -68,7 +68,7 @@ final class BusinessDocumentLibraryView extends StatelessWidget {
     required this.onOpen, required this.onShare,
     required this.onAnalyzeDocument, required this.onRenameDocument,
     required this.onDeleteDocument, required this.onEditProduct,
-    required this.onShareProduct, required this.onAddProduct,
+    required this.onShareProduct, required this.onDeleteProduct, required this.onAddProduct,
     required this.onToggleSelectionMode, required this.onToggleGridView,
     required this.onSelectAll, required this.onSendSelected,
     required this.onCreateFolder, required this.onImport,
@@ -121,8 +121,11 @@ final class BusinessDocumentLibraryView extends StatelessWidget {
           isChatPicker: isChatPicker,
           isStore: !isDocs,
           isPage: !documentsOnly,
+          busy: busy,
+          canGenerate: canGenerate,
           onCreateFolder: onCreateFolder,
           onImport: onImport,
+          onGenerate: onGenerate,
           onAddProduct: onAddProduct,
           onClose: onClose,
         ),
@@ -151,11 +154,15 @@ final class BusinessDocumentLibraryView extends StatelessWidget {
         ),
         if (isDocs)
           BusinessLibraryBottomBar(
-            totalCount: allDocumentsCount,
+            totalCount: documents.length,
             totalSizeBytes: totalSizeBytes,
             selectedCount: selectedPaths.length,
+            allSelected:
+                documents.isNotEmpty &&
+                documents.every((d) => selectedPaths.contains(d.file.path)),
             isSelectionMode: isSelectionMode,
             isChatPicker: isChatPicker,
+            isModal: documentsOnly || isChatPicker,
             isDark: Theme.of(context).brightness == Brightness.dark,
             canGenerate: canGenerate,
             onSelectAll: onSelectAll,

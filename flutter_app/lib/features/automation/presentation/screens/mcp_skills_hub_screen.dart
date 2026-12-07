@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 import 'package:nanoai/core/widgets/glass_surface.dart';
 import 'package:flutter/material.dart';
@@ -5,6 +6,8 @@ import 'package:nanoai/core/widgets/navigation/nano_drawer_header.dart';
 import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import '../../../../core/widgets/navigation/nano_shell_bar_scope.dart';
 import '../../../../core/widgets/navigation/nano_universal_input.dart';
+import '../../../../core/widgets/navigation/nano_dock_geometry.dart'
+    show nanoDockBottomReserve;
 import '../../../../core/widgets/navigation/nano_nav_constants.dart'
     show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import '../widgets/mcp/mcp_tools_browser.dart';
@@ -16,6 +19,7 @@ import '../../engine/mcp/mcp_connection_registry.dart';
 import '../../engine/mcp/mcp_server_persistence.dart';
 import '../../engine/mcp/mcp_store_catalog.dart';
 import '../../engine/orchestration/execution_journal.dart';
+import '../../engine/skills/prompt_skill_provider.dart';
 import '../automation_visual_theme.dart';
 import '../widgets/mcp/mcp_api_connections_section.dart';
 import '../widgets/mcp/mcp_graph_components.dart';
@@ -66,6 +70,12 @@ class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
   bool _refreshingLogs = false;
   List<ExecutionJournalEntry> _journalEntries = const [];
 
+  // Conteo real de skills cargadas (SKILL.md y skills verificadas)
+  int _promptSkillsTotal = 0;
+  int _promptSkillsActive = 0;
+  int _approvedSkillsCount = 0;
+  int _draftSkillsCount = 0;
+
   // Estado para la tienda
   String _storeSearchQuery = '';
   McpStoreCategory _selectedStoreCategory = McpStoreCategory.all;
@@ -77,6 +87,7 @@ class _McpSkillsHubScreenState extends ConsumerState<McpSkillsHubScreen>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _loadJournal();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initHubOverview());
   }
 
   @override

@@ -17,13 +17,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/services.dart';
 import '../messaging/canonical_message.dart';
 import '../messaging/canonical_message_store.dart';
+import '../storage/automation_store_channel.dart';
 import 'whatsapp_web_history_message.dart';
 
 final class WhatsAppWebHistoryStore {
-  static const _channel = MethodChannel('com.nanoai/automation_store');
+  static const _channel = AutomationStoreChannel();
 
   /// Persiste lotes capturados de una cuenta y confirma la escritura nativa.
   Future<void> append(

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Animador XML de levitación física para el personaje Nano (Búho).
+  Aplica traslación Y suave y rotación pendular en bucle infinito.
+-->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:ordering="together">
+
+    <!-- Movimiento vertical (Levitación) -->
+    <objectAnimator
+        android:propertyName="translationY"
+        android:duration="1600"
+        android:valueFrom="0dp"
+        android:valueTo="-18dp"
+        android:valueType="floatType"
+        android:repeatCount="infinite"
+        android:repeatMode="reverse"
+        android:interpolator="@android:interpolator/accelerate_decelerate" />
+
+    <!-- Respiración / Pulso de escala -->
+    <objectAnimator
+        android:propertyName="scaleX"
+        android:duration="1600"
+        android:valueFrom="1.0"
+        android:valueTo="1.05"
+        android:valueType="floatType"
+        android:repeatCount="infinite"
+        android:repeatMode="reverse"
+        android:interpolator="@android:interpolator/accelerate_decelerate" />
+
+    <objectAnimator
+        android:propertyName="scaleY"
+        android:duration="1600"
+        android:valueFrom="1.0"
+        android:valueTo="1.05"
+        android:valueType="floatType"
+        android:repeatCount="infinite"
+        android:repeatMode="reverse"
+        android:interpolator="@android:interpolator/accelerate_decelerate" />
+
+    <!-- Inclinación sutil de vuelo -->
+    <objectAnimator
+        android:propertyName="rotation"
+        android:duration="2400"
+        android:valueFrom="-2.5"
+        android:valueTo="2.5"
+        android:valueType="floatType"
+        android:repeatCount="infinite"
+        android:repeatMode="reverse"
+        android:interpolator="@android:interpolator/cycle" />
+
+</set>

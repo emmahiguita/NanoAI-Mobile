@@ -3,10 +3,24 @@ part of 'automation_dashboard.dart';
 /// Presentación separada del dueño de ejecución y de sus recursos.
 extension _DashboardView on _AutomationDashboardState {
   /// Renderiza la misma barra, tarjetas y callbacks del dashboard; no decide ejecución.
+  /// Suscribe únicamente los campos observables en este panel para evitar rebuilds ociosos.
   Widget _buildDashboard(BuildContext context) {
-    final settings = ref.watch(settingsProvider);
-    final rules = ref.watch(ruleRegistryProvider);
-    final isW4b = rules.isWhatsAppRuleActive(MessagingPackage.whatsappBusiness);
+    final (agentMode, voiceEnabled) = ref.watch(
+      settingsProvider.select(
+        (s) => (s.agentAutomationMode, s.voiceEnabled),
+      ),
+    );
+    final (rulesCount, isW4b) = ref.watch(
+      ruleRegistryProvider.select(
+        (r) => (
+          r.rules.where((rule) => rule.enabled).length,
+          r.isWhatsAppRuleActive(MessagingPackage.whatsappBusiness),
+        ),
+      ),
+    );
+    final businessProductsCount = ref.watch(
+      businessFactsNotifierProvider.select((b) => b.products.length),
+    );
 
     return NanoInputScope(
       scopeId: 'automation',
@@ -35,9 +49,6 @@ extension _DashboardView on _AutomationDashboardState {
         onGoalRecognized: (g) => _runTask(g, fromVoice: true),
       ),
       onVoiceConversation: () {
-        if (!_voiceCtrl.conversationActive) {
-          ref.read(settingsProvider.notifier).setVoiceEnabled(true);
-        }
         _voiceCtrl.activateConversation(
           onTurn: (t) => _runTask(t, fromVoice: true, speakResult: false),
         );
@@ -47,32 +58,34 @@ extension _DashboardView on _AutomationDashboardState {
       isGenerating: _running,
       onStop: _running && _activeExecutionId != null ? _stopActiveTask : null,
       child: AutomationDashboardContent(
-        settings: settings,
+        agentAutomationMode: agentMode,
+        voiceEnabled: voiceEnabled,
         running: _running,
         lastStatus: _lastStatus,
         lastGoal: _lastGoal,
         lastReason: _lastReason,
         conversationActive: _voiceCtrl.conversationActive,
-        rulesCount: rules.rules.where((r) => r.enabled).length,
-        businessProductsCount: ref
-            .watch(businessFactsNotifierProvider)
-            .products
-            .length,
+        liveAudioLevel: _voiceCtrl.liveAudioLevel,
+        liveStatusText: _voiceCtrl.liveStatusText,
+        rulesCount: rulesCount,
+        businessProductsCount: businessProductsCount,
         isW4bActive: isW4b,
         onPickMode: () => AutomationDashboardDialogs.pickMode(
           context: context,
-          currentMode: settings.agentAutomationMode,
+          currentMode: agentMode,
           onSelected: (m) =>
               ref.read(settingsProvider.notifier).setAgentAutomationMode(m),
         ),
         onToggleVoiceOutput: () => AutomationVoiceHandler.toggleVoiceOutput(
           settingsNotifier: ref.read(settingsProvider.notifier),
-          currentEnabled: settings.voiceEnabled,
+          currentEnabled: voiceEnabled,
           onFeedback: (_) => setState(() {}),
         ),
-        onActivateConversation: () => _voiceCtrl.activateConversation(
-          onTurn: (t) => _runTask(t, fromVoice: true, speakResult: false),
-        ),
+        onActivateConversation: () {
+          _voiceCtrl.activateConversation(
+            onTurn: (t) => _runTask(t, fromVoice: true, speakResult: false),
+          );
+        },
         onRunTask: (goal) => _runTask(goal),
         onConfirmTask: _lastStatus == AutomationResultStatus.paused
             ? () => _runTask(_lastGoal, confirmation: _lastConfirmation)

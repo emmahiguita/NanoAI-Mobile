@@ -26,6 +26,7 @@ class BrowserWebViewOverlays extends StatelessWidget {
     required this.onSaveCredential,
     required this.onDismissCredential,
     required this.showProgress,
+    this.progressListenable,
     this.onRestartRenderer,
   });
 
@@ -35,6 +36,7 @@ class BrowserWebViewOverlays extends StatelessWidget {
   final String? pendingDomain;
   final String? pendingUser;
   final ValueListenable<int?> zoomBadge;
+  final ValueListenable<double>? progressListenable;
   final VoidCallback onRetry;
   final VoidCallback? onRestartRenderer;
   final ValueChanged<String>? onNavigate;
@@ -48,17 +50,32 @@ class BrowserWebViewOverlays extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (showProgress && tab.isLoading && !tab.hasError && tab.progress < 1)
+        if (showProgress && tab.isLoading && !tab.hasError)
           Positioned(
             top: 0,
             left: 0,
             right: 0,
             child: IgnorePointer(
-              child: LinearProgressIndicator(
-                value: tab.progress,
-                minHeight: 2,
-                backgroundColor: Colors.transparent,
-                color: accentColor,
+              child: ValueListenableBuilder<double>(
+                valueListenable: progressListenable ?? AlwaysStoppedAnimation(tab.progress),
+                builder: (context, liveProgress, _) => TweenAnimationBuilder<double>(
+                  tween: Tween<double>(
+                    begin: 0.08,
+                    end: liveProgress.isFinite
+                        ? liveProgress.clamp(0.08, 1.0).toDouble()
+                        : 0.15,
+                  ),
+                  duration: const Duration(milliseconds: 160),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, animatedProgress, _) => LinearProgressIndicator(
+                    value: animatedProgress,
+                    minHeight: 2.5,
+                    backgroundColor: Colors.transparent,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

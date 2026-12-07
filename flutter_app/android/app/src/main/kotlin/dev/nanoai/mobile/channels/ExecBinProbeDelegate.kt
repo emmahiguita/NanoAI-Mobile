@@ -69,6 +69,11 @@ internal class ExecBinProbeDelegate(
         result.success(base.absolutePath)
     }
 
+    /** Devuelve `nativeLibraryDir` para binarios ejecutables bajo SELinux W^X. */
+    fun handleGetNativeLibDir(result: MethodChannel.Result) {
+        result.success(nativeLibDir.absolutePath)
+    }
+
     /**
      * Ejecuta `probeExec` en [ioScope] con timeout de 30s para no congelar
      * el hilo principal del MethodChannel mientras el proceso responde.
@@ -87,9 +92,15 @@ internal class ExecBinProbeDelegate(
             try {
                 val executable = pathPolicy.requireInsideNanoFiles(File(path), "path")
                 // Android 10+ / ColorOS bloquea execve() en files/ (error=13 EACCES);
-                // libcactus.so en nativeLibraryDir sí tiene permiso SELinux de ejecución.
-                val resolvedBinary = if (executable.name == "cactus") {
-                    File(nativeLibDir, "libcactus.so").takeIf { it.exists() } ?: executable
+                // lib*.so en nativeLibraryDir sí tiene permiso SELinux de ejecución.
+                val mappedSo = when (executable.name) {
+                    "cactus" -> "libcactus.so"
+                    "proot" -> "libproot.so"
+                    "busybox" -> "libbusybox.so"
+                    else -> null
+                }
+                val resolvedBinary = if (mappedSo != null) {
+                    File(nativeLibDir, mappedSo).takeIf { it.exists() } ?: executable
                 } else {
                     executable
                 }

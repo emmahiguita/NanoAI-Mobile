@@ -13,43 +13,6 @@ part of 'capability_status_card.dart';
 // POR QUÉ:
 // Separa la presentación de filas del contenedor de estado (< 200 líneas, SRP).
 
-class _SummaryBanner extends StatelessWidget {
-  const _SummaryBanner({required this.missing, required this.colors});
-
-  final List<String> missing;
-  final NanoColors colors;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = 'Falta activar: ${missing.join(', ')}';
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: NanoSpacing.md,
-        vertical: NanoSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: colors.onSurface.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.info_outline_rounded, size: 18, color: colors.onSurface),
-          const SizedBox(width: NanoSpacing.sm),
-          Expanded(
-            child: Text(
-              text,
-              style: NanoType.label(
-                colors.onSurface,
-              ).copyWith(fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _CapRow extends StatelessWidget {
   const _CapRow({
     required this.label,

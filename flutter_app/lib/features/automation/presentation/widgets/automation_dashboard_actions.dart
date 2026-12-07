@@ -3,10 +3,12 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/theme/nano_breakpoint.dart';
 import '../automation_visual_theme.dart';
 import '../dashboard/automation_inbox_card.dart';
 import '../dashboard/automation_tools_grouped_card.dart';
 import '../dashboard/nano_workspace_resources.dart';
+import 'automation_adaptive_surface.dart';
 import 'automation_agent_triple_cards.dart';
 
 /// Bloque de acciones y secciones del panel de Automatización con soporte horizontal.
@@ -60,8 +62,6 @@ class QuickAutomationActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final visual = AutomationVisual.of(context);
-    final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
 
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
     final dividerThickness = 1.0 / (pixelRatio > 0 ? pixelRatio : 1.0);
@@ -77,90 +77,107 @@ class QuickAutomationActions extends ConsumerWidget {
       color: dividerColor,
     );
 
-    if (isLandscape) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (onMessagesTap != null) ...[
-                  AutomationInboxCard(onTap: onMessagesTap!),
-                  const SizedBox(height: 14),
-                ],
-                AutomationAgentTripleCards(
-                  onPersonalTap: onPersonalAgentTap != null
-                      ? () => onPersonalAgentTap!(context)
-                      : null,
-                  onBusinessTap: onBusinessTap != null
-                      ? () => onBusinessTap!(context)
-                      : null,
-                  onModelsTap: onModelsTap,
-                  onManageTap: onRulesTap ?? onSettingsTap,
-                  isW4bActive: isW4bActive,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Usa el ancho real disponible (soporta tablet vertical, web y escritorio)
+        // en lugar de Orientation.landscape, evitando columnas comprimidas < 600dp.
+        final twoColumns = constraints.maxWidth >= NanoBreakpoints.compactMax;
+        final isDesktop = constraints.maxWidth >= NanoBreakpoints.mediumMax;
+        if (twoColumns) {
+          final gap = isDesktop ? 28.0 : 20.0;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: isDesktop ? 10 : 11,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (onMessagesTap != null) ...[
+                      AutomationInboxCard(onTap: onMessagesTap!),
+                      SizedBox(height: isDesktop ? 18 : 14),
+                    ],
+                    AutomationAdaptiveSurface(
+                      visual: visual,
+                      child: AutomationAgentTripleCards(
+                        onPersonalTap: onPersonalAgentTap != null
+                            ? () => onPersonalAgentTap!(context)
+                            : null,
+                        onBusinessTap: onBusinessTap != null
+                            ? () => onBusinessTap!(context)
+                            : null,
+                        onModelsTap: onModelsTap,
+                        onManageTap: onRulesTap ?? onSettingsTap,
+                        isW4bActive: isW4bActive,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildSectionHeader('Herramientas', visual),
-                const SizedBox(height: 6),
-                const NanoWorkspaceResources(),
-                buildToolDivider(),
-                AutomationToolsGroupedCard(
-                  onMcpTap: onMcpTap,
-                  onAiWebTap: onAiWebTap,
-                  onChatTap: onChatTap,
-                  onWhatsAppWebTap: onWhatsAppWebTap,
-                  onBrowserTap: onBrowserTap,
-                  onTerminalTap: onTerminalTap,
-                  onSettingsTap: onSettingsTap,
+              ),
+              SizedBox(width: gap),
+              Expanded(
+                flex: isDesktop ? 12 : 10,
+                child: AutomationAdaptiveSurface(
+                  visual: visual,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildSectionHeader('Herramientas', visual),
+                      const SizedBox(height: 6),
+                      const NanoWorkspaceResources(),
+                      buildToolDivider(),
+                      AutomationToolsGroupedCard(
+                        onMcpTap: onMcpTap,
+                        onAiWebTap: onAiWebTap,
+                        onChatTap: onChatTap,
+                        onWhatsAppWebTap: onWhatsAppWebTap,
+                        onBrowserTap: onBrowserTap,
+                        onTerminalTap: onTerminalTap,
+                        onSettingsTap: onSettingsTap,
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-          ),
-        ],
-      );
-    }
+              ),
+            ],
+          );
+        }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (onMessagesTap != null) ...[
-          AutomationInboxCard(onTap: onMessagesTap!),
-          const SizedBox(height: 8),
-        ],
-        AutomationAgentTripleCards(
-          onPersonalTap: onPersonalAgentTap != null
-              ? () => onPersonalAgentTap!(context)
-              : null,
-          onBusinessTap: onBusinessTap != null
-              ? () => onBusinessTap!(context)
-              : null,
-          onModelsTap: onModelsTap,
-          onManageTap: onRulesTap ?? onSettingsTap,
-          isW4bActive: isW4bActive,
-        ),
-        const SizedBox(height: 8),
-        _buildSectionHeader('Herramientas', visual),
-        const SizedBox(height: 3),
-        const NanoWorkspaceResources(),
-        buildToolDivider(),
-        AutomationToolsGroupedCard(
-          onMcpTap: onMcpTap,
-          onAiWebTap: onAiWebTap,
-          onChatTap: onChatTap,
-          onWhatsAppWebTap: onWhatsAppWebTap,
-          onBrowserTap: onBrowserTap,
-          onTerminalTap: onTerminalTap,
-          onSettingsTap: onSettingsTap,
-        ),
-      ],
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (onMessagesTap != null) ...[
+              AutomationInboxCard(onTap: onMessagesTap!),
+              const SizedBox(height: 8),
+            ],
+            AutomationAgentTripleCards(
+              onPersonalTap: onPersonalAgentTap != null
+                  ? () => onPersonalAgentTap!(context)
+                  : null,
+              onBusinessTap: onBusinessTap != null
+                  ? () => onBusinessTap!(context)
+                  : null,
+              onModelsTap: onModelsTap,
+              onManageTap: onRulesTap ?? onSettingsTap,
+              isW4bActive: isW4bActive,
+            ),
+            const SizedBox(height: 8),
+            _buildSectionHeader('Herramientas', visual),
+            const SizedBox(height: 3),
+            const NanoWorkspaceResources(),
+            buildToolDivider(),
+            AutomationToolsGroupedCard(
+              onMcpTap: onMcpTap,
+              onAiWebTap: onAiWebTap,
+              onChatTap: onChatTap,
+              onWhatsAppWebTap: onWhatsAppWebTap,
+              onBrowserTap: onBrowserTap,
+              onTerminalTap: onTerminalTap,
+              onSettingsTap: onSettingsTap,
+            ),
+          ],
+        );
+      },
     );
   }
 

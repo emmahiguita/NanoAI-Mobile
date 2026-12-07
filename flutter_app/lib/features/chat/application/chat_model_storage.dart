@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/models/catalog_models.dart';
 import '../../../core/models/model_path_support.dart';
+import '../../models/data/desktop_model_storage_scanner.dart';
 
 /// Almacenamiento y persistencia local de la configuración del modelo de chat.
 ///
@@ -67,9 +69,28 @@ class ChatModelStorage {
     }
   }
 
-  /// Escanea directorios locales en busca de modelos descargados válidos (.gguf, .litertlm, .bin)
+  /// Escanea directorios locales en busca de modelos descargados válidos (.gguf, .litertlm, .bin).
   Future<({String model, String path})?> _discoverExistingModel() async {
     try {
+      if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+        final desktop = await DesktopModelStorageScanner.scanDesktopModels();
+        final valid = desktop
+            .where((m) => m.usable && m.path != null && m.sizeBytes >= 50 * 1024 * 1024)
+            .toList()
+          ..sort((a, b) {
+            final aTmp = a.name.toLowerCase().contains('tmp') ? 1 : 0;
+            final bTmp = b.name.toLowerCase().contains('tmp') ? 1 : 0;
+            return aTmp.compareTo(bTmp);
+          });
+        if (valid.isNotEmpty) {
+          final chosen = valid.first;
+          final matched = NeuralCatalog.entryForPath(chosen.path);
+          final label = matched?.name ?? _humanizeModelFile(chosen.name);
+          debugPrint('[ChatModelStorage] Modelo desktop autodescubierto: $label (${chosen.path})');
+          return (model: label, path: chosen.path!);
+        }
+        return null;
+      }
       final probeDirs = <String>[
         '/sdcard/Model',
         '/sdcard/NanoAI',
@@ -98,6 +119,12 @@ class ChatModelStorage {
     }
     return null;
   }
+
+  static String _humanizeModelFile(String rawName) => rawName
+      .replaceAll(RegExp(r'\.(?:gguf|litertlm|bin|onnx|safetensors)$', caseSensitive: false), '')
+      .replaceAll(RegExp(r'[-_](?:q[0-9]+_[a-z0-9_]+|f16|f32)$', caseSensitive: false), '')
+      .replaceAll(RegExp(r'[_-]+'), ' ')
+      .trim();
 
   /// Guarda en SharedPreferences legacy el modelo y ruta activos.
   Future<void> saveLegacy(String name, String path) async {

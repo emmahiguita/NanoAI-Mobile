@@ -14,43 +14,6 @@ class _RuleCard extends ConsumerStatefulWidget {
   final VoidCallback onDelete;
   final VoidCallback onEdit;
 
-  static String _triggerLabel(Trigger trigger) {
-    if (trigger is NotificationTrigger) {
-      final raw = trigger.packageName;
-      final pkg = raw == MessagingPackage.whatsapp ? 'WhatsApp' : raw ?? 'app';
-      final sender = trigger.senderMatch;
-      final text = trigger.textMatch;
-      final base = (sender == null || sender.isEmpty) ? pkg : '$pkg · "$sender"';
-      return (text == null || text.isEmpty) ? base : '$base · "$text"';
-    }
-    if (trigger is TimeTrigger) {
-      final hh = trigger.hour.toString().padLeft(2, '0');
-      final mm = trigger.minute.toString().padLeft(2, '0');
-      return trigger.weekdays.isEmpty
-          ? 'a las $hh:$mm'
-          : 'a las $hh:$mm (días ${trigger.weekdays.join(",")})';
-    }
-    if (trigger is ConnectivityTrigger) return 'wifi (sin soporte)';
-    if (trigger is BatteryTrigger) return 'batería < ${trigger.belowPercent}%';
-    return trigger.runtimeType.toString();
-  }
-
-  static String _mediaDetail(ScheduledRule rule) {
-    final path = rule.mediaPath;
-    final name = (path == null || path.isEmpty) ? 'sin archivo' : path.split('/').last;
-    final msg = rule.message.trim();
-    return msg.isEmpty ? name : '$name · "$msg"';
-  }
-
-  static String _messageDetail(ScheduledRule rule) {
-    final names = rule.recipients.map((r) => r.name).join(', ');
-    return '$names · "${rule.message}"';
-  }
-
-  static String _hhmm(DateTime t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-  static String _ddmmy(DateTime t) => '${t.day}/${t.month} ${_hhmm(t)}';
-
   @override
   ConsumerState<_RuleCard> createState() => _RuleCardState();
 }
@@ -73,6 +36,20 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
     };
   }
 
+  String? _resolveActionDetail({required bool isRemoteReady, required bool hasValidModel, required String remoteLabel}) {
+    if (rule.action == RuleAction.reply && !rule.dynamicReply) {
+      return rule.message.isEmpty ? 'sin texto' : '"${rule.message}"';
+    }
+    if (rule.dynamicReply) {
+      return isRemoteReady ? 'dinámica ($remoteLabel)' : (hasValidModel ? 'dinámica (LLM local)' : 'dinámica (sin modelo)');
+    }
+    return switch (rule.action) {
+      RuleAction.sendMedia => _RuleCardFormatters.mediaDetail(rule),
+      RuleAction.sendMessage => _RuleCardFormatters.messageDetail(rule),
+      _ => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
@@ -86,18 +63,11 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
     final isRemoteReady = remoteCfg.isRemote && modeName != 'deterministicOnly';
     final hasValidModel =
         isRemoteReady || (modelPath.trim().isNotEmpty && File(modelPath).existsSync());
-
-    final actionDetail = rule.action == RuleAction.reply && !rule.dynamicReply
-        ? (rule.message.isEmpty ? 'sin texto' : '"${rule.message}"')
-        : rule.dynamicReply
-        ? (isRemoteReady
-            ? 'dinámica (${remoteCfg.targetLabel})'
-            : (hasValidModel ? 'dinámica (LLM local)' : 'dinámica (sin modelo)'))
-        : rule.action == RuleAction.sendMedia
-        ? _RuleCard._mediaDetail(rule)
-        : rule.action == RuleAction.sendMessage
-        ? _RuleCard._messageDetail(rule)
-        : null;
+    final actionDetail = _resolveActionDetail(
+      isRemoteReady: isRemoteReady,
+      hasValidModel: hasValidModel,
+      remoteLabel: remoteCfg.targetLabel,
+    );
 
     final (outcomeLabel, outcomeColor) = _outcomeBadge(visual);
 
@@ -135,7 +105,7 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${rule.action.label} · ${_RuleCard._triggerLabel(rule.trigger)}',
+                          '${rule.action.label} · ${_RuleCardFormatters.triggerLabel(rule.trigger)}',
                           maxLines: 2, overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: visual.text, fontSize: 14, fontWeight: FontWeight.w600),
                         ),
@@ -193,7 +163,7 @@ class _RuleCardState extends ConsumerState<_RuleCard> {
         ),
         const SizedBox(width: 6),
         Text(
-          rule.lastFiredAt == null ? 'nunca disparó' : 'última ${_RuleCard._hhmm(rule.lastFiredAt!)}',
+          rule.lastFiredAt == null ? 'nunca disparó' : 'última ${_RuleCardFormatters.hhmm(rule.lastFiredAt!)}',
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(color: AutomationVisual.of(context).textMuted, fontSize: 10.5),
         ),

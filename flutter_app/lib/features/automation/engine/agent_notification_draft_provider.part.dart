@@ -19,8 +19,11 @@ final notificationDraftSourceProvider = Provider<NotificationDraftSource>((
     ),
     client: engine.client,
     afterDraft: () => engine.mnn.trimMemoryForExternalDispatch(),
-    llmAllowed: () =>
-        resolver.resolveFor(AutomationModelRole.draftWriter).llmAllowed,
+    llmAllowed: () {
+      final res = resolver.resolveFor(AutomationModelRole.draftWriter);
+      if (res.mode == AutomationModelMode.deterministicOnly) return false;
+      return res.llmAllowed || CloudGenerativeInferenceAdapter().isConfigured;
+    },
     ensureReady: (p) => engine.ensureReady(modelPath: p),
     modelPath: () =>
         resolver.resolveFor(AutomationModelRole.draftWriter).modelPath,

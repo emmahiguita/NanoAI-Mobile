@@ -7,8 +7,8 @@ library;
 import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/theme/nano_motion_progress_expressions.dart';
-import '../../../../core/widgets/navigation/nano_nav_constants.dart'
-    show kNanoBarScrollReserve;
+import '../../../../core/widgets/navigation/nano_dock_geometry.dart'
+    show nanoDockBottomReserve;
 import '../../application/models_notifier.dart';
 import '../../application/models_state.dart';
 import 'model_screen_helpers.dart';
@@ -37,7 +37,6 @@ class ModelsPortraitView extends StatelessWidget {
   final VoidCallback onPickDownloadDir;
   final VoidCallback? onOpenBenchmark, onRefreshCatalog;
   final ValueChanged<UnifiedModelItem> onShowDetails;
-  final ValueChanged<String> onSelectRecommendedModel;
 
   const ModelsPortraitView({
     super.key,
@@ -59,9 +58,9 @@ class ModelsPortraitView extends StatelessWidget {
     this.onOpenBenchmark,
     this.onRefreshCatalog,
     required this.onShowDetails,
-    required this.onSelectRecommendedModel,
   });
 
+  /// Mantiene el mismo filtro contextual que escritorio sin alterar lista ni navegación móvil.
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
@@ -71,6 +70,7 @@ class ModelsPortraitView extends StatelessWidget {
         isExplorar && activeFilter != 'Todos' && !isSearching;
     final isDefaultExplore =
         isExplorar && activeFilter == 'Todos' && !isSearching;
+    final showFilters = isExplorar && !isCategorySelected;
     final showStorageCard =
         !isDefaultExplore &&
         !isCategorySelected &&
@@ -111,7 +111,7 @@ class ModelsPortraitView extends StatelessWidget {
                 onFilterChanged: onFilterChanged,
                 onSearchChanged: onSearchChanged,
                 // Mostramos los chips de familia tambien en Explorar para filtrar rapido.
-                showFilters: !isCategorySelected,
+                showFilters: showFilters,
                 onClose: () => onFilterChanged('Todos'),
               ),
               const SizedBox(height: 8),
@@ -162,14 +162,16 @@ class ModelsPortraitView extends StatelessWidget {
               items: items,
               chatModel: chatModel,
               activeFilter: activeFilter,
+              showGroupCounts:
+                  activeTab != ModelsCatalogTab.instalados,
               loadingDetectedUri: state.loadingDetectedUri,
               notifier: notifier,
               onShowDetails: onShowDetails,
             ),
           ),
-        // Reserva geométrica real para que el último elemento no colisione con el Dock.
-        const SliverToBoxAdapter(
-          child: SizedBox(height: kNanoBarScrollReserve),
+        // Reserva geométrica real (insets + dock) para que la última fila nunca quede tapada.
+        SliverToBoxAdapter(
+          child: SizedBox(height: nanoDockBottomReserve(context)),
         ),
       ],
       ),

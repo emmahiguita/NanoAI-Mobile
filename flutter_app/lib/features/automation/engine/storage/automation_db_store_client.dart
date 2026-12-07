@@ -1,21 +1,25 @@
-/// WA-PROD-02 — cliente Dart del AutomationStoreDb (Kotlin).
+/// WA-PROD-02 — cliente Dart multiplataforma del AutomationStore (SQLite / Rust).
 ///
-/// El store vive en SQLite con UN escritor (Kotlin, synchronized) y
-/// reemplazo atómico por sección. Este cliente es la ÚNICA vía de acceso de
-/// los stores del pipeline; se registra en el engine de la UI y en el
-/// headless (la base es única por proceso).
+/// QUÉ HACE: Expone operaciones atómicas por sección (`loadAll`, `get`, `put`) y salud de escritura.
+/// CÓMO FUNCIONA: Delega en `AutomationStoreChannel` (Rust FFI en Windows, MethodChannel en móvil).
+/// POR QUÉ: Desacopla secciones base, conversaciones y ocurrencias en archivos < 200 líneas.
 library;
 
 import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
 import 'package:flutter/services.dart';
+
+import 'automation_store_channel.dart';
+
 part 'automation_store_read.dart';
+part 'automation_db_conversations.part.dart';
+part 'automation_db_occurrences.part.dart';
 
 class AutomationDbStoreClient {
   AutomationDbStoreClient._();
 
   static final AutomationDbStoreClient instance = AutomationDbStoreClient._();
 
-  static const _channel = MethodChannel('com.nanoai/automation_store');
+  static const _channel = AutomationStoreChannel();
 
   bool _isHealthy = true;
   int _failedWriteCount = 0;
@@ -103,146 +107,7 @@ class AutomationDbStoreClient {
     }
   }
 
-  Future<List<Map<String, dynamic>>> listConversationAssignments() async {
-    try {
-      final rows = await _channel.invokeListMethod<Map<Object?, Object?>>(
-        'conversationAssignmentList',
-      );
-      return rows
-              ?.map((row) => row.cast<String, dynamic>())
-              .toList(growable: false) ??
-          const [];
-    } on Object catch (error) {
-      debugPrint('[automation-store] conversationAssignmentList falló: $error');
-      return const [];
-    }
-  }
-
-  Future<bool> assignConversation({
-    required String addressKey,
-    required String scopeId,
-    required String ownerId,
-    required String agentId,
-    String? previousAgentId,
-    required String channel,
-    required String appPackage,
-    required String channelAccountId,
-    required String conversationId,
-    required int assignedAtMs,
-    required String reason,
-    String minimalContext = '',
-  }) async {
-    try {
-      final ok =
-          await _channel.invokeMethod<bool>('conversationAssign', {
-            'addressKey': addressKey,
-            'scopeId': scopeId,
-            'ownerId': ownerId,
-            'agentId': agentId,
-            if (previousAgentId != null) 'previousAgentId': previousAgentId,
-            'channel': channel,
-            'appPackage': appPackage,
-            'channelAccountId': channelAccountId,
-            'conversationId': conversationId,
-            'assignedAtMs': assignedAtMs,
-            'reason': reason,
-            'minimalContext': minimalContext,
-          }) ??
-          false;
-      if (ok) {
-        _recordSuccess();
-      } else {
-        _recordFailure('conversationAssign retornó false');
-      }
-      return ok;
-    } on Object catch (error) {
-      debugPrint('[automation-store] conversationAssign falló: $error');
-      _recordFailure(error);
-      return false;
-    }
-  }
-
-  Future<bool> appendConversationMessage({
-    required String scopeId,
-    required String eventId,
-    required String direction,
-    required String deliveryState,
-    required String sender,
-    required String body,
-    required int atMs,
-    String ruleId = '',
-  }) async {
-    try {
-      final ok =
-          await _channel.invokeMethod<bool>('conversationMessageAppend', {
-            'scopeId': scopeId,
-            'eventId': eventId,
-            'direction': direction,
-            'deliveryState': deliveryState,
-            'sender': sender,
-            'body': body,
-            'atMs': atMs,
-            'ruleId': ruleId,
-          }) ??
-          false;
-      if (ok) {
-        _recordSuccess();
-      } else {
-        _recordFailure('conversationMessageAppend retornó false');
-      }
-      return ok;
-    } on Object catch (error) {
-      debugPrint('[automation-store] conversationMessageAppend falló: $error');
-      _recordFailure(error);
-      return false;
-    }
-  }
-
-  Future<bool> putConversationDialogueState({
-    required String scopeId,
-    required String stateJson,
-    required int updatedAtMs,
-  }) async {
-    try {
-      final ok =
-          await _channel.invokeMethod<bool>('conversationStatePut', {
-            'scopeId': scopeId,
-            'stateJson': stateJson,
-            'updatedAtMs': updatedAtMs,
-          }) ??
-          false;
-      if (ok) {
-        _recordSuccess();
-      } else {
-        _recordFailure('conversationStatePut retornó false');
-      }
-      return ok;
-    } on Object catch (error) {
-      debugPrint('[automation-store] conversationStatePut falló: $error');
-      _recordFailure(error);
-      return false;
-    }
-  }
-
-  Future<List<Map<String, dynamic>>> listConversationMessages({
-    required String scopeId,
-    int limit = 200,
-  }) async {
-    try {
-      final rows = await _channel.invokeListMethod<Map<dynamic, dynamic>>(
-        'conversationMessageList',
-        {'scopeId': scopeId, 'limit': limit},
-      );
-      if (rows == null) return const [];
-      return rows.map((r) => r.cast<String, dynamic>()).toList(growable: false);
-    } on Object catch (error) {
-      debugPrint('[automation-store] conversationMessageList falló: $error');
-      return const [];
-    }
-  }
-
   /// WA-EVLOG-01 — bitácora append-only del pipeline (auditoría local).
-  /// Best-effort: un fallo jamás interrumpe el pipeline.
   Future<bool> appendPipelineEvent({
     required String conversationId,
     required String kind,
@@ -258,72 +123,6 @@ class AutomationDbStoreClient {
     } on Object catch (error) {
       debugPrint('[automation-store] appendEvent falló: $error');
       return false;
-    }
-  }
-
-  // Phase 6 - Durable Scheduling
-
-  Future<bool> upsertOccurrence(
-    String ruleId,
-    String occurrenceId,
-    int scheduledAtMs,
-  ) async {
-    try {
-      return await _channel.invokeMethod<bool>('occurrenceUpsert', {
-            'ruleId': ruleId,
-            'occurrenceId': occurrenceId,
-            'scheduledAtMs': scheduledAtMs,
-          }) ??
-          false;
-    } on Object catch (error) {
-      debugPrint('[automation-store] occurrenceUpsert falló: $error');
-      return false;
-    }
-  }
-
-  Future<bool> claimOccurrence(String occurrenceId) async {
-    try {
-      return await _channel.invokeMethod<bool>('occurrenceClaim', {
-            'occurrenceId': occurrenceId,
-          }) ??
-          false;
-    } on Object catch (error) {
-      debugPrint('[automation-store] occurrenceClaim falló: $error');
-      return false;
-    }
-  }
-
-  Future<bool> updateOccurrenceStatus(
-    String occurrenceId,
-    String status, {
-    String? reason,
-  }) async {
-    try {
-      final args = <String, dynamic>{
-        'occurrenceId': occurrenceId,
-        'status': status,
-      };
-      if (reason != null) args['reason'] = reason;
-      return await _channel.invokeMethod<bool>(
-            'occurrenceUpdateStatus',
-            args,
-          ) ??
-          false;
-    } on Object catch (error) {
-      debugPrint('[automation-store] occurrenceUpdateStatus falló: $error');
-      return false;
-    }
-  }
-
-  Future<List<Map<String, dynamic>>> recoverOccurrences() async {
-    try {
-      final result = await _channel.invokeListMethod<Map<Object?, Object?>>(
-        'occurrenceRecover',
-      );
-      return result?.map((e) => e.cast<String, dynamic>()).toList() ?? [];
-    } on Object catch (error) {
-      debugPrint('[automation-store] occurrenceRecover falló: $error');
-      return [];
     }
   }
 }

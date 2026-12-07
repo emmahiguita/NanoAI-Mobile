@@ -13,12 +13,14 @@ class BrowserIconButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
+  final bool isActive;
 
   const BrowserIconButton({
     super.key,
     required this.icon,
     required this.label,
     this.onPressed,
+    this.isActive = false,
   });
 
   @override
@@ -26,30 +28,37 @@ class BrowserIconButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final enabled = onPressed != null;
 
-    return Semantics(
-      button: true,
-      label: label,
-      enabled: enabled,
-      child: SizedBox(
-        width: 40,
-        height: 40,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: enabled
-                ? () {
-                    HapticFeedback.lightImpact();
-                    onPressed!();
-                  }
-                : null,
-            child: Center(
-              child: Icon(
-                icon,
-                size: 18,
-                color: enabled
-                    ? scheme.onSurface
-                    : scheme.onSurfaceVariant.withValues(alpha: 0.42),
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        selected: isActive,
+        label: label,
+        enabled: enabled,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Material(
+            color: isActive
+                ? scheme.primaryContainer.withValues(alpha: 0.78)
+                : Colors.transparent,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: enabled
+                  ? () {
+                      HapticFeedback.lightImpact();
+                      onPressed!();
+                    }
+                  : null,
+              child: Center(
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: !enabled
+                      ? scheme.onSurfaceVariant.withValues(alpha: 0.42)
+                      : (isActive ? scheme.primary : scheme.onSurface),
+                ),
               ),
             ),
           ),

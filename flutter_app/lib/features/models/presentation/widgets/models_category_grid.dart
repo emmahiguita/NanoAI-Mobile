@@ -1,13 +1,19 @@
+/// QUÉ HACE: Grilla adaptativa de categorías de modelos (lista limpia en móvil, tarjetas cristal en PC).
+/// CÓMO FUNCIONA: Conmuta entre filas con divisores (< 480 px) y tarjetas multi-columna con hover en escritorio.
+/// POR QUÉ: Aprovecha monitores PC sin apretar columnas y conserva la ergonomía móvil (< 199 líneas).
+library;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/theme/nano_motion.dart';
 import 'model_catalog_types.dart';
 import 'models_category_style.dart';
 
-// QUÉ: categorías completas, incluido OCR, con títulos que pueden ocupar dos líneas.
-// CÓMO: calcula columnas y altura según ancho local y escala de texto del sistema.
-// POR QUÉ: el catálogo también se muestra dentro de un panel horizontal estrecho.
+part 'models_desktop_category_card.part.dart';
+part 'models_category_grid_compact.part.dart';
+
 class ModelsCategoryGrid extends StatelessWidget {
   final List<UnifiedModelItem> items;
   final ValueChanged<String> onCategorySelected;
@@ -18,6 +24,7 @@ class ModelsCategoryGrid extends StatelessWidget {
     required this.onCategorySelected,
   });
 
+  /// Ajusta la densidad Bento al ancho útil para conservar tarjetas legibles en PC.
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
@@ -31,134 +38,72 @@ class ModelsCategoryGrid extends StatelessWidget {
         .toList();
 
     if (categories.isEmpty) return const SizedBox.shrink();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
-    final dividerThickness = 1.0 / (pixelRatio > 0 ? pixelRatio : 1.0);
-    final dividerColor = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.06);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 4),
-          child: Text(
-            'Explorar por función',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              height: 1.3,
-              color: colors.onSurface,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 460;
+        final cols = constraints.maxWidth >= 1280
+            ? 4
+            : (constraints.maxWidth >= 640 ? 3 : 2);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(left: 2, bottom: wide ? 8 : 4),
+              child: Text(
+                'Explorar por función',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: wide ? 13.5 : 13,
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
+                  color: colors.onSurface,
+                ),
+              ),
             ),
-          ),
-        ),
-        for (var i = 0; i < categories.length; i++) ...[
-          _buildCategoryRow(context, colors, categories[i].$1, categories[i].$2),
-          if (i < categories.length - 1)
-            Divider(
-              height: dividerThickness,
-              thickness: dividerThickness,
-              indent: 44,
-              endIndent: 4,
-              color: dividerColor,
-            ),
-        ],
-      ],
+            if (wide)
+              _buildDesktopGrid(
+                context,
+                colors,
+                categories,
+                cols,
+                constraints.maxWidth,
+              )
+            else
+              _buildCompactList(context, colors, categories),
+          ],
+        );
+      },
     );
   }
 
-  Widget _buildCategoryRow(
+  Widget _buildDesktopGrid(
     BuildContext context,
     NanoColors colors,
-    String key,
-    List<UnifiedModelItem> models,
+    List<(String, List<UnifiedModelItem>)> categories,
+    int cols,
+    double totalWidth,
   ) {
-    final representative = models.first;
-    final connected = models.where((item) => item.runtimeReady).length;
-    final availability = connected == 0
-        ? (key == 'local' ? 'Archivos locales' : 'Por descargar')
-        : '$connected ${connected == 1 ? 'listo' : 'listos'}';
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onCategorySelected(representative.categoryLabel);
-        },
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
-          child: Row(
-            children: [
-              // Icono limpio sin caja de fondo, alineado con las filas de Inicio.
-              ExcludeSemantics(
-                child: SizedBox.square(
-                  dimension: 28,
-                  child: Center(
-                    child: Icon(
-                      ModelsCategoryStyle.iconFor(key),
-                      size: 20,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      representative.categoryLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w500,
-                        height: 1.25,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${models.length} ${models.length == 1 ? 'modelo' : 'modelos'} · $availability',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12,
-                        height: 1.3,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '${models.length}',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Icon(
-                CupertinoIcons.chevron_right,
-                size: 14,
-                color: colors.onSurfaceVariant.withValues(alpha: 0.60),
-              ),
-            ],
+    const gap = 9.0;
+    final cardWidth = (totalWidth - gap * (cols - 1)) / cols;
+    return Wrap(
+      spacing: gap,
+      runSpacing: gap,
+      children: [
+        for (final (key, models) in categories)
+          SizedBox(
+            width: cardWidth,
+            child: _DesktopCategoryCard(
+              categoryKey: key,
+              models: models,
+              colors: colors,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onCategorySelected(models.first.categoryLabel);
+              },
+            ),
           ),
-        ),
-      ),
+      ],
     );
   }
 }

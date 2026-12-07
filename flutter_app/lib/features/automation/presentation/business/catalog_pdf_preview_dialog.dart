@@ -29,9 +29,11 @@ class _CatalogPdfPreviewDialogState extends State<CatalogPdfPreviewDialog> {
     try {
       final file = await CatalogPdfGenerator.generateAndSaveFile(facts: widget.facts);
       if (!mounted) return;
+      final rootContext = Navigator.of(context, rootNavigator: true).context;
       Navigator.of(context).pop();
+      if (!rootContext.mounted) return;
       await NanoShareCoordinator.showPicker(
-        context: context,
+        context: rootContext,
         payload: NanoSharePayload(
           title: 'Catálogo comercial',
           text: 'Catálogo oficial de productos',

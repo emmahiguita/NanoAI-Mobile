@@ -1,18 +1,33 @@
-// QUÉ: Presenta la pestaña activa o carrusel 3D preservando la sesión nativa con InAppWebViewKeepAlive.
-// CÓMO: Conecta BrowserWindowTopBar, BrowserWindowTabsStrip y vista activa respetando la barra universal.
+// browser_focused_window.dart — Ventana enfocada del navegador con DevTools acoplable.
+// QUÉ HACE: Presenta la pestaña activa, el carrusel 3D o la vista dividida web + DevTools
+//   preservando la sesión nativa con `InAppWebViewKeepAlive`.
+// CÓMO FUNCIONA: Conecta `BrowserWindowTopBar`, `BrowserWindowTabsStrip` y `_buildInteractiveBody`
+//   adaptándose automáticamente a orientación vertical y horizontal sin desmontar el WebView.
+// POR QUÉ EXISTE: Coordina navegación y herramientas en tiempo real en < 199 líneas (SRP).
+
+import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nanoai/core/platform/nano_desktop_interaction_layer.dart';
 import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import '../../../../core/widgets/navigation/nano_drawer_header.dart';
+import '../../application/browser_devtools_telemetry.dart';
+import '../../application/browser_fullscreen_coordinator.dart';
 import '../../application/browser_tab_notifier.dart';
 import '../../application/browser_webview_registry.dart';
+import '../../domain/browser_service_inspector_script.dart';
 import '../../domain/browser_tab_model.dart';
+import '../../infrastructure/browser_system_web_session.dart';
 import 'browser_3d_carousel_view.dart';
 import 'browser_dialog_helper.dart';
 import 'browser_display_mode.dart';
 import 'browser_find_in_page_widget.dart';
+import 'browser_media_mini_player.dart';
+import 'browser_resizable_split.dart';
+import 'browser_service_inspector_sheet.dart';
 import 'browser_window_tabs_strip.dart';
 import 'browser_window_top_bar.dart';
 import 'single_browser_instance_widget.dart';
@@ -32,6 +47,7 @@ class BrowserFocusedWindow extends ConsumerWidget {
   final ValueChanged<BuildContext> onOpenOptions;
   final ValueChanged<BrowserDisplayMode> onDisplayMode;
   final ValueChanged<String> onCloseTab, onSelectTab, onSelectFocusedTab;
+  final void Function(int oldIndex, int newIndex) onReorderTabs;
   final ValueChanged<String> onToggleMinimize, onToggleMaximize;
   final void Function(String tabId, String url) onNavigate;
 
@@ -53,6 +69,7 @@ class BrowserFocusedWindow extends ConsumerWidget {
     required this.onCloseTab,
     required this.onSelectTab,
     required this.onSelectFocusedTab,
+    required this.onReorderTabs,
     required this.onToggleMinimize,
     required this.onToggleMaximize,
     required this.onNavigate,
@@ -63,18 +80,33 @@ class BrowserFocusedWindow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final registry = ref.read(browserWebViewRegistryProvider);
+    final isDevToolsDocked = ref.watch(
+      browserDevToolsTelemetryProvider.select((s) => s.isDockedOpen),
+    );
     final active = tabState.activeTab;
-    final carousel = displayMode == BrowserDisplayMode.carousel3D;
-    final radius = isEmbedded ? 16.0 : 0.0;
-
+    final inVideoFullscreen =
+        ref.watch(browserFullscreenVideoTabProvider) == active.id;
+    final carousel =
+        !inVideoFullscreen && displayMode == BrowserDisplayMode.carousel3D;
+    final radius = (isEmbedded && !inVideoFullscreen) ? 16.0 : 0.0;
+    final activeUri = Uri.tryParse(active.url);
+    final isYouTube =
+        activeUri != null && BrowserSystemWebSession.isYouTube(activeUri);
     final topBar = BrowserWindowTopBar(
       activeTab: active,
+      progressListenable: registry.progressListenableFor(active.id),
       tabCount: tabState.tabs.length,
       displayMode: displayMode,
       controller: registry.controllerFor(active.id),
+      isDevToolsOpen: isDevToolsDocked,
+      showMinimizePlayer:
+          isYouTube || (registry.isTabMediaActive?.call(active.id) ?? false),
+      onMinimizePlayer: () => _minimizeMediaTab(ref, active),
+      onToggleDevTools: () =>
+          ref.read(browserDevToolsTelemetryProvider).toggleDocked(),
       onExit: onExit,
-      onBack: () => _nav(registry, active, false),
-      onForward: () => _nav(registry, active, true),
+      onBack: () => _nav(ref, registry, active, false),
+      onForward: () => _nav(ref, registry, active, true),
       onReload: () => registry.controllerFor(active.id)?.reload(),
       onStop: () => _stop(ref, registry, active.id),
       onMinimize: () => onToggleMinimize(active.id),
@@ -86,84 +118,48 @@ class BrowserFocusedWindow extends ConsumerWidget {
     );
 
     final viewport = NanoViewportColumn(
-      header: _buildBrowserWindowHeader(
-        context: context,
-        topBar: topBar,
-        registry: registry,
-        active: active,
-        carousel: carousel,
-      ),
+      header: inVideoFullscreen
+          ? const SizedBox.shrink()
+          : _buildBrowserWindowHeader(
+              context: context,
+              topBar: topBar,
+              registry: registry,
+              active: active,
+              carousel: carousel,
+            ),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          IndexedStack(
-            index: tabState.tabs
-                .indexWhere((t) => t.id == active.id)
-                .clamp(
-                  0,
-                  tabState.tabs.isNotEmpty ? tabState.tabs.length - 1 : 0,
-                ),
-            children: [
-              for (final tab in tabState.tabs)
-                _page(context, ref, tab, isActive: tab.id == active.id),
-            ],
+          _buildInteractiveBody(
+            context: context,
+            ref: ref,
+            registry: registry,
+            active: active,
+            carousel: carousel,
+            isDevToolsDocked: isDevToolsDocked && !inVideoFullscreen,
           ),
-          if (carousel)
-            Positioned.fill(
-              child: Container(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF090D16)
-                    : const Color(0xFFF1F5F9),
-                child: _carousel(context, ref),
+          if (!carousel && !inVideoFullscreen)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: BrowserMediaMiniPlayer(
+                activeTabId: active.id,
+                onFocusTab: onSelectFocusedTab,
               ),
             ),
         ],
       ),
     );
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(radius),
-        border: isEmbedded
-            ? Border.all(color: Theme.of(context).colorScheme.outlineVariant)
-            : null,
-      ),
-      // Evita ClipRRect sobre PlatformView en pantalla completa (rompe capas de video en Skia/Android).
-      child: isEmbedded
-          ? ClipRRect(
-              borderRadius: BorderRadius.circular(radius),
-              child: viewport,
-            )
-          : viewport,
+    final wrappedViewport = _wrapDesktopInspectorShortcuts(
+      context: context,
+      ref: ref,
+      registry: registry,
+      active: active,
+      child: viewport,
     );
-  }
-
-  /// Usa el registro de sesiones también para las miniaturas del carrusel.
-  Widget _carousel(BuildContext context, WidgetRef ref) {
-    final registry = ref.read(browserWebViewRegistryProvider);
-    return Browser3DCarouselView(
-      tabs: tabState.tabs,
-      activeTabId: tabState.activeTabId,
-      currentZoom: tabState.activeTab.zoomLevel,
-      isDesktopMode: isDesktopMode,
-      isDarkModeWeb: isDarkModeWeb,
-      minimizedWindowIds: minimizedWindowIds,
-      maximizedWindowId: maximizedWindowId,
-      instanceKeyForTab: instanceKeyForTab,
-      screenshotProvider: registry.screenshotFor,
-      thumbnailListenable: registry.thumbnailRevision,
-      onSelectTab: onSelectTab,
-      onOpenFocused: () => onDisplayMode(BrowserDisplayMode.focused),
-      onCloseTab: onCloseTab,
-      onToggleMaximize: onToggleMaximize,
-      onToggleMinimize: onToggleMinimize,
-      onControllerCreated: registry.attachController,
-      onNavigate: (input, [id]) =>
-          onNavigate(id ?? tabState.activeTabId, input),
-      onExternalPrompt: (url) =>
-          BrowserDialogHelper.promptExternalApp(context, url),
-    );
+    return _frameViewport(context, radius, wrappedViewport);
   }
 
   Widget _page(
@@ -179,7 +175,10 @@ class BrowserFocusedWindow extends ConsumerWidget {
     isMinimized: false,
     isMaximized: true,
     isCurrentActive: isActive,
-    currentZoom: tab.zoomLevel,
+    currentZoom: (Platform.isWindows || Platform.isMacOS || Platform.isLinux)
+        ? (tab.zoomLevel * (ref.watch(nanoDesktopZoomProvider) / 0.90))
+            .clamp(0.50, 2.50)
+        : tab.zoomLevel,
     isDesktopMode: isDesktopMode,
     isDarkModeWeb: isDarkModeWeb,
     onToggleMinimize: () => onToggleMinimize(tab.id),

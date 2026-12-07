@@ -14,14 +14,15 @@ Widget _buildBackgroundAutomationSettings({
   required Future<void> Function() onOpenListenerSettings,
   required Future<void> Function() onOpenOwnNotificationSettings,
   required Future<void> Function() onOpenBatteryExemption,
-  Future<void> Function(bool enabled)? onSetAlwaysShowInPanel,
+  Future<void> Function(bool enabled)? onSetDraftNotifications,
 }) {
   final settings = ref.watch(settingsProvider);
   final engine = ref.watch(runtimeEngineProvider);
   final remoteCfg = ref.watch(remoteInferenceConfigProvider);
 
   final enabled = status['backgroundEnabled'] == true;
-  final alwaysShowInPanel = status['alwaysShowInPanel'] != false;
+  // Opt-in: sin valor explícito del usuario se considera apagado.
+  final draftNotifications = status['draftNotificationsEnabled'] == true;
   final listenerGranted = status['listenerGranted'] == true;
   final postNotificationsGranted = status['postNotificationsGranted'] != false;
   final batteryIgnored = status['batteryIgnored'] == true;
@@ -131,14 +132,14 @@ Widget _buildBackgroundAutomationSettings({
         showChevron: false,
       ),
       SettingsRow(
-        icon: Icons.notification_important_outlined,
-        title: 'Mostrar siempre en el panel',
-        subtitle: alwaysShowInPanel
-            ? 'Notificación interactiva con icono Nano siempre visible'
-            : 'Solo en segundo plano o con borradores pendientes',
+        icon: Icons.edit_note_rounded,
+        title: 'Borradores IA en notificaciones',
+        subtitle: draftNotifications
+            ? 'Al llegar un mensaje Nano redacta un borrador según la conversación (no lo envía)'
+            : 'Apagado: Nano no redacta ni publica borradores al recibir mensajes',
         trailing: Switch(
-          value: alwaysShowInPanel,
-          onChanged: onSetAlwaysShowInPanel,
+          value: draftNotifications,
+          onChanged: onSetDraftNotifications,
         ),
         showChevron: false,
       ),

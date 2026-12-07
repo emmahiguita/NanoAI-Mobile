@@ -27,6 +27,7 @@ import '../../engine/system/system_capability.dart';
 import '../automation_visual_theme.dart';
 
 part 'capability_status_row.part.dart';
+part 'capability_summary_banner.part.dart';
 
 class CapabilityStatusCard extends ConsumerWidget {
   const CapabilityStatusCard({super.key});

@@ -21,9 +21,13 @@ import 'package:nanoai/features/automation/engine/universal/universal_instructio
 import '../../browser_ai/application/browser_ai_gateway.dart';
 import 'chat_commercial_fast_path.dart';
 import 'chat_control_intent.dart';
+import 'chat_image_fast_path.dart';
+import 'chat_location_fast_path.dart';
+import 'chat_weather_radar_fast_path.dart';
 import 'chat_messaging_turn_router.dart';
 import 'chat_needle_turn_router.dart';
 import 'chat_turn_pipeline_executor.dart';
+import 'chat_voice_action_interceptor.dart';
 import 'web_ai_turn_router.dart';
 import '../domain/chat_context_builder.dart';
 import '../domain/chat_memory_tools.dart';
@@ -74,6 +78,18 @@ class ChatTurnRouter {
       if (commercialRes != null) return commercialRes;
     } catch (_) {}
 
+    // 1.3 Fast Path Ubicación GPS real ("¿dónde estoy?", "mi ubicación") con tarjeta de mapa
+    final locationRes = await const ChatLocationFastPath().tryRoute(text);
+    if (locationRes != null) return locationRes;
+
+    // 1.3.1 Fast Path Radar meteorológico in-app (evita desvío a /browser)
+    final radarRes = await const ChatWeatherRadarFastPath().tryRoute(text);
+    if (radarRes != null) return radarRes;
+
+    // 1.4 Fast Path Imágenes (generación IA y búsqueda fotográfica real)
+    final imageRes = await const ChatImageFastPath().tryRoute(text);
+    if (imageRes != null) return imageRes;
+
     const chatMemory = ChatMemoryTools();
     if (chatMemory.isMemoryCommand(text)) {
       final previousTurns = const ChatContextBuilder().historyBeforeCurrentUser(chatHistory, text);
@@ -95,6 +111,20 @@ class ChatTurnRouter {
     final linuxCmd = const LinuxVoiceCommandParser().parse(text, lastFilePath: lastLinuxFilePath);
     if (linuxCmd != null) {
       return _pipeline.executeLinux(text: text, linuxCmd: linuxCmd, coordinator: coordinator, lastLinuxFilePath: lastLinuxFilePath);
+    }
+
+    // 3.05 Órdenes directas de apps y dispositivo (ej. "abre WhatsApp", "abre Telegram").
+    final directAction = await ChatVoiceActionInterceptor.tryHandle(text);
+    if (directAction != null) {
+      return ChatTurnRouteResult.completed(
+        ChatMessage(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          sender: MessageSender.ai,
+          text: directAction,
+          timestamp: DateTime.now(),
+          status: MessageStatus.sent,
+        ),
+      );
     }
 
     // 3.1 Orquestación Real Needle 3 + Safety Gateway (WhatsApp, Telegram, Instagram, Browser)

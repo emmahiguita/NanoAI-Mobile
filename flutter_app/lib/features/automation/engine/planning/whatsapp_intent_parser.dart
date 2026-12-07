@@ -114,10 +114,15 @@ abstract final class WhatsAppIntentParser {
           content = inside;
         }
       } else {
-        final sepMatch = RegExp(
-          r'^(?:a\s+)?([^,:]+?)(?:\s+(?:el\s+)?(?:texto|mensaje|archivo|documento|foto|imagen|pdf|:|,)\s+)(.+)$',
+        final channelSep = RegExp(
+          r'^(?:a\s+)?(.+?)\s+(?:en|por)\s+(?:whatsapp|wpp|telegram)\s+(.+)$',
           caseSensitive: false,
         ).firstMatch(rest);
+        final sepMatch = channelSep ??
+            RegExp(
+              r'^(?:a\s+)?([^,:]+?)(?:\s+(?:el\s+)?(?:texto|mensaje|archivo|documento|foto|imagen|pdf|que|diciendo|dici[eé]ndole|:|,)\s+)(.+)$',
+              caseSensitive: false,
+            ).firstMatch(rest);
         if (sepMatch != null) {
           contact = sepMatch.group(1)!.trim();
           content = sepMatch.group(2)!.trim();

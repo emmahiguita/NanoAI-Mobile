@@ -28,6 +28,7 @@ extension _BrowserNavigationGuardShield on BrowserWebViewNavigationGuard {
           allowlistedHosts: shieldState.allowlistedHosts,
         )) {
       _ref.read(browserPrivacyShieldProvider.notifier).recordBlocked(tabId);
+      _reportBlockedToDevTools(uri, action.request.method ?? 'GET', 'Escudo Nano');
       _dispatcher.logNavigation(
         navigation: 'SHIELD_AD_TRACKER_BLOCKED',
         scheme: uri.scheme.toLowerCase(),
@@ -109,7 +110,7 @@ extension _BrowserNavigationGuardShield on BrowserWebViewNavigationGuard {
     ),
   );
 
-  /// Valida descargas contra el firewall anti-SSRF y esquemas peligrosos.
+  /// Valida descargas (`http`, `https`, `blob` y `data`) contra el firewall y Escudos Nano.
   Future<void> _handleDownloadStart(
     InAppWebViewController controller,
     DownloadStartRequest request,
@@ -119,24 +120,28 @@ extension _BrowserNavigationGuardShield on BrowserWebViewNavigationGuard {
         identical(registry.controllerFor(tabId), controller);
     if (!isCurrent()) return;
     final uri = request.url.uriValue;
-    final eval = BrowserSecurityFirewall.evaluateUri(uri);
-    if (!eval.isAllowed) {
-      _dialogs.showBlocked(
-        url: uri.toString(),
-        reason: eval.reason ?? 'Descarga bloqueada por políticas de seguridad.',
-      );
-      return;
+    final scheme = uri.scheme.toLowerCase();
+    final isInlineDownload = scheme == 'blob' || scheme == 'data';
+    if (!isInlineDownload) {
+      final eval = BrowserSecurityFirewall.evaluateUri(uri);
+      if (!eval.isAllowed) {
+        _dialogs.showBlocked(
+          url: uri.toString(),
+          reason: eval.reason ?? 'Descarga bloqueada por políticas de seguridad.',
+        );
+        return;
+      }
+      final shieldState = _ref.read(browserPrivacyShieldProvider);
+      if (shieldState.shieldEnabled &&
+          BrowserPrivacyShieldRules.shouldBlockUrl(
+            uri,
+            allowlistedHosts: shieldState.allowlistedHosts,
+          )) {
+        _ref.read(browserPrivacyShieldProvider.notifier).recordBlocked(tabId);
+        return;
+      }
     }
-    final shieldState = _ref.read(browserPrivacyShieldProvider);
-    if (shieldState.shieldEnabled &&
-        BrowserPrivacyShieldRules.shouldBlockUrl(
-          uri,
-          allowlistedHosts: shieldState.allowlistedHosts,
-        )) {
-      _ref.read(browserPrivacyShieldProvider.notifier).recordBlocked(tabId);
-      return;
-    }
-    if (uri.scheme == 'https' || uri.scheme == 'http') {
+    if (scheme == 'https' || scheme == 'http' || isInlineDownload) {
       if (_downloadInProgress) return;
       _downloadInProgress = true;
       try {
@@ -147,6 +152,8 @@ extension _BrowserNavigationGuardShield on BrowserWebViewNavigationGuard {
         if (tab == null) return;
         await BrowserDownloadPrompt.show(
           context: _dialogs.context(),
+          ref: _ref,
+          controller: controller,
           request: request,
           page: page,
           useBrowserCookies: !tab.hasIsolatedProfile,

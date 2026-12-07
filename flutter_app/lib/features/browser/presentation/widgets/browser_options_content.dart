@@ -1,12 +1,27 @@
-// QUÉ: Contenido interactivo del menú desplegable de opciones del navegador Nano.
-// CÓMO: Agrupa identidad de cuenta, interruptores rápidos (modo oscuro, escritorio, ahorro) y catálogo.
-// POR QUÉ: Desacopla la vista de opciones del contenedor popover garantizando fluidez (< 170 líneas).
+// browser_options_content.dart — Menú interactivo Material 3 Expressive de opciones de Nano Browser.
+//
+// QUÉ HACE:
+// Organiza la identidad de cuenta, la cuadrícula de acciones rápidas y las secciones agrupadas
+// de Visualización y Privacidad con jerarquía visual clara y estados activos visibles.
+//
+// CÓMO FUNCIONA:
+// - Delega los 8 accesos directos a `_BrowserOptionsQuickGrid` y cada fila a `_BrowserOptionRowTile`.
+// - Envuelve cada sección en una tarjeta tonal redondeada (`surfaceContainerLow`, radio 20)
+//   resaltando modos activos (`isHighlighted`) con insignia `primaryContainer` y píldora `Activo`.
+//
+// POR QUÉ EXISTE:
+// Garantiza escaneabilidad, contraste WCAG y legibilidad profesional en modo claro/oscuro (< 199 líneas).
+library;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_account_identity.dart';
 import 'browser_options_items.dart';
+
+part 'browser_options_quick_grid.part.dart';
+part 'browser_options_row_tile.part.dart';
 
 class BrowserOptionsContent extends StatelessWidget {
   const BrowserOptionsContent({
@@ -16,30 +31,39 @@ class BrowserOptionsContent extends StatelessWidget {
     required this.isDesktopMode,
     required this.isDarkModeWeb,
     required this.isDataSaver,
+    this.isMusicMode = false,
     required this.externalAppModeLabel,
     required this.onAction,
   });
 
   final BrowserTabModel tab;
-  final bool isBookmarked, isDesktopMode, isDarkModeWeb, isDataSaver;
+  final bool isBookmarked, isDesktopMode, isDarkModeWeb, isDataSaver, isMusicMode;
   final String externalAppModeLabel;
   final ValueChanged<String> onAction;
 
-  /// Deja las acciones rápidas y el zoom al comienzo del menú compacto.
+  static const Set<String> _statefulToggleActions = {
+    'toggle_music_mode',
+    'toggle_grid_view',
+    'toggle_desktop_mode',
+    'toggle_dark_web',
+    'toggle_data_saver',
+  };
+
   @override
   Widget build(BuildContext context) {
-    final display = _group(
+    final display = _buildSectionCard(
       context,
-      'Visualización',
+      'Visualización y música',
       BrowserOptionsCatalog.displayItems(
         tab: tab,
         isDesktopMode: isDesktopMode,
         isDarkModeWeb: isDarkModeWeb,
+        isMusicMode: isMusicMode,
       ),
     );
-    final privacy = _group(
+    final privacy = _buildSectionCard(
       context,
-      'Navegación y privacidad',
+      'Herramientas y privacidad',
       BrowserOptionsCatalog.dataItems(
         externalAppModeLabel: externalAppModeLabel,
         isDataSaver: isDataSaver,
@@ -51,81 +75,25 @@ class BrowserOptionsContent extends StatelessWidget {
         BrowserAccountIdentity(
           onOpenProfile: () => _select('open_nano_account'),
         ),
-        _quickActions(context),
+        _BrowserOptionsQuickGrid(
+          isBookmarked: isBookmarked,
+          onSelect: _select,
+        ),
         display,
+        const SizedBox(height: 10),
         privacy,
       ],
     );
   }
 
-  /// Envía la acción seleccionada por el menú con una sola respuesta háptica.
+  /// Envía la acción seleccionada al despachador con confirmación háptica sutil.
   void _select(String action) {
     HapticFeedback.selectionClick();
     onAction(action);
   }
 
-  /// Reparte accesos en dos filas cuando las etiquetas necesitan más ancho.
-  Widget _quickActions(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final scheme = Theme.of(context).colorScheme;
-      final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
-      const gap = 4.0;
-      final columns = constraints.maxWidth >= 280 * scale ? 4 : 2;
-      final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [
-          for (final item in BrowserOptionsCatalog.pageItems(
-            isBookmarked: isBookmarked,
-          ))
-            SizedBox(
-              width: width,
-              child: TextButton(
-                onPressed: () => _select(item.action),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 6,
-                    horizontal: 2,
-                  ),
-                  // Iconos y textos monocromáticos legibles sin colores saturados.
-                  foregroundColor: scheme.onSurface,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(item.icon, size: 20, color: scheme.onSurface),
-                    const SizedBox(height: 3),
-                    Text(
-                      switch (item.action) {
-                        'toggle_bookmark' =>
-                          isBookmarked ? 'Guardado' : 'Favorito',
-                        'find_in_page' => 'Buscar',
-                        'share' => 'Compartir',
-                        'show_privacy_shield' => 'Escudos',
-                        _ => item.title,
-                      },
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: item.isHighlighted
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      );
-    },
-  );
-
-  /// Mantiene títulos y estados legibles con el tema y la escala del sistema.
-  Widget _group(
+  /// Construye una tarjeta tonal Material 3 Expressive por sección funcional.
+  Widget _buildSectionCard(
     BuildContext context,
     String title,
     List<BrowserOptionItemDef> items,
@@ -136,42 +104,47 @@ class BrowserOptionsContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+          padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
           child: Text(
-            title,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: scheme.onSurfaceVariant,
+            title.toUpperCase(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: scheme.primary,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.7,
             ),
           ),
         ),
-        for (final item in items) ...[
-          ListTile(
-            dense: true,
-            minTileHeight: 48,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-            minLeadingWidth: 20,
-            leading: Icon(
-              item.icon,
-              size: 19,
-              color: scheme.onSurface,
+        Material(
+          color: scheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.35),
+              width: 0.8,
             ),
-            title: Text(
-              item.title,
-              style: TextStyle(
-                color: scheme.onSurface,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            subtitle: item.subtitle == null
-                ? null
-                : Text(
-                    item.subtitle!,
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  ),
-            onTap: () => _select(item.action),
           ),
-          if (item != items.last) const Divider(height: 1, indent: 44),
-        ],
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                _BrowserOptionRowTile(
+                  item: items[i],
+                  isActiveToggle:
+                      items[i].isHighlighted &&
+                      _statefulToggleActions.contains(items[i].action),
+                  onTap: () => _select(items[i].action),
+                ),
+                if (i < items.length - 1)
+                  Divider(
+                    height: 1,
+                    indent: 58,
+                    endIndent: 12,
+                    color: scheme.outlineVariant.withValues(alpha: 0.25),
+                  ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }

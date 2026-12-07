@@ -23,11 +23,12 @@ class BusinessStoreContent extends StatefulWidget {
     required this.onAddProduct,
     required this.onEditProduct,
     required this.onShareProduct,
+    required this.onDeleteProduct,
   });
 
   final List<BusinessProduct> products;
   final VoidCallback onAddProduct;
-  final ValueChanged<BusinessProduct> onEditProduct, onShareProduct;
+  final ValueChanged<BusinessProduct> onEditProduct, onShareProduct, onDeleteProduct;
 
   @override
   State<BusinessStoreContent> createState() => _BusinessStoreContentState();
@@ -48,6 +49,7 @@ class _BusinessStoreContentState extends State<BusinessStoreContent> {
         product: product,
         onEdit: widget.onEditProduct,
         onShare: widget.onShareProduct,
+        onDelete: widget.onDeleteProduct,
       );
     } finally {
       _detailOpen = false;
@@ -113,6 +115,7 @@ class _BusinessStoreContentState extends State<BusinessStoreContent> {
             onTap: _showDetail,
             onEdit: widget.onEditProduct,
             onShare: widget.onShareProduct,
+            onDelete: widget.onDeleteProduct,
           )
         else
           SliverList.separated(
@@ -125,6 +128,7 @@ class _BusinessStoreContentState extends State<BusinessStoreContent> {
               onTap: _showDetail,
               onEdit: widget.onEditProduct,
               onShare: widget.onShareProduct,
+              onDelete: widget.onDeleteProduct,
             ),
           ),
         SliverToBoxAdapter(

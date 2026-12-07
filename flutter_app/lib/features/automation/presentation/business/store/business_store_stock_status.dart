@@ -13,20 +13,20 @@ class BusinessStoreStockStatus extends StatelessWidget {
   static String label(BusinessProduct product) {
     if (!product.isAvailable) return 'Pausado';
     final stock = product.stock;
-    if (stock == null) return 'Consultar disponibilidad';
-    if (stock <= 0) return 'Agotado';
-    if (product.isBaseQuotePrice) {
-      final isSourceCode = (product.category ?? '')
-          .toLowerCase()
-          .contains('código');
+    if (stock == null) {
+      return product.treatsAsService
+          ? 'Servicio disponible'
+          : 'Consultar disponibilidad';
+    }
+    if (stock <= 0) {
+      return product.treatsAsService ? 'Sin cupos' : 'Agotado';
+    }
+    if (product.treatsAsService) {
+      final isSourceCode = (product.category ?? '').toLowerCase().contains('código');
       if (isSourceCode) {
-        return stock == 1
-            ? '1 licencia disponible'
-            : '$stock licencias disponibles';
+        return stock == 1 ? '1 licencia disponible' : '$stock licencias disponibles';
       }
-      return stock == 1
-          ? '1 cupo de proyecto disponible'
-          : '$stock cupos disponibles';
+      return stock == 1 ? '1 cupo disponible' : '$stock cupos disponibles';
     }
     return stock == 1 ? '1 unidad disponible' : '$stock unidades disponibles';
   }
@@ -37,7 +37,8 @@ class BusinessStoreStockStatus extends StatelessWidget {
     final paused = !product.isAvailable;
     final exhausted =
         product.isAvailable && product.stock != null && product.stock! <= 0;
-    final unknownStock = product.isAvailable && product.stock == null;
+    final unknownStock =
+        product.isAvailable && product.stock == null && !product.treatsAsService;
 
     final Color fg = exhausted
         ? nanoColors.error

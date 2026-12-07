@@ -15,6 +15,8 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 /**
  * QUÉ HACE: Aloja la interfaz interactiva del chat de Nano AI dentro de la ventana
@@ -27,12 +29,12 @@ import kotlinx.coroutines.Dispatchers
 class NanoBubbleActivity : FlutterActivity() {
 
     private val bubbleSinkToken = Any()
+    private val bubbleIoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun provideFlutterEngine(context: Context): FlutterEngine? = null
 
-    override fun getInitialRoute(): String {
-        return intent?.getStringExtra(EXTRA_ROUTE) ?: DEFAULT_BUBBLE_ROUTE
-    }
+    override fun getInitialRoute(): String =
+        sanitizeBubbleRoute(intent?.getStringExtra(EXTRA_ROUTE))
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -45,7 +47,7 @@ class NanoBubbleActivity : FlutterActivity() {
             messenger.makeBackgroundTaskQueue(),
         ).setMethodCallHandler(AutomationStoreChannelHandler(applicationContext))
 
-        val contacts = ContactsChannelHandler(this, CoroutineScope(Dispatchers.IO))
+        val contacts = ContactsChannelHandler(this, bubbleIoScope)
         MethodChannel(messenger, ContactsChannelHandler.CHANNEL_NAME).setMethodCallHandler(contacts)
 
         val notificationHandler = NotificationAutomationChannelHandler(this)
@@ -80,13 +82,22 @@ class NanoBubbleActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val route = intent.getStringExtra(EXTRA_ROUTE) ?: DEFAULT_BUBBLE_ROUTE
-        flutterEngine?.navigationChannel?.pushRoute(route)
+        flutterEngine?.navigationChannel?.pushRoute(sanitizeBubbleRoute(intent.getStringExtra(EXTRA_ROUTE)))
     }
 
     override fun onDestroy() {
         NotificationAutomationBridge.clearSink(bubbleSinkToken)
+        NotificationHistoryBridge.attach(null)
+        bubbleIoScope.cancel()
         super.onDestroy()
+    }
+
+    private fun sanitizeBubbleRoute(raw: String?): String {
+        val candidate = raw?.trim().orEmpty()
+        if (candidate.startsWith("/automation/messages") || candidate.startsWith("/chat")) {
+            return candidate
+        }
+        return DEFAULT_BUBBLE_ROUTE
     }
 
     companion object {

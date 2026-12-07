@@ -7,15 +7,19 @@ import dev.nanoai.mobile.desktop.DesktopSessionBootstrapper
 import dev.nanoai.mobile.desktop.DesktopWatchdog
 import dev.nanoai.mobile.services.InternalXvncBackend
 import dev.nanoai.mobile.services.XServerBackend
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.concurrent.thread
-import kotlinx.coroutines.runBlocking
 
 /**
- * Orquestador de la sesión de escritorio X11 (`Xvnc` + Openbox + `tint2` + `pcmanfm`).
+ * QUÉ HACE: Orquesta la sesión completa del escritorio Linux X11 (`Xvnc`, Openbox,
+ * `tint2`, `pcmanfm` y `dbus`) con arranque idempotente, lanzamiento de apps y parada limpia.
  *
- * Delega la secuencia de arranque a [DesktopSessionBootstrapper], procesos a
- * [DesktopAppLauncher] y vigilancia granular a [DesktopWatchdog].
+ * CÓMO FUNCIONA: Coordina [DesktopSessionBootstrapper], [DesktopAppLauncher] y
+ * [DesktopWatchdog] unificando la limpieza de procesos y backend en [teardownState].
+ *
+ * POR QUÉ EXISTE: Centraliza el estado de sesión X11 y evita procesos huérfanos o
+ * apagados parciales manteniéndose por debajo de 200 líneas.
  */
 class DesktopSessionManager(
     private val usrDir: File,
@@ -29,10 +33,9 @@ class DesktopSessionManager(
         const val DEFAULT_WIDTH = 1280
         const val DEFAULT_HEIGHT = 720
         const val DESKTOP_CONFIG_VERSION = 9
-        private const val DESKTOP_CONFIG_MARKER =
-            "nano/home/.nano-managed/desktop-config.version"
+        private const val DESKTOP_CONFIG_MARKER = "nano/home/.nano-managed/desktop-config.version"
 
-        /** Verifica si la configuración gestionada por Nano coincide con [DESKTOP_CONFIG_VERSION]. */
+        /** Verifica si la configuración gestionada coincide con [DESKTOP_CONFIG_VERSION]. */
         fun isManagedConfigCurrent(appFilesDir: File): Boolean = try {
             File(appFilesDir, DESKTOP_CONFIG_MARKER).readText().trim().toIntOrNull() ==
                 DESKTOP_CONFIG_VERSION
@@ -58,12 +61,9 @@ class DesktopSessionManager(
 
     private val backend: XServerBackend =
         InternalXvncBackend(usrDir, spawnBg, vncPassword, isPidAlive, killPidDelegate)
-    private val launcher =
-        DesktopAppLauncher(usrDir, spawnBg, isPidAlive, killPidDelegate)
-    private val bootstrapper =
-        DesktopSessionBootstrapper(usrDir, backend, pids, launcher, isPidAlive)
-    private val watchdog =
-        DesktopWatchdog(usrDir, backend, pids, launcher, spawnBg, isPidAlive)
+    private val launcher = DesktopAppLauncher(usrDir, spawnBg, isPidAlive, killPidDelegate)
+    private val bootstrapper = DesktopSessionBootstrapper(usrDir, backend, pids, launcher, isPidAlive)
+    private val watchdog = DesktopWatchdog(usrDir, backend, pids, launcher, spawnBg, isPidAlive)
 
     /** Inicia la sesión de escritorio en segundo plano de forma idempotente. */
     @Synchronized
@@ -98,10 +98,7 @@ class DesktopSessionManager(
             return
         }
         Log.i(TAG, "Deteniendo Desktop…")
-        cleanupProcesses()
-        runBlocking { backend.stop() }
-        starting = false
-        stage = "idle"
+        teardownState(newStage = "idle")
         usrDir.parentFile?.let { RuntimeHeartbeat.markCleanShutdown(it) }
     }
 
@@ -137,8 +134,9 @@ class DesktopSessionManager(
 
             lastWmEnv = result.wmEnv
             val aborted = synchronized(this) {
-                if (stopRequested) true
-                else {
+                if (stopRequested) {
+                    true
+                } else {
                     running = true
                     starting = false
                     stage = "ready"
@@ -147,10 +145,7 @@ class DesktopSessionManager(
                 }
             }
             if (aborted) {
-                cleanupProcesses()
-                runBlocking { backend.stop() }
-                starting = false
-                stage = "stopped"
+                teardownState(newStage = "stopped")
                 onError("Desktop start abortado en before-ready")
                 return
             }
@@ -173,22 +168,8 @@ class DesktopSessionManager(
 
     private fun failStart(msg: String, onError: (String) -> Unit) {
         lastError = msg
-        stage = "failed"
+        teardownState(newStage = "failed")
         onError(msg)
-        cleanupProcesses()
-        runBlocking { backend.stop() }
-        starting = false
-    }
-
-    @Synchronized
-    private fun cleanupProcesses() {
-        watchdog.stop()
-        launcher.killPid(pids.terminal); pids.terminal = -1
-        launcher.killPid(pids.openbox); pids.openbox = -1
-        launcher.killPid(pids.tint2); pids.tint2 = -1
-        launcher.killPid(pids.pcmanfm); pids.pcmanfm = -1
-        launcher.killPid(pids.dbus); pids.dbus = -1
-        running = false
     }
 
     private fun abortIfStopped(stageName: String, onError: (String) -> Unit = {}): Boolean {
@@ -196,11 +177,22 @@ class DesktopSessionManager(
         Log.i(TAG, "start abortado por stopRequested en $stageName")
         val msg = "Desktop start abortado en $stageName"
         lastError = msg
-        stage = "stopped"
+        teardownState(newStage = "stopped")
         onError(msg)
-        cleanupProcesses()
+        return true
+    }
+
+    @Synchronized
+    private fun teardownState(newStage: String) {
+        watchdog.stop()
+        launcher.killPid(pids.terminal); pids.terminal = -1
+        launcher.killPid(pids.openbox); pids.openbox = -1
+        launcher.killPid(pids.tint2); pids.tint2 = -1
+        launcher.killPid(pids.pcmanfm); pids.pcmanfm = -1
+        launcher.killPid(pids.dbus); pids.dbus = -1
+        running = false
         runBlocking { backend.stop() }
         starting = false
-        return true
+        stage = newStage
     }
 }

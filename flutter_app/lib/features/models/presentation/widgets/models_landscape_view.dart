@@ -4,10 +4,13 @@
 // POR QUÉ: Permite navegación ergonómica en pantallas apaisadas sin jank ni solapamiento (< 199 líneas).
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
-import '../../../../core/widgets/navigation/nano_nav_constants.dart'
-    show kNanoBarScrollReserveLandscape;
+import '../../../../core/theme/nano_motion.dart';
+import '../../../../core/widgets/navigation/nano_dock_geometry.dart'
+    show nanoDockBottomReserve;
 import '../../application/models_notifier.dart';
 import '../../application/models_state.dart';
 import 'model_screen_helpers.dart';
@@ -15,9 +18,13 @@ import 'model_storage_summary_card.dart';
 import 'models_catalog_header.dart';
 import 'models_category_grid.dart';
 import 'models_category_header.dart';
+import 'models_desktop_rust_scanner_card.dart';
+import 'models_desktop_search_bar.dart';
 import 'models_list_section.dart';
 import 'models_search_and_filter.dart';
 import 'models_top_nav_tabs.dart';
+
+part 'models_landscape_panes.part.dart';
 
 /// Vista horizontal de dos columnas para el módulo de Modelos.
 class ModelsLandscapeView extends StatelessWidget {
@@ -36,7 +43,6 @@ class ModelsLandscapeView extends StatelessWidget {
   final VoidCallback onPickDownloadDir;
   final VoidCallback? onOpenBenchmark, onRefreshCatalog;
   final ValueChanged<UnifiedModelItem> onShowDetails;
-  final ValueChanged<String> onSelectRecommendedModel;
 
   const ModelsLandscapeView({
     super.key,
@@ -58,9 +64,9 @@ class ModelsLandscapeView extends StatelessWidget {
     this.onOpenBenchmark,
     this.onRefreshCatalog,
     required this.onShowDetails,
-    required this.onSelectRecommendedModel,
   });
 
+  /// Ajusta navegación y filtros al panel lateral ancho sin cambiar el scroll móvil.
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
@@ -71,123 +77,61 @@ class ModelsLandscapeView extends StatelessWidget {
     final isDefaultExplore =
         isExplorar && activeFilter == 'Todos' && !isSearching;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: NanoSpacing.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 4,
-            child: ListView(
-              padding: const EdgeInsets.only(
-                right: 6,
-                bottom: kNanoBarScrollReserveLandscape,
-              ),
+    final bottomReserve = nanoDockBottomReserve(context);
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final viewKey = ValueKey('${activeTab.name}|$activeFilter|$isSearching');
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wideDesktop = constraints.maxWidth >= 900;
+        final outerH = wideDesktop ? 12.0 : NanoSpacing.sm;
+        final gutter = wideDesktop ? 12.0 : 6.0;
+        final leftWidth = wideDesktop
+            ? math.max(330.0, math.min(constraints.maxWidth * 0.27, 410.0))
+            : math.max(230.0, constraints.maxWidth * 0.36);
+
+        final isLight = Theme.of(context).brightness == Brightness.light;
+        return ColoredBox(
+          color: wideDesktop && isLight
+              ? Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerLow.withValues(alpha: 0.55)
+              : Colors.transparent,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: outerH),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (!state.allFilesGranted)
-                  IosPermissionBanner(
-                    onRequestAccess: () => notifier.requestAllFilesAccess(),
+                _buildLeftControlPane(
+                  colors,
+                  leftWidth: leftWidth,
+                  gutter: gutter,
+                  bottomReserve: bottomReserve,
+                  wideDesktop: wideDesktop,
+                  isDefaultExplore: isDefaultExplore,
+                  isCategorySelected: isCategorySelected,
+                ),
+                VerticalDivider(
+                  width: 1,
+                  thickness: 1,
+                  color: colors.outlineVariant.withValues(
+                    alpha: isLight ? 0.35 : 0.16,
                   ),
-                ModelsCatalogHeader(
-                  onOpenBenchmark: onOpenBenchmark,
-                  onRefreshCatalog: onRefreshCatalog,
                 ),
-                ModelsTopNavTabs(
-                  activeTab: activeTab,
-                  onTabSelected: onTabChanged,
-                  installedCount: totalInstalledCount,
-                  favoritesCount: favoritesCount,
-                  downloadsCount: downloadsCount,
-                ),
-                const SizedBox(height: 6),
-                ModelsSearchAndFilter(
-                  controller: searchController,
-                  activeFilter: activeFilter,
-                  onFilterChanged: onFilterChanged,
-                  onSearchChanged: onSearchChanged,
-                  isCompact: true,
-                  showFilters: !isDefaultExplore && !isCategorySelected,
-                  onClose: () => onFilterChanged('Todos'),
-                ),
-                const SizedBox(height: 6),
-                if (activeTab == ModelsCatalogTab.descargas ||
-                    activeTab == ModelsCatalogTab.instalados ||
-                    activeFilter == 'SD / Local') ...[
-                  ModelStorageSummaryCard(
-                    totalInstalledGb: totalInstalledGb,
-                    totalInstalledCount: totalInstalledCount,
-                    isScanning: state.scanning,
-                    downloadDir: state.downloadDir,
-                    onScan: () => notifier.scanStorageAll(),
-                    onPickDownloadDir: onPickDownloadDir,
-                    onImportFromSd: () => notifier.pickCustomModelFile(),
-                  ),
-                  const SizedBox(height: 6),
-                ],
-                if (state.scanError != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    state.scanError!,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 10.5,
-                      color: colors.error,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          VerticalDivider(
-            width: 1,
-            thickness: 1,
-            color: colors.outlineVariant.withValues(alpha: 0.15),
-          ),
-          Expanded(
-            flex: 6,
-            child: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.only(left: 6),
-                  sliver: isDefaultExplore
-                      ? SliverToBoxAdapter(
-                          child: ModelsCategoryGrid(
-                            items: items,
-                            onCategorySelected: onFilterChanged,
-                          ),
-                        )
-                      : SliverMainAxisGroup(
-                          slivers: [
-                            if (isCategorySelected)
-                              SliverToBoxAdapter(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: ModelsCategoryHeader(
-                                    title: activeFilter,
-                                    count: items.length,
-                                    onBack: () => onFilterChanged('Todos'),
-                                  ),
-                                ),
-                              ),
-                            ModelsListSection.buildSliver(
-                              items: items,
-                              chatModel: chatModel,
-                              activeFilter: activeFilter,
-                              loadingDetectedUri: state.loadingDetectedUri,
-                              notifier: notifier,
-                              onShowDetails: onShowDetails,
-                            ),
-                          ],
-                        ),
-                ),
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: kNanoBarScrollReserveLandscape),
+                _buildRightCatalogPane(
+                  colors,
+                  viewKey: viewKey,
+                  gutter: gutter,
+                  bottomReserve: bottomReserve,
+                  reduced: reduced,
+                  isDefaultExplore: isDefaultExplore,
+                  isCategorySelected: isCategorySelected,
                 ),
               ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

@@ -81,6 +81,7 @@ internal object AutomationDbSchema {
 
     val VALID_SECTIONS = setOf(
         "owl_exports_v1", "owl_qa_scenarios_v1", "owl_qa_runs_v1",
+        "flow_scan_suites_v1", "flow_scan_runs_v1",
         "dedupe", "rate", "memory", "business", "tone", "convstate",
         "ownership", "pending_replies", "automation.pending_replies",
         "conversation_hub_state", "business_durable_inbox", "business_durable_outbox",

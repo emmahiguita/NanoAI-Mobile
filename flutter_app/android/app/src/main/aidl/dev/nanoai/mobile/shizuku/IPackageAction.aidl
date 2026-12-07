@@ -16,4 +16,16 @@ interface IPackageAction {
 
     // Concede un permiso runtime a un paquete (cambia seguridad; gobernado).
     boolean grantPermission(String packageName, String permission);
+
+    // Lee la tabla de vecinos ARP/NDP (`ip neigh show`). Solo lectura, comando fijo.
+    String networkNeighbors();
+
+    // Ejecuta `cmd wifi list-scan-results`. Solo lectura, comando fijo.
+    String wifiScanResults();
+
+    // Lista package:... uid:... (`pm list packages -U`). Solo lectura.
+    String packageUids();
+
+    // `dumpsys netstats --uid <uid>` con uid validado. Solo lectura.
+    String networkStats(int uid);
 }

@@ -81,8 +81,11 @@ class BrowserAiGateway {
         );
 
         if (!ready) {
+          _sessionManager.markLoggedIn(provider.id, false);
           _sessionManager.setPendingPrompt(provider.id, query.prompt);
-          await _sessionManager.openVisibleLoginTab(provider);
+          if (query.openLoginOnAuthRequired) {
+            await _sessionManager.openVisibleLoginTab(provider);
+          }
           return BrowserAiResponse.userActionRequired(
             providerId: provider.id,
             reason: 'Inicia sesión en ${provider.displayName} para continuar.',
@@ -90,6 +93,7 @@ class BrowserAiGateway {
             requestId: query.requestId,
           );
         }
+        _sessionManager.markLoggedIn(provider.id, true);
 
         final safePrompt = _sanitizer.sanitize(query.prompt);
         final baselineCount = await provider.countMessages(controller);

@@ -46,6 +46,7 @@ class ModelsNotifier extends StateNotifier<ModelsState>
   final _hfCoordinator = ModelsHuggingFaceImportCoordinator();
   @override
   String? _downloadingId;
+  int _downloadGeneration = 0;
   @override
   List<DetectedModel>? _lastDetected;
   @override
@@ -78,7 +79,10 @@ class ModelsNotifier extends StateNotifier<ModelsState>
       final models = await _reconciler.verifyConfiguredDirectory(raw, dir);
       if (!mounted) return;
       state = _lastDetected != null && !state.scanning
-          ? _applyScan(_lastDetected!, models: models).copyWith(downloadDir: dir)
+          ? _applyScan(
+              _lastDetected!,
+              models: models,
+            ).copyWith(downloadDir: dir)
           : state.copyWith(
               models: models,
               detected: _hfCoordinator.mergeDetected(
@@ -104,14 +108,14 @@ class ModelsNotifier extends StateNotifier<ModelsState>
     final item = state.models.where((m) => m.id == id).firstOrNull;
     if (item == null || item.installed || _downloadingId != null) return;
     _downloadingId = id;
+    final gen = ++_downloadGeneration;
     await _downloader.startDownload(
       item: item,
       configuredDir: state.downloadDir,
       defaultDirGetter: _modelsDir,
       onUpdate: (st, p, {path, error}) {
-        if (!mounted) return;
-        if (st == ModelDownloadState.installed ||
-            st == ModelDownloadState.failed) {
+        if (!mounted || gen != _downloadGeneration || _downloadingId != id) return;
+        if (st == ModelDownloadState.installed || st == ModelDownloadState.failed) {
           _downloadingId = null;
         }
         _update(
@@ -127,15 +131,12 @@ class ModelsNotifier extends StateNotifier<ModelsState>
   }
 
   void cancelDownload() {
+    _downloadGeneration++;
     _downloader.cancel();
-    if (_downloadingId == null) return;
-    _update(
-      _downloadingId!,
-      downloadState: ModelDownloadState.failed,
-      progress: 0,
-      error: 'descarga cancelada',
-    );
+    final currentId = _downloadingId;
+    if (currentId == null) return;
     _downloadingId = null;
+    _update(currentId, downloadState: ModelDownloadState.failed, progress: 0, error: 'descarga cancelada');
   }
 
   @override

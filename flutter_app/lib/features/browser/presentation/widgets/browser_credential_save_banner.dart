@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'browser_tab_bar_widget.dart';
+import 'browser_site_theme.dart';
 
 /// Banner flotante animado para solicitar al usuario guardar credenciales al iniciar sesión.
 class BrowserCredentialSaveBanner extends StatelessWidget {
@@ -47,7 +47,7 @@ class BrowserCredentialSaveBanner extends StatelessWidget {
             ),
             alignment: Alignment.center,
             child: Icon(
-              BrowserTabBarWidget.getBrandIcon(domain),
+              BrowserSiteTheme.getBrandIcon(domain),
               size: 17,
               color: const Color(0xFF38BDF8),
             ),

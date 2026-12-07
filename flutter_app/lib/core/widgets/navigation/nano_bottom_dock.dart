@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'nano_nav_mode_provider.dart';
 import 'nano_destination.dart';
+import 'nano_dock_geometry.dart';
 import 'nano_multi_use_nav_bar.dart';
 import 'nano_nav_mini_pill.dart';
 import 'nano_universal_input.dart';
@@ -104,14 +105,12 @@ class NanoBottomDock extends ConsumerWidget {
     );
   }
 
-  /// Conserva la capsula anclada: arrastrar no la desplaza sobre el contenido.
+  /// Conserva la capsula anclada y adapta su ancho a móvil, tablet y escritorio.
   Widget _expandedDock(BuildContext context) {
-    final available = (screenWidth - (landscape ? 56 : 44)).clamp(
-      0.0,
-      double.infinity,
+    final width = nanoNavigationWidthFor(
+      screenWidth,
+      searchExpanded: searchExpanded,
     );
-    final desired = (landscape ? 380.0 : 308.0);
-    final width = desired.clamp(0.0, available).toDouble();
     return Listener(
       key: const ValueKey('expanded'),
       onPointerDown: (_) {

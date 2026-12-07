@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'browser_dialog_helper.dart';
 import 'browser_icon_button.dart';
 
 class BrowserFindInPageWidget extends StatefulWidget {
@@ -62,9 +63,7 @@ class _BrowserFindInPageWidgetState extends State<BrowserFindInPageWidget> {
       );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se pudo buscar en esta página.')),
-        );
+        BrowserDialogHelper.showFeedback(context, 'No se pudo buscar en esta página.');
       }
     }
   }

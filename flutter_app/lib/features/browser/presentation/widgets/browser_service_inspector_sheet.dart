@@ -1,190 +1,194 @@
-// browser_service_inspector_sheet.dart — Inspector DevTools completo del navegador.
-//
-// QUÉ HACE:
-// Muestra en tiempo real tráfico de red/APIs, Trackers, Service Workers, DOM/HTML
-// vivo de la página, Storage (Cookies/localStorage/sessionStorage) y Consola JS interactiva.
-//
-// CÓMO FUNCIONA:
-// Consulta snapshots periódicos cada 1.5s mediante [BrowserServiceInspector.capture]
-// y delega las vistas de DOM, Storage y Consola JS a `browser_devtools_tabs.part.dart`.
-//
-// POR QUÉ:
-// Permite auditar qué hay detrás de cualquier web con diseño ejecutivo monocromático (< 200 líneas).
+// browser_service_inspector_sheet.dart — Workspace DevTools Web en Tiempo Real (Acoplado/Flotante).
+// QUÉ HACE: Coordina el Analizador de Red Waterfall, Inspector de Elementos DOM/CSS con selector
+//   visual en vivo, Consola JS/Nativa, Aplicación (`CookieManager` HttpOnly) y Plugin PC7.
+// CÓMO FUNCIONA: Escucha de forma reactiva [browserDevToolsTelemetryProvider] sin timers de
+//   sondeo periódico, usa `Overlay.wrap` contra errores "No Overlay" y soporta división acoplada.
+// POR QUÉ EXISTE: Provee inspección profesional 100% real en vertical y horizontal (< 199 líneas).
 library;
 
-import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-
-import '../../domain/browser_privacy_shield_rules.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/nano_glass_window.dart';
+import '../../application/browser_devtools_telemetry.dart';
+import '../../application/browser_tab_notifier.dart';
+import '../../application/browser_webview_registry.dart';
 import '../../domain/browser_service_inspector_script.dart';
+import 'browser_devtools_automation_view.dart';
+import 'browser_devtools_elements_view.dart';
+import 'browser_devtools_network_view.dart';
+import 'browser_devtools_pc7_view.dart';
+import 'browser_devtools_security_view.dart';
+import 'browser_devtools_storage_view.dart';
+import 'browser_dialog_helper.dart';
+import 'nano_plugin_center_sheet.dart';
 
+part 'browser_devtools_body.part.dart';
 part 'browser_devtools_tabs.part.dart';
 part 'browser_service_inspector_card.part.dart';
 
-class BrowserServiceInspectorSheet extends StatefulWidget {
+/// Superficie DevTools acoplable junto al WebView vivo o desplegable en ventana de cristal.
+class BrowserServiceInspectorSheet extends ConsumerStatefulWidget {
   const BrowserServiceInspectorSheet({
     super.key,
     required this.controller,
     required this.pageUrl,
+    this.tabId,
+    this.isDocked = false,
   });
 
-  final InAppWebViewController controller;
+  final InAppWebViewController? controller;
   final String pageUrl;
+  final String? tabId;
+  final bool isDocked;
 
+  /// Abre el Inspector en ventana de cristal segura con `Overlay.wrap` cuando no está acoplado.
   static Future<void> show({
     required BuildContext context,
     required InAppWebViewController? controller,
     required String pageUrl,
+    String? tabId,
   }) async {
     if (controller == null) return;
-    await showModalBottomSheet<void>(
+    await showNanoGlassWindow<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
+      chrome: NanoWindowChrome.contentOwned,
+      constraints: const BoxConstraints(maxWidth: 760, maxHeight: 620),
       builder: (_) => BrowserServiceInspectorSheet(
-        controller: controller,
-        pageUrl: pageUrl,
+        controller: controller, pageUrl: pageUrl, tabId: tabId,
       ),
     );
   }
 
   @override
-  State<BrowserServiceInspectorSheet> createState() =>
+  ConsumerState<BrowserServiceInspectorSheet> createState() =>
       _BrowserServiceInspectorSheetState();
 }
 
 class _BrowserServiceInspectorSheetState
-    extends State<BrowserServiceInspectorSheet> {
+    extends ConsumerState<BrowserServiceInspectorSheet> {
   BrowserServiceSnapshot? _snapshot;
-  bool _loading = true;
-  Timer? _liveTimer;
-  String _filter = 'all';
+  bool _loadingSnap = false;
+  int _snapSeq = 0;
+  int _lastLoadRev = -1;
+  InAppWebViewController? _attachedCtrl;
+  String _consoleFilter = 'all';
   final TextEditingController _jsCtrl = TextEditingController();
-  final TextEditingController _domSearchCtrl = TextEditingController();
-  String _domQuery = '';
+  late final BrowserDevToolsTelemetry _telemetry;
+
+  String get _effectiveTabId =>
+      widget.tabId ?? ref.read(browserTabProvider).activeTabId;
+
+  InAppWebViewController? get _effectiveController =>
+      widget.controller ??
+      ref.read(browserWebViewRegistryProvider).controllerFor(_effectiveTabId);
 
   @override
   void initState() {
     super.initState();
-    _refresh();
-    _liveTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) {
-      if (mounted && !_loading) _refresh(silent: true);
-    });
+    _telemetry = ref.read(browserDevToolsTelemetryProvider)
+      ..attachInspectorSession()
+      ..addListener(_onTelemetryChanged);
+    _lastLoadRev = _telemetry.pageLoadRevision;
+    _syncAttachedController();
+    _refreshSnapshot();
   }
 
   @override
+  void didUpdateWidget(covariant BrowserServiceInspectorSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncAttachedController();
+    if (oldWidget.pageUrl != widget.pageUrl || oldWidget.tabId != widget.tabId) _refreshSnapshot();
+  }
+
+  /// Apaga determinísticamente sonda, listener, overlay selector y controlador de consola.
+  @override
   void dispose() {
-    _liveTimer?.cancel();
+    _telemetry
+      ..removeListener(_onTelemetryChanged)
+      ..detachInspectorSession();
+    _detachProbe(_attachedCtrl);
+    _attachedCtrl = null;
     _jsCtrl.dispose();
-    _domSearchCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _refresh({bool silent = false}) async {
-    if (!silent) setState(() => _loading = true);
-    final snap = await BrowserServiceInspector.capture(widget.controller);
+  /// Captura DOM, Cookies, Storage y stack PC7 descartando respuestas obsoletas al cambiar pestaña.
+  Future<void> _refreshSnapshot() async {
     if (!mounted) return;
-    setState(() {
-      _snapshot = snap;
-      _loading = false;
-    });
+    final ctrl = _effectiveController;
+    if (ctrl == null) return;
+    final seq = ++_snapSeq;
+    setState(() => _loadingSnap = true);
+    final telemetry = ref.read(browserDevToolsTelemetryProvider);
+    final isIsolated = ref.read(browserTabProvider).tabs
+        .where((t) => t.id == _effectiveTabId)
+        .firstOrNull
+        ?.hasIsolatedProfile ?? false;
+    final snap = await BrowserServiceInspector.capture(
+      ctrl, pageUrl: widget.pageUrl,
+      liveResources: telemetry.resourcesFor(_effectiveTabId),
+      liveConsole: telemetry.consoleFor(_effectiveTabId),
+      isIsolatedProfile: isIsolated,
+    );
+    if (!mounted || seq != _snapSeq) return;
+    setState(() { _snapshot = snap; _loadingSnap = false; });
   }
 
-  Future<void> _evalJs() async {
-    final code = _jsCtrl.text.trim();
-    if (code.isEmpty) return;
-    _jsCtrl.clear();
-    await BrowserServiceInspector.evalJs(widget.controller, code);
-    await _refresh(silent: true);
+  void _selectSection(String section) {
+    ref.read(browserDevToolsTelemetryProvider).setSection(section);
+    if (section == 'elements' ||
+        section == 'storage' ||
+        section == 'pc7' ||
+        section == 'security') {
+      _refreshSnapshot();
+    }
   }
 
-  bool _isTracker(String host) => BrowserPrivacyShieldRules.blockedDomains.any(
-        (d) => host == d || host.endsWith('.$d'),
-      );
+  void _setConsoleFilter(String filter) => setState(() => _consoleFilter = filter);
 
+  /// Monta el workspace envuelto en `Material` + `Overlay.wrap` evitando cajas rojas "No Overlay".
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final snap = _snapshot;
-    final items = (snap?.resources ?? const <BrowserInspectedResource>[])
-        .where((r) => switch (_filter) {
-              'api' => r.isApi,
-              'alerts' => _isTracker(r.host) || r.isExecutable,
-              _ => true,
-            })
-        .toList();
+    final scheme = Theme.of(context).colorScheme;
+    final telemetry = ref.watch(browserDevToolsTelemetryProvider);
+    final id = _effectiveTabId, ctrl = _effectiveController;
+    final liveNet = telemetry.resourcesFor(id), liveLogs = telemetry.consoleFor(id);
+    final pickerOn = telemetry.isPickerActive(id), section = telemetry.activeSection;
 
-    final grouped = <String, List<BrowserInspectedResource>>{};
-    for (final item in items) {
-      grouped.putIfAbsent(item.host, () => []).add(item);
-    }
-    final hosts = grouped.keys.toList();
-
-    return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.80,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.developer_mode_rounded, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Inspector DevTools (${snap?.pageHost ?? ''})',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Actualizar',
-                  onPressed: _loading ? null : _refresh,
-                  icon: const Icon(Icons.refresh_rounded, size: 20),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            _buildFilterChips(snap),
-            const SizedBox(height: 10),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : switch (_filter) {
-                      'dom' => _buildDomTab(snap),
-                      'storage' => _buildStorageTab(snap),
-                      'sw' => _buildTextList(
-                          snap?.serviceWorkers ?? const [],
-                          'No hay Service Workers activos en este origen.',
-                          Icons.memory_rounded,
-                        ),
-                      'console' => _buildConsoleTab(snap),
-                      _ => hosts.isEmpty
-                          ? const Center(
-                              child: Text('Sin peticiones para este filtro.'),
-                            )
-                          : ListView.builder(
-                              itemCount: hosts.length,
-                              itemBuilder: (_, i) {
-                                final host = hosts[i];
-                                return _ServiceHostCard(
-                                  host: host,
-                                  resources: grouped[host]!,
-                                  isTracker: _isTracker(host),
-                                );
-                              },
-                            ),
-                    },
-            ),
-          ],
+    return Material(
+      type: MaterialType.transparency,
+      child: Overlay.wrap(
+        child: Container(
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: widget.isDocked
+                ? const BorderRadius.vertical(top: Radius.circular(14))
+                : BorderRadius.circular(22),
+            border: widget.isDocked
+                ? Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45), width: 0.8))
+                : Border.all(color: scheme.outlineVariant, width: 0.8),
+          ),
+          // Sin muro inferior opaco: los ListView heredan MediaQuery.padding.bottom para fluir bajo el Dock.
+          padding: EdgeInsets.fromLTRB(8, 2, 8, widget.isDocked ? 0 : 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildHeaderBar(
+                scheme: scheme, telemetry: telemetry, net: liveNet,
+                logs: liveLogs, pickerOn: pickerOn, activeSection: section,
+              ),
+              const Divider(height: 2),
+              Expanded(
+                child: ctrl == null
+                    ? const Center(child: Text('Abre una página activa para inspeccionar.'))
+                    : _buildActiveBody(ctrl, telemetry, id, liveNet, liveLogs, pickerOn, section),
+              ),
+            ],
+          ),
         ),
       ),
     );

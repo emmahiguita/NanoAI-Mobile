@@ -51,7 +51,12 @@ class _ProductDetailMediaGallery extends StatelessWidget {
 
   Future<void> _openMedia(BuildContext context, String path, bool isVideo) async {
     if (isVideo) {
-      await launchUrl(Uri.file(path), mode: LaunchMode.externalApplication);
+      final opened = await StoreMediaStorage.openMediaFile(path);
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se encontró una app para reproducir este video.')),
+        );
+      }
       return;
     }
     final file = File(path);

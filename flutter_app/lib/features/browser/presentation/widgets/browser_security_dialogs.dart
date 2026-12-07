@@ -1,5 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+import '../../infrastructure/browser_network_address_guard.dart';
+import 'browser_webview_dialog_guard.dart';
+
+part 'browser_security_alert.part.dart';
 
 /// Diálogos de seguridad, autenticación y permisos para el WebView.
 /// 
@@ -17,65 +24,71 @@ class BrowserSecurityDialogs {
     final userCtrl = TextEditingController(text: initialUser ?? '');
     final passCtrl = TextEditingController(text: initialPass ?? '');
     bool obscure = true;
-
-    return showDialog<HttpAuthResponse>(
-      context: context, barrierDismissible: false,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          backgroundColor: const Color(0xFF0F172A),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Colors.white12, width: 0.8)),
-          title: const Row(children: [
-            Icon(Icons.security_rounded, color: Color(0xFF38BDF8), size: 20),
-            SizedBox(width: 8),
-            Expanded(child: Text('Autenticación Requerida', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold))),
-          ]),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('El sitio $host solicita credenciales${realm.isNotEmpty ? ' ($realm)' : ''}:', style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
-            const SizedBox(height: 10),
-            TextField(controller: userCtrl, style: const TextStyle(color: Colors.white, fontSize: 12.5), decoration: const InputDecoration(labelText: 'Usuario', filled: true, fillColor: Color(0xFF1E293B))),
-            const SizedBox(height: 8),
-            TextField(
-              controller: passCtrl, obscureText: obscure, style: const TextStyle(color: Colors.white, fontSize: 12.5),
-              decoration: InputDecoration(
-                labelText: 'Contraseña', filled: true, fillColor: const Color(0xFF1E293B),
-                suffixIcon: IconButton(icon: Icon(obscure ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 16), onPressed: () => setDlgState(() => obscure = !obscure)),
-              ),
+    try {
+      return await showDialog<HttpAuthResponse>(
+        context: context, barrierDismissible: false,
+        builder: (ctx) {
+          final scheme = Theme.of(ctx).colorScheme;
+          return StatefulBuilder(
+            builder: (ctx, setDlgState) => _buildBrowserSecurityAlert(
+              ctx,
+              icon: Icons.security_rounded,
+              iconColor: scheme.primary,
+              title: 'Autenticación Requerida',
+              content: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('El sitio $host solicita credenciales${realm.isNotEmpty ? ' ($realm)' : ''}:', style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
+                const SizedBox(height: 10),
+                TextField(controller: userCtrl, style: TextStyle(color: scheme.onSurface, fontSize: 12.5), decoration: InputDecoration(labelText: 'Usuario', filled: true, fillColor: scheme.surfaceContainerHighest)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: passCtrl, obscureText: obscure, style: TextStyle(color: scheme.onSurface, fontSize: 12.5),
+                  decoration: InputDecoration(
+                    labelText: 'Contraseña', filled: true, fillColor: scheme.surfaceContainerHighest,
+                    suffixIcon: IconButton(icon: Icon(obscure ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 16), onPressed: () => setDlgState(() => obscure = !obscure)),
+                  ),
+                ),
+              ]),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, HttpAuthResponse(action: HttpAuthResponseAction.CANCEL)), child: const Text('CANCELAR')),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary),
+                  onPressed: () => Navigator.pop(ctx, HttpAuthResponse(action: HttpAuthResponseAction.PROCEED, username: userCtrl.text.trim(), password: passCtrl.text)),
+                  child: const Text('INICIAR SESIÓN'),
+                ),
+              ],
             ),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, HttpAuthResponse(action: HttpAuthResponseAction.CANCEL)), child: const Text('CANCELAR')),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7)),
-              onPressed: () => Navigator.pop(ctx, HttpAuthResponse(action: HttpAuthResponseAction.PROCEED, username: userCtrl.text.trim(), password: passCtrl.text)),
-              child: const Text('INICIAR SESIÓN', style: TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
-      ),
-    );
+          );
+        },
+      );
+    } finally {
+      unawaited(Future<void>.delayed(const Duration(milliseconds: 350), () {
+        userCtrl.dispose();
+        passCtrl.dispose();
+      }));
+    }
   }
 
   /// Diálogo de advertencia por fallo de certificado SSL / TLS
   static Future<ServerTrustAuthResponse?> showSslWarningDialog({required BuildContext context, required String host}) async {
     return showDialog<ServerTrustAuthResponse>(
       context: context, barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0F172A),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Colors.white12, width: 0.8)),
-        title: const Row(children: [
-          Icon(Icons.gpp_bad_rounded, color: Color(0xFFEF4444), size: 22),
-          SizedBox(width: 8),
-          Text('Advertencia SSL', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
-        ]),
-        content: Text('La conexión con "$host" no es privada ni segura.\n\nEl certificado es inválido o ha caducado. Continuar podría permitir la interceptación de tus datos.', style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12)),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
-            onPressed: () => Navigator.pop(ctx, ServerTrustAuthResponse(action: ServerTrustAuthResponseAction.CANCEL)),
-            child: const Text('Cerrar conexión insegura', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        return _buildBrowserSecurityAlert(
+          ctx,
+          icon: Icons.gpp_bad_rounded,
+          iconColor: scheme.error,
+          title: 'Advertencia SSL',
+          content: Text('La conexión con "$host" no es privada ni segura.\n\nEl certificado es inválido o ha caducado. Continuar podría permitir la interceptación de tus datos.', style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
+          actions: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary),
+              onPressed: () => Navigator.pop(ctx, ServerTrustAuthResponse(action: ServerTrustAuthResponseAction.CANCEL)),
+              child: const Text('Cerrar conexión insegura'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -84,49 +97,92 @@ class BrowserSecurityDialogs {
     final resLabels = resources.map((r) => r.toString().split('.').last).join(', ');
     final allowed = await showDialog<bool>(
       context: context, barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0F172A),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Colors.white12, width: 0.8)),
-        title: const Row(children: [
-          Icon(Icons.perm_device_information_rounded, color: Color(0xFF38BDF8), size: 20),
-          SizedBox(width: 8),
-          Text('Permisos Web', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
-        ]),
-        content: Text('El sitio "$origin" solicita acceder a:\n\n• $resLabels\n\n¿Deseas conceder acceso?', style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('DENEGAR', style: TextStyle(color: Color(0xFFEF4444)))),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7)),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('PERMITIR', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        return _buildBrowserSecurityAlert(
+          ctx,
+          icon: Icons.perm_device_information_rounded,
+          iconColor: scheme.primary,
+          title: 'Permisos Web',
+          content: Text('El sitio "$origin" solicita acceder a:\n\n• $resLabels\n\n¿Deseas conceder acceso?', style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('DENEGAR', style: TextStyle(color: scheme.error))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('PERMITIR'),
+            ),
+          ],
+        );
+      },
     );
     return allowed == true ? PermissionResponseAction.GRANT : PermissionResponseAction.DENY;
   }
 
-  /// Diálogo informativo cuando el firewall bloquea una URL prohibida
-  static void showFirewallBlockedDialog({required BuildContext context, required String url, required String reason}) {
-    showDialog(
+  /// Diálogo informativo cuando el firewall bloquea una URL; ofrece permiso efímero solo en dev local/LAN elegible.
+  static void showFirewallBlockedDialog({
+    required BuildContext context,
+    required String url,
+    required String reason,
+    VoidCallback? onAllowSession,
+  }) {
+    showDialog<void>(
       context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF0F172A),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Colors.white12, width: 0.8)),
-        title: const Row(children: [
-          Icon(Icons.shield_rounded, color: Color(0xFFEF4444), size: 20),
-          SizedBox(width: 8),
-          Text('Bloqueado por Firewall', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
-        ]),
-        content: Text('El acceso a "$url" ha sido bloqueado por seguridad.\n\nMotivo: $reason', style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12)),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1E293B)),
-            onPressed: () => Navigator.pop(context),
-            child: const Text('ENTENDIDO', style: TextStyle(color: Colors.white)),
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        return _buildBrowserSecurityAlert(
+          ctx,
+          icon: Icons.shield_rounded,
+          iconColor: scheme.error,
+          title: 'Bloqueado por Firewall',
+          content: Text(
+            'El acceso a "$url" ha sido bloqueado por seguridad.\n\nMotivo: $reason'
+            '${onAllowSession != null ? '\n\nSi es tu propio servidor local de desarrollo, puedes autorizarlo solo durante esta sesión.' : ''}',
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
           ),
-        ],
-      ),
+          actions: [
+            if (onAllowSession != null)
+              TextButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  onAllowSession();
+                },
+                child: Text('PERMITIR EN ESTA SESIÓN', style: TextStyle(color: scheme.primary)),
+              ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: scheme.primaryContainer, foregroundColor: scheme.onPrimaryContainer),
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('ENTENDIDO'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Evalúa si el bloqueo admite permiso de sesión local y recarga el WebView al aprobarlo.
+  static void showWebTargetBlocked({
+    required BrowserWebViewDialogGuard dialogs,
+    required InAppWebViewController controller,
+    required Uri uri,
+    required FirewallEvaluation evaluation,
+    required bool allowLocalPrompt,
+    required bool Function() isAlive,
+  }) {
+    final canApprove =
+        allowLocalPrompt && BrowserNetworkAddressGuard.canApproveLocalDevTarget(uri);
+    dialogs.showBlocked(
+      url: uri.toString(),
+      reason: evaluation.reason ??
+          'Dirección privada, puerto interno o protocolo no seguro bloqueado.',
+      onAllowSession: canApprove
+          ? () {
+              if (BrowserNetworkAddressGuard.approveLocalOriginForSession(uri) &&
+                  isAlive()) {
+                unawaited(controller.loadUrl(urlRequest: URLRequest(url: WebUri.uri(uri))));
+              }
+            }
+          : null,
     );
   }
 }

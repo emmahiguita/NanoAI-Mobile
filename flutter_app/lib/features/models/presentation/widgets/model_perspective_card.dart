@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/performance/nano_device_performance_tier.dart';
 import '../../../../core/theme/design_tokens.dart';
 import 'model_3d_logo_box.dart';
 import 'model_card_action_button.dart';

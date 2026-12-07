@@ -18,6 +18,8 @@ class NavigationChannelHandler(
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            // Handshake de preparación enviado desde Flutter en `_listenSystemNavigation`.
+            "ready" -> result.success(true)
             "openSettings" -> {
                 // Navegación forzada desde Ajustes del sistema
                 activity.startActivity(

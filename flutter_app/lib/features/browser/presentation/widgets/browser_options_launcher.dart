@@ -29,14 +29,15 @@ abstract final class BrowserOptionsLauncher {
     required VoidCallback onToggleDarkModeWeb,
     required VoidCallback onFindInPage,
   }) async {
-    final isDataSaver = ref.read(browserPrivacyShieldProvider).dataSaverEnabled;
+    final shield = ref.read(browserPrivacyShieldProvider);
     final action = await BrowserOptionsSheet.show(
       anchor: anchor,
       tab: tab,
       isBookmarked: ref.read(browserHistoryProvider).isBookmarked(tab.url),
       isDesktopMode: isDesktopMode,
       isDarkModeWeb: isDarkModeWeb,
-      isDataSaver: isDataSaver,
+      isDataSaver: shield.dataSaverEnabled,
+      isMusicMode: shield.audioOnlyMusicEnabled,
       externalAppModeLabel: ref.read(browserExternalAppBehaviorProvider).label,
     );
     if (!context.mounted || action == null) return;

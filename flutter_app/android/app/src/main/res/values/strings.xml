@@ -5,4 +5,6 @@
     <!-- Descripción del servicio de accesibilidad del agente (obligatoria:
          Android rechaza el servicio sin android:description). -->
     <string name="accessibility_service_description">Permite al agente de NanoAI Local leer la pantalla y ejecutar acciones (tocar, escribir, navegar) para automatizar tareas en cualquier aplicación.</string>
+    <string name="nano_mascot_owl">Nano Mascot Owl</string>
+    <string name="nano_ai_online">NANO AI • ONLINE</string>
 </resources>

@@ -17,7 +17,10 @@ import 'package:nanoai/core/providers/api_provider_service_provider.dart';
 import 'package:nanoai/core/services/api_credential_selection.dart';
 import 'package:nanoai/core/services/api_provider_service.dart';
 import 'package:nanoai/core/widgets/navigation/nano_attach_sheet.dart';
-import 'package:nanoai/core/widgets/navigation/nano_nav_mode_provider.dart';
+import 'package:nanoai/core/widgets/navigation/nano_contextual_drawer_registry.dart';
+import '../widgets/chat_composer_quick_prompts.dart';
+import '../widgets/chat_desktop_terminal_pane.dart';
+import '../widgets/chat_desktop_scroll_physics.dart';
 import '../widgets/chat_messages.dart';
 import '../widgets/chat_gpt_drawer.dart';
 import '../widgets/chat_live_voice_bar.dart';
@@ -33,14 +36,18 @@ import 'package:nanoai/core/widgets/live_animations.dart';
 import 'package:nanoai/core/widgets/nano_components.dart';
 import 'package:nanoai/core/widgets/nano_screen_shell.dart';
 import 'package:nanoai/core/services/nano_runtime_api.dart';
+import 'package:nanoai/core/services/voice/nano_hybrid_stt_service.dart';
 import 'package:nanoai/core/services/pdf_report_service.dart';
 import '../../nano_everywhere/nano_floating_wrapper.dart';
 import '../../nano_everywhere/nano_ai_models.dart';
+import '../../application/project_folder_reader.dart';
 // Removed unused ai_web_sessions_sheet
 import 'package:nanoai/core/services/chat_history_store.dart';
 import 'package:nanoai/features/automation/data/media/document_data_analyzer.dart';
 import 'package:nanoai/features/automation/engine/business/proposals/pdf_text_extraction_service.dart';
 import 'package:nanoai/features/automation/engine/intelligence/ooxml_document_reader.dart';
+import 'package:nanoai/features/automation/engine/voice/orchestration/voice_action_orchestrator.dart';
+import 'package:nanoai/features/automation/engine/voice/orchestration/voice_transcript_rescorer.dart';
 
 /// Pantalla Chat — identidad visual de Inicio (glassmorphism, sin AppBar).
 ///
@@ -49,6 +56,7 @@ import 'package:nanoai/features/automation/engine/intelligence/ooxml_document_re
 /// cuando no está disponible, el envío queda desactivado y la UI lo dice.
 part 'chat_screen_conversation.part.dart';
 part 'chat_screen_attachments.part.dart';
+part 'chat_screen_project_attachment.part.dart';
 part 'chat_screen_layout.part.dart';
 part 'chat_screen_composer.part.dart';
 part 'chat_screen_composer_controls.part.dart';
@@ -73,7 +81,6 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _scrollController = ScrollController();
   final _textController = TextEditingController();
   final _focusNode = FocusNode();
@@ -90,6 +97,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   // el loop vive en ChatNotifier (la voz es I/O del MISMO send()).
   bool _conversationActive = false;
   bool _isReadingMode = false;
+  bool _desktopTerminalOpen = false;
   bool _streamScrollScheduled = false;
   String? _streamedMessageId;
 
@@ -97,21 +105,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   static const _maxAttachChars = 8000;
   static const _maxAttachBytes = 64 * 1024;
 
-  /// Restaura la vista inicial y espera a que el historial se pueda desplazar.
+  /// Restaura la vista inicial, registra el drawer contextual y espera al historial.
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Registra post-frame para evitar notifyListeners durante build del árbol padre.
+      NanoContextualDrawerRegistry.instance.register(
+        NanoContextualDrawerEntry(
+          owner: this,
+          routePrefix: '/chat',
+          builder: (drawerContext, closeDrawer) =>
+              _buildChatContextualDrawer(drawerContext, closeDrawer),
+        ),
+      );
       _scrollToBottom(forceJump: true);
-      if (widget.startVoiceMode && mounted && !_conversationActive) {
+      if (widget.startVoiceMode && !_conversationActive) {
         unawaited(_toggleConversation());
       }
     });
   }
 
-  /// Libera los borradores y focos del chat.
+  /// Libera los borradores, registro de drawer y focos del chat.
   @override
   void dispose() {
+    NanoContextualDrawerRegistry.instance.unregister(this);
     ++_dictationEpoch;
     _partialSub?.cancel();
     if (_listening) unawaited(NanoRuntimeApi.instance.cancelVoiceRecognition());

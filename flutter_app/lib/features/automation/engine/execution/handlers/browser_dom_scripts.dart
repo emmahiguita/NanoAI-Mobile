@@ -1,147 +1,133 @@
-// browser_dom_scripts.dart — Scripts JS aislados para automatización DOM en Nano Browser.
-// QUÉ HACE: Provee los scripts inyectables de inspección DOM, relleno de formularios
-//   con bloqueo de campos sensibles y clic con compuerta anti-compra/pago.
-// POR QUÉ: Separación SRP entre el runtime JS de WebView y el handler Dart (< 199 líneas).
+// browser_dom_scripts.dart — Scripts JS seguros para automatización real de Nano Browser.
+// QUÉ HACE: Provee scripts deterministas para inspeccionar el DOM interactivo, extraer texto
+//   renderizado en SPAs, desplazar el viewport, hacer clic y rellenar inputs controlados (React/Vue).
+// CÓMO FUNCIONA: Usa el setter nativo del prototipo HTMLInputElement/HTMLTextAreaElement, soporta
+//   `<select>` y bloquea campos `password`, tarjetas `cc-*` y botones de compra/pago.
+// POR QUÉ EXISTE: Garantiza automatización web 100% funcional y segura en sitios modernos (< 199 líneas).
 library;
 
 import 'dart:convert';
+import '../../../../browser/domain/browser_dom_action_scripts.dart';
+import '../../../../browser/domain/browser_dom_automation_scripts.dart';
 
-/// Scripts JavaScript acotados y seguros para `BrowserDomToolHandler`.
+/// Catálogo estático de scripts JS aislados para [BrowserDomToolHandler].
 class BrowserDomScripts {
   const BrowserDomScripts._();
 
-  /// Script de inspección de inputs y botones visibles (omite valores de contraseñas).
-  static const String inspectDomScript = '''
+  /// Inspecciona encabezados, métricas de scroll, inputs/selects y botones visibles.
+  static const String inspectDomScript = r'''
 (function() {
   try {
-    var vis = function(el) {
-      return el && (el.offsetParent !== null || el.offsetWidth > 0 || el.offsetHeight > 0);
-    };
-    var selFor = function(el) {
-      if (el.id) return '#' + el.id;
+    const vis = el => el && el.id !== '__nano_dt_box' && el.id !== '__nano_dt_tip' &&
+      (el.offsetParent !== null || el.offsetWidth > 0 || el.offsetHeight > 0);
+    const selFor = el => {
+      if (el.id) return '#' + CSS.escape(el.id);
       if (el.name) return el.tagName.toLowerCase() + '[name="' + el.name.replace(/"/g, '') + '"]';
       if (el.getAttribute('aria-label')) return '[aria-label="' + el.getAttribute('aria-label').replace(/"/g, '') + '"]';
-      if (el.placeholder) return 'input[placeholder="' + el.placeholder.replace(/"/g, '') + '"]';
+      if (el.placeholder) return el.tagName.toLowerCase() + '[placeholder="' + el.placeholder.replace(/"/g, '') + '"]';
       return el.tagName.toLowerCase();
     };
-    var nextId = 1;
-    var inputs = Array.from(document.querySelectorAll('input, textarea, select')).filter(vis).slice(0, 25).map(function(el) {
-      var t = (el.type || el.tagName || 'text').toLowerCase();
-      var nid = nextId++;
+    let nextId = 1;
+    const inputs = Array.from(document.querySelectorAll('input, textarea, select, [contenteditable="true"]')).filter(vis).slice(0, 30).map(el => {
+      const t = (el.type || el.tagName || 'text').toLowerCase(), nid = nextId++;
       el.setAttribute('data-nano-id', String(nid));
+      const opts = el.tagName === 'SELECT' ? Array.from(el.options || []).slice(0, 8).map(o => o.text.trim()) : undefined;
       return {
-        id: nid,
-        selector: '[data-nano-id="' + nid + '"]',
-        fallbackSelector: selFor(el),
-        type: t,
-        name: el.name || el.id || '',
-        label: (el.placeholder || el.getAttribute('aria-label') || '').substring(0, 60),
-        protected: t === 'password'
+        id: nid, selector: '[data-nano-id="' + nid + '"]', fallbackSelector: selFor(el),
+        type: t, name: el.name || el.id || '',
+        label: (el.placeholder || el.getAttribute('aria-label') || '').slice(0, 60),
+        protected: t === 'password', options: opts
       };
     });
-    var buttons = Array.from(document.querySelectorAll('button, a[href], input[type="submit"], [role="button"]')).filter(vis).slice(0, 30).map(function(el) {
-      var nid = nextId++;
+    const actions = Array.from(document.querySelectorAll('button, a[href], input[type="submit"], [role="button"], [role="tab"]')).filter(vis).slice(0, 35).map(el => {
+      const nid = nextId++;
       el.setAttribute('data-nano-id', String(nid));
       return {
-        id: nid,
-        selector: '[data-nano-id="' + nid + '"]',
-        fallbackSelector: selFor(el),
-        tag: el.tagName.toLowerCase(),
-        text: ((el.innerText || el.value || el.getAttribute('aria-label') || '') + '').replace(/\\s+/g, ' ').trim().substring(0, 60)
+        id: nid, selector: '[data-nano-id="' + nid + '"]', fallbackSelector: selFor(el),
+        tag: el.tagName.toLowerCase(), href: el.getAttribute('href') || undefined,
+        text: ((el.innerText || el.value || el.getAttribute('aria-label') || '') + '').replace(/\s+/g, ' ').trim().slice(0, 70)
       };
-    }).filter(function(b) { return b.text.length > 0; });
+    }).filter(b => b.text.length > 0);
+    const headings = Array.from(document.querySelectorAll('h1, h2, h3')).filter(vis).slice(0, 10).map(h => h.innerText.replace(/\s+/g, ' ').trim().slice(0, 90)).filter(Boolean);
+    const docEl = document.scrollingElement || document.documentElement;
     return JSON.stringify({
-      title: document.title || '',
-      url: location.href || '',
-      inputs: inputs,
-      actions: buttons
+      title: document.title || '', url: location.href || '',
+      scrollY: Math.round(window.scrollY || 0),
+      maxScrollY: Math.max(0, Math.round((docEl?.scrollHeight || 0) - window.innerHeight)),
+      headings, inputs, actions
     });
-  } catch (e) {
-    return JSON.stringify({ error: String(e) });
-  }
+  } catch (e) { return JSON.stringify({ error: String(e) }); }
 })();
 ''';
 
-  /// Verifica si un selector CSS existe y es visible en el DOM activo.
-  static String buildWaitForScript({required String selector}) {
-    final safeSel = jsonEncode(selector);
-    return '''
+  /// Extrae el contenido textual real ya renderizado por SPAs (React/Vue/Next) omitiendo scripts.
+  static const String extractReadablePageScript = r'''
 (function() {
   try {
-    var el = document.querySelector($safeSel);
-    var vis = el && (el.offsetParent !== null || el.offsetWidth > 0 || el.offsetHeight > 0);
-    return JSON.stringify({ found: !!vis, url: location.href || '' });
-  } catch (e) {
-    return JSON.stringify({ found: false, error: String(e) });
-  }
+    const clone = (document.querySelector('main, article, [role="main"]') || document.body)?.cloneNode(true);
+    if (!clone) return JSON.stringify({ title: document.title || '', url: location.href || '', text: '' });
+    clone.querySelectorAll('script, style, noscript, svg, #__nano_dt_box, #__nano_dt_tip').forEach(n => n.remove());
+    const text = (clone.innerText || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 7500);
+    const links = Array.from(document.querySelectorAll('a[href]')).slice(0, 15).map(a => ({
+      text: (a.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+      href: a.href
+    })).filter(l => l.text && /^https?:/i.test(l.href));
+    return JSON.stringify({ title: document.title || '', url: location.href || '', text, links });
+  } catch (e) { return JSON.stringify({ error: String(e) }); }
 })();
 ''';
-  }
 
-  /// Construye el script para rellenar un campo bloqueando `password` y `cc-*`.
+  /// Verifica si un selector CSS existe y tiene dimensiones visibles en el DOM activo.
+  static String buildWaitForScript({required String selector}) => '''
+(function() {
+  try {
+    ${BrowserDomAutomationScripts.deepFinderJs}
+    const el = __nanoFind(${jsonEncode(selector)});
+    const vis = el && (el.offsetParent !== null || el.offsetWidth > 0 || el.offsetHeight > 0);
+    return JSON.stringify({ found: !!vis, url: location.href || '' });
+  } catch (e) { return JSON.stringify({ found: false, error: String(e) }); }
+})();
+''';
+
+  /// Rellena inputs controlados (React/Vue), `<select>` o `contenteditable` bloqueando secretos.
   static String buildFillFormScript({
     required String selector,
     required String value,
-  }) {
-    final selJson = jsonEncode(selector);
-    final valJson = jsonEncode(value);
-    return '''
-(function() {
-  try {
-    var s = $selJson;
-    var v = $valJson;
-    var el = document.querySelector(s) ||
-             document.querySelector('[name="' + s.replace(/"/g, '') + '"]') ||
-             document.querySelector('[placeholder*="' + s.replace(/"/g, '') + '"]');
-    if (!el) return JSON.stringify({ ok: false, reason: 'No se encontró el campo: ' + s });
-    var type = (el.type || '').toLowerCase();
-    var auto = (el.autocomplete || '').toLowerCase();
-    if (type === 'password' || auto.indexOf('cc-') === 0 || s.toLowerCase().indexOf('password') !== -1) {
-      return JSON.stringify({ ok: false, blocked: true, reason: 'Bloqueado por seguridad: prohibido rellenar contraseñas o tarjetas.' });
-    }
-    el.focus();
-    if (el.isContentEditable) { el.innerText = v; } else { el.value = v; }
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-    return JSON.stringify({ ok: true, selector: s, tag: el.tagName.toLowerCase() });
-  } catch (e) {
-    return JSON.stringify({ ok: false, reason: String(e) });
-  }
-})();
-''';
-  }
+    bool submit = false,
+  }) => BrowserDomActionScripts.buildFillFormScript(
+    selector: selector,
+    value: value,
+    submit: submit,
+  );
 
-  /// Construye el script para activar un elemento bloqueando botones de compra/pago.
-  static String buildClickScript({required String selector}) {
-    final selJson = jsonEncode(selector);
-    return '''
+  /// Ejecuta clic desplazando primero el nodo a pantalla y bloqueando botones de compra/pago.
+  static String buildClickScript({required String selector}) =>
+      BrowserDomActionScripts.buildClickScript(selector: selector);
+
+  /// Desplaza el viewport del navegador o hace scroll directo hasta un selector CSS.
+  static String buildScrollScript({
+    required String direction,
+    String? selector,
+    int pixels = 520,
+  }) => '''
 (function() {
   try {
-    var s = $selJson;
-    var el = null;
-    try { el = document.querySelector(s); } catch (_) {}
-    if (!el) {
-      var cand = Array.from(document.querySelectorAll('button, a, input[type="submit"], [role="button"]'));
-      el = cand.find(function(c) {
-        var t = ((c.innerText || c.value || c.getAttribute('aria-label') || '') + '').toLowerCase();
-        return t.indexOf(s.toLowerCase()) !== -1;
-      });
+    const sel = ${jsonEncode(selector ?? '')};
+    if (sel) {
+      const el = document.querySelector(sel);
+      if (!el) return JSON.stringify({ ok: false, reason: 'Selector no encontrado: ' + sel });
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } else {
+      const d = ${jsonEncode(direction.toLowerCase())}, px = $pixels;
+      if (d === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
+      else if (d === 'bottom') window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+      else window.scrollBy({ top: d === 'up' ? -px : px, behavior: 'smooth' });
     }
-    if (!el) return JSON.stringify({ ok: false, reason: 'Elemento no encontrado: ' + s });
-    var label = ((el.innerText || el.value || el.getAttribute('aria-label') || s) + '').trim();
-    var lower = label.toLowerCase();
-    var danger = ['comprar', 'pagar', 'checkout', 'buy now', 'place order', 'transferir', 'eliminar cuenta'];
-    for (var i = 0; i < danger.length; i++) {
-      if (lower.indexOf(danger[i]) !== -1) {
-        return JSON.stringify({ ok: false, blocked: true, reason: 'Compuerta de compra/pago activada en "' + label + '"' });
-      }
-    }
-    el.click();
-    return JSON.stringify({ ok: true, label: label.substring(0, 60) });
-  } catch (e) {
-    return JSON.stringify({ ok: false, reason: String(e) });
-  }
+    const docEl = document.scrollingElement || document.documentElement;
+    const maxY = Math.max(0, Math.round((docEl?.scrollHeight || 0) - window.innerHeight));
+    const curY = Math.round(window.scrollY || 0);
+    return JSON.stringify({ ok: true, scrollY: curY, maxScrollY: maxY, atBottom: curY >= maxY - 4 });
+  } catch (e) { return JSON.stringify({ ok: false, reason: String(e) }); }
 })();
 ''';
-  }
 }

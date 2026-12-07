@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 /// PERSONA-RESPONSE-OPTION — Opción de Respuesta con Metadatos Conversacionales.
 ///
@@ -85,7 +86,9 @@ final class PersonaResponseOption {
               .where((r) => r.text.trim().isNotEmpty)
               .toList();
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[PersonaResponseOption] JSON inválido: $e');
+      }
     }
     return const [];
   }

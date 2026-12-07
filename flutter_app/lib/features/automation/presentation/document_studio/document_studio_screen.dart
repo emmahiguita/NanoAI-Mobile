@@ -2,15 +2,27 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../engine/intelligence/document_draft_composer.dart';
+import '../../../chat/domain/camera_capture_backend.dart';
 import '../../engine/intelligence/document_intelligence_engine.dart';
-import '../../engine/intelligence/document_rag_search.dart';
-import '../../engine/intelligence/logic_reasoning_engine.dart';
-import '../../engine/intelligence/math_expression_evaluator.dart';
+import '../../engine/intelligence/scanner/document_scanner_contracts.dart';
+import '../../engine/intelligence/scanner/document_structured_exporter.dart';
+import '../../engine/intelligence/scanner/expense_splitter_service.dart';
+import '../../engine/intelligence/scanner/generic_document_extractor.dart';
+import 'document_editable_text_card.dart';
+import 'document_expense_splitter_card.dart';
+import 'document_library_saver.dart';
+import 'document_receipt_editor_card.dart';
+import 'document_scan_overlay_card.dart';
+import 'document_studio_tools_panel.dart';
 import 'document_studio_widgets.dart';
 
-/// Estudio Documental Profesional: escáner/lectura (PDF, Office, OCR, datos),
-/// análisis lingüístico, lógica, matemática determinista, RAG y exportación PDF.
+/// QUÉ HACE: Pantalla principal de Document Intelligence Studio: captura con cámara
+///   o importación de archivos, animación real de escaneo OCR, extracción estructurada,
+///   edición de ítems, división de gastos, RAG, lógica/matemática y exportación JSON/CSV/PDF.
+/// CÓMO FUNCIONA: Orquesta `DocumentIntelligenceEngine` + `AndroidCameraCaptureBackend`
+///   con soporte adaptable en 2 columnas horizontal y protección `Overlay.wrap`.
+/// POR QUÉ EXISTE: Reúne el flujo completo de escaneo documental inteligente en una
+///   interfaz Material 3 Expressive sin código simulado ni dependencias externas.
 class DocumentStudioScreen extends StatefulWidget {
   const DocumentStudioScreen({super.key});
 
@@ -20,15 +32,20 @@ class DocumentStudioScreen extends StatefulWidget {
 
 class _DocumentStudioScreenState extends State<DocumentStudioScreen> {
   final _engine = DocumentIntelligenceEngine();
-  final _composer = const DocumentDraftComposer();
-  final _math = const MathExpressionEvaluator();
-  final _logic = const LogicReasoningEngine();
-  final _rag = const DocumentRagSearch();
+  final _registry = DocumentExtractorRegistry();
+  final _camera = const AndroidCameraCaptureBackend();
+  final _exporter = const LocalDocumentExporter();
+  final _librarySaver = const DocumentLibrarySaver();
 
   final _queryCtrl = TextEditingController();
   final _calcCtrl = TextEditingController();
+  final _textCtrl = TextEditingController();
 
   DocumentIntelligenceReport? _report;
+  ExpenseSplitSummary? _splitSummary;
+  String? _lastPath;
+  String? _previewPath;
+  String _scanStage = 'Listo para escanear';
   String? _queryOutput;
   String? _calcOutput;
   String? _error;
@@ -38,161 +55,144 @@ class _DocumentStudioScreenState extends State<DocumentStudioScreen> {
   void dispose() {
     _queryCtrl.dispose();
     _calcCtrl.dispose();
+    _textCtrl.dispose();
     super.dispose();
   }
+
+  Future<void> _runBusy(String errPrefix, Future<void> Function() task, {String? stage}) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      if (stage != null) _scanStage = stage;
+    });
+    try {
+      await task();
+    } catch (e) {
+      if (mounted) setState(() => _error = '$errPrefix$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _captureWith(Future<CapturedPhoto?> Function() fn, String stage, String err, String cancel) =>
+      _runBusy(err, () async {
+        final cap = await fn();
+        if (cap != null) {
+          await _analyzePath(cap.path, previewPath: cap.previewImagePath, pagePaths: cap.pagePaths, sourceName: cap.name);
+        } else if (mounted) {
+          setState(() => _scanStage = _report != null
+              ? 'Escaneo completado: ${_report!.structuredData.classification.kind.label}'
+              : cancel);
+        }
+      }, stage: stage);
+
+  Future<void> _scanWithDocumentScanner() => _captureWith(_camera.scanDocument, 'Abriendo escáner documental...', 'Error en escáner: ', 'Escaneo cancelado o no disponible');
+  Future<void> _captureFromCamera() => _captureWith(_camera.capturePhoto, 'Abriendo cámara Android...', 'Error en cámara: ', 'Captura cancelada o cámara no disponible');
 
   Future<void> _pickAndAnalyze() async {
     final res = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const [
-        'pdf', 'docx', 'xlsx', 'pptx', 'csv', 'tsv', 'json', 'txt', 'md', 'png', 'jpg', 'jpeg',
-      ],
+      allowedExtensions: const ['pdf', 'docx', 'xlsx', 'pptx', 'csv', 'tsv', 'json', 'txt', 'md', 'png', 'jpg', 'jpeg'],
     );
     final path = res?.files.single.path;
-    if (path == null) return;
-    setState(() { _busy = true; _error = null; _queryOutput = null; });
+    if (path != null) await _analyzePath(path);
+  }
+
+  Future<void> _analyzePath(String path, {String? previewPath, List<String> pagePaths = const [], String? sourceName}) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _queryOutput = null;
+      _splitSummary = null;
+      _lastPath = path;
+      _previewPath = previewPath ?? path;
+      _scanStage = pagePaths.length > 1 ? 'Leyendo ${pagePaths.length} páginas en alta resolución...' : 'Escaneando con ML Kit OCR / PDF local...';
+    });
     try {
-      final report = await _engine.analyzeFile(path);
-      if (mounted) setState(() => _report = report);
+      final report = pagePaths.isNotEmpty
+          ? await _engine.analyzePageImages(pagePaths, sourceName: sourceName ?? path.split(RegExp(r'[/\\]')).last)
+          : await _engine.analyzeFile(path);
+      if (mounted) {
+        setState(() {
+          _report = report;
+          _textCtrl.text = organizeScannedText(report.rawText);
+          _scanStage = 'Escaneo completado: ${report.structuredData.classification.kind.label}';
+        });
+      }
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) setState(() { _error = '$e'; _scanStage = 'Error al procesar documento'; });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _exportPdf() async {
+  void _updateStructured(StructuredDocumentData updated) {
     final r = _report;
     if (r == null) return;
-    setState(() => _busy = true);
-    try {
-      final body = _composer.composeFromReport(r, style: DraftStyle.analyticalReport);
-      final file = await _composer.exportDraftToPdf(title: 'Reporte_${r.sourceName}', body: body);
-      await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
-    } catch (e) {
-      if (mounted) setState(() => _error = 'Error exportando PDF: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    setState(() => _report = r.copyWith(structuredData: _registry.revalidate(updated)));
+  }
+
+  Future<void> _saveToLibrary() async {
+    final r = _report;
+    if (r == null || _busy) return;
+    await _runBusy('Error guardando en Biblioteca: ', () async {
+      final folder = await _librarySaver.promptAndSave(context, report: r, sourcePath: _lastPath, editedText: _textCtrl.text);
+      if (folder != null && mounted) setState(() => _scanStage = 'Guardado en Biblioteca ($folder)');
+    });
+  }
+
+  Future<void> _shareExport(Future<String> Function(DocumentIntelligenceReport r) buildPath) async {
+    final r = _report;
+    if (r == null) return;
+    await _runBusy('Error exportando: ', () async => SharePlus.instance.share(ShareParams(files: [XFile(await buildPath(r))])));
   }
 
   void _runRagQuery() {
-    final r = _report;
-    final q = _queryCtrl.text.trim();
-    if (r == null || q.isEmpty) return;
-    final hits = _rag.queryText(r.rawText, q, topK: 3);
-    setState(() {
-      _queryOutput = hits.isEmpty
-          ? 'Sin coincidencias para "$q".'
-          : hits.map((h) => '[#${h.chunkIndex} · ${h.score.toStringAsFixed(1)}]\n${h.excerpt}').join('\n\n');
-    });
+    final r = _report, q = _queryCtrl.text.trim();
+    if (r != null && q.isNotEmpty) setState(() => _queryOutput = runDocumentRagQuery(r, q));
   }
 
   void _runMathOrLogic() {
     final input = _calcCtrl.text.trim();
-    if (input.isEmpty) return;
-    final isLogic = RegExp(r'\b(AND|OR|NOT|IMPLIES|XOR|IFF)\b|->|=>|<->|&&|\|\|').hasMatch(input);
-    setState(() {
-      if (isLogic) {
-        final lRes = _logic.evaluateFormula(input);
-        _calcOutput = lRes.truthTableRows.isEmpty
-            ? lRes.summary
-            : '${lRes.summary}\n${lRes.truthTableRows.join('\n')}';
-      } else {
-        final mRes = _math.evaluate(input);
-        _calcOutput = mRes.detail.isNotEmpty ? mRes.detail : mRes.formatted;
-      }
-    });
+    if (input.isNotEmpty) setState(() => _calcOutput = runDocumentMathOrLogic(input));
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final r = _report;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Document Intelligence Studio'),
-        actions: [
-          if (r != null)
-            IconButton(
-              onPressed: _busy ? null : _exportPdf,
-              icon: const Icon(Icons.picture_as_pdf_rounded),
-              tooltip: 'Exportar y compartir PDF',
-            ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          FilledButton.icon(
-            onPressed: _busy ? null : _pickAndAnalyze,
-            icon: const Icon(Icons.document_scanner_rounded),
-            label: Text(_busy ? 'Procesando documento...' : 'Escanear / Analizar Documento'),
+    return DocumentStudioShell(
+      leftColumn: [
+        DocumentStudioCaptureBar(busy: _busy, error: _error, onScanPro: _scanWithDocumentScanner, onCamera: _captureFromCamera, onPickFile: _pickAndAnalyze),
+        const SizedBox(height: 12),
+        if (_busy || _lastPath != null)
+          DocumentScanOverlayCard(scanning: _busy, statusLabel: _scanStage, filePath: _previewPath ?? _lastPath),
+      ],
+      rightColumn: [
+        if (r != null) ...[
+          DocumentReceiptEditorCard(
+            data: r.structuredData, busy: _busy, onDataChanged: _updateStructured,
+            onExportJson: () => _shareExport((rep) async => (await _exporter.exportJson(rep.structuredData, baseName: rep.sourceName, splitSummary: _splitSummary)).path),
+            onExportCsv: () => _shareExport((rep) async => (await _exporter.exportCsv(rep.structuredData, baseName: rep.sourceName, splitSummary: _splitSummary)).path),
+            onExportPdf: () => _shareExport((rep) => _librarySaver.exportFaithfulPdfPath(rep, editedText: _textCtrl.text)),
+            onSaveToLibrary: _saveToLibrary,
           ),
-          if (_error != null) ...[
-            const SizedBox(height: 10),
-            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-          ],
-          const SizedBox(height: 14),
-          DocumentStudioCard(
-            title: 'Calculadora Matemática & Lógica Proposicional',
-            icon: Icons.calculate_rounded,
-            accent: theme.colorScheme.primary,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: _calcCtrl,
-                  decoration: InputDecoration(
-                    hintText: 'Ej: diff(3x^2+2x), stats(10,20,30), A IMPLIES B',
-                    suffixIcon: IconButton(icon: const Icon(Icons.play_arrow_rounded), onPressed: _runMathOrLogic),
-                  ),
-                  onSubmitted: (_) => _runMathOrLogic(),
-                ),
-                if (_calcOutput != null) ...[const SizedBox(height: 8), SelectableText(_calcOutput!)],
-              ],
-            ),
+          DocumentEditableTextCard(
+            controller: _textCtrl,
+            busy: _busy,
+            onExportDocx: () => _shareExport((rep) async => (await _exporter.exportDocx(_textCtrl.text, baseName: rep.sourceName, data: rep.structuredData)).path),
+            onExportPdf: () => _shareExport((rep) => _librarySaver.exportFaithfulPdfPath(rep, editedText: _textCtrl.text)),
+            onExportTxt: () => _shareExport((rep) async => (await _exporter.exportPlainText(_textCtrl.text, baseName: rep.sourceName, ext: 'txt')).path),
+            onExportMd: () => _shareExport((rep) async => (await _exporter.exportPlainText(_textCtrl.text, baseName: rep.sourceName, ext: 'md')).path),
           ),
-          if (r != null) ...[
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                DocumentMetricPill(label: 'Idioma', value: r.linguisticProfile.detectedLanguage.toUpperCase(), color: theme.colorScheme.onSurface),
-                DocumentMetricPill(label: 'Palabras', value: '${r.linguisticProfile.wordCount}', color: theme.colorScheme.onSurface),
-                DocumentMetricPill(label: 'Tono', value: r.linguisticProfile.registerTone, color: theme.colorScheme.onSurface),
-                DocumentMetricPill(label: 'Reglas', value: '${r.logicAnalysis.rulesDetected.length}', color: theme.colorScheme.onSurface),
-              ],
-            ),
-            const SizedBox(height: 12),
-            DocumentStudioCard(
-              title: 'Consulta RAG en el Documento',
-              icon: Icons.manage_search_rounded,
-              accent: theme.colorScheme.onSurface,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    controller: _queryCtrl,
-                    decoration: InputDecoration(
-                      hintText: 'Pregunta sobre "${r.sourceName}"...',
-                      suffixIcon: IconButton(icon: const Icon(Icons.search_rounded), onPressed: _runRagQuery),
-                    ),
-                    onSubmitted: (_) => _runRagQuery(),
-                  ),
-                  if (_queryOutput != null) ...[const SizedBox(height: 8), SelectableText(_queryOutput!)],
-                ],
-              ),
-            ),
-            DocumentStudioCard(
-              title: 'Reporte Integral (${r.sourceName})',
-              icon: Icons.analytics_rounded,
-              accent: theme.colorScheme.onSurface,
-              child: SelectableText(r.toStructuredOutput()),
-            ),
-          ],
+          if (r.structuredData.isFinancial || r.structuredData.items.isNotEmpty)
+            DocumentExpenseSplitterCard(data: r.structuredData, onSummaryChanged: (s) => _splitSummary = s),
+          DocumentStudioToolsPanel(
+            report: r, queryCtrl: _queryCtrl, calcCtrl: _calcCtrl,
+            queryOutput: _queryOutput, calcOutput: _calcOutput,
+            onRunRag: _runRagQuery, onRunMathOrLogic: _runMathOrLogic,
+          ),
         ],
-      ),
+      ],
     );
   }
 }

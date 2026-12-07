@@ -15,6 +15,8 @@
 
 library;
 
+export 'conversation_agent_social_tokens.dart';
+
 /// Señales explícitas de intención comercial (producto, servicio, compra o cotización).
 const Set<String> commercialIntentTokens = {
   'cuanto',
@@ -101,106 +103,3 @@ const List<String> supportPhrases = [
   'malo',
   'mala',
 ];
-
-/// Tokens sociales casuales y coloquiales de longitud corta.
-const Set<String> socialCasualTokens = {
-  'haces',
-  'haciendo',
-  'jajaja',
-  'jajaj',
-  'jaja',
-  'jeje',
-  'jajajaja',
-  'bro',
-  'parce',
-  'parcero',
-  'mano',
-  'amigo',
-  'amiga',
-  'socio',
-  'cuentame',
-  'contame',
-};
-
-/// Reacciones sociales de continuación o agradecimiento.
-const Set<String> socialReactionTokens = {
-  'alegra',
-  'alegro',
-  'alegras',
-  'alegre',
-  'alegran',
-  'bien',
-  'bueno',
-  'buena',
-  'genial',
-  'excelente',
-  'perfecto',
-  'perfecta',
-  'gracias',
-  'dale',
-  'listo',
-  'vale',
-  'claro',
-  'obvio',
-  'chevere',
-  'bacano',
-  'tranqui',
-  'feliz',
-  'contento',
-  'contenta',
-  'encanta',
-  'gusto',
-  'ok',
-  'okay',
-  'entendido',
-  'haces',
-  'haciendo',
-  'jajaja',
-  'jajaj',
-  'jaja',
-  'jeje',
-  'jajajaja',
-  'bro',
-  'parce',
-  'parcero',
-  'mano',
-  'amigo',
-  'amiga',
-  'socio',
-  'cuentame',
-  'contame',
-};
-
-/// Miembros del núcleo familiar para preguntas de identidad doméstica.
-const Set<String> familyTokens = {
-  'papa',
-  'mama',
-  'mami',
-  'papi',
-  'tio',
-  'tia',
-  'hermano',
-  'hermana',
-  'hijo',
-  'hija',
-  'esposa',
-  'esposo',
-  'marido',
-  'novia',
-  'novio',
-  'jefe',
-  'familia',
-};
-
-/// Verbos de presencia o ubicación física.
-const Set<String> presenceVerbs = {
-  'esta',
-  'estas',
-  'estan',
-  'anda',
-  'donde',
-  'vino',
-  'llego',
-  'regreso',
-  'encuentra',
-};

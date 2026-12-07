@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:isolate';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/data_models.dart';
 import '../domain/database_port.dart';
@@ -68,6 +69,16 @@ abstract class DatabaseStudioSourceActions extends _DatabaseSourceState
       final path = await database.ensureDefaultDatabase();
       if (!_isCurrent(revision)) return;
       await _openDatabase(path, 'SQLite local', revision);
+    } on MissingPluginException {
+      // Desktop/Web no registra el canal Android: conserva un espacio local
+      // editable para que importar y crear tablas sigan siendo funcionales.
+      if (_isCurrent(revision)) {
+        _showLocal(
+          const {},
+          '',
+          'Espacio local listo · importa o crea una tabla',
+        );
+      }
     } catch (error) {
       _fail(revision, 'No se pudo abrir el espacio de trabajo: $error');
     }
@@ -103,6 +114,14 @@ abstract class DatabaseStudioSourceActions extends _DatabaseSourceState
       final path = await database.ensureDefaultDatabase();
       if (_isCurrent(revision)) {
         await _openDatabase(path, 'SQLite local', revision);
+      }
+    } on MissingPluginException {
+      if (_isCurrent(revision)) {
+        _showLocal(
+          const {},
+          '',
+          'SQLite nativo requiere Android · espacio local listo',
+        );
       }
     } catch (error) {
       _fail(revision, 'No se pudo abrir SQLite local: $error');

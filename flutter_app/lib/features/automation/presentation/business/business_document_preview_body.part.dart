@@ -1,34 +1,79 @@
 // business_document_preview_body.part.dart
-// QUÉ HACE: Renderiza la Cara B (lectura interna) del visor de documentos estilo Tailscale:
-// Markdown editorial, tablas interactivas CSV/TSV, código y texto con números de línea y lector PDF.
-// CÓMO FUNCIONA: Despacha hacia AdaptiveMarkdownRenderer, BusinessDocumentCsvViewer o BusinessDocumentCodeViewer.
-// POR QUÉ: Presenta cada formato con estética técnica limpia, tipografía adecuada y bajo 180 líneas.
+//
+// QUÉ HACE:
+// Renderiza la Cara B (lectura y edición en vivo) del escenario 3D (`BusinessDocumentPreviewViewer`):
+// editor de texto/Markdown/código, visor Markdown editorial, código fuente, imágenes con zoom o PDF.
+//
+// CÓMO FUNCIONA:
+// - Si `isEditing` es verdadero, despliega un `TextField` expandible en `JetBrainsMono` sin bordes
+//   intrusivos para editar y guardar el archivo directamente en disco.
+// - Protege `Image.file` con `errorBuilder` para no mostrar errores visuales si falta la imagen.
+//
+// POR QUÉ:
+// Garantiza lectura limpia sin errores de visor y edición directa del documento (< 199 líneas).
 
 part of 'business_document_preview_viewer.dart';
 
-/// Cuerpo adaptativo del visor: imagen, PDF, Markdown, tablas CSV o código con números de línea.
+const _previewMarkdownExtensions = {'md', 'markdown'};
+const _previewCodeExtensions = {
+  'dart', 'kt', 'java', 'py', 'ts', 'tsx', 'js', 'jsx', 'sql', 'sh',
+  'cpp', 'c', 'h', 'json', 'xml', 'yaml', 'yml', 'html', 'css',
+  'mmd', 'mermaid', 'puml', 'csv', 'tsv', 'log',
+};
+
+/// Cuerpo adaptativo del visor: editor inline, imagen con zoom, PDF con miniatura, Markdown o código.
 class _DocumentPreviewBody extends StatelessWidget {
   const _DocumentPreviewBody({
     required this.document,
     required this.ext,
     required this.isText,
     required this.isMarkdown,
-    required this.isTabular,
     required this.isCode,
+    required this.isEditing,
+    required this.editController,
     required this.textFuture,
+    this.onSaved,
   });
 
   final BusinessDocument document;
   final String ext;
-  final bool isText, isMarkdown, isTabular, isCode;
+  final bool isText, isMarkdown, isCode, isEditing;
+  final TextEditingController editController;
   final Future<String> textFuture;
+  final VoidCallback? onSaved;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final colors = theme.colorScheme;
-
+    final colors = Theme.of(context).colorScheme;
+    if (isEditing && isText) {
+      return Padding(
+        padding: const EdgeInsets.all(14),
+        child: Container(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHighest.withValues(alpha: 0.42),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.45)),
+          ),
+          child: TextField(
+            controller: editController,
+            maxLines: null,
+            expands: true,
+            textAlignVertical: TextAlignVertical.top,
+            style: TextStyle(
+              fontFamily: isCode || isMarkdown ? 'JetBrainsMono' : 'Inter',
+              fontSize: 13,
+              height: 1.5,
+              color: colors.onSurface,
+            ),
+            decoration: const InputDecoration(
+              contentPadding: EdgeInsets.all(14),
+              border: InputBorder.none,
+              hintText: 'Escribe el contenido del documento...',
+            ),
+          ),
+        ),
+      );
+    }
     if (document.isImage) {
       return InteractiveViewer(
         minScale: 0.8,
@@ -38,108 +83,97 @@ class _DocumentPreviewBody extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: Image.file(document.file, fit: BoxFit.contain),
+              child: Image.file(
+                document.file,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.broken_image_outlined, size: 40, color: colors.onSurfaceVariant),
+                    const SizedBox(height: 8),
+                    const Text('No se pudo cargar la imagen'),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
       );
     }
-
     if (document.isPdf) {
-      return InteractiveViewer(
-        minScale: 1.0,
-        maxScale: 6.0,
-        child: PdfPreview(
-          build: (_) => document.file.readAsBytes(),
-          useActions: false,
-          canChangePageFormat: false,
-          canChangeOrientation: false,
-          canDebug: false,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          scrollViewDecoration: const BoxDecoration(color: Colors.transparent),
-          pdfPreviewPageDecoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(6),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                blurRadius: 12,
-                offset: const Offset(0, 3),
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PdfDocumentThumbnail(document: document, width: 136, height: 180),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => ConversationPdfViewer.show(
+                  context,
+                  pathOrUrl: document.file.path,
+                  title: document.name,
+                  onRenamed: onSaved,
+                ),
+                icon: const Icon(Icons.menu_book_rounded, size: 18),
+                label: const Text('Abrir lector PDF completo'),
               ),
             ],
           ),
-          loadingWidget: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-          onError: (_, error) => Center(
-            child: Text(
-              'No se pudo renderizar el PDF.',
-              style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-            ),
+        ),
+      );
+    }
+    if (!isText) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.insert_drive_file_outlined, size: 40, color: colors.primary),
+              const SizedBox(height: 10),
+              Text('Vista previa no disponible para .$ext', textAlign: TextAlign.center),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: () => BusinessDocumentActions.share(context: context, documents: [document]),
+                icon: const Icon(CupertinoIcons.share, size: 15),
+                label: const Text('Abrir / Compartir'),
+              ),
+            ],
           ),
         ),
       );
     }
-
-    if (!isText) {
-      return Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(CupertinoIcons.doc, size: 40, color: colors.primary),
-            const SizedBox(height: 12),
-            Text(
-              'Vista previa no disponible para archivos .$ext',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontSize: 13),
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: () => BusinessDocumentActions.share(context: context, documents: [document]),
-              icon: const Icon(CupertinoIcons.share, size: 16),
-              label: const Text('Compartir archivo'),
-            ),
-          ],
-        ),
-      );
-    }
-
     return FutureBuilder<String>(
       future: textFuture,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+          return const Center(child: CircularProgressIndicator());
         }
         if (snap.hasError) {
-          return const Center(child: Text('No fue posible leer el archivo.'));
+          return const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No se pudo leer el archivo.')));
         }
         final content = snap.data ?? '';
         if (content.isEmpty) {
-          return const Center(child: Text('(Archivo vacío)', style: TextStyle(color: Colors.grey)));
-        }
-        if (isTabular) {
-          return BusinessDocumentCsvViewer(content: content, ext: ext);
+          return const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('(Archivo vacío)')));
         }
         if (isMarkdown) {
           return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+            padding: const EdgeInsets.all(16),
             child: AdaptiveMarkdownRenderer(data: content),
           );
         }
-        if (!isCode) {
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-            child: SelectableText(
-              content,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14.5,
-                height: 1.55,
-                color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF0F172A),
-              ),
-            ),
-          );
+        if (ext == 'csv' || ext == 'tsv') {
+          return BusinessDocumentCsvViewer(content: content, ext: ext);
         }
-        return BusinessDocumentCodeViewer(content: content, ext: ext);
+        if (isCode) {
+          return BusinessDocumentCodeViewer(content: content, ext: ext);
+        }
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: SelectableText(content, style: TextStyle(fontSize: 13.5, height: 1.45, color: colors.onSurface)),
+        );
       },
     );
   }

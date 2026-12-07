@@ -14,7 +14,7 @@ import java.io.File
  */
 internal object MessagePdfReader {
     fun read(file: File, maxPages: Int, withOcr: Boolean): Map<String, Any> {
-        val deadline = System.nanoTime() + 15_000_000_000L
+        val deadline = System.nanoTime() + 45_000_000_000L
         PDDocument.load(file).use { document ->
             val total = document.numberOfPages
             val pages = ArrayList<Map<String, Any>>()
@@ -22,9 +22,9 @@ internal object MessagePdfReader {
             var chars = 0
             for (page in 1..minOf(total, maxPages)) {
                 if (Thread.currentThread().isInterrupted) throw InterruptedException()
-                if (System.nanoTime() >= deadline || chars >= 100_000) break
+                if (System.nanoTime() >= deadline || chars >= 250_000) break
                 stripper.startPage = page; stripper.endPage = page
-                var text = stripper.getText(document).trim().take(if (withOcr) 6000 else 40_000)
+                var text = stripper.getText(document).trim().take(if (withOcr) 24_000 else 40_000)
                 val scanned = text.isEmpty() && withOcr
                 if (scanned) text = scanPage(file, page - 1)
                 chars += text.length
@@ -40,7 +40,7 @@ internal object MessagePdfReader {
         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
                 renderer.openPage(index).use { page ->
-                    val scale = minOf(2.0, 1800.0 / maxOf(page.width, page.height))
+                    val scale = minOf(3.0, 2400.0 / maxOf(page.width, page.height))
                     val bitmap = Bitmap.createBitmap(maxOf(1, (page.width * scale).toInt()),
                         maxOf(1, (page.height * scale).toInt()), Bitmap.Config.ARGB_8888)
                     try {

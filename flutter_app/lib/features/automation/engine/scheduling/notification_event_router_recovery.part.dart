@@ -1,6 +1,39 @@
 part of 'notification_event_router.dart';
 
-// Recuperación separada para mantener corto el router sin cambiar su dueño.
+// Recuperación separada para mantener corto el router sin cambiar su contrato.
+Future<void> _stopNotificationEventRouter(
+  NotificationEventRouter router,
+) async {
+  router._generation++;
+  router._periodicDrainTimer?.cancel();
+  router._periodicDrainTimer = null;
+  router._coldStartDelayTimer?.cancel();
+  router._coldStartDelayTimer = null;
+  final coldStartWaiter = router._coldStartDelayWaiter;
+  router._coldStartDelayWaiter = null;
+  if (coldStartWaiter != null && !coldStartWaiter.isCompleted) {
+    coldStartWaiter.complete(false);
+  }
+  router._coldStartSeenKeys.clear();
+  router._thermalDeferred = false;
+  final subscription = router._sub;
+  router._sub = null;
+  router._hasDeferredBatches = false;
+  try {
+    await subscription?.cancel();
+  } catch (error, stack) {
+    NotificationEventTrace.failure(
+      'stream_cancel',
+      'event_channel',
+      error,
+      stack,
+    );
+  }
+  for (var attempt = 0; attempt < 15 && router._pendingBatches > 0; attempt++) {
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+}
+
 extension NotificationEventRouterRecovery on NotificationEventRouter {
   // Reprocesa el inbox persistente al volver a primer plano sin esperar 20 s.
   void drainPendingEvents() {
@@ -47,7 +80,8 @@ extension NotificationEventRouterRecovery on NotificationEventRouter {
   // Recupera tres veces al inicio porque el listener Android puede conectar tarde.
   Future<void> _coldStartReplay(int generation) async {
     for (var attempt = 0; attempt < 3; attempt++) {
-      await Future<void>.delayed(Duration(seconds: attempt == 0 ? 2 : 5));
+      final delay = Duration(seconds: attempt == 0 ? 2 : 5);
+      if (!await _waitForColdStartDelay(delay)) return;
       if (_sub == null || generation != _generation) return;
       if (!await canRecoverNotificationBacklog()) continue;
       if (!await _canAdmitThermally('cold_start')) continue;
@@ -70,5 +104,19 @@ extension NotificationEventRouterRecovery on NotificationEventRouter {
       );
       return;
     }
+  }
+
+  /// Hace cancelable la espera de arranque para que `stop()` no deje timers vivos.
+  Future<bool> _waitForColdStartDelay(Duration delay) {
+    final waiter = Completer<bool>();
+    _coldStartDelayWaiter = waiter;
+    _coldStartDelayTimer = Timer(delay, () {
+      if (identical(_coldStartDelayWaiter, waiter)) {
+        _coldStartDelayWaiter = null;
+        _coldStartDelayTimer = null;
+      }
+      if (!waiter.isCompleted) waiter.complete(true);
+    });
+    return waiter.future;
   }
 }

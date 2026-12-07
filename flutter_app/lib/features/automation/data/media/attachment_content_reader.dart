@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import '../../../../core/services/nano_runtime_api.dart'
     show NanoRuntimeChannels;
+import '../../../../core/services/voice/nano_sherpa_whisper_stt.dart';
 import '../../../../core/services/whisper_stt_service.dart';
 import '../../../../core/services/shared_gemini_media_reader.dart';
 import '../../domain/incoming_attachment.dart';
@@ -41,9 +42,13 @@ final class AttachmentContentReader {
   final DocumentFileReader _document;
   final CloudFileReader _cloud;
 
-  /// Selecciona el lector local real de cada sistema y deja el rescate en la nube al flujo autorizado.
+  /// Selecciona el lector local real de cada sistema (Sherpa Whisper FFI + fallback CLI/iOS).
   static Future<String?> _transcribeLocalAudio(File file) async {
     if (!Platform.isIOS) {
+      final sherpaText = await NanoSherpaWhisperStt.instance.transcribeAudioFile(file);
+      if (sherpaText != null && sherpaText.trim().isNotEmpty) {
+        return sherpaText.trim();
+      }
       return WhisperSttService.instance.transcribeAudio(audioFile: file);
     }
     try {

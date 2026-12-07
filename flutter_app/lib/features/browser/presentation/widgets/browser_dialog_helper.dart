@@ -3,7 +3,6 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_connection_dialog.dart';
 import 'browser_security_dialogs.dart';
-import 'browser_url_edit_dialog.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Fachada compatible de diálogos: conserva permisos y advertencias de seguridad.
@@ -11,28 +10,21 @@ import 'package:url_launcher/url_launcher.dart';
 class BrowserDialogHelper {
   const BrowserDialogHelper._();
 
-  /// El diálogo posee su controlador; la página recibe el resultado si sigue montada.
-  static Future<void> showUrlEditDialog({
-    required BuildContext context,
-    required String currentUrl,
-    required ValueChanged<String> onSubmitted,
-  }) async {
-    final input = await showDialog<String>(
-      context: context,
-      builder: (_) => BrowserUrlEditDialog(initialUrl: currentUrl),
-    );
-    if (context.mounted && input != null) onSubmitted(input);
+  static void showSslDialog(
+    BuildContext context,
+    BrowserTabModel tab, {
+    InAppWebViewController? controller,
+  }) {
+    BrowserConnectionDialog.show(context, tab, controller: controller);
   }
 
-  static void showSslDialog(BuildContext context, BrowserTabModel tab) {
-    BrowserConnectionDialog.show(context, tab);
-  }
-
-  /// Muestra una notificación flotante unificada de estado en el navegador.
-  static void showFeedback(BuildContext context, String message) {
+  /// Muestra una notificación flotante unificada usando `maybeOf` para no fallar sin Scaffold.
+  static void showFeedback(BuildContext context, String message, {bool isError = false}) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).removeCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger.removeCurrentSnackBar();
+    messenger.showSnackBar(
       SnackBar(
         content: Text(
           message,
@@ -42,7 +34,7 @@ class BrowserDialogHelper {
           ),
         ),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xE60F172A),
+        backgroundColor: isError ? const Color(0xE6B91C1C) : const Color(0xE60F172A),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         duration: const Duration(milliseconds: 1800),
@@ -84,11 +76,7 @@ class BrowserDialogHelper {
       // El fallo no se trata como éxito; se comunica a continuación.
     }
     if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo abrir la aplicación externa.'),
-        ),
-      );
+      showFeedback(context, 'No se pudo abrir la aplicación externa.');
     }
   }
 
@@ -127,9 +115,11 @@ class BrowserDialogHelper {
     required BuildContext context,
     required String url,
     required String reason,
+    VoidCallback? onAllowSession,
   }) => BrowserSecurityDialogs.showFirewallBlockedDialog(
     context: context,
     url: url,
     reason: reason,
+    onAllowSession: onAllowSession,
   );
 }

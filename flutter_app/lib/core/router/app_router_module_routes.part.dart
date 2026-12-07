@@ -2,6 +2,11 @@ part of 'app_router.dart';
 
 /// Declara pantallas independientes de las ramas del dock.
 List<GoRoute> _nanoStandaloneRoutes() => [
+  // /charm → Modo Nano Charm / Portal (ciclo de vida evolutivo ultraligero)
+  GoRoute(
+    path: '/charm',
+    pageBuilder: (_, state) => nanoRoutePage(state, const NanoCharmScreen()),
+  ),
   // /chat → Chat IA con Modelos
   GoRoute(
     path: '/chat',
@@ -10,12 +15,12 @@ List<GoRoute> _nanoStandaloneRoutes() => [
       ChatScreen(startVoiceMode: state.uri.queryParameters['voice'] == '1'),
     ),
   ),
-  // /desktop → pantalla de lanzamiento (instala + arranca Xvnc + espera TCP)
+  // /desktop → pantalla de lanzamiento (solo Android: instala + arranca Xvnc + espera TCP)
   GoRoute(
     path: '/desktop',
     pageBuilder: (_, state) => nanoRoutePage(
       state,
-      defaultTargetPlatform == TargetPlatform.iOS
+      defaultTargetPlatform != TargetPlatform.android
           ? const _IosDesktopUnavailable()
           : const DesktopLaunchScreen(),
       expressiveSlide: true,
@@ -53,10 +58,22 @@ List<GoRoute> _nanoStandaloneRoutes() => [
     pageBuilder: (_, state) =>
         nanoRoutePage(state, const WhatsAppOnboardingScreen()),
   ),
+  // /whatsapp-web → cliente real de WhatsApp Web embebido (WebView2 en escritorio)
+  GoRoute(
+    path: '/whatsapp-web',
+    pageBuilder: (_, state) =>
+        nanoRoutePage(state, const WhatsAppWebScreen()),
+  ),
   // /automation/skills-mcp → Hub visual de MCP, Skills y Grafo Vivo
   GoRoute(
     path: '/automation/skills-mcp',
     pageBuilder: (_, state) => nanoRoutePage(state, const McpSkillsHubScreen()),
+  ),
+  // /document-studio → Escáner documental IA (OCR local, recibos, división de gastos)
+  GoRoute(
+    path: '/document-studio',
+    pageBuilder: (_, state) =>
+        nanoRoutePage(state, const DocumentStudioScreen(), expressiveSlide: true),
   ),
   // /business → Hub comercial completo de Nano Negocio (Capa 3)
   GoRoute(
@@ -79,11 +96,11 @@ List<GoRoute> _nanoStandaloneRoutes() => [
     pageBuilder: (_, state) =>
         nanoRoutePage(state, const DesktopAuditScreen(), expressiveSlide: true),
   ),
-  // /desktop/vnc → cliente RFB real (requiere el puerto activo; ?port=5901)
+  // /desktop/vnc → cliente RFB real (solo Android; ?port=5901)
   GoRoute(
     path: '/desktop/vnc',
     redirect: (_, _) =>
-        defaultTargetPlatform == TargetPlatform.iOS ? '/desktop' : null,
+        defaultTargetPlatform != TargetPlatform.android ? '/desktop' : null,
     pageBuilder: (_, state) => nanoRoutePage(
       state,
       VncScreen(

@@ -124,4 +124,17 @@ const _observationTools = <McpRemoteTool>[
       openWorldHint: false,
     ),
   ),
+  McpRemoteTool(
+    serverId: 'device',
+    name: 'browser_extract_structured',
+    description:
+        'Extrae tablas, formularios, enlaces y metadatos estructurados del DOM vivo.',
+    inputSchema: {'type': 'object', 'properties': {}},
+    annotations: McpToolAnnotations(
+      readOnlyHint: true,
+      idempotentHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    ),
+  ),
 ];

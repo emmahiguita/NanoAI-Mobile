@@ -14,6 +14,7 @@ library;
 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../theme/design_tokens.dart';
 import 'glass_surface.dart';
 
 export 'nano_glass_list_tile.dart' show NanoGlassListTile;
@@ -40,47 +41,35 @@ class NanoGlassListWindow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final colors = NanoThemeExtension.maybeOf(context)?.colors;
     final isDark = theme.brightness == Brightness.dark;
+    final glassTint = (colors?.surface ?? scheme.surface).withValues(
+      alpha: isDark ? 0.90 : 0.96,
+    );
     final media = MediaQuery.of(context);
-    final width = math.min(media.size.width - 32, maxWidth);
-    final maxHeight = media.size.height * 0.82;
+    final width = math.min(media.size.width - 20, maxWidth);
+    final maxHeight = media.size.height * 0.84;
 
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: width, maxHeight: maxHeight),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(22),
           clipBehavior: Clip.antiAlias,
           child: GlassSurface(
-            radius: 24,
+            radius: 22,
             blur: 24,
             opacity: 0.96,
-            tint: isDark
-                ? const Color(0xFF111827).withValues(alpha: 0.88)
-                : const Color(0xFFF8FAFC).withValues(alpha: 0.95),
+            tint: glassTint,
             borderWidth: 0.8,
             padding: EdgeInsets.zero,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. Tirador táctil superior
-                const SizedBox(height: 8),
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.20)
-                          : Colors.black.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                // 2. Cabecera integrada con título y cierre
+                // Cabecera compacta integrada sin espacio superior innecesario
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 6, 10, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
                   child: Row(
                     children: [
                       if (leadingIcon != null) ...[
@@ -138,9 +127,9 @@ class NanoGlassListWindow extends StatelessWidget {
                 Divider(
                   height: 1,
                   thickness: 0.8,
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.10)
-                      : scheme.outlineVariant.withValues(alpha: 0.40),
+                  color: scheme.outlineVariant.withValues(
+                    alpha: isDark ? 0.35 : 0.45,
+                  ),
                 ),
                 // 3. Contenido scrolleable de opciones tipo lista
                 Flexible(

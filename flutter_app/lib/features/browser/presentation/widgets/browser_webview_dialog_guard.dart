@@ -2,6 +2,8 @@
 // CÓMO: Despacha alertas, confirmaciones, prompts, SSL, HTTP auth y permisos multimedia.
 // POR QUÉ: Evita bloqueos en el hilo JavaScript y fallos por overlays desmontados (< 180 líneas).
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,12 +24,17 @@ class BrowserWebViewDialogGuard {
   final bool Function() isAlive;
   static const _compatibility = BrowserWebCompatibilityBridge();
 
-  void showBlocked({required String url, required String reason}) {
+  void showBlocked({
+    required String url,
+    required String reason,
+    VoidCallback? onAllowSession,
+  }) {
     if (!isAlive()) return;
     BrowserDialogHelper.showFirewallBlockedDialog(
       context: context(),
       url: url,
       reason: reason,
+      onAllowSession: onAllowSession,
     );
   }
 
@@ -148,29 +155,33 @@ class BrowserWebViewDialogGuard {
   Future<JsPromptResponse> requestJsPrompt(JsPromptRequest req) async {
     if (!isAlive()) return JsPromptResponse(handledByClient: true, action: JsPromptResponseAction.CANCEL);
     final ctrl = TextEditingController(text: req.defaultValue ?? '');
-    final val = await showDialog<String>(
-      context: context(),
-      builder: (d) => AlertDialog(
-        title: Text(req.url?.host.isNotEmpty == true ? req.url!.host : 'Petición'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (req.message?.isNotEmpty == true) Text(req.message!),
-            const SizedBox(height: 8),
-            TextField(controller: ctrl, autofocus: true),
+    try {
+      final val = await showDialog<String>(
+        context: context(),
+        builder: (d) => AlertDialog(
+          title: Text(req.url?.host.isNotEmpty == true ? req.url!.host : 'Petición'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (req.message?.isNotEmpty == true) Text(req.message!),
+              const SizedBox(height: 8),
+              TextField(controller: ctrl, autofocus: true),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(d).pop(null), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.of(d).pop(ctrl.text), child: const Text('Aceptar')),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(d).pop(null), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(d).pop(ctrl.text), child: const Text('Aceptar')),
-        ],
-      ),
-    );
-    return JsPromptResponse(
-      handledByClient: true,
-      value: val,
-      action: val != null ? JsPromptResponseAction.CONFIRM : JsPromptResponseAction.CANCEL,
-    );
+      );
+      return JsPromptResponse(
+        handledByClient: true,
+        value: val,
+        action: val != null ? JsPromptResponseAction.CONFIRM : JsPromptResponseAction.CANCEL,
+      );
+    } finally {
+      unawaited(Future<void>.delayed(const Duration(milliseconds: 350), ctrl.dispose));
+    }
   }
 
   ServerTrustAuthResponse _cancelServerTrust() =>

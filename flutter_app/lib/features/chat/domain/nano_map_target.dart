@@ -78,6 +78,10 @@ abstract final class NanoMapQueryParser {
   /// Extrae un [NanoMapTarget] cuando [text] contiene evidencia geográfica o de radar real.
   static NanoMapTarget? parse(String text) {
     if (text.trim().isEmpty) return null;
+    final weatherMode = _weatherMapIntentRegex.hasMatch(text);
+    final resolvedMode = weatherMode
+        ? NanoMapMode.weatherRadar
+        : NanoMapMode.locationExplorer;
 
     // 1. Esquema geo:lat,lon explícito.
     final geo = _geoUriRegex.firstMatch(text);
@@ -86,9 +90,12 @@ abstract final class NanoMapQueryParser {
       final lon = double.tryParse(geo.group(2)!);
       if (_validCoords(lat, lon)) {
         return NanoMapTarget(
-          label: 'Coordenadas ${lat!.toStringAsFixed(4)}, ${lon!.toStringAsFixed(4)}',
+          label: weatherMode
+              ? 'Radar meteorológico en vivo'
+              : 'Coordenadas ${lat!.toStringAsFixed(4)}, ${lon!.toStringAsFixed(4)}',
           latitude: lat,
           longitude: lon,
+          mode: resolvedMode,
         );
       }
     }
@@ -109,6 +116,7 @@ abstract final class NanoMapQueryParser {
         latitude: _validCoords(lat, lon) ? lat : null,
         longitude: _validCoords(lat, lon) ? lon : null,
         query: queryParam,
+        mode: resolvedMode,
       );
     }
 
@@ -119,9 +127,12 @@ abstract final class NanoMapQueryParser {
       final lon = double.tryParse(coordMatch.group(2)!);
       if (_validCoords(lat, lon)) {
         return NanoMapTarget(
-          label: 'Punto ${lat!.toStringAsFixed(4)}, ${lon!.toStringAsFixed(4)}',
+          label: weatherMode
+              ? 'Radar meteorológico en vivo'
+              : 'Punto ${lat!.toStringAsFixed(4)}, ${lon!.toStringAsFixed(4)}',
           latitude: lat,
           longitude: lon,
+          mode: resolvedMode,
         );
       }
     }
@@ -131,12 +142,12 @@ abstract final class NanoMapQueryParser {
     if (placeMatch != null) {
       final place = placeMatch.group(1)!.replaceAll(RegExp(r'[*_`]+'), '').trim();
       if (place.length >= 3) {
-        return NanoMapTarget(label: place, query: place);
+        return NanoMapTarget(label: place, query: place, mode: resolvedMode);
       }
     }
 
     // 5. Solicitud o respuesta de mapa/radar meteorológico en vivo.
-    if (_weatherMapIntentRegex.hasMatch(text)) {
+    if (weatherMode) {
       return const NanoMapTarget(
         label: 'Mapa meteorológico en vivo',
         mode: NanoMapMode.weatherRadar,

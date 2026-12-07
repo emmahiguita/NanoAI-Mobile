@@ -21,21 +21,31 @@ extension _ChatInferenceContext on ChatInferenceCoordinator {
     // 2. DEEP PATH: Requiere herramientas MCP / Linux / automatización explícita.
     final needsTools = !isFast && ChatContextBuilder.requiresToolCatalog(text);
 
-    // 3. CONTEXT PATH: Consulta conversacional normal con resolución de evidencia viva si aplica.
+    // 3. CONTEXT PATH: Enriquecimiento paralelo con presupuesto estricto (350 ms)
+    // para que ningún proveedor auxiliar bloquee el primer token de respuesta.
+    const enrichBudget = Duration(milliseconds: 350);
     final contexts = isFast
         ? const ['', '', null, '']
         : await Future.wait<Object?>([
-            needsTools ? mcpContextFor?.call(text) ?? Future.value('') : Future.value(''),
-            skillContextFor?.call(text) ?? Future.value(''),
-            RuntimePersonalLiveContext().resolve(
-              text,
-              history
-                  .where((message) => message.sender == MessageSender.user)
-                  .map((message) => message.text)
-                  .toList(),
-              scopeId: 'internal|$sessionId',
-            ),
-            ChatPersistentMemory.instance.recallFor(text),
+            needsTools
+                ? (mcpContextFor?.call(text) ?? Future.value(''))
+                    .timeout(const Duration(milliseconds: 800), onTimeout: () => '')
+                : Future.value(''),
+            (skillContextFor?.call(text) ?? Future.value(''))
+                .timeout(enrichBudget, onTimeout: () => ''),
+            Future<PersonalLiveEvidence?>.value(
+              RuntimePersonalLiveContext().resolve(
+                text,
+                history
+                    .where((message) => message.sender == MessageSender.user)
+                    .map((message) => message.text)
+                    .toList(),
+                scopeId: 'internal|$sessionId',
+              ),
+            ).timeout(enrichBudget, onTimeout: () => null),
+            ChatPersistentMemory.instance
+                .recallFor(text)
+                .timeout(enrichBudget, onTimeout: () => ''),
           ]);
     final liveEvidence = contexts[2] as PersonalLiveEvidence?;
     final persistentMemory = (contexts[3] as String?) ?? '';
@@ -44,25 +54,27 @@ extension _ChatInferenceContext on ChatInferenceCoordinator {
       if (persistentMemory.trim().isNotEmpty) persistentMemory.trim(),
     ].join('\n');
 
-    // System Prompt canónico y estable: no incluye hora, batería, memoria ni tools dinámicas
-    // que invaliden la sesión de GPU o el KV-cache entre turnos de la misma conversación.
-    // En saludos/agradecimientos (`isFast`), omite el bloque de herramientas para reducir TTFT.
+    // System Prompt canónico y estable: solo inyecta catálogo de herramientas
+    // cuando la consulta pertenece a dominios de herramientas (`needsTools`).
     final systemPrompt = ChatSystemPrompt.build(
       registry: tools.registry,
       modelName: activeModel,
-      includeTools: !isFast,
+      includeTools: needsTools,
     );
 
-    // Contexto del turno efímero: viaja dentro de <CONTEXTO DEL TURNO> para que
-    // el modelo conozca reloj, batería, memoria viva y skills, pero LiteRT-LM lo purgue del historial.
-    final turnContext = ChatSystemPrompt.buildTurnContext(
-      now: DateTime.now(),
-      device: DeviceInfo.read(),
-      ambientContext: liveEvidence?.block ?? '',
-      memoryContext: combinedMemory,
-      mcpContext: (contexts[0] as String?) ?? '',
-      skillContext: (contexts[1] as String?) ?? '',
-    );
+    // Contexto efímero silencioso (`[META]`): solo agrega métricas de hardware
+    // si el usuario preguntó por el estado del dispositivo.
+    final turnContext = isFast
+        ? ''
+        : ChatSystemPrompt.buildTurnContext(
+            now: DateTime.now(),
+            device: DeviceInfo.read(),
+            includeDeviceInfo: ConversationalIntentMatcher.isSystemStatusRequest(lower),
+            ambientContext: liveEvidence?.block ?? '',
+            memoryContext: combinedMemory,
+            mcpContext: (contexts[0] as String?) ?? '',
+            skillContext: (contexts[1] as String?) ?? '',
+          );
 
     return (systemPrompt: systemPrompt, turnContext: turnContext);
   }

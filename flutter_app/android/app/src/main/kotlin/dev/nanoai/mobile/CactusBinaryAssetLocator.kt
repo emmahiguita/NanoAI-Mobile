@@ -1,6 +1,7 @@
 package dev.nanoai.mobile
 
 import android.content.Context
+import android.system.Os
 import java.io.File
 
 /**
@@ -32,14 +33,31 @@ internal object CactusBinaryAssetLocator {
         appFilesDir: File,
         pathPolicy: SecurePathPolicy,
     ): File {
-        val engineDir = File(appFilesDir, "nano/engine")
+        val engineDir = File(appFilesDir, "nano/engine").apply { mkdirs() }
         val dest = pathPolicy.requireInsideNanoFiles(
             File(engineDir, "cactus"),
             "cactusBinary",
         )
+        // Reutiliza `libcactus.so` de nativeLibraryDir (único ejecutable bajo SELinux W^X)
+        // evitando duplicar 1.56 MB en assets/bin/cactus dentro del APK.
+        val nativeCactus = File(context.applicationInfo.nativeLibraryDir, "libcactus.so")
+        if (nativeCactus.isFile && nativeCactus.length() > 0L) {
+            if (!dest.exists() || dest.length() != nativeCactus.length()) {
+                runCatching { dest.delete() }
+                val linked = runCatching {
+                    Os.symlink(nativeCactus.absolutePath, dest.absolutePath)
+                    true
+                }.getOrDefault(false)
+                if (!linked) {
+                    nativeCactus.copyTo(dest, overwrite = true)
+                    dest.setExecutable(true, true)
+                }
+            }
+            return dest
+        }
         val (assetPath, assetSize) = findCactusAsset(context)
             ?: throw IllegalStateException(
-                "asset cactus no encontrado en el APK (verificar assets/bin/cactus)",
+                "libcactus.so ni asset cactus encontrados en el APK",
             )
         return EngineBinaryInstaller.install(context.assets, assetPath, assetSize, dest)
     }

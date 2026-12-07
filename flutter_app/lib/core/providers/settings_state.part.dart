@@ -70,7 +70,7 @@ class SettingsState {
     this.themeMode = 'Negro y Azul',
     this.temperature = 0.7,
     this.topP = 0.9,
-    this.maxTokens = 512,
+    this.maxTokens = 2048,
     this.vncPassword = '',
     this.desktopMobileMode = true,
     this.agentAutomationMode = AgentAutomationMode.assisted,

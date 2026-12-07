@@ -19,6 +19,7 @@ class IosSegmentPill extends StatelessWidget {
     required this.onTap,
   });
 
+  /// Mantiene el chip seleccionable con una altura táctil suficiente en ventanas densas.
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -35,7 +36,8 @@ class IosSegmentPill extends StatelessWidget {
         child: AnimatedContainer(
           duration: duration,
           curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
           decoration: BoxDecoration(
             color: selected
                 ? activeColor.withValues(alpha: 0.16)
@@ -54,7 +56,7 @@ class IosSegmentPill extends StatelessWidget {
               if (icon != null) ...[
                 Icon(
                   icon,
-                  size: 14,
+                  size: 15,
                   color: selected ? activeColor : scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 5),

@@ -36,29 +36,41 @@ class NanoDrawerMenuTile extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? colors.secondaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(NanoDrawerLayout.indicatorRadius),
-        child: InkWell(
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Material(
+          color: selected ? colors.secondaryContainer : Colors.transparent,
           borderRadius: BorderRadius.circular(NanoDrawerLayout.indicatorRadius),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: NanoDrawerLayout.rowHeight,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: NanoDrawerLayout.rowInset,
-                vertical: 10,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(NanoDrawerLayout.indicatorRadius),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: NanoDrawerLayout.rowHeight,
               ),
-              child: Row(
-                children: [
-                  Icon(
-                    icon,
-                    size: NanoDrawerLayout.iconSize,
-                    color: foreground,
-                  ),
-                  const SizedBox(width: 16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: NanoDrawerLayout.rowInset,
+                  vertical: 9,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? colors.primary.withValues(alpha: 0.16)
+                            : colors.onSurface.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Icon(
+                        icon,
+                        size: 17,
+                        color: selected ? colors.primary : foreground,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
                   Expanded(
                     child: DefaultTextStyle(
                       style: textStyle,
@@ -90,6 +102,7 @@ class NanoDrawerMenuTile extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

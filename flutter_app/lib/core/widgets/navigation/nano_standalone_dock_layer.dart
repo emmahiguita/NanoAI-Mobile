@@ -1,13 +1,12 @@
 // nano_standalone_dock_layer.dart — Dock flotante inferior para pantallas autónomas estilo iOS.
 library;
 
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../performance/nano_device_performance_tier.dart';
 import 'nano_destination.dart';
 import 'nano_dock_geometry.dart';
 import 'nano_drawer_router.dart';
+import 'nano_fab_backdrop_barrier.dart';
 import 'nano_fab_menu.dart';
 import 'nano_nav_bar_arrival.dart';
 import 'nano_nav_bar_container.dart';
@@ -37,7 +36,10 @@ class NanoStandaloneDockLayer extends ConsumerStatefulWidget {
     final labelHeight =
         media.textScaler.scale(label?.fontSize ?? 12) * (label?.height ?? 1.3);
     final pill = NanoNavMiniPill.heightForLabel(labelHeight);
-    return (state.isMinimizedPill ? pill : capsule) + gap;
+    // Margen de respiro (+16 dp) para que la última fila desplazable nunca quede
+    // pegada ni tapada bajo la cápsula flotante Liquid Glass (sin duplicar SafeArea).
+    const breathingGap = 16.0;
+    return (state.isMinimizedPill ? pill : capsule) + gap + breathingGap;
   }
 
   const NanoStandaloneDockLayer({super.key, this.selected});
@@ -69,6 +71,7 @@ class _NanoStandaloneDockLayerState
   @override
   Widget build(BuildContext context) {
     final navState = ref.watch(nanoNavModeProvider);
+    if (ref.watch(nanoLocalDrawerOpenProvider)) return const SizedBox.shrink();
     final media = MediaQuery.of(context);
     final theme = Theme.of(context);
     final notifier = ref.read(nanoNavModeProvider.notifier);
@@ -79,33 +82,12 @@ class _NanoStandaloneDockLayerState
 
     return Stack(
       children: [
-        if (navState.isFabMenuOpen && !keyboardVisible)
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: notifier.closeFabMenu,
-              child: NanoDevicePerformanceTier.instance.allowDockBackdropBlur
-                  ? ClipRect(
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 5.5, sigmaY: 5.5),
-                        child: ColoredBox(
-                          color:
-                              (theme.brightness == Brightness.dark
-                                      ? Colors.black
-                                      : const Color(0xFF0F172A))
-                                  .withValues(alpha: 0.22),
-                        ),
-                      ),
-                    )
-                  : ColoredBox(
-                      color:
-                          (theme.brightness == Brightness.dark
-                                  ? Colors.black
-                                  : const Color(0xFF0F172A))
-                              .withValues(alpha: 0.30),
-                    ),
-            ),
+        Positioned.fill(
+          child: NanoFabBackdropBarrier(
+            isOpen: navState.isFabMenuOpen && !keyboardVisible,
+            onDismiss: notifier.closeFabMenu,
           ),
+        ),
         Positioned(
           // El dock vive fuera del Scaffold; consume él mismo el área segura.
           left: media.viewPadding.left + 16,

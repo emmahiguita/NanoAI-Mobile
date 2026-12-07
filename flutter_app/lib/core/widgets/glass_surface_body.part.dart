@@ -40,10 +40,10 @@ class _GlassSurfaceBody extends StatelessWidget {
               ? (.88 + density * .10 - clarity * .02).clamp(.86, .97)
               : (.90 + density * .08 - clarity * .02).clamp(.88, .97))
         : 1.0;
-    final blueGlass = settings.colors is NanoBlueDarkColors;
+    final tintedActive = dark && settings.colors is! NanoSystemDarkColors;
     final tint =
         widget.tint ??
-        (blueGlass && widget.isActive
+        (tintedActive && widget.isActive
             ? settings.colors.primaryContainer
             : theme.colorScheme.surface);
     // Limita el radio del BackdropFilter según el perfil de RAM para evitar

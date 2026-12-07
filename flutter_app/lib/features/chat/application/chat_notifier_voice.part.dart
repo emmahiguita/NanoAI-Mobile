@@ -10,6 +10,9 @@ extension ChatNotifierVoice on ChatNotifier {
     }
   }
 
+  Future<void> speakMessage(String text) =>
+      _voiceCoordinator.speakMessageNow(text);
+
   ChatMessage? _lastAiMessage() {
     for (final message in state.messages.reversed) {
       if (message.sender == MessageSender.ai) return message;
@@ -21,6 +24,32 @@ extension ChatNotifierVoice on ChatNotifier {
       _voiceCoordinator.startVoiceConversation(
         onTranscriptReady: (text) async {
           if (!mounted || state.generating) return null;
+          final intercepted = await ChatVoiceActionInterceptor.tryHandle(text);
+          if (intercepted != null) {
+            if (!mounted) return null;
+            final now = DateTime.now();
+            onMessageAppended(
+              ChatMessage(
+                id: '${now.microsecondsSinceEpoch}_u',
+                sender: MessageSender.user,
+                text: text,
+                timestamp: now,
+                status: MessageStatus.sent,
+                source: MessageSource.model,
+              ),
+            );
+            onMessageAppended(
+              ChatMessage(
+                id: '${now.microsecondsSinceEpoch}_a',
+                sender: MessageSender.ai,
+                text: intercepted,
+                timestamp: DateTime.now(),
+                status: MessageStatus.sent,
+                source: MessageSource.model,
+              ),
+            );
+            return intercepted;
+          }
           final previous = _lastAiMessage()?.id;
           await send(text);
           if (!mounted || state.pendingTool != null) return null;

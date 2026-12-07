@@ -15,8 +15,8 @@ class BusinessLibrarySearchBar extends StatefulWidget {
     required this.query,
     required this.isDark,
     required this.onQuery,
-    this.placeholder = 'Buscar documentos',
-    this.padding = const EdgeInsets.fromLTRB(16, 4, 16, 3),
+    this.placeholder = 'Buscar documentos...',
+    this.padding = const EdgeInsets.fromLTRB(16, 2, 16, 4),
   });
 
   @override
@@ -88,8 +88,8 @@ class _BusinessLibrarySearchBarState extends State<BusinessLibrarySearchBar> {
               color: hasQuery ? scheme.primary : scheme.onSurfaceVariant,
             ),
             prefixIconConstraints: const BoxConstraints(
-              minWidth: 40,
-              minHeight: 40,
+              minWidth: 34,
+              minHeight: 34,
             ),
             suffixIcon: hasQuery
                 ? IconButton(
@@ -109,8 +109,8 @@ class _BusinessLibrarySearchBarState extends State<BusinessLibrarySearchBar> {
                   )
                 : null,
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 10,
+              horizontal: 10,
+              vertical: 8,
             ),
             border: InputBorder.none,
             enabledBorder: InputBorder.none,

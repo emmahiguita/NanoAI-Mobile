@@ -9,7 +9,10 @@ class _ProductDetailBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final isVideo = isStoreVideoMedia(product.imagePath);
+      final primaryMedia = (product.imagePath ?? '').trim().isNotEmpty
+          ? product.imagePath!.trim()
+          : (product.mediaPaths.isNotEmpty ? product.mediaPaths.first.trim() : null);
+      final isVideo = isStoreVideoMedia(primaryMedia);
       final mediaPreview = Hero(
         tag: 'store_product_${identityHashCode(product)}',
         child: DecoratedBox(
@@ -18,20 +21,17 @@ class _ProductDetailBody extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
           ),
           child: BusinessStoreMediaView(
-            mediaPath: product.imagePath,
+            mediaPath: primaryMedia,
             height: (MediaQuery.sizeOf(context).height * .3).clamp(160.0, 280.0),
             fit: BoxFit.contain,
             borderRadius: BorderRadius.circular(16),
           ),
         ),
       );
-      final media = isVideo && (product.imagePath?.isNotEmpty ?? false)
+      final media = isVideo && (primaryMedia?.isNotEmpty ?? false)
           ? InkWell(
               borderRadius: BorderRadius.circular(16),
-              onTap: () => launchUrl(
-                Uri.file(product.imagePath!),
-                mode: LaunchMode.externalApplication,
-              ),
+              onTap: () => StoreMediaStorage.openMediaFile(primaryMedia!),
               child: mediaPreview,
             )
           : mediaPreview;

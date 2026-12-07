@@ -68,10 +68,12 @@ class BrowserPrivacyShieldState {
     this.blockedByTab = const {},
   });
 
-  /// Determina si los escudos de privacidad están activos para una URL específica.
+  /// Determina en O(1) si los escudos están activos evitando parsear [rawUrl] cuando no hay excepciones.
   bool isEffectiveForUrl(String? rawUrl) {
     if (!shieldEnabled) return false;
-    if (rawUrl == null || rawUrl.isEmpty) return true;
+    if (allowlistedHosts.isEmpty || rawUrl == null || rawUrl.isEmpty) {
+      return true;
+    }
     final host = Uri.tryParse(rawUrl)?.host ?? rawUrl;
     return !BrowserPrivacyShieldRules.isSiteAllowlisted(host, allowlistedHosts);
   }

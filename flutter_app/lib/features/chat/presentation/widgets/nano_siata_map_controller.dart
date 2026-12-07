@@ -31,10 +31,23 @@ class NanoSiataMapController {
   /// Vincula el controlador WebView y expone el puente JS `nanoFetchSiata` sin CORS.
   void attachWebView(InAppWebViewController c, {required double fallbackLat, required double fallbackLon}) {
     webController = c;
-    // El parque autoriza su propio visor. La página fija se abre en el navegador del sistema.
+    // Cada identificador abre un visor oficial concreto desde el catálogo.
     c.addJavaScriptHandler(
-      handlerName: 'nanoOpenParkCamera',
-      callback: (_) => launchUrl(Uri.https('www.nps.gov', '/media/webcam/view.htm', {'id': 'CE843A37-74A2-4408-9176-26A8DCC97294'}), mode: LaunchMode.externalApplication),
+      handlerName: 'nanoOpenCameraProvider',
+      callback: (args) async {
+        final site = switch (args.firstOrNull) {
+          'faa' => 'https://weathercams.faa.gov/',
+          'windy' => 'https://www.windy.com/webcams',
+          'yellowstone' => 'https://www.nps.gov/media/webcam/view.htm?id=CE843A37-74A2-4408-9176-26A8DCC97294',
+          _ => null,
+        };
+        if (site == null) return false;
+        try {
+          return await launchUrl(Uri.parse(site), mode: LaunchMode.externalApplication);
+        } on Exception {
+          return false;
+        }
+      },
     );
     c.addJavaScriptHandler(
       handlerName: 'nanoFetchSiata',

@@ -24,6 +24,7 @@ class LoginSocialActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const borderColor = Color(0xFFC6D9F7);
+    final compact = MediaQuery.sizeOf(context).height < 660;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -52,7 +53,7 @@ class LoginSocialActions extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: compact ? 8 : 14),
         SizedBox(
           height: 48,
           child: OutlinedButton(
@@ -106,7 +107,7 @@ class LoginSocialActions extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: compact ? 6 : 10),
         SizedBox(
           height: 48,
           child: OutlinedButton.icon(

@@ -50,6 +50,25 @@ class WhatsAppWebRailScripts {
       height: 100% !important; margin: 0 auto !important; padding: 0 !important;
       box-sizing: border-box !important; transform: none !important; zoom: 1 !important;
     }
+    /* La separación visual la aporta WhatsApp en el borde del rail/panel.
+       Se elimina solo esa línea, conservando el ancho y los separadores de chats. */
+    html.nano-wa-web-mode .nano-wa-rail,
+    html.nano-wa-web-mode .nano-wa-rail > div,
+    html.nano-wa-web-mode .nano-wa-content,
+    html.nano-wa-web-mode #side,
+    html.nano-wa-web-mode #pane-side {
+      border-left: 0 !important; border-right: 0 !important; box-shadow: none !important;
+    }
+    html.nano-wa-web-mode .nano-wa-rail::before,
+    html.nano-wa-web-mode .nano-wa-rail::after,
+    html.nano-wa-web-mode .nano-wa-content::before,
+    html.nano-wa-web-mode .nano-wa-content::after,
+    html.nano-wa-web-mode #side::before,
+    html.nano-wa-web-mode #side::after,
+    html.nano-wa-web-mode #pane-side::before,
+    html.nano-wa-web-mode #pane-side::after {
+      display: none !important; content: none !important;
+    }
     html.nano-wa-web-mode .nano-wa-content {
       position: relative !important; left: 0 !important; margin-left: 0 !important;
       inset-inline-start: 0 !important; flex: 1 1 auto !important;
@@ -86,7 +105,9 @@ class WhatsAppWebRailScripts {
 
   /// Adapta la barra lateral a cambios del documento sin medir la pantalla en cada actualización.
   static String buildRailAdapterScript() {
-    final css = buildRailStylesheet().replaceAll('\n', ' ').replaceAll("'", r"\'");
+    final css = buildRailStylesheet()
+        .replaceAll('\n', ' ')
+        .replaceAll("'", r"\'");
     return '''
     var railStyle = document.getElementById('nano-wa-web-mode-banner-fix');
     if (!railStyle) {

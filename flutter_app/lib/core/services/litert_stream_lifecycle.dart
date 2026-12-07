@@ -1,5 +1,25 @@
 part of 'litert_inference_adapter.dart';
 
+class LiteRtMetrics {
+  final int? ttftMs, totalTokens, durationMs;
+  final double? tokensPerSec;
+  final String? activeBackend;
+  const LiteRtMetrics({
+    this.ttftMs,
+    this.totalTokens,
+    this.durationMs,
+    this.tokensPerSec,
+    this.activeBackend,
+  });
+  factory LiteRtMetrics.fromMap(Map map) => LiteRtMetrics(
+    ttftMs: (map['ttftMs'] as num?)?.toInt(),
+    totalTokens: (map['totalTokens'] as num?)?.toInt(),
+    durationMs: (map['durationMs'] as num?)?.toInt(),
+    tokensPerSec: (map['tokensPerSec'] as num?)?.toDouble(),
+    activeBackend: map['activeBackend'] as String?,
+  );
+}
+
 // Un controlador por requestId administra eventos terminales, fallos y cierre nativo.
 extension LiteRtStreaming on LiteRtInferenceAdapter {
   Stream<LLMStreamToken> generateTokens({
@@ -12,6 +32,34 @@ extension LiteRtStreaming on LiteRtInferenceAdapter {
     List<Map<String, String>>? history,
     required String requestId,
   }) {
+    if (_isDesktopHost) {
+      if (!isConfigured || hasActiveRequest) {
+        return Stream<LLMStreamToken>.error(
+          LLMEngineException('LiteRT no está listo o ya está generando'),
+        );
+      }
+      _requestId = requestId;
+      return _desktopRunner
+          .streamPrompt(
+            modelPath: _path!,
+            prompt: prompt,
+            requestId: requestId,
+            context: context,
+            history: history,
+          )
+          .transform(
+            StreamTransformer<LLMStreamToken, LLMStreamToken>.fromHandlers(
+              handleDone: (sink) {
+                if (_requestId == requestId) _requestId = null;
+                sink.close();
+              },
+              handleError: (e, st, sink) {
+                if (_requestId == requestId) _requestId = null;
+                sink.addError(e, st);
+              },
+            ),
+          );
+    }
     StreamSubscription<dynamic>? subscription;
     late StreamController<LLMStreamToken> controller;
     var finished = false;

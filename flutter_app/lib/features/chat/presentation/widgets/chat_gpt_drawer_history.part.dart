@@ -41,29 +41,6 @@ extension _ChatGptDrawerParts on _ChatGptDrawerState {
     ),
   );
 
-  Widget _drawerSectionLabel(String title, ColorScheme scheme) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-    child: Text(title, style: _sectionLabelStyle(scheme)),
-  );
-
-  Widget _drawerActionTile({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) => ListTile(
-    dense: true,
-    visualDensity: const VisualDensity(vertical: -2),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-    leading: Icon(icon, size: 18),
-    title: Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
-    ),
-    onTap: onTap,
-  );
-
   Widget _buildCurrentChatTile(
     BuildContext context,
     List<ChatMessage> messages,
@@ -93,7 +70,7 @@ extension _ChatGptDrawerParts on _ChatGptDrawerState {
         ),
       ),
       trailing: const NanoBadge('Actual', kind: BadgeKind.info, dot: false),
-      onTap: () => Navigator.of(context).pop(),
+      onTap: widget.onCloseDrawer,
     );
   }
 
@@ -111,12 +88,23 @@ extension _ChatGptDrawerParts on _ChatGptDrawerState {
         );
       }
       final archive = snapshot.data ?? const [];
-      final filtered = archive
-          .where((entry) {
-            final title = (entry['title'] ?? '').toString().toLowerCase();
-            return _query.isEmpty || title.contains(_query);
-          })
-          .toList(growable: false);
+      final currentTitle = currentMessages.isEmpty
+          ? ''
+          : currentMessages
+                .firstWhere(
+                  (m) => m.sender == MessageSender.user,
+                  orElse: () => currentMessages.first,
+                )
+                .text
+                .trim()
+                .toLowerCase();
+      final seenTitles = <String>{if (currentTitle.isNotEmpty) currentTitle};
+      final filtered = <Map<String, dynamic>>[];
+      for (final entry in archive) {
+        final norm = (entry['title'] ?? '').toString().trim().toLowerCase();
+        if (norm.isEmpty || !seenTitles.add(norm)) continue;
+        if (_query.isEmpty || norm.contains(_query)) filtered.add(entry);
+      }
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -158,7 +146,7 @@ extension _ChatGptDrawerParts on _ChatGptDrawerState {
                       .whereType<Map>()
                       .map((m) => ChatMessage.fromJson(Map<String, dynamic>.from(m)))
                       .toList(growable: false);
-                  Navigator.of(context).pop();
+                  widget.onCloseDrawer();
                   if (restored.isNotEmpty) {
                     widget.onRestoreConversation(restored);
                   }

@@ -61,14 +61,8 @@ abstract final class BrowserThermalSaverScript {
         }
       }
     } catch (_) {}
-    if (active && isYt) {
-      try {
-        const p = document.getElementById('movie_player') ||
-          document.querySelector('.html5-video-player') ||
-          document.querySelector('ytm-player');
-        p?.setPlaybackQualityRange?.('tiny', 'tiny');
-      } catch (_) {}
-    }
+    // No forzar setPlaybackQualityRange('tiny') en caliente: recrea c2.mtk.vp9.decoder
+    // al ocultar la superficie Android y corta el audio en segundo plano.
   };
 
   window.__nanoSetThermalEco(eco);

@@ -8,6 +8,7 @@
 //   y asegura 100% de compatibilidad con todos los módulos sin romper ninguna importación.
 library design_tokens;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 part 'nano_colors_contract.part.dart';
@@ -17,7 +18,20 @@ part 'nano_light_colors.part.dart';
 part 'nano_space_gray_colors.part.dart';
 part 'nano_classic_light_colors.part.dart';
 part 'nano_system_colors.part.dart';
+part 'nano_pro_dark_colors.part.dart';
+part 'nano_pro_gold_colors.part.dart';
+part 'nano_pro_light_colors.part.dart';
+part 'nano_expressive_dark_colors.part.dart';
+part 'nano_expressive_light_colors.part.dart';
+part 'nano_editorial_dark_colors.part.dart';
+part 'nano_editorial_light_colors.part.dart';
+part 'nano_studio_dark_colors.part.dart';
+part 'nano_atelier_dark_colors.part.dart';
+part 'nano_studio_light_colors.part.dart';
+part 'nano_atelier_light_colors.part.dart';
 part 'nano_violet_colors.part.dart';
+part 'nano_theme_specs.part.dart';
+part 'nano_theme_catalog.part.dart';
 part 'nano_lerped_colors.part.dart';
 part 'nano_geometry_tokens.part.dart';
 part 'nano_shadow_tokens.part.dart';

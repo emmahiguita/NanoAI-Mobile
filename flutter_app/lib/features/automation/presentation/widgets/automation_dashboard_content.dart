@@ -3,10 +3,12 @@ library;
 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/theme/nano_breakpoint.dart';
+import '../../../chat/presentation/widgets/chat_live_voice_bar.dart';
 import '../../../../core/widgets/navigation/nano_nav_constants.dart'
     show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
+import '../../domain/automation_policy.dart';
 import '../../domain/automation_result.dart';
 import '../automation_layout.dart';
 import 'automation_agent_header.dart';
@@ -21,19 +23,22 @@ import 'automation_history_panel.dart';
 /// 3. Cómo funciona: Aplica [SingleChildScrollView] con reserva inferior [kNanoBarScrollReserve]
 ///    dinámica según orientación para evitar que la última fila quede tapada por el Dock.
 /// 4. Entradas y salidas: Recibe ajustes, estado de ejecución, reglas y callbacks de navegación.
-/// 5. Dependencias: [SettingsState], [AutomationResultStatus], [QuickAutomationActions].
+/// 5. Dependencias: [AgentAutomationMode], [AutomationResultStatus], [QuickAutomationActions].
 /// 6. Estado modificado: No muta estado propio; delega al shell de Riverpod.
 /// 7. Errores controlados: Evita colisiones de scroll con la barra de navegación flotante.
 /// 8. Responsabilidad arquitectónica: Capa Presentation/Automation (scroll view contenedor).
 class AutomationDashboardContent extends StatelessWidget {
   const AutomationDashboardContent({
     super.key,
-    required this.settings,
+    required this.agentAutomationMode,
+    required this.voiceEnabled,
     required this.running,
     required this.lastStatus,
     required this.lastGoal,
     required this.lastReason,
     required this.conversationActive,
+    this.liveAudioLevel,
+    this.liveStatusText,
     required this.rulesCount,
     required this.businessProductsCount,
     required this.isW4bActive,
@@ -57,12 +62,15 @@ class AutomationDashboardContent extends StatelessWidget {
     this.onWhatsAppWebTap,
   });
 
-  final SettingsState settings;
+  final AgentAutomationMode agentAutomationMode;
+  final bool voiceEnabled;
   final bool running;
   final AutomationResultStatus? lastStatus;
   final String lastGoal;
   final String lastReason;
   final bool conversationActive;
+  final ValueNotifier<double>? liveAudioLevel;
+  final ValueNotifier<String>? liveStatusText;
   final int rulesCount;
   final int businessProductsCount;
   final bool isW4bActive;
@@ -88,44 +96,64 @@ class AutomationDashboardContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final isLandscape = media.orientation == Orientation.landscape;
-    final width = media.size.width;
-    final isCompact = width < 380;
-    final horizontalPadding = isCompact ? 14.0 : 18.0;
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     // Reserva inferior para que el scroll libre supere siempre la cápsula flotante compacta.
     final bottomPadding = math.max(
       isLandscape ? kNanoBarScrollReserveLandscape : kNanoBarScrollReserve,
-      media.padding.bottom + 14.0,
+      MediaQuery.paddingOf(context).bottom + 14.0,
     );
 
-    return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(
-        horizontalPadding,
-        2,
-        horizontalPadding,
-        bottomPadding,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: AutomationLayout.contentMaxWidth(context),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final horizontalPadding = switch (width) {
+          < 380 => 14.0,
+          < NanoBreakpoints.compactMax => 18.0,
+          < NanoBreakpoints.mediumMax => 24.0,
+          _ => 32.0,
+        };
+
+        final topPadding = width >= NanoBreakpoints.compactMax ? 10.0 : 2.0;
+
+        return SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            topPadding,
+            horizontalPadding,
+            bottomPadding,
           ),
-          child: Column(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: AutomationLayout.contentMaxWidthFor(width),
+              ),
+              child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AgentHeaderWidget(
-                mode: settings.agentAutomationMode,
+                mode: agentAutomationMode,
                 onModeTap: onPickMode,
                 onDevTap: onDevTap,
                 onVoiceOutputTap: onToggleVoiceOutput,
-                isVoiceOutputEnabled: settings.voiceEnabled,
+                isVoiceOutputEnabled: voiceEnabled,
                 onConversationTap: onActivateConversation,
                 isConversationActive: conversationActive,
                 isRunning: running,
                 onHistoryTap: () => showAutomationHistory(context),
               ),
+              if (conversationActive &&
+                  liveAudioLevel != null &&
+                  liveStatusText != null) ...[
+                const SizedBox(height: NanoSpacing.xs),
+                ChatLiveVoiceBar(
+                  audioLevel: liveAudioLevel!,
+                  statusText: liveStatusText!,
+                  isConversationActive: true,
+                  onStop: onActivateConversation,
+                ),
+              ],
               if (running || lastStatus != null) ...[
                 const SizedBox(height: NanoSpacing.sm),
                 AutomationCompactStatus(
@@ -154,12 +182,14 @@ class AutomationDashboardContent extends StatelessWidget {
                 activeRulesCount: rulesCount,
                 businessProductsCount: businessProductsCount,
                 isW4bActive: isW4bActive,
-                modeLabel: settings.agentAutomationMode.label,
+                modeLabel: agentAutomationMode.label,
               ),
             ],
           ),
         ),
       ),
+    );
+      },
     );
   }
 }

@@ -4,10 +4,11 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import dev.nanoai.mobile.NanoInternalIntentGuard
 import dev.nanoai.mobile.services.NanoFloatingService
 import dev.nanoai.mobile.services.NanoMediaDownloader
-import dev.nanoai.mobile.services.whatsapp.NanoWhatsAppWindowRequest
 import dev.nanoai.mobile.services.NanoMediaResolver
+import dev.nanoai.mobile.services.whatsapp.NanoWhatsAppWindowRequest
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -32,26 +33,31 @@ class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMesse
             when (call.method) {
                 // Apertura explícita, sin envíos; el resultado distingue soporte y observación.
                 "openWhatsAppWindow" -> whatsAppWindow.open(
-                    call.argument<String>("packageName") ?: "com.whatsapp", result)
+                    call.argument<String>("packageName") ?: "com.whatsapp",
+                    result,
+                )
 
-                // Kit v2: devuelve {prompt, mode} como mapa; null si no hay prompt.
+                // Kit v2: devuelve {prompt, mode} solo si el Intent proviene de un componente confiable.
                 "takePendingEntry" -> {
                     val original = activity.intent
-                    val prompt = original?.getStringExtra("nano.entry.prompt")
-                    val mode   = original?.getStringExtra("nano.entry.mode") ?: "quick"
-                    // Limpiar los extras para no consumirlos dos veces.
+                    val trusted = NanoInternalIntentGuard.isTrusted(activity, original)
+                    val prompt = if (trusted) original?.getStringExtra("nano.entry.prompt") else null
+                    val mode = if (trusted) (original?.getStringExtra("nano.entry.mode") ?: "quick") else "quick"
                     original?.removeExtra("nano.entry.prompt")
                     original?.removeExtra("nano.entry.mode")
                     result.success(
                         if (prompt == null) null
-                        else mapOf("prompt" to prompt, "mode" to mode)
+                        else mapOf("prompt" to prompt, "mode" to mode),
                     )
                 }
 
-                // Compat v1: devuelve solo el String del prompt.
+                // Compat v1: devuelve solo el String del prompt si proviene de componente confiable.
                 "takePendingPrompt" -> {
-                    val prompt = activity.intent?.getStringExtra("nano.entry.prompt")
-                    activity.intent?.removeExtra("nano.entry.prompt")
+                    val original = activity.intent
+                    val prompt = if (NanoInternalIntentGuard.isTrusted(activity, original)) {
+                        original?.getStringExtra("nano.entry.prompt")
+                    } else null
+                    original?.removeExtra("nano.entry.prompt")
                     result.success(prompt)
                 }
 
@@ -65,8 +71,8 @@ class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMesse
                     activity.startActivity(
                         Intent(
                             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:${activity.packageName}")
-                        )
+                            Uri.parse("package:${activity.packageName}"),
+                        ),
                     )
                     result.success(null)
                 }
@@ -105,7 +111,7 @@ class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMesse
                                     "isAudioOnly" to media.isAudioOnly,
                                     "sourceService" to media.sourceService,
                                     "formats" to media.formats.map { it.toMap() },
-                                )
+                                ),
                             )
                         } else {
                             result.success(mapOf("ok" to false, "error" to (err ?: "No se pudo resolver el enlace")))
@@ -143,7 +149,7 @@ class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMesse
                 }
 
                 "cancelMediaDownload" -> result.success(
-                    mediaDownloader.cancel(call.argument<String>("token"))
+                    mediaDownloader.cancel(call.argument<String>("token")),
                 )
 
                 else -> result.notImplemented()

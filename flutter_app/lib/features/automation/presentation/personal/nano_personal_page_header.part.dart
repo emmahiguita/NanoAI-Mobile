@@ -98,6 +98,12 @@ class _LiquidPersonalTopBar extends StatelessWidget {
             ),
           ),
           const Spacer(),
+          IconButton(
+            tooltip: 'Simular mensaje',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => showNanoPersonalSandbox(context),
+            icon: Icon(Icons.science_outlined, size: 21, color: palette.primaryViolet),
+          ),
         ],
       ),
     );

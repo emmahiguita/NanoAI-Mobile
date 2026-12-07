@@ -15,7 +15,7 @@ extension _VoiceSessionSpeech on VoiceSessionManager {
       final synthesis = _synthesis;
       final bool spoken;
       if (synthesis is CompletedSpeechSynthesisBackend) {
-        spoken = await (synthesis as CompletedSpeechSynthesisBackend)
+        spoken = await synthesis
             .speakAndWait(text, onlineVoice: onlineVoice)
             .timeout(
               const Duration(seconds: 90),

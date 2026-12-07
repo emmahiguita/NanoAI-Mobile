@@ -36,9 +36,9 @@ class BusinessLibrarySectionTabs extends StatelessWidget {
     return Align(
       alignment: Alignment.center,
       child: GlassSurface(
-        margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        padding: const EdgeInsets.all(3),
-        radius: 26,
+        margin: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+        padding: const EdgeInsets.all(2.5),
+        radius: 22,
         borderWidth: 0,
         depth: 0,
         interactive: false,

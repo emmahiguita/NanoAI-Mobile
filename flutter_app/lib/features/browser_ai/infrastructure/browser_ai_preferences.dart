@@ -63,15 +63,20 @@ final preferredAiProviderStateProvider = StateNotifierProvider<PreferredAiProvid
 });
 
 class PreferredAiProviderNotifier extends StateNotifier<String> {
+  bool _overridden = false;
+
   PreferredAiProviderNotifier() : super('auto') {
     _init();
   }
 
   Future<void> _init() async {
-    state = await BrowserAiPreferences.getPreferredProviderId();
+    final saved = await BrowserAiPreferences.getPreferredProviderId();
+    if (!mounted || _overridden) return;
+    state = saved;
   }
 
   Future<void> setPreferred(String id) async {
+    _overridden = true;
     state = id;
     await BrowserAiPreferences.setPreferredProviderId(id);
   }

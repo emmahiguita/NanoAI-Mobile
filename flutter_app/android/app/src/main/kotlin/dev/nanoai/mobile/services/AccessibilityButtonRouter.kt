@@ -67,6 +67,7 @@ internal class AccessibilityButtonRouter(
                     Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
             )
             putExtra("action", "open_assistant")
+            dev.nanoai.mobile.NanoInternalIntentGuard.stamp(service, this)
         }
         service.startActivity(intent)
     }

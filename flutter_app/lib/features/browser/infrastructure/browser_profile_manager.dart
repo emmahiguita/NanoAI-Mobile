@@ -107,4 +107,22 @@ class BrowserProfileManager {
 
   /// Lista todos los perfiles activos en ProfileStore.
   Future<List<String>> listProfiles() => _bridge.listProfiles();
+
+  /// Elimina perfiles privados (`private-*`) huérfanos tras cierres forzados del proceso.
+  Future<int> sweepOrphanPrivateProfiles({
+    Set<String> activePrivateIds = const {},
+  }) async {
+    if (!await isSupported()) return 0;
+    final existing = await listProfiles();
+    var removed = 0;
+    for (final profileId in existing) {
+      if (isPrivateProfile(profileId) && !activePrivateIds.contains(profileId)) {
+        if (await destroyProfile(profileId)) removed++;
+      }
+    }
+    if (removed > 0) {
+      debugPrint('Nano Profiles: $removed perfil(es) privado(s) huérfano(s) purgados.');
+    }
+    return removed;
+  }
 }

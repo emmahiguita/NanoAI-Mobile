@@ -10,6 +10,7 @@ import 'package:nanoai/core/widgets/navigation/nano_navigation_panel.dart';
 
 import '../automation_visual_theme.dart';
 import '../business/nano_business_screen.dart';
+import '../messaging_center/messaging_ambient_backdrop.dart';
 import '../widgets/automation_dashboard.dart';
 import 'automation_dev_screen.dart';
 import 'automation_rules_screen.dart';
@@ -33,24 +34,15 @@ class AutomationScreen extends ConsumerWidget {
 
   const AutomationScreen({super.key, this.isEmbeddedInShell = false});
 
+  /// Construye la pantalla de Inicio con el mismo fondo ambiental que Mensajería.
+  ///
+  /// Coloca [MessagingAmbientBackdrop] sobre el color base del tema antes del
+  /// [SafeArea] para que el paisaje superior llegue de borde a borde tras la barra
+  /// de estado sin solapar los controles interactivos de [AutomationDashboard].
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final visualMode = AutomationVisual.modeFromSetting(
       ref.watch(settingsProvider.select((settings) => settings.themeMode)),
-    );
-    final colors = NanoThemeExtension.of(context).colors;
-    final dashboardContent = DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.backgroundPrimary,
-      ),
-      child: AutomationDashboard(
-        onSettingsTap: () => _openSettings(context),
-        onMessagesTap: () => context.push('/automation/messages'),
-        onRulesTap: () => _openRules(context),
-        onBusinessTap: _openBusiness,
-        onPersonalAgentTap: _openPersonalAgent,
-        onDevTap: () => _openDev(context),
-      ),
     );
 
     return AnimatedTheme(
@@ -59,19 +51,40 @@ class AutomationScreen extends ConsumerWidget {
       curve: Curves.easeOutCubic,
       child: Builder(
         builder: (context) {
-          if (isEmbeddedInShell) {
-            return SafeArea(bottom: false, child: dashboardContent);
-          }
-          return Scaffold(
-            backgroundColor: colors.backgroundPrimary,
-            resizeToAvoidBottomInset: false,
-            body: NanoShellBarScope(
-              child: SafeArea(
+          final resolvedColors = NanoThemeExtension.of(context).colors;
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          // Misma base que MessagingCenterView para evitar cortes con el fundido inferior.
+          final baseColor = isDark
+              ? resolvedColors.background
+              : const Color(0xFFF8FAFC);
+
+          final dashboardBody = Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(child: ColoredBox(color: baseColor)),
+              MessagingAmbientBackdrop(isDark: isDark),
+              SafeArea(
                 top: true,
                 bottom: false,
-                child: dashboardContent,
+                child: AutomationDashboard(
+                  onSettingsTap: () => _openSettings(context),
+                  onMessagesTap: () => context.push('/automation/messages'),
+                  onRulesTap: () => _openRules(context),
+                  onBusinessTap: _openBusiness,
+                  onPersonalAgentTap: _openPersonalAgent,
+                  onDevTap: () => _openDev(context),
+                ),
               ),
-            ),
+            ],
+          );
+
+          if (isEmbeddedInShell) {
+            return dashboardBody;
+          }
+          return Scaffold(
+            backgroundColor: baseColor,
+            resizeToAvoidBottomInset: false,
+            body: NanoShellBarScope(child: dashboardBody),
           );
         },
       ),

@@ -15,11 +15,11 @@ import dev.nanoai.mobile.MainActivity
 
 /**
  * QUÉ HACE: Centraliza los canales de alta prioridad (v2), identificadores, permisos,
- * preferencias de visibilidad permanente en el panel y PendingIntents de Nano Mobile.
+ * el interruptor opt-in de borradores IA y PendingIntents de Nano Mobile.
  * CÓMO FUNCIONA: Registra canales con IMPORTANCE_HIGH y VISIBILITY_PUBLIC limpiando IDs
- * antiguos degradados por el sistema, y persiste `always_show_nano_notifications` (activo por defecto).
- * POR QUÉ: Garantiza que las notificaciones propias de Nano aparezcan siempre completas con banner
- * e icono oficial en el panel de notificaciones de Android.
+ * antiguos degradados por el sistema, y lee `notification_drafts_enabled` (apagado por defecto).
+ * POR QUÉ: Garantiza que las notificaciones propias de Nano aparezcan completas con banner
+ * e icono oficial, y que los borradores solo se publiquen si el usuario lo decide.
  */
 object NanoOwnNotificationChannels {
     const val CONFIRMATION_CHANNEL_ID = "nano_automation_confirmation_v2"
@@ -28,8 +28,10 @@ object NanoOwnNotificationChannels {
     const val SCHEDULED_CHANNEL_ID = "nano_scheduled_messages_v2"
     const val PROMO_CHANNEL_ID = "nano_promotions_v2"
 
-    private const val PREFS_NAME = "nano_automation"
-    private const val KEY_ALWAYS_SHOW_IN_PANEL = "always_show_nano_notifications"
+    // Preferencia escrita por Dart (`NotificationDraftPreference`) en el almacén
+    // legado de shared_preferences: una sola fuente de verdad UI/headless/nativo.
+    private const val FLUTTER_PREFS_NAME = "FlutterSharedPreferences"
+    private const val KEY_DRAFT_NOTIFICATIONS = "flutter.automation.notification_drafts_enabled"
 
     const val NOTICES_GROUP_KEY = "dev.nanoai.NOTICES_GROUP"
     const val CONFIRMATION_NOTIFICATION_ID = 0x4E41
@@ -41,22 +43,12 @@ object NanoOwnNotificationChannels {
     const val KEY_INLINE_REPLY_TEXT = "nano_inline_reply_text"
 
     /**
-     * Indica si las notificaciones completas de Nano deben mostrarse siempre en el panel
-     * de notificaciones al recibir mensajes entrantes (activo por defecto).
+     * Indica si el usuario activó «Borradores IA en notificaciones» (opt-in,
+     * apagado por defecto). Sin activarlo, Nano no publica tarjetas de borrador.
      */
-    fun isAlwaysShowInPanelEnabled(context: Context): Boolean =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_ALWAYS_SHOW_IN_PANEL, true)
-
-    /**
-     * Actualiza la preferencia para mostrar siempre las notificaciones de Nano en el panel.
-     */
-    fun setAlwaysShowInPanelEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_ALWAYS_SHOW_IN_PANEL, enabled)
-            .apply()
-    }
+    fun isDraftNotificationsEnabled(context: Context): Boolean =
+        context.getSharedPreferences(FLUTTER_PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_DRAFT_NOTIFICATIONS, false)
 
     /**
      * Comprueba si Nano tiene permiso real del sistema para publicar notificaciones propias.
@@ -164,6 +156,7 @@ object NanoOwnNotificationChannels {
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra("route", appendQuery(route, extras))
             extras.forEach { (k, v) -> putExtra(k, v) }
+            dev.nanoai.mobile.NanoInternalIntentGuard.stamp(context, this)
         }
         val flags = if (isMutable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE

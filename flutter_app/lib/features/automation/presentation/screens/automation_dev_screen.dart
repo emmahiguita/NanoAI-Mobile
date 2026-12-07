@@ -32,6 +32,7 @@ import '../skill_dev_section.dart';
 import '../widgets/c14_debug_benchmark_section.dart';
 import '../widgets/capability_status_card.dart';
 import '../widgets/engine_status_card.dart';
+import '../widgets/nano_qa_report_sheet.dart';
 import 'text_keyword_lab_screen.dart';
 
 class AutomationDevScreen extends ConsumerWidget {
@@ -94,6 +95,12 @@ class AutomationDevScreen extends ConsumerWidget {
                         ),
                         icon: const Icon(CupertinoIcons.keyboard, size: 16),
                         label: const Text('Escritura verificada'),
+                      ),
+                      const SizedBox(height: NanoSpacing.sm),
+                      OutlinedButton.icon(
+                        onPressed: () => NanoQaReportSheet.show(context),
+                        icon: const Icon(CupertinoIcons.checkmark_shield, size: 16),
+                        label: const Text('Estudio QA y Flujos'),
                       ),
                       const SizedBox(height: NanoSpacing.md),
                       const C14DebugBenchmarkSection(),

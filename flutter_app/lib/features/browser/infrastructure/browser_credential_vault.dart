@@ -19,15 +19,23 @@ class BrowserCredentialVault {
       'NanoAI.BrowserSecurityVault.MasterKey.2026';
 
   final SharedPreferences _prefs;
+  final bool _keystoreAvailable;
   late final BrowserVaultCipher _cipher;
 
-  BrowserCredentialVault(this._prefs, {List<int>? keystoreSecret}) {
+  BrowserCredentialVault(this._prefs, {List<int>? keystoreSecret})
+      : _keystoreAvailable =
+            keystoreSecret != null && keystoreSecret.isNotEmpty {
     final saltBytes = _loadOrCreateSalt();
     final legacyKey =
         Hmac(sha256, utf8.encode(_legacySecret)).convert(saltBytes).bytes;
-    final derivedKey = keystoreSecret != null && keystoreSecret.isNotEmpty
-        ? Hmac(sha256, keystoreSecret).convert(saltBytes).bytes
-        : legacyKey;
+    // Si Keystore no está disponible, se deriva una llave efímera aleatoria en memoria
+    // únicamente para no cifrar nunca nuevas contraseñas con el secreto estático heredado.
+    final derivedKey = _keystoreAvailable
+        ? Hmac(sha256, keystoreSecret!).convert(saltBytes).bytes
+        : Hmac(
+            sha256,
+            List<int>.generate(32, (_) => Random.secure().nextInt(256)),
+          ).convert(saltBytes).bytes;
 
     _cipher = BrowserVaultCipher(
       derivedKey: derivedKey,
@@ -94,14 +102,18 @@ class BrowserCredentialVault {
     String domain,
   ) async {
     final clean = _normalizeDomain(domain);
+    if (clean.isEmpty) return [];
     final all = await getAllCredentials();
-    return all.where((c) {
-      final cd = _normalizeDomain(c.domain);
-      return cd == clean || clean.endsWith('.$cd') || cd.endsWith('.$clean');
-    }).toList();
+    // Coincidencia exacta de host normalizado para evitar fugas entre subdominios no confiables.
+    return all.where((c) => _normalizeDomain(c.domain) == clean).toList();
   }
 
   Future<void> saveCredential(BrowserCredential credential) async {
+    if (!_keystoreAvailable) {
+      throw StateError(
+        'Almacenamiento seguro Keystore no disponible: no se guardan credenciales sin cifrado hardware.',
+      );
+    }
     final all = await getAllCredentials();
     final cleanDomain = _normalizeDomain(credential.domain);
     final cleanUser = credential.username.trim();

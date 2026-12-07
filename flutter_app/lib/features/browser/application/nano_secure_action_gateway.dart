@@ -44,10 +44,17 @@ class NanoSecureActionGateway {
       );
     }
 
-    final normalizedPluginTool = cleanTool.startsWith('browser.') ||
-            cleanTool.startsWith('whatsapp.')
-        ? cleanTool
-        : 'browser.$cleanTool';
+    // Respeta prefijos propios de otros plugins (pc7, context7, mcp, devtools) para que
+    // la revocación del plugin correspondiente se aplique realmente.
+    final hasOwnPluginNamespace = cleanTool.startsWith('browser.') ||
+        cleanTool.startsWith('whatsapp.') ||
+        cleanTool.startsWith('pc7.') ||
+        cleanTool.startsWith('context7.') ||
+        cleanTool.startsWith('mcp.') ||
+        cleanTool == 'browser_inspect_services' ||
+        cleanTool == 'browser_audit_security';
+    final normalizedPluginTool =
+        hasOwnPluginNamespace ? cleanTool : 'browser.$cleanTool';
     if (!_ref
         .read(nanoPluginManagerProvider.notifier)
         .isToolEnabled(normalizedPluginTool)) {

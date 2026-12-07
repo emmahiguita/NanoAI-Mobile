@@ -3,8 +3,6 @@ package dev.nanoai.mobile.channels
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.MediaMetadataRetriever
-import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
 import android.util.Log
@@ -12,76 +10,37 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 /**
- * Grabación y reproducción de archivos de notas de voz (.m4a) para el canal de audio.
+ * Grabación de notas de voz (.m4a) y fachada de reproducción delegada en [NanoVoiceNotePlayer].
  *
- * QUÉ HACE: encapsula MediaPlayer y MediaRecorder fuera de SpeechChannelHandler.
- * CÓMO FUNCIONA: gestiona el ciclo de vida del archivo temporal en cacheDir/nano_voice_notes.
- * POR QUÉ: aplica SRP y mantiene cada archivo de canales bajo el límite de 199 líneas.
+ * QUÉ HACE:
+ * Gestiona la captura AAC de notas de voz en `cacheDir/nano_voice_notes` y delega toda la
+ * reproducción (AudioFocus, pausa/reanudación, velocidad real y seek) en [NanoVoiceNotePlayer].
+ *
+ * POR QUÉ EXISTE:
+ * Separa grabación y reproducción por responsabilidad única (SRP) manteniendo cada archivo < 199 líneas.
  */
 internal class NanoVoiceNoteRecorder(private val context: Context) {
     companion object {
         private const val TAG = "NanoSpeech"
     }
 
-    private var mediaPlayer: MediaPlayer? = null
+    private val player = NanoVoiceNotePlayer(context)
     private var mediaRecorder: MediaRecorder? = null
     private var activeRecordingFile: File? = null
 
-    fun playAudioFile(path: String, result: MethodChannel.Result) {
-        try {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-            mediaPlayer = null
+    fun playAudioFile(
+        path: String,
+        speed: Float = 1.0f,
+        positionMs: Int = -1,
+        result: MethodChannel.Result,
+    ) = player.play(path, speed, positionMs, result)
 
-            val clean = path.replaceFirst("file://", "")
-            val file = File(clean)
-            if (!file.exists()) {
-                result.error("file_not_found", "Audio file does not exist: $path", null)
-                return
-            }
-            mediaPlayer = MediaPlayer().apply {
-                setDataSource(file.absolutePath)
-                prepare()
-                setOnCompletionListener {
-                    it.release()
-                    mediaPlayer = null
-                }
-                start()
-            }
-            result.success(true)
-        } catch (e: Exception) {
-            result.error("play_error", e.message, null)
-        }
-    }
-
-    fun stopAudioFile(result: MethodChannel.Result) {
-        try {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-            mediaPlayer = null
-            result.success(true)
-        } catch (e: Exception) {
-            result.error("stop_error", e.message, null)
-        }
-    }
-
-    fun getAudioDuration(path: String, result: MethodChannel.Result) {
-        try {
-            val clean = path.replaceFirst("file://", "")
-            val file = File(clean)
-            if (!file.exists()) {
-                result.success(0L)
-                return
-            }
-            val mmr = MediaMetadataRetriever()
-            mmr.setDataSource(file.absolutePath)
-            val durStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-            mmr.release()
-            result.success(durStr?.toLongOrNull() ?: 0L)
-        } catch (_: Exception) {
-            result.success(0L)
-        }
-    }
+    fun pauseAudioFile(result: MethodChannel.Result) = player.pause(result)
+    fun stopAudioFile(result: MethodChannel.Result) = player.stop(result)
+    fun seekAudioFile(positionMs: Int, result: MethodChannel.Result) = player.seek(positionMs, result)
+    fun setAudioSpeed(speed: Float, result: MethodChannel.Result) = player.setSpeed(speed, result)
+    fun getAudioStatus(result: MethodChannel.Result) = player.getStatus(result)
+    fun getAudioDuration(path: String, result: MethodChannel.Result) = player.getDuration(path, result)
 
     fun startRecordingAudio(result: MethodChannel.Result) {
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -160,11 +119,7 @@ internal class NanoVoiceNoteRecorder(private val context: Context) {
     }
 
     fun close() {
-        runCatching {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-        }
-        mediaPlayer = null
+        player.close()
         cancelRecordingInternal()
     }
 }

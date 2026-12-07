@@ -49,7 +49,7 @@ class AiEngineSettingsCard extends StatelessWidget {
           label: 'Límite de tokens',
           value: state.maxTokens.toDouble(),
           min: 64,
-          max: 4096,
+          max: 8192,
           divisions: 63,
           fractionDigits: 0,
           unit: 'tk',
@@ -99,7 +99,6 @@ class AiEngineSettingsCard extends StatelessWidget {
               Switch.adaptive(
                 value: state.voiceEnabled,
                 onChanged: notifier.setVoiceEnabled,
-                activeThumbColor: colors.primary,
               ),
             ],
           ),

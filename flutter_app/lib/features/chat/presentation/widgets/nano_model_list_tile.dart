@@ -1,4 +1,6 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/widgets/nano_components.dart';
 import '../../domain/chat_selectable_model.dart';
@@ -32,12 +34,21 @@ class NanoModelListTile extends StatelessWidget {
         ? BadgeKind.success
         : BadgeKind.neutral;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Row(
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          decoration: isSelected
+              ? BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                )
+              : null,
+          child: Row(
           children: [
             Icon(
               _leadingIcon(model.origin),
@@ -90,16 +101,27 @@ class NanoModelListTile extends StatelessWidget {
                 size: 12,
                 color: onSurface.withValues(alpha: 0.35),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  static IconData _leadingIcon(ChatModelOrigin origin) => switch (origin) {
-    ChatModelOrigin.device => CupertinoIcons.device_phone_portrait,
-    ChatModelOrigin.api => CupertinoIcons.cloud,
-    ChatModelOrigin.cli => CupertinoIcons.chevron_left_slash_chevron_right,
-    ChatModelOrigin.catalog => CupertinoIcons.arrow_down_circle,
-  };
+  static IconData _leadingIcon(ChatModelOrigin origin) {
+    final isDesktop =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS);
+    return switch (origin) {
+      ChatModelOrigin.device =>
+        isDesktop
+            ? CupertinoIcons.desktopcomputer
+            : CupertinoIcons.device_phone_portrait,
+      ChatModelOrigin.api => CupertinoIcons.cloud,
+      ChatModelOrigin.cli => CupertinoIcons.chevron_left_slash_chevron_right,
+      ChatModelOrigin.catalog => CupertinoIcons.arrow_down_circle,
+    };
+  }
 }

@@ -15,6 +15,7 @@
 library;
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'persona_response_option.dart';
 
 export 'persona_response_option.dart';
@@ -90,7 +91,9 @@ final class PersonaExample {
               .toList();
           if (list.isNotEmpty) return list;
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[PersonaExample] JSON inválido: $e');
+      }
     }
     return incomingText.trim().isNotEmpty ? [incomingText.trim()] : const [];
   }
@@ -110,7 +113,9 @@ final class PersonaExample {
               .toList();
           if (list.isNotEmpty) return list;
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[PersonaExample] JSON inválido: $e');
+      }
     }
     return body.trim().isNotEmpty ? [body.trim()] : const [];
   }
@@ -143,7 +148,9 @@ final class PersonaExample {
               .toList();
           if (list.isNotEmpty) return list;
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[PersonaExample] JSON inválido: $e');
+      }
     }
     return body.trim().isNotEmpty ? [body.trim()] : const [];
   }
@@ -163,7 +170,9 @@ final class PersonaExample {
             }
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[PersonaExample] JSON inválido: $e');
+      }
     }
     return PersonaExample(
       id: int.tryParse('${row['id'] ?? ''}') ?? -1,

@@ -2,9 +2,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../core/performance/nano_device_performance_tier.dart';
 
-/// Ilustración de Nano Owl con halo cósmico circular y plumas laterales.
-/// Pausa el bucle automáticamente en Android ≤ 8 GB, con teclado abierto,
-/// app en segundo plano, movimiento reducido o entorno de test.
+/// Ilustración animada de Nano Owl sin halo circular ni plumas laterales.
+/// Se integra sobre la foto de mensajería del login y pausa el bucle en
+/// Android ≤ 8 GB, con teclado abierto, app en segundo plano o movimiento reducido.
 class FrostOwlArtwork extends StatefulWidget {
   const FrostOwlArtwork({super.key, this.size = 156});
   final double size;
@@ -86,27 +86,6 @@ class _FrostOwlArtworkState extends State<FrostOwlArtwork>
     return _blinkFrames[1];
   }
 
-  /// Construye una pluma cósmica lateral simétrica con decodificación acotada.
-  Widget _buildSideFeather({
-    required double angle,
-    required bool flipX,
-    required int cachePx,
-  }) {
-    final feather = Transform.rotate(
-      angle: -angle,
-      child: Image.asset(
-        'assets/nano/nano_feather.webp',
-        width: widget.size * 0.44,
-        height: widget.size * 0.44,
-        fit: BoxFit.contain,
-        cacheWidth: cachePx,
-        excludeFromSemantics: true,
-        filterQuality: FilterQuality.medium,
-      ),
-    );
-    return flipX ? Transform.flip(flipX: true, child: feather) : feather;
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -118,80 +97,37 @@ class _FrostOwlArtworkState extends State<FrostOwlArtwork>
   Widget build(BuildContext context) {
     _syncPlayback();
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final featherPx = (widget.size * 0.44 * dpr).round().clamp(64, 256);
     final owlPx = (widget.size * 0.88 * dpr).round().clamp(96, 384);
     return RepaintBoundary(
       child: SizedBox(
-        width: widget.size * 1.48,
+        width: widget.size,
         height: widget.size * 1.06,
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            final phase = _controller.value * 2 * math.pi;
-            final wave = math.sin(phase);
-            final pulse = (wave + 1) * 0.5;
-            final featherAngle = 0.22 + (wave * 0.035);
+        child: Center(
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              final phase = _controller.value * 2 * math.pi;
+              final wave = math.sin(phase);
+              final pulse = (wave + 1) * 0.5;
 
-            return Stack(
-              alignment: Alignment.center,
-              clipBehavior: Clip.none,
-              children: [
-                Transform.scale(
-                  scale: 0.97 + (pulse * 0.05),
-                  child: Container(
-                    width: widget.size * 0.94,
-                    height: widget.size * 0.94,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          const Color(0xFF1765F5).withValues(alpha: 0.24 + pulse * 0.10),
-                          const Color(0xFF0754E8).withValues(alpha: 0.14 + pulse * 0.06),
-                          const Color(0xFFDDE8FA).withValues(alpha: 0.0),
-                        ],
-                        stops: const [0.42, 0.76, 1.0],
-                      ),
-                      border: Border.all(
-                        color: const Color(0xFF3B82F6).withValues(alpha: 0.55 + pulse * 0.22),
-                        width: 2.2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF1765F5).withValues(alpha: 0.28 + pulse * 0.12),
-                          blurRadius: 24,
-                          spreadRadius: 2,
-                        ),
-                      ],
-                    ),
+              return Transform.translate(
+                offset: Offset(0, wave * -3.5),
+                child: Transform.scale(
+                  scale: 1.0 + (pulse * 0.024),
+                  child: Image.asset(
+                    _resolveBlinkAsset(_controller.value),
+                    width: widget.size * 0.88,
+                    height: widget.size * 0.88,
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                    excludeFromSemantics: true,
+                    cacheWidth: owlPx,
+                    filterQuality: FilterQuality.medium,
                   ),
                 ),
-                Positioned(
-                  left: widget.size * 0.02,
-                  child: _buildSideFeather(angle: featherAngle, flipX: false, cachePx: featherPx),
-                ),
-                Positioned(
-                  right: widget.size * 0.02,
-                  child: _buildSideFeather(angle: featherAngle, flipX: true, cachePx: featherPx),
-                ),
-                Transform.translate(
-                  offset: Offset(0, wave * -3.5),
-                  child: Transform.scale(
-                    scale: 1.0 + (pulse * 0.024),
-                    child: Image.asset(
-                      _resolveBlinkAsset(_controller.value),
-                      width: widget.size * 0.88,
-                      height: widget.size * 0.88,
-                      fit: BoxFit.contain,
-                      gaplessPlayback: true,
-                      excludeFromSemantics: true,
-                      cacheWidth: owlPx,
-                      filterQuality: FilterQuality.medium,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

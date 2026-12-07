@@ -9,10 +9,17 @@ import 'rootfs_manager.dart';
 /// [ShellWorkerRunner] compartan exactamente las mismas reglas sin duplicación.
 class ShellEnvBuilder {
   /// AND-009: Path base de último recurso fuera de Android (tests/desktop).
-  static const fallbackBaseDir = '/data/data/dev.nanoai.mobile/files/nano';
+  static String get fallbackBaseDir {
+    if (Platform.isWindows) {
+      final local = Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
+      return '$local\\NanoAI';
+    }
+    return '/data/data/dev.nanoai.mobile/files/nano';
+  }
 
-  /// Entry-point trusted path en Android para eludir restricciones SELinux.
-  static const shPath = '/system/bin/sh';
+  /// Entry-point trusted path en Android o shell nativo en Windows.
+  static String get shPath =>
+      Platform.isWindows ? 'powershell.exe' : '/system/bin/sh';
 
   final RootfsManager _rootfs;
 
@@ -24,6 +31,13 @@ class ShellEnvBuilder {
   /// Sin `PATH` ni `HOME`, `busybox_main` no resuelve applets ni archivos.
   Map<String, String> buildDefault(String? baseDir) {
     final base = baseDir ?? fallbackBaseDir;
+    if (Platform.isWindows) {
+      return <String, String>{
+        ...Platform.environment,
+        'HOME': base,
+        'TERM': 'xterm-256color',
+      };
+    }
     return {
       'HOME': base,
       'PATH': '$base:/system/bin:/system/xbin',
@@ -48,6 +62,14 @@ class ShellEnvBuilder {
     required String baseDir,
     Map<String, String>? extraEnv,
   }) {
+    if (Platform.isWindows) {
+      return <String, String>{
+        ...Platform.environment,
+        'HOME': baseDir,
+        'TERM': 'xterm-256color',
+        ...?extraEnv,
+      };
+    }
     return <String, String>{
       'HOME': baseDir,
       'PATH': '$baseDir:/system/bin:/system/xbin',

@@ -55,6 +55,9 @@ final nanoFlowExecutorProvider = Provider<NanoFlowExecutor>((ref) {
 
 /// Inventario factual del sistema (A2): frontera MethodChannel → interface.
 final systemInventoryProvider = Provider<SystemInventory>((ref) {
+  if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+    return const DesktopSystemInventory();
+  }
   return MethodChannelSystemInventory();
 });
 

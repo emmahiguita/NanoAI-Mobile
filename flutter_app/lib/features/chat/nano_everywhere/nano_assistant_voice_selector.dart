@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../../core/services/voice/sherpa_tts_model_store.dart';
 import 'omnivoice_preference.dart';
 import 'omnivoice_server_dialog.dart';
 
@@ -16,8 +19,9 @@ class NanoAssistantVoiceSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    unawaited(SherpaTtsModelStore.instance.checkReady());
     return ListenableBuilder(
-      listenable: preference,
+      listenable: Listenable.merge([preference, SherpaTtsModelStore.instance.state]),
       builder: (context, _) {
         final colors = Theme.of(context).colorScheme;
         final active = preference.selectedProfile;
@@ -37,6 +41,8 @@ class NanoAssistantVoiceSelector extends StatelessWidget {
               preference.refreshProfiles();
             } else if (value == '__server__') {
               showOmniVoiceServerDialog(context, preference);
+            } else if (value == '__offline_tts__') {
+              unawaited(SherpaTtsModelStore.instance.ensureDownloaded());
             } else if (value == '__system__') {
               preference.selectProfile(null);
             } else {
@@ -48,6 +54,7 @@ class NanoAssistantVoiceSelector extends StatelessWidget {
               value: '__system__',
               child: Text('Voz del sistema / Gemini Live'),
             ),
+            _buildOfflineTtsItem(),
             if (preference.profiles.isNotEmpty) const PopupMenuDivider(),
             for (final p in preference.profiles)
               PopupMenuItem<String>(
@@ -124,6 +131,43 @@ class NanoAssistantVoiceSelector extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  PopupMenuItem<String> _buildOfflineTtsItem() {
+    final store = SherpaTtsModelStore.instance.state.value;
+    final (icon, label) = switch (store.status) {
+      SherpaTtsDownloadStatus.ready => (
+        Icons.offline_pin_rounded,
+        'Voz neural offline · Lista',
+      ),
+      SherpaTtsDownloadStatus.downloading => (
+        Icons.downloading_rounded,
+        'Descargando voz offline (${(store.progress * 100).round()}%)…',
+      ),
+      SherpaTtsDownloadStatus.extracting => (
+        Icons.unarchive_outlined,
+        'Extrayendo voz offline…',
+      ),
+      SherpaTtsDownloadStatus.error => (
+        Icons.refresh_rounded,
+        'Reintentar descarga voz offline (64 MB)',
+      ),
+      SherpaTtsDownloadStatus.idle => (
+        Icons.download_for_offline_outlined,
+        'Descargar voz neural offline (64 MB)',
+      ),
+    };
+    return PopupMenuItem<String>(
+      value: '__offline_tts__',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16),
+          const SizedBox(width: 8),
+          Text(label),
+        ],
+      ),
     );
   }
 }

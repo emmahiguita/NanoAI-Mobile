@@ -1,6 +1,7 @@
 ﻿import 'linux_distribution_registry.dart';
 import 'distributions/termux_distribution.dart';
 import 'distributions/ubuntu_distribution.dart';
+import 'distributions/alpine_distribution.dart';
 import 'distributions/kali_distribution.dart';
 import '../services/kali_manager.dart';
 import '../services/ubuntu_manager.dart';
@@ -22,4 +23,9 @@ void registerKaliDistribution(KaliManager kaliManager) {
 void registerUbuntuDistribution(UbuntuManager ubuntuManager) {
   final registry = LinuxDistributionRegistry.instance;
   registry.register(UbuntuDistribution(ubuntuManager: ubuntuManager));
+}
+
+/// Registra AlpineDistribution cuando AlpineDistribution esté disponible.
+void registerAlpineDistribution(AlpineDistribution alpine) {
+  LinuxDistributionRegistry.instance.register(alpine);
 }

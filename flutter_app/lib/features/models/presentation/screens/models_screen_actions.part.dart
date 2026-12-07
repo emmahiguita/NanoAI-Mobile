@@ -83,23 +83,6 @@ extension _ModelsScreenActions on _ModelsScreenState {
     );
   }
 
-  void _onSelectModelByName(List<UnifiedModelItem> items, String name) {
-    final lower = name.toLowerCase();
-    final match = items
-        .where(
-          (it) =>
-              it.name.toLowerCase().contains(lower) ||
-              lower.contains(it.name.toLowerCase()),
-        )
-        .firstOrNull;
-    if (match != null) {
-      _showDetails(context, match, items);
-    } else {
-      _search.text = name;
-      setState(() {});
-    }
-  }
-
   Future<void> _pickDownloadDir() async {
     final path = await FilePicker.getDirectoryPath();
     if (path == null || !mounted) return;

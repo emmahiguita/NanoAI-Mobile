@@ -1,9 +1,8 @@
 part of 'terminal_core.dart';
 
-/// Componente registry: mantiene las operaciones existentes y el dueño de sesión.
+/// Componente registry: registra plugins, comandos de terminal y el acceso real
+/// a Antigravity CLI (`agy`) con login, cambio y cierre de cuenta Google.
 mixin _TerminalRegistry on _TerminalStateBase {
-  /// Registra los comandos de consola y el acceso directo a Antigravity CLI (`agy`)
-  /// con soporte nativo en español para iniciar sesión, cerrar sesión y cambiar cuenta.
   @override
   void _buildRegistry() {
     void r(String n, CmdFn fn) => _cmds[n] = fn;
@@ -39,26 +38,45 @@ mixin _TerminalRegistry on _TerminalStateBase {
         return;
       }
       final sub = a.isNotEmpty ? a.first.toLowerCase() : '';
-      if (const {'cerrar-sesion', 'logout', 'cambiar-cuenta'}.contains(sub)) {
-        AgySessionHelper.logoutAndClearSession(_baseDir);
-        AgyBridgeServer.instance.setAccountEmail(null);
-        o(
-          'Sesión CLI local limpiada.\n'
-          'Para cambiar de correo en la app: Perfil → Cerrar sesión e inicia con otra cuenta.',
-          Ln.info,
-        );
+      if (const {'cerrar-sesion', 'logout'}.contains(sub)) {
+        final res = await _runAgyAccountAction('logout');
+        o(res.message, res.ok ? Ln.info : Ln.stderr);
         return;
       }
-      if (sub == 'cuenta' || sub == 'login') {
+      if (const {'cambiar-cuenta', 'switch'}.contains(sub)) {
+        o('Abriendo selector de cuentas de Google…', Ln.info);
+        final res = await _runAgyAccountAction('switch');
+        o(res.message, res.ok ? Ln.success : Ln.warn);
+        return;
+      }
+      if (sub == 'login') {
+        o('Iniciando sesión real con Google…', Ln.info);
+        final res = await _runAgyAccountAction('login');
+        o(res.message, res.ok ? Ln.success : Ln.warn);
+        return;
+      }
+      if (sub == 'cuenta') {
         final email = AgySessionHelper.readActiveAccountEmail(_baseDir);
-        o(
-          email != null && email.isNotEmpty
-              ? 'Cuenta de Google vinculada: $email\n'
-                'Sesión CLI activa en ~/.gemini/antigravity-cli/antigravity-oauth-token\n'
-                'Para cambiar de cuenta: agy logout y selecciona otra en Perfil.'
-              : 'Sin cuenta de Google vinculada. Inicia sesión con Google en Perfil o en el navegador integrado.',
-          Ln.info,
-        );
+        if (email != null && email.isNotEmpty) {
+          await _probeGeminiSubscription();
+          final plan = AgyBridgeServer.instance.subscriptionPlan;
+          final model = AgyBridgeServer.instance.geminiModel;
+          final planLine = plan != null
+              ? 'Suscripción Gemini observada: $plan${model != null ? ' · $model' : ''}\n'
+              : 'Suscripción Gemini: sin verificar (abre gemini.google.com en Navegador).\n';
+          o(
+            'Cuenta de Google vinculada: $email\n$planLine'
+            'Sesión CLI activa en ~/.gemini/antigravity-cli/antigravity-oauth-token\n'
+            'Comandos: agy cambiar-cuenta | agy logout',
+            Ln.info,
+          );
+        } else {
+          o(
+            'Sin cuenta de Google vinculada.\n'
+            'Ejecuta "agy login" para iniciar sesión con tu cuenta real de Google.',
+            Ln.info,
+          );
+        }
         return;
       }
       if (!Platform.isAndroid) {
@@ -69,23 +87,15 @@ mixin _TerminalRegistry on _TerminalStateBase {
     });
     r('antigravity', (a, c, o, af) => _cmds['agy']!(a, c, o, af));
     r('cuenta', (a, c, o, af) => _cmds['agy']!(['cuenta', ...a], c, o, af));
-    r('opencode', (a, c, o, _) async {
-      await _ensureAgyBridgeReady();
-      if (!Platform.isAndroid) {
-        await _runDirectCli('opencode', a, o);
-        return;
-      }
-      await _ptyOpen(['opencode', ...a], o: o);
-    });
-    r('codex', (a, c, o, _) async {
-      await _ensureAgyBridgeReady();
-      if (!Platform.isAndroid) {
-        await _runDirectCli('codex', a, o);
-        return;
-      }
-      await _ptyOpen(['codex', ...a], o: o);
-    });
+    (this as NanoTerminalState)._registerCompanionClis(r);
   }
+
+  Future<AgyAccountActionResult> _runAgyAccountAction(String action) =>
+      AgyAccountActions.execute(
+        context: mounted ? context : null,
+        baseDir: _baseDir,
+        action: action,
+      );
 
   /// Ejecuta `agy`, `opencode` o `codex` directamente en Dart en iOS (sin PTY).
   Future<void> _runDirectCli(
@@ -96,7 +106,11 @@ mixin _TerminalRegistry on _TerminalStateBase {
     final srv = AgyBridgeServer.instance;
     final sub = args.isNotEmpty ? args.first.toLowerCase() : '';
     if (sub == 'status' || sub == '/status') {
-      o('[$cli] Conectado a 127.0.0.1:${srv.port} · Modelo: ${srv.activeModel}', Ln.info);
+      final email = srv.accountEmail ?? 'Sin cuenta';
+      o(
+        '[$cli] Bridge 127.0.0.1:${srv.port} · Modelo: ${srv.activeModel} · Google: $email',
+        Ln.info,
+      );
       return;
     }
     if (sub == 'models' || sub == '/models') {
@@ -105,16 +119,34 @@ mixin _TerminalRegistry on _TerminalStateBase {
     }
     final cleaned = (sub == '-p' ? args.skip(1) : args).join(' ').trim();
     if (cleaned.isEmpty) {
-      o('[$cli iOS] Bridge activo (127.0.0.1:${srv.port}/v1).\n'
-        'Uso: $cli <prompt> | $cli status | $cli models | $cli cuenta', Ln.info);
+      o(
+        '[$cli iOS] Bridge activo (127.0.0.1:${srv.port}/v1).\n'
+        'Uso: $cli <prompt> | $cli @gemini <prompt> | $cli login | $cli cambiar-cuenta | $cli status',
+        Ln.info,
+      );
       return;
     }
-    final ans = await srv.generateDirect('[$cli] $cleaned');
-    o(ans, Ln.stdout);
+    try {
+      final ans = await srv.generateDirect('[$cli] $cleaned');
+      o(ans, Ln.stdout);
+    } on AgyEngineUnavailableException catch (e) {
+      o(e.message, Ln.stderr);
+    }
   }
 
-  /// Asegura la configuración en español, los scripts CLI (`agy`, `opencode`, `codex`),
-  /// la cuenta de Google sincronizada y el bridge HTTP 127.0.0.1:7788 antes de abrir PTY.
+  Future<({String? plan, String? model})> _probeGeminiSubscription({
+    bool onlyIfSessionOpen = false,
+  }) async {
+    if (!mounted) return (plan: null, model: null);
+    final container = ProviderScope.containerOf(context, listen: false);
+    return AgyGeminiSubscriptionProbe.probe(
+      sessionManager: container.read(browserAiSessionManagerProvider),
+      registry: container.read(browserAiProviderRegistryProvider),
+      onlyIfSessionOpen: onlyIfSessionOpen,
+    );
+  }
+
+  /// Asegura la configuración en español, scripts CLI, cuenta Google y bridge HTTP 127.0.0.1:7788.
   @override
   Future<bool> _ensureAgyBridgeReady() async {
     BrowserAiGateway? gw;
@@ -126,20 +158,36 @@ mixin _TerminalRegistry on _TerminalStateBase {
     AgySessionHelper.ensureSpanishConfig(_baseDir);
     AgySessionHelper.readActiveAccountEmail(_baseDir);
     final ok = await AgyBridgeServer.instance.start(
+      owner: this,
       engine: _engine,
       ensureEngineReady: widget.ensureEngineReady,
+      baseDir: _baseDir,
       modelLabel: widget.engineModelLabel,
+      accountAction: _runAgyAccountAction,
+      probeSubscription: _probeGeminiSubscription,
       webAiFallback: gw == null
           ? null
           : (prompt) async {
               final req = WebAiTurnRouter.parseRequest(prompt);
+              if (req == null) return null;
               final res = await gw!.query(
                 BrowserAiQuery(
-                  providerId: req?.providerId ?? 'auto',
-                  prompt: req?.prompt ?? prompt,
+                  providerId: req.providerId,
+                  prompt: req.prompt,
+                  openLoginOnAuthRequired: false,
                 ),
               );
-              return res.isCompleted ? res.content.trim() : null;
+              if (res.isCompleted) {
+                if (req.providerId == 'gemini') {
+                  unawaited(_probeGeminiSubscription(onlyIfSessionOpen: true));
+                }
+                return res.content.trim();
+              }
+              if (res.needsUserAction) {
+                return '[${req.providerId}] ${res.error} '
+                    'Abre la pestaña Navegador para iniciar sesión.';
+              }
+              return null;
             },
     );
     AgySessionHelper.writeBridgeTokenEnv(

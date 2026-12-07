@@ -1,97 +1,76 @@
 part of 'design_tokens.dart';
 
-// nano_violet_colors.part.dart — Paletas semánticas Violeta y Blanco / Negro y Violeta.
-//
-// QUÉ HACE:
-// Define las dos variantes cromáticas con acentos violetas profesionales:
-// 1. [NanoVioletDarkColors]: Fondo negro obsidiana (#000000) con acentos violeta luminoso (#A855F7).
-// 2. [NanoVioletLightColors]: Superficie blanca limpia (#FFFFFF) con violeta real (#7C3AED).
-//
-// CÓMO FUNCIONA:
-// Hereda respectivamente de [NanoDarkColors] y [NanoClassicLightColors], sobrescribiendo
-// únicamente los acentos, contenedores y reflejos de marca con contraste WCAG AAA.
-//
-// POR QUÉ:
-// Satisface la solicitud de temas universales violeta/blanco y negro/violeta sin duplicar código (< 80 líneas).
+// nano_violet_colors.part.dart — Paletas profesionales Negro y Violeta / Violeta y Blanco.
+// QUÉ HACE: Define [NanoVioletDarkColors] (obsidiana amatista + violeta lavanda #A78BFA) y
+//   [NanoVioletLightColors] (porcelana + violeta real #6D28D9) con todos sus roles completos.
+// CÓMO FUNCIONA: Extiende [_TintedDarkColors] y [_TintedLightColors] para garantizar armonía en
+//   fondos, vidrios, reflejos, terminal y contraste WCAG AA/AAA sin herencia azul o gris.
+// POR QUÉ EXISTE: Corrige la paleta violeta que había quedado reemplazada por gris pizarra.
 
-/// Identidad Modo Negro y Violeta: Fondo negro obsidiana con acento grafito-pizarra sobrio.
-class NanoVioletDarkColors extends NanoDarkColors {
+/// Negro y Violeta: obsidiana amatista profunda con violeta lavanda profesional (6.9:1 / 18.2:1).
+class NanoVioletDarkColors extends _TintedDarkColors {
   const NanoVioletDarkColors();
 
   @override
-  Color get primary => const Color(0xFFCBD5E1); // Pizarra clara sobria
-
+  Color get primary => const Color(0xFFA78BFA);
   @override
-  Color get primaryContainer => const Color(0xFF1E293B); // Pizarra oscura 800
-
+  Color get primaryContainer => const Color(0xFF2E1F56);
   @override
-  Color get onPrimaryContainer => const Color(0xFFF8FAFC); // Blanco nítido
-
+  Color get onPrimaryContainer => const Color(0xFFEDE9FE);
   @override
-  Color get secondary => const Color(0xFF94A3B8); // Pizarra media 400
-
+  Color get secondary => const Color(0xFF8B5CF6);
   @override
-  Color get secondaryContainer => const Color(0xFF0F172A); // Pizarra profunda 900
-
+  Color get secondaryContainer => const Color(0xFF21173D);
   @override
-  Color get tertiary => const Color(0xFFCBD5E1);
-
+  Color get tertiary => const Color(0xFFC4B5FD);
   @override
-  Color get accent => const Color(0xFFCBD5E1);
-
+  Color get background => const Color(0xFF09070F);
   @override
-  Color get onAccent => const Color(0xFF0F172A);
-
+  Color get backgroundSecondary => const Color(0xFF0E0B18);
   @override
-  Color get nanoViolet => const Color(0xFF94A3B8);
-
+  Color get surface => const Color(0xFF130F1E);
   @override
-  Color get accentLavender => const Color(0xFFCBD5E1);
-
+  Color get surfaceVariant => const Color(0xFF1B162B);
   @override
-  Color get borderAccentColor => const Color(0x3394A3B8);
-
+  Color get onSurface => const Color(0xFFF5F3FF);
   @override
-  Color get glassPrimary => const Color(0x2694A3B8);
+  Color get onSurfaceVariant => const Color(0xFFC4BEDA);
+  @override
+  Color get outline => const Color(0xFF65568C);
+  @override
+  Color get outlineVariant => const Color(0xFF2E2646);
+  @override
+  Color get onAccent => const Color(0xFF0F0A1E);
 }
 
-/// Identidad Modo Violeta y Blanco: Fondo blanco puro con acento grafito-pizarra ejecutivo (sin morado saturado).
-class NanoVioletLightColors extends NanoClassicLightColors {
+/// Violeta y Blanco: porcelana luminosa con violeta real ejecutivo (7.1:1 AAA).
+class NanoVioletLightColors extends _TintedLightColors {
   const NanoVioletLightColors();
 
   @override
-  Color get primary => const Color(0xFF334155); // Grafito pizarra 700 (sobrio y legible)
-
+  Color get primary => const Color(0xFF6D28D9);
   @override
-  Color get primaryContainer => const Color(0xFFF1F5F9); // Pizarra tenue 100
-
+  Color get primaryContainer => const Color(0xFFEDE9FE);
   @override
-  Color get onPrimaryContainer => const Color(0xFF0F172A); // Pizarra 900
-
+  Color get onPrimaryContainer => const Color(0xFF3B0764);
   @override
-  Color get secondary => const Color(0xFF475569); // Pizarra 600
-
+  Color get secondary => const Color(0xFF7C3AED);
   @override
-  Color get secondaryContainer => const Color(0xFFF8FAFC); // Fondo pizarra 50
-
+  Color get secondaryContainer => const Color(0xFFF5F3FF);
   @override
-  Color get tertiary => const Color(0xFF475569);
-
+  Color get tertiary => const Color(0xFF5B21B6);
   @override
-  Color get accent => const Color(0xFF334155);
-
+  Color get surface => const Color(0xFFFFFFFF);
   @override
-  Color get onAccent => const Color(0xFFFFFFFF);
-
+  Color get surfaceVariant => const Color(0xFFF2EFFA);
   @override
-  Color get nanoViolet => const Color(0xFF475569);
-
+  Color get background => const Color(0xFFFAF9FE);
   @override
-  Color get accentLavender => const Color(0xFF64748B);
-
+  Color get onSurface => const Color(0xFF0F172A);
   @override
-  Color get borderAccentColor => const Color(0x26334155);
-
+  Color get onSurfaceVariant => const Color(0xFF475569);
   @override
-  Color get glassPrimary => const Color(0x14334155);
+  Color get outline => const Color(0xFFCFC5E6);
+  @override
+  Color get outlineVariant => const Color(0xFFE6E0F4);
 }

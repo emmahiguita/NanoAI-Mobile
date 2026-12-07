@@ -39,6 +39,7 @@ Java_dev_nanoai_mobile_NanoshellBridge_workerSpawn(
     jstring ldPreload,
     jstring taskId,
     jstring filesDir) {
+    (void)cls;
 
     const char* bin = binaryPath ? (*env)->GetStringUTFChars(env, binaryPath, NULL) : NULL;
     const char* ld = ldPreload ? (*env)->GetStringUTFChars(env, ldPreload, NULL) : NULL;
@@ -49,7 +50,8 @@ Java_dev_nanoai_mobile_NanoshellBridge_workerSpawn(
     char** cargv = jni_cstr_array_from_object_array(env, argv, &nargv);
     char** cenvp = jni_cstr_array_from_object_array(env, envp, &nenvp);
 
-    int rc = nanoshell_worker_spawn(bin, cargv, cenvp, ld, tid, fdir);
+    int rc = nanoshell_worker_spawn(
+        bin, (const char* const*)cargv, (const char* const*)cenvp, ld, tid, fdir);
 
     jni_cstr_array_free(cargv, nargv);
     jni_cstr_array_free(cenvp, nenvp);
@@ -73,6 +75,7 @@ Java_dev_nanoai_mobile_NanoshellBridge_workerSpawn(
 JNIEXPORT jint JNICALL
 Java_dev_nanoai_mobile_NanoshellBridge_workerIsolateProcessGroup(
     JNIEnv* env, jclass cls) {
+    (void)env; (void)cls;
     pid_t pid = getpid();
     if (setpgid(0, 0) != 0) {
         int saved_errno = errno;
@@ -92,6 +95,7 @@ Java_dev_nanoai_mobile_NanoshellBridge_workerIsolateProcessGroup(
 JNIEXPORT jint JNICALL
 Java_dev_nanoai_mobile_NanoshellBridge_workerKillGroup(
     JNIEnv* env, jclass cls) {
+    (void)env; (void)cls;
     pid_t pid = getpid();
     pid_t pgid = getpgrp();
     // Android app processes can share zygote's inherited process group. Never
@@ -114,6 +118,7 @@ Java_dev_nanoai_mobile_NanoshellBridge_workerKillGroup(
 JNIEXPORT jint JNICALL
 Java_dev_nanoai_mobile_NanoshellBridge_workerKillTask(
     JNIEnv* env, jclass cls, jstring taskId) {
+    (void)cls;
     if (!taskId) return -1;
     const char* tid = (*env)->GetStringUTFChars(env, taskId, NULL);
     int rc = nanoshell_worker_kill_task(tid);

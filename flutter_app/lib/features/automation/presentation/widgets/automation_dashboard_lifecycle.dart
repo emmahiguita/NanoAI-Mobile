@@ -9,11 +9,14 @@ extension _AutomationDashboardLifecycle on _AutomationDashboardState {
     _inputContext.addListener(_refreshInputContext);
     final vs = ref.read(chatProvider.notifier).voiceSession;
     _voiceCtrl = AutomationVoiceController(
+      // Retiene la sesión estable; la limpieza puede terminar tras desmontarse el widget.
       voiceSession: vs,
       isRunning: () => _running,
-      isSensing: () =>
-          vs.state == VoiceSessionState.listening ||
-          vs.state == VoiceSessionState.processing,
+      isSensing: () {
+        final s = vs.state;
+        return s == VoiceSessionState.listening ||
+            s == VoiceSessionState.processing;
+      },
       onFeedback: (fb) {
         if (mounted) setState(() {});
       },

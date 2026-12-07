@@ -40,13 +40,15 @@ class NanoNavBarContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final ext = NanoThemeExtension.maybeOf(context);
-    final isDark = (brightness ?? theme.brightness) == Brightness.dark;
+    final effectiveBrightness = brightness ?? theme.brightness;
+    final isDark = effectiveBrightness == Brightness.dark;
     final glassEnabled = ext?.glassEnabled ?? true;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final neutral = isDark
-        ? NanoDockPalette.darkSurface
-        : NanoDockPalette.lightSurface;
+    final neutral = NanoDockPalette.surface(context, effectiveBrightness);
+    final rimPeak = Color.lerp(Colors.white, scheme.primary, isDark ? 0.18 : 0.12)!;
+    final rimMid = Color.lerp(scheme.surface, scheme.primaryContainer, isDark ? 0.36 : 0.42)!;
 
     // Gradiente especular Liquid Glass estilo iOS 2026 (incidencia de luz superior)
     final glassGradient = LinearGradient(
@@ -64,13 +66,16 @@ class NanoNavBarContainer extends StatelessWidget {
     );
 
     // Cápsula flotante limpia sin borde perimetral visible.
+    // Limita el radio animado a 32 dp (estadio completo en barras de 56 dp) para
+    // evitar un salto de 22 -> 999 que hacía el morph instantáneo en 1.5 ms.
     const Border? specularBorder = null;
+    final effectiveRadius = radius > 32.0 ? 32.0 : radius;
 
     return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: radius),
+      tween: Tween<double>(end: effectiveRadius),
       duration: reduceMotion
           ? Duration.zero
-          : const Duration(milliseconds: 260),
+          : const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       builder: (context, animRadius, _) {
         final borderRadius = BorderRadius.circular(animRadius);
@@ -102,15 +107,15 @@ class NanoNavBarContainer extends StatelessWidget {
                         radius: 1.55,
                         colors: isDark
                             ? [
-                                const Color(0xFFFAF7FF).withValues(alpha: 0.34),
-                                const Color(0xFFEDE8FA).withValues(alpha: 0.16),
-                                const Color(0xFFFFFFFF).withValues(alpha: 0.05),
+                                rimPeak.withValues(alpha: 0.30),
+                                rimMid.withValues(alpha: 0.18),
+                                Colors.white.withValues(alpha: 0.05),
                                 Colors.transparent,
                               ]
                             : [
-                                const Color(0xFFFFFFFF).withValues(alpha: 0.68),
-                                const Color(0xFFF3EEFA).withValues(alpha: 0.34),
-                                const Color(0xFFFFFFFF).withValues(alpha: 0.10),
+                                Colors.white.withValues(alpha: 0.68),
+                                rimMid.withValues(alpha: 0.36),
+                                Colors.white.withValues(alpha: 0.10),
                                 Colors.transparent,
                               ],
                         stops: const [0.0, 0.28, 0.58, 1.0],
@@ -119,15 +124,15 @@ class NanoNavBarContainer extends StatelessWidget {
                   ),
                 ),
               ),
-            // El shader líquido solo corre cuando hay actividad vocal o de inferencia;
-            // en reposo evita repintar 60 FPS continuos sobre GPUs móviles.
-            if (glassEnabled && (isListening || isProcessing))
+            // El shader SDF Smooth Union se despierta bajo demanda al tocar/arrastrar
+            // o durante actividad vocal/IA; en reposo duerme su ticker (0 % GPU).
+            if (glassEnabled && !NanoDevicePerformanceTier.instance.isLowRam)
               Positioned.fill(
                 child: NanoNavBarLiquidSheen(
                   borderRadius: borderRadius,
                   isDark: isDark,
-                  accent: Colors.white,
-                  activeEnergy: true,
+                  accent: scheme.primary,
+                  activeEnergy: isListening || isProcessing,
                 ),
               ),
             Padding(

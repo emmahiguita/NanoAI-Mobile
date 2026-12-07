@@ -3,12 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nanoai/features/browser/application/browser_devtools_telemetry.dart';
 import 'package:nanoai/features/browser/application/browser_external_app_behavior.dart';
 import 'package:nanoai/features/browser/application/browser_privacy_shield_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_tab_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_webview_registry.dart';
+import 'package:nanoai/features/browser/domain/browser_adblock_scripts.dart';
+import 'package:nanoai/features/browser/domain/browser_service_inspector_script.dart';
 import 'package:nanoai/features/browser/domain/browser_tab_model.dart';
-import 'package:nanoai/features/browser/infrastructure/browser_pinch_zoom_engine.dart';
+import 'package:nanoai/features/browser/infrastructure/browser_brave_bindings.dart';
+import 'package:nanoai/features/browser/infrastructure/browser_scripts.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_web_identity_coordinator.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_webview_js_handlers.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_webview_load_synchronizer.dart';
@@ -33,13 +37,14 @@ class BrowserWebViewLifecycleHandler {
   final ValueChanged<InAppWebViewController>? onControllerCreated;
   final void Function(String url)? onExternalPrompt;
   final bool Function() isAlive;
+  final BrowserWebViewRegistry registry;
   late final BrowserWebViewNavigationGuard navigation;
   BrowserWebViewLifecycleHandler({
     required this.getContext, required this.ref, required this.tab,
     required this.identity, required this.isDarkModeWeb, required this.currentZoom,
     required this.onPageZoomChanged, required this.onPromptSaveCredential,
     required this.onRenderProcessLost, required this.isAlive,
-    this.onControllerCreated, this.onExternalPrompt,
+    required this.registry, this.onControllerCreated, this.onExternalPrompt,
   }) {
     navigation = BrowserWebViewNavigationGuard(
       context: getContext, ref: ref, tabId: tab.id, isAlive: isAlive,
@@ -58,12 +63,14 @@ class BrowserWebViewLifecycleHandler {
     );
     onControllerCreated?.call(ctrl);
     final shield = ref.read(browserPrivacyShieldProvider.notifier);
+    final devTools = ref.read(browserDevToolsTelemetryProvider);
     BrowserWebViewJsHandlers.attachHandlers(
       ctrl: ctrl, isAlive: () => owns(ctrl),
       onPromptSaveCredential: (domain, user, password) {
         if (!tab.hasIsolatedProfile) onPromptSaveCredential(domain, user, password);
       },
       onBlocked: (c) => shield.recordBlocked(tab.id, count: c),
+      onDevToolsEvent: (ev) => devTools.onJsEvent(tab.id, ev),
     );
     if (BrowserPinchZoomEngine.usesCssPinch) {
       BrowserWebViewJsHandlers.attachPinchZoomHandler(
@@ -77,16 +84,16 @@ class BrowserWebViewLifecycleHandler {
       );
     }
     audioHandler.attachSource(tab.id, ctrl);
+    if (devTools.isCaptureActive) devTools.onNavigationComplete(tab.id);
   }
 
-  /// Ignora eventos de controladores reemplazados o todavía en preparación.
-  bool owns(InAppWebViewController ctrl) => isAlive() &&
-      identical(ref.read(browserWebViewRegistryProvider).controllerFor(tab.id), ctrl);
+  /// Ignora eventos de controladores reemplazados sin consultar ancestros de `ref` si está desactivado.
+  bool owns(InAppWebViewController ctrl) =>
+      isAlive() && identical(registry.controllerFor(tab.id), ctrl);
 
   /// Aplica el filtro durante la carga inicial y descarta eventos de vistas reemplazadas.
   bool ownsOrIsCreating(InAppWebViewController ctrl) {
     if (!isAlive()) return false;
-    final registry = ref.read(browserWebViewRegistryProvider);
     final current = registry.controllerFor(tab.id);
     return identical(current, ctrl) || (current == null && !registry.isEvicted(tab.id));
   }
@@ -103,9 +110,17 @@ class BrowserWebViewLifecycleHandler {
     cancelThumbnail();
     final urlStr = reportedUrl = url.toString();
     if (!navigation.allowsLoad(ctrl, urlStr)) return;
+    final devTools = ref.read(browserDevToolsTelemetryProvider);
+    devTools.onNavigationStart(tab.id);
+    if (devTools.isCaptureActive) {
+      unawaited(
+        ctrl.evaluateJavascript(source: BrowserServiceInspector.interceptorScript),
+      );
+    }
     ref.read(browserPrivacyShieldProvider.notifier)
       ..resetTabCount(tab.id)
       ..syncController(ctrl, urlStr, profileId: tab.profileId);
+    registry.setTabProgress(tab.id, 0.1);
     ref.read(browserTabProvider.notifier).updateTabById(
       tab.id, url: urlStr, isLoading: true, progress: 0.1, clearError: true,
     );
@@ -127,6 +142,12 @@ class BrowserWebViewLifecycleHandler {
     _thumbnailTimer = Timer(const Duration(milliseconds: 700), () {
       _thumbnailTimer = null;
       if (!isCurrent()) return;
+      // Evita readback síncrono de GPU (`takeScreenshot`) durante reproducción activa
+      // de vídeo/audio para no provocar caídas de FPS (67 ms jank) ni cortes de sonido.
+      if (audioHandler.activeSourceId == tab.id &&
+          audioHandler.playbackState.value.playing) {
+        return;
+      }
       unawaited(
         ref.read(browserWebViewRegistryProvider)
             .captureThumbnail(tab.id, ctrl, isCurrent: isCurrent),
@@ -143,51 +164,26 @@ class BrowserWebViewLifecycleHandler {
       isDarkModeWeb: isDarkModeWeb, currentZoom: currentZoom,
       isAlive: () => owns(ctrl) && generation == _loadGeneration,
     ).synchronize(ctrl, url);
-    if (owns(ctrl) && generation == _loadGeneration) _scheduleThumbnail(ctrl);
-  }
-
-  /// Registra fallos de red y SSL solo del documento principal, ignorando subrecursos.
-  void onReceivedError(InAppWebViewController ctrl, WebResourceRequest request, WebResourceError error) {
-    if (!owns(ctrl) || request.isForMainFrame != true ||
-        error.type == WebResourceErrorType.CANCELLED ||
-        error.description.contains('ERR_ABORTED') ||
-        error.description.startsWith('domain=WebKitErrorDomain, code=102,')) {
-      return;
-    }
-    final failed = request.url.uriValue;
-    reportedUrl = failed.scheme == 'http' || failed.scheme == 'https' ? failed.toString() : reportedUrl;
-    ref.read(browserTabProvider.notifier).updateTabById(
-      tab.id, url: reportedUrl, hasError: true, errorCode: error.type.toNativeValue(),
-      errorMessage: error.description, isLoading: false, progress: 0.0,
-    );
-  }
-  /// Muestra los fallos HTTP exclusivamente del documento principal, no de recursos secundarios.
-  void onReceivedHttpError(InAppWebViewController ctrl, WebResourceRequest request, WebResourceResponse res) {
-    final code = res.statusCode ?? 0;
-    if (!owns(ctrl) || request.isForMainFrame != true || code < 400) return;
-    ref.read(browserTabProvider.notifier).updateTabById(
-      tab.id, hasError: true, errorCode: code,
-      errorMessage: res.reasonPhrase ?? 'Error HTTP $code', isLoading: false,
-    );
-  }
-
-  /// Actualiza los estados de historial (canGoBack/canGoForward) y actualiza miniatura en SPAs.
-  void onUpdateVisitedHistory(InAppWebViewController ctrl, WebUri? url, bool? isReload) async {
-    if (!owns(ctrl) || url == null) return;
-    final generation = _loadGeneration;
-    final urlStr = reportedUrl = url.toString();
-    try {
-      final canBack = await ctrl.canGoBack();
-      final canFwd = await ctrl.canGoForward();
-      if (!owns(ctrl) || generation != _loadGeneration || reportedUrl != urlStr) {
-        return;
-      }
-      ref.read(browserTabProvider.notifier).updateTabById(
-        tab.id, url: urlStr, canGoBack: canBack, canGoForward: canFwd,
-      );
+    if (owns(ctrl) && generation == _loadGeneration) {
+      registry.setTabProgress(tab.id, 1.0);
+      _injectDomainCosmetics(ctrl, url.toString());
       _scheduleThumbnail(ctrl);
-    } catch (_) {}
+      final devTools = ref.read(browserDevToolsTelemetryProvider);
+      if (devTools.isCaptureActive) devTools.onNavigationComplete(tab.id);
+    }
   }
 
-
+  /// Aplica reglas cosméticas EasyList específicas del dominio si Escudos está activo.
+  void _injectDomainCosmetics(InAppWebViewController ctrl, String rawUrl) {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) return;
+    if (!ref.read(browserPrivacyShieldProvider).isEffectiveForUrl(rawUrl)) return;
+    final cosmetic = BrowserBraveBindings.cosmeticForUrl(rawUrl);
+    if (cosmetic == null) return;
+    final js = BrowserAdblockScripts.buildDomainCosmeticScript(
+      cosmetic.selectors,
+      cosmetic.script,
+    );
+    unawaited(ctrl.evaluateJavascript(source: js));
+  }
 }

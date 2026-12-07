@@ -44,7 +44,7 @@ class NanoBrowserToolPolicy {
   const NanoBrowserToolPolicy._();
 
   /// Herramientas explícitamente permitidas para la interacción web/asistida,
-  /// sincronizadas con `AgentToolExecutionRouter` y `BotSkillsCatalog`.
+  /// sincronizadas con `AgentToolExecutionRouter`, DevTools y Plugin PC7.
   static const Set<String> allowedBrowserTools = {
     'open_url',
     'fetch_web',
@@ -58,11 +58,25 @@ class NanoBrowserToolPolicy {
     'browser.ai.get_response',
     'browser.navigate',
     'browser.read_page',
+    'browser.scroll',
+    'browser.nav',
+    'browser.back',
+    'browser.forward',
+    'browser.reload',
+    'browser.select_tab',
+    'browser.close_tab',
+    'browser.wait_for',
     'browser.inspect_dom',
+    'browser.inspect_services',
+    'browser_inspect_services',
+    'browser.audit_security',
+    'browser_audit_security',
     'browser.fill_form',
     'browser.click',
     'browser.download',
     'browser.list_tabs',
+    'pc7.resolve_library',
+    'pc7.query_docs',
     'whatsapp.prepare_reply',
   };
 

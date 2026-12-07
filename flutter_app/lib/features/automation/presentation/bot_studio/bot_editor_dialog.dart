@@ -1,76 +1,108 @@
+// bot_editor_dialog.dart — Modal interactivo para configurar identidad, canales, skills y RBAC.
+// QUÉ HACE: Edita nombre, propósito/objetivo, rol, canales, calidez del tono y skills del bot.
+// CÓMO FUNCIONA: Al guardar sincroniza automáticamente `BotPermissions.forSkills` y `goal`
+//   para que las habilidades seleccionadas sean ejecutables en `BotCapabilityRouter`.
+// POR QUÉ EXISTE: Elimina el desfase entre skills elegidas y permisos RBAC (< 199 líneas).
+library;
+
 import 'package:flutter/material.dart';
+import 'package:nanoai/core/widgets/nano_glass_window.dart';
+import '../../application/bot/bot_skills_catalog.dart';
 import '../../domain/bot/bot_definition.dart';
+import '../../domain/bot/bot_permissions.dart';
 import '../../domain/bot/bot_role.dart';
 import '../../engine/messaging/tone_profile.dart';
 import 'bot_skills_selector.dart';
-import 'package:nanoai/core/widgets/nano_glass_window.dart';
 
-/// Modal interactivo compacto estilo iOS para configurar agentes.
+/// Modal interactivo compacto estilo iOS/M3 para configurar un [BotDefinition].
 class BotEditorDialog extends StatefulWidget {
+  const BotEditorDialog({super.key, required this.bot});
   final BotDefinition bot;
 
-  const BotEditorDialog({super.key, required this.bot});
-
-  static Future<BotDefinition?> show(BuildContext context, BotDefinition bot) {
-    return showNanoGlassWindow<BotDefinition>(
-      context: context,
-
-      builder: (_) => BotEditorDialog(bot: bot),
-    );
-  }
+  static Future<BotDefinition?> show(BuildContext context, BotDefinition bot) =>
+      showNanoGlassWindow<BotDefinition>(
+        context: context,
+        builder: (_) => BotEditorDialog(bot: bot),
+      );
 
   @override
   State<BotEditorDialog> createState() => _BotEditorDialogState();
 }
 
 class _BotEditorDialogState extends State<BotEditorDialog> {
-  late final TextEditingController _nameController;
-  late final TextEditingController _descController;
-  late BotRole _selectedRole;
+  static const _channelOptions = [
+    ('whatsapp', 'WhatsApp'),
+    ('whatsapp_business', 'W. Business'),
+    ('telegram', 'Telegram'),
+    ('telegram_bot', 'Telegram Bot API'),
+    ('app_ui', 'App UI'),
+  ];
+
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _descCtrl;
+  late BotRole _role;
   late ToneWarmth _warmth;
-  late ToneVerbosity _verbosity;
   late List<String> _skillIds;
+  late Set<String> _channels;
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.bot.name);
-    _descController = TextEditingController(text: widget.bot.description);
-    _selectedRole = widget.bot.role;
+    _nameCtrl = TextEditingController(text: widget.bot.name);
+    _descCtrl = TextEditingController(text: widget.bot.description);
+    _role = widget.bot.role;
     _warmth = widget.bot.tone.warmth;
-    _verbosity = widget.bot.tone.verbosity;
-    _skillIds = List.from(widget.bot.skillIds);
+    _skillIds = widget.bot.skillIds.isNotEmpty
+        ? List.of(widget.bot.skillIds)
+        : BotSkillsCatalog.defaultSkillsForRole(widget.bot.role);
+    _channels = widget.bot.channels.isNotEmpty
+        ? Set.of(widget.bot.channels)
+        : {'whatsapp', 'app_ui'};
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _descController.dispose();
+    _nameCtrl.dispose();
+    _descCtrl.dispose();
     super.dispose();
   }
 
   void _onSave() {
-    final name = _nameController.text.trim();
+    final name = _nameCtrl.text.trim();
     if (name.isEmpty) return;
-
+    final desc = _descCtrl.text.trim();
     final updated = widget.bot.copyWith(
       name: name,
-      role: _selectedRole,
-      description: _descController.text.trim(),
-      tone: widget.bot.tone.copyWith(warmth: _warmth, verbosity: _verbosity),
+      role: _role,
+      description: desc,
+      goal: desc.isNotEmpty ? desc : _role.defaultGoal,
+      channels: _channels.isEmpty ? const ['app_ui'] : _channels.toList(),
+      tone: widget.bot.tone.copyWith(warmth: _warmth),
       skillIds: _skillIds,
+      permissions: BotPermissions.forSkills(
+        skillIds: _skillIds,
+        allowPaymentCreation: _role == BotRole.sales,
+      ),
       updatedAt: DateTime.now(),
     );
     Navigator.of(context).pop(updated);
   }
 
+  InputDecoration _fieldDecoration(String label) => InputDecoration(
+    labelText: label,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final insets = MediaQuery.of(context).viewInsets;
+    final labelStyle = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant);
 
     return Padding(
-      padding: EdgeInsets.only(left: 16, right: 16, top: 14, bottom: insets.bottom + 14),
+      padding: EdgeInsets.fromLTRB(16, 14, 16, insets.bottom + 14),
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         child: Column(
@@ -81,79 +113,61 @@ class _BotEditorDialogState extends State<BotEditorDialog> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  widget.bot.id.startsWith("bot_") ? 'Editar Agente' : 'Configurar Agente',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+                  widget.bot.id.startsWith('bot_') ? 'Configurar Agente' : 'Editar Agente',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 20),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _nameController,
-              style: const TextStyle(fontSize: 13),
-              decoration: const InputDecoration(
-                labelText: 'Nombre del Bot',
-                isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.zero),
-              ),
-            ),
+            const SizedBox(height: 8),
+            TextField(controller: _nameCtrl, style: const TextStyle(fontSize: 13), decoration: _fieldDecoration('Nombre del Bot')),
             const SizedBox(height: 10),
-            TextField(
-              controller: _descController,
-              style: const TextStyle(fontSize: 12.5),
-              decoration: const InputDecoration(
-                labelText: 'Descripción / Propósito',
-                isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.zero),
-              ),
-              maxLines: 2,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Rol de Operación',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant),
-            ),
+            TextField(controller: _descCtrl, style: const TextStyle(fontSize: 12.5), decoration: _fieldDecoration('Propósito / Objetivo del Bot'), maxLines: 2),
+            const SizedBox(height: 10),
+            Text('Rol de Operación', style: labelStyle),
             const SizedBox(height: 6),
             DropdownButtonFormField<BotRole>(
-              initialValue: _selectedRole,
+              initialValue: _role,
               isDense: true,
-              style: TextStyle(fontSize: 12.5, color: theme.colorScheme.onSurface),
-              decoration: const InputDecoration(
-                isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                border: OutlineInputBorder(borderRadius: BorderRadius.zero),
-              ),
-              items: BotRole.values.map((r) {
-                return DropdownMenuItem(
-                  value: r,
-                  child: Text(r.label, style: const TextStyle(fontSize: 12.5)),
-                );
-              }).toList(),
+              style: TextStyle(fontSize: 12.5, color: scheme.onSurface),
+              decoration: _fieldDecoration('Rol'),
+              items: [for (final r in BotRole.values) DropdownMenuItem(value: r, child: Text(r.label))],
               onChanged: (val) {
-                if (val != null) setState(() => _selectedRole = val);
+                if (val != null) setState(() => _role = val);
               },
             ),
-            const SizedBox(height: 12),
-            Text(
-              'Calidez del Tono',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(height: 10),
+            Text('Canales Habilitados', style: labelStyle),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final (id, label) in _channelOptions)
+                  FilterChip(
+                    label: Text(label, style: const TextStyle(fontSize: 11.5)),
+                    selected: _channels.contains(id),
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (on) => setState(() {
+                      if (on) {
+                        _channels.add(id);
+                      } else if (_channels.length > 1) {
+                        _channels.remove(id);
+                      }
+                    }),
+                  ),
+              ],
             ),
+            const SizedBox(height: 10),
+            Text('Calidez del Tono', style: labelStyle),
             const SizedBox(height: 6),
             SizedBox(
               width: double.infinity,
-              height: 34,
               child: SegmentedButton<ToneWarmth>(
-                style: ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                  textStyle: WidgetStateProperty.all(const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                ),
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
                 segments: const [
                   ButtonSegment(value: ToneWarmth.cercano, label: Text('Cercano')),
                   ButtonSegment(value: ToneWarmth.formal, label: Text('Formal')),
@@ -162,23 +176,17 @@ class _BotEditorDialogState extends State<BotEditorDialog> {
                 onSelectionChanged: (set) => setState(() => _warmth = set.first),
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              'Habilidades Activas (Skills)',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant),
-            ),
+            const SizedBox(height: 10),
+            Text('Habilidades Activas (sincroniza permisos RBAC)', style: labelStyle),
             const SizedBox(height: 6),
-            BotSkillsSelector(selectedSkillIds: _skillIds, onChanged: (skills) => setState(() => _skillIds = skills)),
-            const SizedBox(height: 18),
+            BotSkillsSelector(selectedSkillIds: _skillIds, onChanged: (s) => setState(() => _skillIds = s)),
+            const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
-              height: 42,
+              height: 44,
               child: FilledButton.icon(
-                icon: const Icon(Icons.save_rounded, size: 16),
-                label: const Text(
-                  'Guardar Configuración',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
+                icon: const Icon(Icons.save_rounded, size: 17),
+                label: const Text('Guardar Configuración'),
                 style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 onPressed: _onSave,
               ),

@@ -1,168 +1,199 @@
-// browser_service_inspector_script.dart — Interceptor DevTools en vivo para WebView.
-//
-// QUÉ HACE:
-// Captura en tiempo real tráfico HTTP (`fetch`/`XHR`), recursos de red, Service Workers,
-// consola JS completa (`log`/`info`/`warn`/`error`), código HTML/DOM vivo, cookies,
-// `localStorage` y `sessionStorage`, y permite ejecutar JavaScript interactivo.
-//
-// CÓMO FUNCIONA:
-// Inyecta `window.__nanoDevTools` al inicio de cada documento y extrae snapshots
-// estructurados mediante `callAsyncJavaScript` en [InAppWebViewController].
-//
-// POR QUÉ:
-// Provee un inspector DevTools real para ver detrás de cualquier página web (< 200 líneas).
+// browser_service_inspector_script.dart — Controlador DevTools real para WebView.
+// QUÉ HACE: Extrae el árbol DOM vivo, cookies nativas (`HttpOnly`/`Secure`), `localStorage`,
+//   `sessionStorage`, Service Workers, librerías web (PC7), edición CSS en vivo y REPL JS.
+// CÓMO FUNCIONA: Combina [BrowserDevToolsJsProbe], [BrowserDevToolsDomSnapshotScript] y
+//   `CookieManager` nativo de `flutter_inappwebview`.
+// POR QUÉ EXISTE: Provee inspección DevTools 100% real y sin simulaciones (< 199 líneas).
 library;
 
 import 'dart:convert';
-
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-
+import 'browser_devtools_dom_snapshot_script.dart';
+import 'browser_devtools_js_probe.dart';
 import 'browser_service_snapshot.dart';
 
+export 'browser_devtools_js_probe.dart';
 export 'browser_service_snapshot.dart';
 
 abstract final class BrowserServiceInspector {
-  /// Inyectado en `AT_DOCUMENT_START` para interceptar fetch, XHR y consola completa.
-  static const String interceptorScript = r'''
-  (() => {
-    if (window.__nanoDevTools) return;
-    const reqs = [], logs = [];
-    const pushReq = r => { if (reqs.length >= 120) reqs.shift(); reqs.push(r); };
-    const pushLog = (lvl, msg) => {
-      if (logs.length >= 100) logs.shift();
-      logs.push('[' + lvl + '] ' + String(msg).slice(0, 300));
-    };
-    window.__nanoDevTools = { reqs, logs, pushLog };
-    const origFetch = window.fetch;
-    if (typeof origFetch === 'function') {
-      window.fetch = async function(...args) {
-        const t0 = Date.now(), input = args[0], init = args[1] || {};
-        const url = (typeof input === 'string') ? input : (input?.url || '');
-        const method = String(init.method || input?.method || 'GET').toUpperCase();
-        try {
-          const res = await origFetch.apply(this, args);
-          pushReq({ url: String(url), initiator: 'fetch', method, status: res.status || 0, duration: Date.now() - t0, size: 0 });
-          return res;
-        } catch (e) {
-          pushReq({ url: String(url), initiator: 'fetch', method, status: 599, duration: Date.now() - t0, size: 0 });
-          throw e;
-        }
-      };
-    }
-    const origOpen = XMLHttpRequest.prototype.open, origSend = XMLHttpRequest.prototype.send;
-    XMLHttpRequest.prototype.open = function(m, u) { this.__nanoM = String(m || 'GET').toUpperCase(); this.__nanoU = String(u || ''); return origOpen.apply(this, arguments); };
-    XMLHttpRequest.prototype.send = function() {
-      const t0 = Date.now();
-      this.addEventListener('loadend', () => {
-        pushReq({ url: this.__nanoU || '', initiator: 'xmlhttprequest', method: this.__nanoM || 'GET', status: this.status || 0, duration: Date.now() - t0, size: 0 });
-      }, { once: true });
-      return origSend.apply(this, arguments);
-    };
-    for (const lvl of ['log', 'info', 'warn', 'error']) {
-      const orig = console[lvl];
-      if (typeof orig === 'function') {
-        console[lvl] = function(...a) {
-          try { pushLog(lvl.toUpperCase(), a.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(' ')); } catch (_) {}
-          return orig.apply(this, a);
-        };
-      }
-    }
-    window.addEventListener('error', e => pushLog('ERR', e.message || 'Runtime error'));
-    window.addEventListener('unhandledrejection', e => pushLog('REJ', String(e.reason || 'Promise rejected')));
-  })();
-  ''';
+  static const String scriptGroup = BrowserDevToolsJsProbe.scriptGroup;
+  static const String interceptorScript = BrowserDevToolsJsProbe.interceptorScript;
 
-  static const String _script = r'''
-(async function() {
-  try {
-    var dt = window.__nanoDevTools || { reqs: [], logs: [] };
-    var resources = dt.reqs.slice().reverse();
-    var entries = (performance && performance.getEntriesByType) ? performance.getEntriesByType('resource') : [];
-    for (var i = 0; i < entries.length && resources.length < 220; i++) {
-      var e = entries[i]; if (!e || !e.name) continue;
-      resources.push({ url: String(e.name), initiator: String(e.initiatorType || 'other'), method: '', status: 0, duration: Math.round(e.duration || 0), size: Math.round(e.transferSize || 0) });
-    }
-    var sw = [];
-    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-      try {
-        var regs = await navigator.serviceWorker.getRegistrations();
-        for (var j = 0; j < regs.length; j++) {
-          var s = regs[j].active || regs[j].waiting || regs[j].installing;
-          sw.push((regs[j].scope || '') + (s && s.scriptURL ? ' -> ' + s.scriptURL : ''));
-        }
-      } catch (_) {}
-    }
-    function readStore(st) {
-      var out = {};
-      try { for (var k = 0; k < st.length && k < 60; k++) { var key = st.key(k); out[key] = String(st.getItem(key) || '').slice(0, 260); } } catch (_) {}
-      return out;
-    }
-    var html = document.documentElement ? document.documentElement.outerHTML.slice(0, 40000) : '';
-    var domCount = document.querySelectorAll ? document.querySelectorAll('*').length : 0;
-    return JSON.stringify({
-      host: location.hostname || '', resources: resources, serviceWorkers: sw, logs: dt.logs || [],
-      html: html, domCount: domCount, cookies: String(document.cookie || ''),
-      ls: readStore(window.localStorage), ss: readStore(window.sessionStorage)
-    });
-  } catch (_) { return JSON.stringify({ host: '', resources: [], serviceWorkers: [], logs: [], html: '', domCount: 0, cookies: '', ls: {}, ss: {} }); }
-})();
-''';
-
-  static Future<BrowserServiceSnapshot?> capture(InAppWebViewController controller) async {
+  /// Captura snapshot completo combinando flujos vivos, DOM jerárquico y CookieManager nativo.
+  static Future<BrowserServiceSnapshot?> capture(
+    InAppWebViewController controller, {
+    String? pageUrl,
+    List<BrowserInspectedResource> liveResources = const [],
+    List<BrowserConsoleEntry> liveConsole = const [],
+    bool isIsolatedProfile = false,
+  }) async {
     try {
-      final raw = await controller.callAsyncJavaScript(functionBody: 'return $_script');
-      final value = raw?.value;
-      final decoded = value is String ? jsonDecode(value) : value;
+      final raw = await controller.callAsyncJavaScript(
+        functionBody: 'return ${BrowserDevToolsDomSnapshotScript.source}',
+      );
+      final decoded = raw?.value is String ? jsonDecode(raw!.value as String) : raw?.value;
       if (decoded is! Map) return null;
-      final resources = <BrowserInspectedResource>[];
-      final base = '${decoded['host'] ?? ''}'.toLowerCase();
-      for (final item in (decoded['resources'] as List?) ?? const []) {
+      final baseHost = '${decoded['host'] ?? ''}'.toLowerCase();
+      final effectiveUrl = (pageUrl != null && pageUrl.startsWith('http'))
+          ? pageUrl
+          : '${decoded['href'] ?? ''}';
+      final merged = <String, BrowserInspectedResource>{
+        for (final r in liveResources) '${r.method}|${r.url}': r,
+      };
+      for (final item in (decoded['reqs'] as List?) ?? const []) {
         if (item is! Map) continue;
-        final url = '${item['url'] ?? ''}', uri = Uri.tryParse(url);
-        final host = (uri != null && uri.host.isNotEmpty) ? uri.host.toLowerCase() : base;
-        if (host.isEmpty) continue;
-        resources.add(BrowserInspectedResource(
-          url: url, host: host, path: (uri == null || uri.path.isEmpty) ? url : uri.path,
-          initiator: '${item['initiator'] ?? 'other'}'.toLowerCase(),
+        final url = '${item['url'] ?? ''}', m = '${item['method'] ?? ''}', key = '$m|$url';
+        if (url.isEmpty || merged.containsKey(key)) continue;
+        final uri = Uri.tryParse(url);
+        merged[key] = BrowserInspectedResource(
+          id: '${item['id'] ?? key}', url: url,
+          host: (uri != null && uri.host.isNotEmpty) ? uri.host.toLowerCase() : baseHost,
+          path: (uri == null || uri.path.isEmpty) ? url : uri.path, query: uri?.query ?? '',
+          initiator: '${item['initiator'] ?? 'other'}', method: m,
+          status: (item['status'] as num?)?.toInt() ?? 0, mimeType: '${item['mime'] ?? ''}',
           durationMs: (item['duration'] as num?)?.toInt() ?? 0,
           transferBytes: (item['size'] as num?)?.toInt() ?? 0,
-          method: '${item['method'] ?? ''}', status: (item['status'] as num?)?.toInt() ?? 0,
+          responsePreview: '${item['preview'] ?? ''}', requestBody: '${item['reqBody'] ?? ''}',
+        );
+      }
+      final nativeCookies = <BrowserCookieEntry>[];
+      if (effectiveUrl.startsWith('http') && !isIsolatedProfile) {
+        try {
+          final list = await CookieManager.instance().getCookies(
+            url: WebUri(effectiveUrl),
+            webViewController: controller,
+          );
+          for (final c in list) {
+            nativeCookies.add(BrowserCookieEntry(
+              name: c.name, value: '${c.value ?? ''}', domain: c.domain ?? baseHost,
+              path: c.path ?? '/', isHttpOnly: c.isHttpOnly ?? false,
+              isSecure: c.isSecure ?? false, sameSite: c.sameSite?.toNativeValue() ?? '',
+            ));
+          }
+        } catch (_) {}
+      } else if (isIsolatedProfile) {
+        // En MULTI_PROFILE CookieManager.instance() apunta al perfil Default; usamos document.cookie aislado.
+        for (final pair in '${decoded['cookies'] ?? ''}'.split(';')) {
+          final eq = pair.indexOf('=');
+          if (eq <= 0) continue;
+          nativeCookies.add(BrowserCookieEntry(
+            name: pair.substring(0, eq).trim(), value: pair.substring(eq + 1).trim(),
+            domain: baseHost, path: '/', isHttpOnly: false,
+            isSecure: effectiveUrl.startsWith('https'), sameSite: '',
+          ));
+        }
+      }
+      final nodes = <BrowserDomNodeSummary>[];
+      for (final n in (decoded['domNodes'] as List?) ?? const []) {
+        if (n is! Map) continue;
+        nodes.add(BrowserDomNodeSummary(
+          selector: '${n['selector'] ?? 'html'}', tag: '${n['tag'] ?? 'div'}',
+          depth: (n['depth'] as num?)?.toInt() ?? 0, id: '${n['id'] ?? ''}',
+          classes: '${n['classes'] ?? ''}', attrsSummary: '${n['attrs'] ?? ''}',
+          textPreview: '${n['text'] ?? ''}', childCount: (n['children'] as num?)?.toInt() ?? 0,
         ));
       }
-      Map<String, String> toStrMap(dynamic m) => m is Map ? m.map((k, v) => MapEntry('$k', '$v')) : const {};
+      Map<String, String> strMap(dynamic m) =>
+          m is Map ? m.map((k, v) => MapEntry('$k', '$v')) : const {};
+      final jsLogs = ((decoded['logs'] as List?) ?? const [])
+          .map((e) => '$e')
+          .where((e) => e.isNotEmpty)
+          .toList();
       return BrowserServiceSnapshot(
-        pageHost: base, resources: resources,
-        serviceWorkers: ((decoded['serviceWorkers'] as List?) ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList(),
-        consoleLogs: ((decoded['logs'] as List?) ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList(),
-        htmlSource: '${decoded['html'] ?? ''}',
+        pageHost: baseHost, resources: merged.values.toList(),
+        serviceWorkers: ((decoded['sw'] as List?) ?? const []).map((e) => '$e').toList(),
+        cacheNames: ((decoded['caches'] as List?) ?? const []).map((e) => '$e').toList(),
+        detectedLibraries: ((decoded['libs'] as List?) ?? const []).map((e) => '$e').toList(),
+        consoleEntries: liveConsole,
+        consoleLogs: liveConsole.isNotEmpty
+            ? liveConsole.map((e) => e.formattedLine).toList()
+            : jsLogs,
+        domNodes: nodes, htmlSource: '${decoded['html'] ?? ''}',
         domElementsCount: (decoded['domCount'] as num?)?.toInt() ?? 0,
-        cookies: '${decoded['cookies'] ?? ''}',
-        localStorage: toStrMap(decoded['ls']),
-        sessionStorage: toStrMap(decoded['ss']),
+        cookies: '${decoded['cookies'] ?? ''}', nativeCookies: nativeCookies,
+        localStorage: strMap(decoded['ls']), sessionStorage: strMap(decoded['ss']),
       );
-    } catch (_) { return null; }
+    } catch (_) {
+      return null;
+    }
   }
 
-  /// Ejecuta JavaScript arbitrario en la pestaña activa y registra el resultado en consola.
-  static Future<String> evalJs(InAppWebViewController controller, String code) async {
+  /// Activa o desactiva el selector táctil de elementos en vivo sobre la página web.
+  static Future<bool> setPickerMode(InAppWebViewController ctrl, bool enabled) async {
+    final res = await ctrl.evaluateJavascript(
+      source: 'window.__nanoDevTools?.setPicker(${enabled ? 'true' : 'false'}) ?? false;',
+    );
+    return res == true;
+  }
+
+  /// Activa o silencia la sonda DevTools (IPC + PerformanceObserver) en la página viva.
+  static Future<void> setProbeActive(InAppWebViewController ctrl, bool active) async {
+    try {
+      await ctrl.evaluateJavascript(
+        source: 'window.__nanoDevTools?.setActive?.(${active ? 'true' : 'false'});',
+      );
+    } catch (_) {}
+  }
+
+  /// Resalta un selector CSS en la página viva y devuelve su Box Model + Computed Styles.
+  static Future<BrowserInspectedElement?> inspectSelector(
+    InAppWebViewController ctrl,
+    String selector,
+  ) async {
+    final raw = await ctrl.callAsyncJavaScript(
+      functionBody: 'return JSON.stringify(window.__nanoDevTools?.highlight(${jsonEncode(selector)}) || null);',
+    );
+    final val = raw?.value is String ? jsonDecode(raw!.value as String) : raw?.value;
+    return val is Map ? BrowserInspectedElement.fromJson(val) : null;
+  }
+
+  /// Edita estilos CSS inline o texto de un elemento real directamente sobre el DOM vivo.
+  static Future<BrowserInspectedElement?> applyElementMutation(
+    InAppWebViewController ctrl, {
+    required String selector,
+    String? inlineStyle,
+    String? innerText,
+  }) async {
+    final raw = await ctrl.callAsyncJavaScript(functionBody: '''
+      const el = document.querySelector(${jsonEncode(selector)});
+      if (!el) return null;
+      ${inlineStyle != null ? 'el.style.cssText = ${jsonEncode(inlineStyle)};' : ''}
+      ${innerText != null ? 'el.innerText = ${jsonEncode(innerText)};' : ''}
+      return JSON.stringify(window.__nanoDevTools?.inspectEl(el) || null);
+    ''');
+    final val = raw?.value is String ? jsonDecode(raw!.value as String) : raw?.value;
+    return val is Map ? BrowserInspectedElement.fromJson(val) : null;
+  }
+
+  /// Ejecuta JavaScript síncrono o asíncrono (`await`) en vivo; devuelve texto si no se emitió por bridge.
+  static Future<({bool bridged, String output})> evalJs(
+    InAppWebViewController ctrl,
+    String code,
+  ) async {
     try {
       final safe = jsonEncode(code);
-      final raw = await controller.callAsyncJavaScript(
-        functionBody: '''
-          try {
-            const r = (0, eval)($safe);
-            const out = (typeof r === 'object') ? JSON.stringify(r, null, 2) : String(r);
-            window.__nanoDevTools?.pushLog('EVAL', '> ' + $safe + ' => ' + out);
-            return out;
-          } catch (e) {
-            window.__nanoDevTools?.pushLog('ERR', String(e));
-            return 'Error: ' + e;
-          }
-        ''',
-      );
-      return '${raw?.value ?? 'undefined'}';
+      final raw = await ctrl.callAsyncJavaScript(functionBody: '''
+        try {
+          const fn = new Function('return (async () => { return (' + $safe + '); })()');
+          let r; try { r = await fn(); } catch (_) { r = (0, eval)($safe); }
+          const out = (typeof r === 'object' && r !== null) ? JSON.stringify(r, null, 2) : String(r);
+          const bridged = !!(window.__nanoDevTools && typeof window.__nanoDevTools.pushLog === 'function');
+          if (bridged) window.__nanoDevTools.pushLog('EVAL', '> ' + $safe + ' => ' + out);
+          return JSON.stringify({ bridged, out });
+        } catch (e) {
+          const err = String(e);
+          const bridged = !!(window.__nanoDevTools && typeof window.__nanoDevTools.pushLog === 'function');
+          if (bridged) window.__nanoDevTools.pushLog('ERROR', err);
+          return JSON.stringify({ bridged, out: 'Error: ' + err });
+        }
+      ''');
+      final decoded = raw?.value is String ? jsonDecode(raw!.value as String) : raw?.value;
+      if (decoded is Map) {
+        return (bridged: decoded['bridged'] == true, output: '${decoded['out'] ?? 'undefined'}');
+      }
+      return (bridged: false, output: '${raw?.value ?? 'undefined'}');
     } catch (e) {
-      return 'Error ejecutando JS: $e';
+      return (bridged: false, output: 'Error JS: $e');
     }
   }
 }

@@ -26,6 +26,8 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onBack;
   final VoidCallback onToggleMode;
   final VoidCallback onReload;
+  final VoidCallback? onOpenDevTools;
+  final bool isCompactDesktop;
 
   const WhatsAppWebAppBar({
     super.key,
@@ -36,10 +38,12 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onBack,
     required this.onToggleMode,
     required this.onReload,
+    this.onOpenDevTools,
+    this.isCompactDesktop = false,
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(52);
+  Size get preferredSize => Size.fromHeight(isCompactDesktop ? 42 : 52);
 
   @override
   Widget build(BuildContext context) {
@@ -77,20 +81,24 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
       child: NanoDrawerHeader(
         child: Row(
           children: [
-          IconButton(
-            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-            padding: EdgeInsets.zero,
-            icon: Icon(
-              isConversationActive
-                  ? Icons.arrow_back
-                  : Icons.arrow_back_ios_new_rounded,
-              size: 19,
-              color: colors.onSurfaceVariant,
+          if (!isCompactDesktop || isConversationActive || Navigator.canPop(context))
+            IconButton(
+              constraints: BoxConstraints.tightFor(
+                width: isCompactDesktop ? 36 : 44,
+                height: isCompactDesktop ? 36 : 44,
+              ),
+              padding: EdgeInsets.zero,
+              icon: Icon(
+                isConversationActive
+                    ? Icons.arrow_back
+                    : Icons.arrow_back_ios_new_rounded,
+                size: 19,
+                color: colors.onSurfaceVariant,
+              ),
+              tooltip: isConversationActive ? 'Volver a chats' : 'Volver a Nano',
+              onPressed: onBack,
             ),
-            tooltip: isConversationActive ? 'Volver a chats' : 'Volver a Nano',
-            onPressed: onBack,
-          ),
-          const SizedBox(width: 2),
+          SizedBox(width: isCompactDesktop ? 8 : 2),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -133,6 +141,16 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
               ],
             ),
           ),
+          if (onOpenDevTools != null)
+            IconButton(
+              icon: Icon(
+                Icons.developer_board_rounded,
+                size: 19,
+                color: colors.onSurfaceVariant,
+              ),
+              tooltip: 'WebView2 DevTools nativo',
+              onPressed: onOpenDevTools,
+            ),
           IconButton(
             icon: Icon(
               isOriginalMode
@@ -142,8 +160,8 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
               color: colors.onSurfaceVariant,
             ),
             tooltip: isOriginalMode
-                ? 'Activar vista móvil'
-                : 'Ver modo web original',
+                ? 'Cambiar a vista 1 columna'
+                : 'Cambiar a escritorio nativo',
             onPressed: onToggleMode,
           ),
           IconButton(

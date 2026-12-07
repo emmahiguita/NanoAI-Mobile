@@ -73,7 +73,7 @@ extension _ApiProviderCredentials on _McpApiProviderSettingsCardState {
             vertical: 12,
           ),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.zero,
+            borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(
               color: isDark
                   ? Colors.white.withValues(alpha: 0.12)
@@ -82,7 +82,7 @@ extension _ApiProviderCredentials on _McpApiProviderSettingsCardState {
             ),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.zero,
+            borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(
               color: isDark
                   ? Colors.white.withValues(alpha: 0.12)
@@ -91,7 +91,7 @@ extension _ApiProviderCredentials on _McpApiProviderSettingsCardState {
             ),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.zero,
+            borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(color: visual.outline.withValues(alpha: 0.8), width: 1.2),
           ),
           suffixIcon: IconButton(

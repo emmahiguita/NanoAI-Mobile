@@ -46,6 +46,10 @@ class _MobileLinuxScreenState extends ConsumerState<MobileLinuxScreen> {
       registerKaliDistribution(kaliManager);
       _kaliRegistered = true;
     }
+    final alpineDist = ref.read(alpineDistributionProvider);
+    if (alpineDist != null) {
+      registerAlpineDistribution(alpineDist);
+    }
   }
 
   @override

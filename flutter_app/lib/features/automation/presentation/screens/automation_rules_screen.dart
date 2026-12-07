@@ -29,6 +29,7 @@ part 'automation_rules_dialogs.part.dart';
 part 'automation_rules_sections.part.dart';
 part 'automation_rules_card.dart';
 part 'automation_rules_creator.dart';
+part 'automation_rules_formatters.part.dart';
 part 'automation_rules_widgets.dart';
 
 /// Gestión de reglas de automatización (listar / activar / desactivar / borrar).

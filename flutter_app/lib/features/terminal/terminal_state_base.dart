@@ -18,6 +18,8 @@ abstract class _TerminalStateBase extends State<NanoTerminal>
 
   LinuxDistribution? get _ubuntu => _deps.ubuntu;
 
+  LinuxDistribution? get _alpine => _deps.alpine;
+
   /// TerminalServices para plugins (DIP).
   late final TerminalServices _services = TerminalServices(
     ctx: _ctx,
@@ -32,12 +34,13 @@ abstract class _TerminalStateBase extends State<NanoTerminal>
     getKali: () => _kali,
     getProot: () => _proot,
     getUbuntu: () => _ubuntu,
+    getAlpine: () => _alpine,
     getToolDispatcher: () => widget.toolDispatcher,
     ensureMcpReady: widget.ensureMcpReady,
     skillContextSource: widget.skillContextSource,
     openPty: (argv, {env, ldPreload}) =>
         _ptyOpen(argv, env: env, ldPreload: ldPreload),
-    deviceId: _devId,
+    getDeviceId: () => _devId,
     onClear: () {
       if (mounted) _controller.clear();
     },
@@ -58,7 +61,7 @@ abstract class _TerminalStateBase extends State<NanoTerminal>
         Navigator.of(context).pushNamed(route);
       }
     },
-    mounted: mounted,
+    isMounted: () => mounted,
   );
 
   final HardwareInfoService _hw = HardwareInfoService();

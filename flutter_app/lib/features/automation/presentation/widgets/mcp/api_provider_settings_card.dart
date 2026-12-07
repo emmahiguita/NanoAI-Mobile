@@ -4,6 +4,8 @@ import 'package:nanoai/core/providers/api_provider_service_provider.dart';
 import 'package:nanoai/core/services/api_credential_selection.dart';
 import 'package:nanoai/core/services/api_provider_probe.dart';
 import 'package:nanoai/core/services/api_provider_service.dart';
+import 'package:nanoai/core/services/remote_inference_config.dart';
+import 'package:nanoai/core/theme/nano_motion.dart';
 import 'package:nanoai/core/widgets/navigation/nano_nav_constants.dart'
     show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import 'package:nanoai/features/automation/presentation/automation_visual_theme.dart';
@@ -11,6 +13,8 @@ import 'package:nanoai/features/automation/presentation/automation_visual_theme.
 import 'api_provider_test_chat.dart';
 
 part 'api_provider_settings_form.dart';
+part 'api_provider_desktop_workspace.part.dart';
+part 'api_provider_desktop_rail_tile.part.dart';
 part 'api_provider_settings_selector.part.dart';
 part 'api_provider_settings_form_fields.part.dart';
 part 'api_provider_settings_actions.dart';

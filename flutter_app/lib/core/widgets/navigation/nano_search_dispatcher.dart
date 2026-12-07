@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../../providers/chat_provider.dart';
+import '../../router/app_router.dart';
+import '../../router/nano_route_policy.dart';
 import '../../../features/browser/application/browser_tab_notifier.dart';
 import '../../../features/browser/application/browser_webview_registry.dart';
 import '../../../features/browser/domain/browser_url_resolver.dart';
@@ -42,7 +43,7 @@ class NanoSearchDispatcher {
     final lower = query.toLowerCase();
 
     if (_isBrowserHomeKeyword(lower)) {
-      context.go('/browser');
+      AppRouter.router.go('/browser');
       return;
     }
 
@@ -57,7 +58,7 @@ class NanoSearchDispatcher {
 
     if (_isShellInvocation(query, lower)) {
       final cleanCmd = query.replaceFirst(RegExp(r'^[/ >\$]+'), '').trim();
-      context.go(
+      AppRouter.router.push(
         '/terminal/shell?cmd=${Uri.encodeComponent(cleanCmd.isEmpty ? query : cleanCmd)}',
       );
       return;
@@ -65,12 +66,14 @@ class NanoSearchDispatcher {
 
     final route = _directRoutes[lower];
     if (route != null) {
-      route.$2 ? context.go(route.$1) : context.push(route.$1);
+      route.$2
+          ? AppRouter.router.go(route.$1)
+          : NanoRoutePolicy.pushIfNotCurrent(AppRouter.router, route.$1);
       return;
     }
 
     if (lower == 'chat') {
-      context.push('/chat');
+      _openChatIfNeeded();
       return;
     }
 
@@ -84,7 +87,12 @@ class NanoSearchDispatcher {
         container!.read(chatProvider.notifier).send(query);
       }
     } catch (_) {}
-    context.push('/chat');
+    _openChatIfNeeded();
+  }
+
+  /// Evita apilar una segunda instancia de `/chat` y opera incluso fuera de `GoRouterState`.
+  static void _openChatIfNeeded() {
+    NanoRoutePolicy.pushIfNotCurrent(AppRouter.router, '/chat');
   }
 
   static void _openUrlInBrowser(
@@ -111,6 +119,6 @@ class NanoSearchDispatcher {
           .controllerFor(activeTabId)
           ?.loadUrl(urlRequest: URLRequest(url: WebUri(resolvedUrl)));
     } catch (_) {}
-    context.go('/browser?url=${Uri.encodeComponent(resolvedUrl)}');
+    AppRouter.router.go('/browser?url=${Uri.encodeComponent(resolvedUrl)}');
   }
 }

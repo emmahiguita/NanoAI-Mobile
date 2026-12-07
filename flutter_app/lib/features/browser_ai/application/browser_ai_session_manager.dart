@@ -56,16 +56,16 @@ class BrowserAiSessionManager {
     final tabState = _ref.read(browserTabProvider);
     final registry = _ref.read(browserWebViewRegistryProvider);
 
-    // 0. WebView persistente oculto ya vivo en segundo plano
-    final headlessCtrl = _headlessPool.controllerFor(provider.id);
-    if (headlessCtrl != null) return headlessCtrl;
-
-    // 1. Tab vivo en memoria
+    // 1. Tab vivo en memoria (prioriza pestaña visible tras login sobre headless obsoleto)
     final session = _sessions[provider.id];
     if (session?.tabId != null) {
       final ctrl = registry.controllerFor(session!.tabId!);
       if (ctrl != null) return ctrl;
     }
+
+    // 2. WebView persistente oculto ya vivo en segundo plano
+    final headlessCtrl = _headlessPool.controllerFor(provider.id);
+    if (headlessCtrl != null) return headlessCtrl;
 
     // 2. TabId guardado en disco (sobrevive reinicios)
     final savedTabId = await BrowserAiSessionPrefs.loadTabId(provider.id);
@@ -101,6 +101,8 @@ class BrowserAiSessionManager {
 
   /// Abre la pestaña visible en `/browser` solo cuando se requiere login o CAPTCHA.
   Future<void> openVisibleLoginTab(BrowserAiProvider provider) async {
+    // Libera cualquier WebView headless atascado en la pantalla de login antes de abrir pestaña visible.
+    await _headlessPool.dispose(provider.id);
     final tabNotifier = _ref.read(browserTabProvider.notifier);
     final tabState = _ref.read(browserTabProvider);
     for (final tab in tabState.tabs) {
@@ -121,6 +123,10 @@ class BrowserAiSessionManager {
     await BrowserAiSessionPrefs.saveTabId(provider.id, newTabId);
     AppRouter.router.go('/browser');
   }
+
+  /// Actualiza explícitamente el estado de autenticación tras una comprobación exitosa o fallida.
+  void markLoggedIn(String providerId, bool isLoggedIn) =>
+      _updateSession(providerId, isLoggedIn: isLoggedIn);
 
   /// Actualiza los metadatos de sesión de un proveedor.
   void _updateSession(

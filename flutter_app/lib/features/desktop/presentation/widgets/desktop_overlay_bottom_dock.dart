@@ -1,3 +1,13 @@
+// desktop_overlay_bottom_dock.dart — Posicionador animado del dock inferior VNC.
+//
+// QUÉ HACE: Anima la entrada y salida vertical de [DesktopStreamBottomBar]
+//   respetando los insets reales del sistema (`MediaQuery.paddingOf`).
+// CÓMO FUNCIONA: Usa [AnimatedPositioned] dentro del [Stack] del overlay y
+//   centra la cápsula con [Center] para que en modo horizontal flote de forma
+//   compacta y equilibrada sin estirarse de borde a borde.
+// POR QUÉ EXISTE: Separa la geometría de posicionamiento y safe areas del
+//   contenido interactivo del dock (SRP - SOLID).
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -46,32 +56,36 @@ class DesktopOverlayBottomDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final horizontalLeft = isLandscape ? math.max(12.0, padding.left + 12.0) : 10.0;
+    final horizontalRight = isLandscape ? math.max(12.0, padding.right + 12.0) : 10.0;
+    final bottomOffset = padding.bottom + (isLandscape ? 6.0 : 8.0);
+
     return AnimatedPositioned(
       duration: animDuration,
       curve: Curves.easeOutCubic,
-      bottom: visible ? (padding.bottom + 8.0) : -140,
+      bottom: visible ? bottomOffset : -140,
       left: 0,
       right: 0,
       child: Padding(
-        padding: EdgeInsets.only(
-          left: isLandscape ? math.max(12.0, padding.left + 16.0) : 10.0,
-          right: isLandscape ? math.max(12.0, padding.right + 16.0) : 10.0,
-        ),
-        child: DesktopStreamBottomBar(
-          colors: colors,
-          pointerMode: pointerMode,
-          keyboardVisible: keyboardVisible,
-          zoom: zoom,
-          compact: isLandscape,
-          floating: true,
-          onTouch: onTouch,
-          onPan: onPan,
-          onTrackpad: onTrackpad,
-          onKeyboard: onKeyboard,
-          onZoom: onZoom,
-          onCommands: onCommands,
-          onApps: onApps,
-          onMore: onMore,
+        padding: EdgeInsets.only(left: horizontalLeft, right: horizontalRight),
+        // Centra la cápsula para que en modo horizontal mantenga un ancho
+        // compacto y ergonómico sin invadir las esquinas del escritorio.
+        child: Center(
+          child: DesktopStreamBottomBar(
+            colors: colors,
+            pointerMode: pointerMode,
+            keyboardVisible: keyboardVisible,
+            zoom: zoom,
+            compact: isLandscape,
+            onTouch: onTouch,
+            onPan: onPan,
+            onTrackpad: onTrackpad,
+            onKeyboard: onKeyboard,
+            onZoom: onZoom,
+            onCommands: onCommands,
+            onApps: onApps,
+            onMore: onMore,
+          ),
         ),
       ),
     );

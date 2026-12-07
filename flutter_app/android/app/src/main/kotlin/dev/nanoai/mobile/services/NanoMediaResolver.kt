@@ -30,7 +30,10 @@ data class ResolvedMedia(
 class NanoMediaResolver(private val context: Context) {
 
     private val sniffer = NanoSnaptubeSniffer(context)
-    private val worker = Executors.newCachedThreadPool()
+    // Pool acotado de 2 hilos daemon para evitar proliferación sin límite de hilos nativos.
+    private val worker = Executors.newFixedThreadPool(2) { r ->
+        Thread(r, "nano-media-resolver").apply { isDaemon = true }
+    }
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun resolveMedia(
@@ -39,30 +42,40 @@ class NanoMediaResolver(private val context: Context) {
         onResult: (media: ResolvedMedia?, error: String?) -> Unit,
     ) {
         val service = detectService(url)
-        worker.execute {
-            val cliFormats = NanoCliMediaExtractor.extractFormats(context, url, service)
-            if (cliFormats.isNotEmpty()) {
-                val media = buildResolvedMedia(cliFormats, isAudioOnly, service)
-                mainHandler.post { onResult(media, null) }
-                return@execute
-            }
+        try {
+            worker.execute {
+                try {
+                    val cliFormats = NanoCliMediaExtractor.extractFormats(context, url, service)
+                    if (cliFormats.isNotEmpty()) {
+                        val media = buildResolvedMedia(cliFormats, isAudioOnly, service)
+                        mainHandler.post { onResult(media, null) }
+                        return@execute
+                    }
 
-            val apiFormats = NanoSocialApiExtractor.extract(url, service)
-            if (apiFormats.isNotEmpty()) {
-                val media = buildResolvedMedia(apiFormats, isAudioOnly, service)
-                mainHandler.post { onResult(media, null) }
-                return@execute
-            }
+                    val apiFormats = NanoSocialApiExtractor.extract(url, service)
+                    if (apiFormats.isNotEmpty()) {
+                        val media = buildResolvedMedia(apiFormats, isAudioOnly, service)
+                        mainHandler.post { onResult(media, null) }
+                        return@execute
+                    }
 
-            mainHandler.post {
-                sniffer.sniffFormats(url, service, isAudioOnly) { sniffed, error ->
-                    if (sniffed.isNotEmpty()) {
-                        onResult(buildResolvedMedia(sniffed, isAudioOnly, service), null)
-                    } else {
-                        onResult(null, error ?: "No se encontró flujo descargable en $service")
+                    mainHandler.post {
+                        sniffer.sniffFormats(url, service, isAudioOnly) { sniffed, error ->
+                            if (sniffed.isNotEmpty()) {
+                                onResult(buildResolvedMedia(sniffed, isAudioOnly, service), null)
+                            } else {
+                                onResult(null, error ?: "No se encontró flujo descargable en $service")
+                            }
+                        }
+                    }
+                } catch (t: Throwable) {
+                    mainHandler.post {
+                        onResult(null, t.message ?: "Error interno resolviendo $service")
                     }
                 }
             }
+        } catch (t: Throwable) {
+            mainHandler.post { onResult(null, t.message ?: "Resolver no disponible") }
         }
     }
 

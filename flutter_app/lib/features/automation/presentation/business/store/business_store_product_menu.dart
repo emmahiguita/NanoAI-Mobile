@@ -23,10 +23,11 @@ class BusinessStoreProductMenu extends StatelessWidget {
     required this.onOpen,
     required this.onEdit,
     required this.onShare,
+    required this.onDelete,
   });
 
   final BusinessProduct product;
-  final ValueChanged<BusinessProduct> onOpen, onEdit, onShare;
+  final ValueChanged<BusinessProduct> onOpen, onEdit, onShare, onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -67,9 +68,15 @@ class BusinessStoreProductMenu extends StatelessWidget {
       context,
       title: product.name,
       options: const [
-        BusinessLibraryOption('open', 'Ver producto', icon: Icons.visibility_outlined),
+        BusinessLibraryOption('open', 'Ver ficha', icon: Icons.visibility_outlined),
         BusinessLibraryOption('edit', 'Editar ficha', icon: Icons.edit_outlined),
         BusinessLibraryOption('share', 'Compartir', icon: Icons.ios_share_rounded),
+        BusinessLibraryOption(
+          'delete',
+          'Eliminar',
+          icon: Icons.delete_outline_rounded,
+          destructive: true,
+        ),
       ],
     );
     if (!context.mounted) return;
@@ -80,6 +87,8 @@ class BusinessStoreProductMenu extends StatelessWidget {
         onEdit(product);
       case 'share':
         onShare(product);
+      case 'delete':
+        onDelete(product);
     }
   }
 }

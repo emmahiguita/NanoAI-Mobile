@@ -89,12 +89,12 @@ class NanoOwlFlightCoordinator {
     return Rect.fromPoints(topLeft, end);
   }
 
-  /// Busca el anclaje activo del lado y la presentación que ya eligió navegación.
+  /// Busca el anclaje activo y lo mantiene dentro del área segura del overlay.
   Rect? _destination(NanoOwlAnchorRole role, OverlayState overlay) {
     for (final anchor in _anchors.toList().reversed) {
       if (anchor.widget.role != role || !anchor._visible) continue;
       final rect = _measure(anchor.context, overlay);
-      if (rect != null) return rect;
+      if (rect != null) return _clampBoundsToViewport(overlay, rect);
     }
     return null;
   }

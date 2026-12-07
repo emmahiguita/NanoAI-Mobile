@@ -34,12 +34,9 @@ class ModelBrandLogo extends StatelessWidget {
       return GemmaBrandIcon(size: size);
     }
     final info = _resolveBrand(name, isDetected);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    // Avatares monocromáticos ejecutivos legibles, sin colores neón/morados saturados.
-    final bgColors = isDark
-        ? const [Color(0xFF1E293B), Color(0xFF334155)]
-        : const [Color(0xFFF1F5F9), Color(0xFFE2E8F0)];
-    final foreground = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B);
+    final scheme = Theme.of(context).colorScheme;
+    final bgColors = [scheme.surfaceContainerHigh, scheme.surfaceContainerHighest];
+    final foreground = scheme.onSurface;
     return Container(
       width: size,
       height: size,

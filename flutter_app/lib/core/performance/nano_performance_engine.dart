@@ -91,12 +91,16 @@ class NanoPerformanceEngine {
 
   static const _methodChannel = MethodChannel(NanoRuntimeChannels.performance);
   static const _eventChannel = EventChannel(NanoRuntimeChannels.thermalEvents);
+  static bool get _isMobile =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
 
   Stream<ThermalEvent>? _thermalStream;
   ThermalEvent _latestThermal = ThermalEvent.normal;
   ThermalEvent get latestThermal => _latestThermal;
 
   Stream<ThermalEvent> get thermalEvents {
+    if (!_isMobile) return const Stream<ThermalEvent>.empty();
     return _thermalStream ??= _eventChannel
         .receiveBroadcastStream()
         .map((event) {
@@ -114,6 +118,7 @@ class NanoPerformanceEngine {
   }
 
   Future<bool> setMode(NanoPerformanceMode mode) async {
+    if (!_isMobile) return false;
     try {
       final ok = await _methodChannel.invokeMethod<bool>('setMode', {
         'mode': mode.name,
@@ -126,6 +131,7 @@ class NanoPerformanceEngine {
   }
 
   Future<NanoPerformanceMode> getMode() async {
+    if (!_isMobile) return NanoPerformanceMode.turbo;
     try {
       final modeStr = await _methodChannel.invokeMethod<String>('getMode');
       return NanoPerformanceMode.values.firstWhere(
@@ -138,6 +144,7 @@ class NanoPerformanceEngine {
   }
 
   Future<ThermalEvent> getThermalStatus() async {
+    if (!_isMobile) return ThermalEvent.normal;
     try {
       final res = await _methodChannel.invokeMapMethod<Object?, Object?>(
         'getThermalStatus',
@@ -159,6 +166,7 @@ class NanoPerformanceEngine {
   }
 
   Future<void> reportWorkDuration(Duration duration) async {
+    if (!_isMobile) return;
     try {
       await _methodChannel.invokeMethod('reportWorkDuration', {
         'durationNs': duration.inMicroseconds * 1000,
@@ -167,6 +175,7 @@ class NanoPerformanceEngine {
   }
 
   Future<Map<String, dynamic>> getCapabilities() async {
+    if (!_isMobile) return const {'desktop': true};
     try {
       final res = await _methodChannel.invokeMapMethod<Object?, Object?>(
         'getCapabilities',

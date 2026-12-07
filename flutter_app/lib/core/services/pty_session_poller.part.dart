@@ -104,4 +104,49 @@ extension _PtySessionPoller on PtySession {
       );
     }
   }
+
+  /// Limpieza síncrona de emergencia si falla el arranque del polling tras ptySpawn.
+  void _closeSync() {
+    if (_closed) return;
+    _closed = true;
+    _poll?.cancel();
+    _poll = null;
+    if (!_out.isClosed) _out.close();
+    if (!_done.isClosed) {
+      _done.add(null);
+      _done.close();
+    }
+    PtySession._runtime.ptyClose(_id).ignore();
+  }
+
+  /// Cierra la sesión PTY, libera el descriptor master y completa los streams.
+  Future<void> _closeAsync() async {
+    if (_closed) return;
+    _closed = true;
+    _poll?.cancel();
+    _poll = null;
+    try {
+      await PtySession._runtime.ptyClose(_id);
+      _logger?.event(
+        'pty.close.ok',
+        layer: 'pty',
+        traceId: _traceId,
+        data: {'sessionId': _id},
+      );
+    } catch (e, st) {
+      _logger?.event(
+        'pty.close.error',
+        layer: 'pty',
+        traceId: _traceId,
+        error: e,
+        stackTrace: st,
+        data: {'sessionId': _id},
+      );
+    }
+    if (!_out.isClosed) _out.close();
+    if (!_done.isClosed) {
+      _done.add(null);
+      _done.close();
+    }
+  }
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/execution_graph/nano_execution_graph.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
@@ -45,49 +47,58 @@ class _ChatExecutionTraceSheetState extends State<ChatExecutionTraceSheet>
 
   @override
   Widget build(BuildContext context) {
-    final height = (MediaQuery.sizeOf(context).height * 0.72).clamp(360.0, 560.0);
-    return SizedBox(
-      height: height,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: TabBar(
-              controller: _tabController,
-              dividerColor: Colors.transparent,
-              indicatorSize: TabBarIndicatorSize.tab,
-              labelStyle: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 12.5,
-              ),
-              tabs: const [
-                Tab(text: 'Secuencia'),
-                Tab(text: 'Grafo (DAG)'),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                const NanoAgentSequenceView(),
-                NanoExecutionGraphView(
-                  onNodeTap: (node) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('${node.title} · ${node.status.label}'),
-                        duration: const Duration(seconds: 2),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                  },
+    // Respeta la altura máxima real del contenedor modal para evitar overflow
+    // en modo horizontal donde `maxHeight` puede ser inferior a 360 dp.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : MediaQuery.sizeOf(context).height * 0.72;
+        final height = math.min(available, math.min(560.0, available));
+        return SizedBox(
+          height: height,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: TabBar(
+                  controller: _tabController,
+                  dividerColor: Colors.transparent,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  labelStyle: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                  ),
+                  tabs: const [
+                    Tab(text: 'Secuencia'),
+                    Tab(text: 'Grafo (DAG)'),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    const NanoAgentSequenceView(),
+                    NanoExecutionGraphView(
+                      onNodeTap: (node) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('${node.title} · ${node.status.label}'),
+                            duration: const Duration(seconds: 2),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

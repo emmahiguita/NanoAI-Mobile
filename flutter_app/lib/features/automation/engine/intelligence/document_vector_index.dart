@@ -102,6 +102,13 @@ final class DocumentVectorIndex {
     }
   }
 
+  /// Elimina fragmentos huérfanos de archivos borrados o renombrados fuera del conjunto vigente.
+  bool prunePaths(Set<String> validPaths) {
+    final before = _chunks.length;
+    _chunks.removeWhere((c) => !validPaths.contains(c.path));
+    return _chunks.length != before;
+  }
+
   /// Ranking BM25 sobre todos los fragmentos indexados (opcionalmente filtrado por rutas).
   List<({IndexedDocumentChunk chunk, double score})> searchBm25(
     String query, {

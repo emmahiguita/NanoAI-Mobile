@@ -2,6 +2,7 @@ library;
 
 import 'dart:async';
 import '../../../core/widgets/nano_glass_window_tracker.dart';
+import '../../../core/widgets/navigation/nano_shell_bar_scope.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -50,7 +51,8 @@ class _NanoFloatingAssistantState extends State<NanoFloatingAssistant>
   late bool expanded;
   bool isVisible = false;
   bool _dragging = false;
-  // Posición inicial segura en el costado derecho, libre del AppBar y del dock
+  bool _hasUserPositioned = false;
+  // Posición inicial lógica; antes del primer arrastre se ancla dinámicamente al borde derecho.
   Offset position = const Offset(280, 420);
 
   // Animador magnético iOS (snap-to-edge)

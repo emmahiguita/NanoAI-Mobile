@@ -8,30 +8,35 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Delegado de [ExecBinChannelHandler] para workers nativos, paquetes,
- * escritorio gráfico (VNC/XServer) y permisos de almacenamiento.
+ * permisos de almacenamiento y coordinación de [ExecBinDesktopSessionDelegate].
  *
  * Se conecta con [NativeRuntimeSupervisor] en [ioScope] para evitar bloqueos
  * en el hilo principal durante conexiones `:nanoshell` o arranques X11, y
  * reutiliza [ExecBinProbeDelegate.postResult] para responder a Flutter.
  */
 internal class ExecBinWorkerDesktopDelegate(
-    private val activity: Activity,
+    activity: Activity,
     private val ioScope: CoroutineScope,
-    private val mainHandler: Handler,
+    mainHandler: Handler,
     private val nativeSupervisor: NativeRuntimeSupervisor,
     private val probeDelegate: ExecBinProbeDelegate,
     private val onRequestStoragePermission: ((MethodChannel.Result) -> Unit)? = null,
 ) {
     companion object {
-        private const val DESKTOP_START_TIMEOUT_MS = 60_000L
         private const val TAG = "ExecBinChannel"
     }
+
+    private val desktopSession = ExecBinDesktopSessionDelegate(
+        activity = activity,
+        ioScope = ioScope,
+        mainHandler = mainHandler,
+        nativeSupervisor = nativeSupervisor,
+        probeDelegate = probeDelegate,
+    )
 
     /** Lanza un comando en el worker nativo fuera del hilo principal. */
     fun handleWorkerSpawn(call: MethodCall, result: MethodChannel.Result) {
@@ -48,7 +53,7 @@ internal class ExecBinWorkerDesktopDelegate(
         }
 
         // spawnWorker() puede esperar la conexión :nanoshell; corre en IO para no congelar la UI.
-        ioScope.launch {
+        desktopSession.launchGuarded(ioScope, probeDelegate, result, "spawn_error") {
             try {
                 val taskId = withContext(Dispatchers.IO) {
                     nativeSupervisor.spawnWorker(binaryPath, argv, envp, ldPreload)
@@ -79,10 +84,8 @@ internal class ExecBinWorkerDesktopDelegate(
             result.error("bad_args", "taskId requerido", null)
             return
         }
-        ioScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                nativeSupervisor.killWorkerTask(taskId)
-            }
+        desktopSession.launchGuarded(ioScope, probeDelegate, result, "kill_task_error") {
+            val ok = withContext(Dispatchers.IO) { nativeSupervisor.killWorkerTask(taskId) }
             probeDelegate.postResult(result) { it.success(ok) }
         }
     }
@@ -97,7 +100,7 @@ internal class ExecBinWorkerDesktopDelegate(
             return
         }
 
-        ioScope.launch {
+        desktopSession.launchGuarded(ioScope, probeDelegate, result, "install_error") {
             val ok = nativeSupervisor.installPackages(pkgs) { stage, pct ->
                 Log.i(TAG, "install $stage $pct%")
             }
@@ -110,7 +113,7 @@ internal class ExecBinWorkerDesktopDelegate(
 
     /** Instala los componentes del entorno gráfico de escritorio. */
     fun handleInstallGraphical(result: MethodChannel.Result) {
-        ioScope.launch {
+        desktopSession.launchGuarded(ioScope, probeDelegate, result, "install_error") {
             val ok = nativeSupervisor.installGraphical { stage, pct ->
                 Log.i(TAG, "graphical $stage $pct%")
             }
@@ -121,41 +124,9 @@ internal class ExecBinWorkerDesktopDelegate(
         }
     }
 
-    /**
-     * Inicia el escritorio virtual con geometría opcional y guarda un timeout de 60s
-     * mediante [AtomicBoolean] para evitar doble respuesta entre hilos.
-     */
-    fun handleStartDesktop(call: MethodCall, result: MethodChannel.Result) {
-        val vncPassword = call.argument<String>("vncPassword") ?: ""
-        val width = call.argument<Int>("width") ?: 0
-        val height = call.argument<Int>("height") ?: 0
-        val done = AtomicBoolean(false)
-        val timeoutRunnable = Runnable {
-            if (done.compareAndSet(false, true)) {
-                result.error("desktop_timeout", "Timeout esperando inicio de desktop (60s)", null)
-            }
-        }
-        mainHandler.postDelayed(timeoutRunnable, DESKTOP_START_TIMEOUT_MS)
-
-        nativeSupervisor.startDesktop(
-            vncPassword = vncPassword,
-            width = width,
-            height = height,
-            onStatus = { status -> Log.i(TAG, status) },
-            onReady = {
-                if (done.compareAndSet(false, true)) {
-                    mainHandler.removeCallbacks(timeoutRunnable)
-                    activity.runOnUiThread { result.success(true) }
-                }
-            },
-            onError = { msg ->
-                if (done.compareAndSet(false, true)) {
-                    mainHandler.removeCallbacks(timeoutRunnable)
-                    activity.runOnUiThread { result.error("desktop_failed", msg, null) }
-                }
-            },
-        )
-    }
+    /** Inicia el escritorio virtual con geometría opcional y timeout de 60s. */
+    fun handleStartDesktop(call: MethodCall, result: MethodChannel.Result) =
+        desktopSession.handleStartDesktop(call, result)
 
     /** Reenvía la solicitud de permisos compartidos al callback de MainActivity. */
     fun handleRequestStoragePermission(result: MethodChannel.Result) {
@@ -168,30 +139,14 @@ internal class ExecBinWorkerDesktopDelegate(
     }
 
     /** Detiene el escritorio gráfico y notifica al finalizar. */
-    fun handleStopDesktop(result: MethodChannel.Result) {
-        ioScope.launch {
-            nativeSupervisor.stopDesktop()
-            probeDelegate.postResult(result) { it.success(true) }
-        }
-    }
+    fun handleStopDesktop(result: MethodChannel.Result) =
+        desktopSession.handleStopDesktop(result)
 
     /** Lanza una aplicación X11 dentro de la sesión de escritorio activa. */
-    fun handleLaunchApp(call: MethodCall, result: MethodChannel.Result) {
-        val app = (call.arguments as? Map<*, *>)?.get("app") as? String
-        if (app == null) {
-            result.error("bad_args", "app requerido", null)
-            return
-        }
-        ioScope.launch {
-            val ok = nativeSupervisor.launchApp(app)
-            probeDelegate.postResult(result) { it.success(ok) }
-        }
-    }
+    fun handleLaunchApp(call: MethodCall, result: MethodChannel.Result) =
+        desktopSession.handleLaunchApp(call, result)
 
     /** Consulta el estado actual del escritorio gráfico en el hilo de UI. */
-    fun handleGetDesktopStatus(result: MethodChannel.Result) {
-        nativeSupervisor.getDesktopStatus { status ->
-            activity.runOnUiThread { result.success(status) }
-        }
-    }
+    fun handleGetDesktopStatus(result: MethodChannel.Result) =
+        desktopSession.handleGetDesktopStatus(result)
 }

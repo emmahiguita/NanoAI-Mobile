@@ -1,12 +1,17 @@
-// agy_control_dev_sections.part.dart — Cuenta de Google, Multi-CLI y estado real del Nano Runtime.
+// agy_control_dev_sections.part.dart — Cuenta de Google real, Multi-CLI y estado del Nano Runtime.
 //
 // QUÉ HACE:
-// Expone el estado del bridge, la cuenta de Google vinculada y el lanzamiento
-// directo de `agy`, `opencode` y `codex`.
+// Expone el estado del bridge, inicio/cambio/cierre de cuenta Google real y el
+// lanzamiento directo de `agy`, `opencode` y `codex`.
+// CÓMO FUNCIONA:
+// Se compila como `part` de `agy_control_sheet.dart` y despacha comandos reales
+// al PTY o al registro de terminal sin simulaciones.
+// POR QUÉ EXISTE:
+// Permite gestionar cuentas reales de Google directamente desde el panel CLI (< 200 líneas).
 part of 'agy_control_sheet.dart';
 
 extension _AgyControlDevSections on AgyControlSheet {
-  /// Estado, cuenta de Google y ecosistema Multi-CLI conectados al bridge 127.0.0.1:7788.
+  /// Estado, cuenta real de Google y ecosistema Multi-CLI conectados al bridge 127.0.0.1:7788.
   Widget _buildModelsSection(
     BuildContext context,
     ColorScheme scheme,
@@ -20,13 +25,37 @@ extension _AgyControlDevSections on AgyControlSheet {
       scheme: scheme,
       isDark: isDark,
       children: [
+        if (!hasEmail)
+          AgyActionItem(
+            icon: CupertinoIcons.person_badge_plus,
+            title: 'Iniciar sesión con Google (agy login)',
+            subtitle: 'Vincula tu cuenta real de Google con Antigravity CLI.',
+            onTap: () => _run(
+              context,
+              () => isCliActive
+                  ? onSendPtyBytes('/login\r'.codeUnits)
+                  : onRunCommand('agy login'),
+            ),
+          )
+        else
+          AgyActionItem(
+            icon: CupertinoIcons.arrow_2_circlepath,
+            title: 'Cambiar cuenta de Google',
+            subtitle: 'Activa: $email · Abre el selector oficial de cuentas.',
+            onTap: () => _run(
+              context,
+              () => isCliActive
+                  ? onSendPtyBytes('/cambiar-cuenta\r'.codeUnits)
+                  : onRunCommand('agy cambiar-cuenta'),
+            ),
+          ),
         AgyActionItem(
           icon: CupertinoIcons.person_crop_circle_badge_checkmark,
           title: hasEmail
-              ? 'Cuenta Google: $email (/cuenta)'
-              : 'Verificar cuenta Google (/cuenta)',
+              ? 'Verificar cuenta Google (/cuenta)'
+              : 'Estado de cuenta (/cuenta)',
           subtitle: hasEmail
-              ? 'Sesión sincronizada con ~/.gemini/antigravity-cli/antigravity-oauth-token.'
+              ? 'Sincronizada con ~/.gemini/antigravity-cli/antigravity-oauth-token.'
               : 'Consulta el estado de autenticación de Google en el CLI.',
           onTap: () => _run(
             context,
@@ -48,8 +77,8 @@ extension _AgyControlDevSections on AgyControlSheet {
         ),
         AgyActionItem(
           icon: CupertinoIcons.circle_grid_hex,
-          title: 'Modelos disponibles (/models)',
-          subtitle: 'Lista el modelo neuronal en RAM y el asistente agéntico.',
+          title: 'Modelos y rutas Web AI (/models)',
+          subtitle: 'Muestra el modelo real en Nano Runtime y cuentas @gemini / @chatgpt / @deepseek.',
           onTap: () => _run(
             context,
             () => isCliActive
@@ -73,9 +102,14 @@ extension _AgyControlDevSections on AgyControlSheet {
           AgyActionItem(
             icon: CupertinoIcons.square_arrow_right,
             title: 'Limpiar sesión CLI (agy logout)',
-            subtitle: 'Borra el token OAuth local del CLI para cambiar de correo.',
+            subtitle: 'Borra el token OAuth local del CLI y desconecta el bridge.',
             destructive: true,
-            onTap: () => _run(context, () => onRunCommand('agy logout')),
+            onTap: () => _run(
+              context,
+              () => isCliActive
+                  ? onSendPtyBytes('/logout\r'.codeUnits)
+                  : onRunCommand('agy logout'),
+            ),
           ),
       ],
     );

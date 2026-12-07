@@ -1,8 +1,10 @@
-import 'package:flutter/services.dart';
+import 'dart:typed_data';
+
+import '../engine/storage/automation_store_channel.dart';
 
 /// Contrato del índice nativo: metadatos/miniaturas, nunca deduce un destinatario.
 final class WhatsAppMediaCatalogClient {
-  static const _channel = MethodChannel('com.nanoai/automation_store');
+  static const _channel = AutomationStoreChannel();
   final _thumbnails = <String, Future<Uint8List?>>{};
 
   Future<Map<String, dynamic>> scan() async =>

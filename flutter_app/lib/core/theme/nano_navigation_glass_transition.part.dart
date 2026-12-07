@@ -77,7 +77,8 @@ class _NanoGlassMorphTransitionState extends State<NanoGlassMorphTransition> {
   @override
   Widget build(BuildContext context) {
     if (NanoMotion.reduceMotion(context)) {
-      return FadeTransition(opacity: widget.animation, child: widget.child);
+      // Mantiene Atrás y el historial del Navigator sin movimiento añadido.
+      return widget.child;
     }
 
     return RepaintBoundary(

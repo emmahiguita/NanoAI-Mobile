@@ -5,16 +5,18 @@
 // de formatos detectados (Video MP4, Audio MP3/M4A, Foto HD), más filtros y descarga en lote.
 //
 // CÓMO FUNCIONA:
-// Sincroniza selección con `controller.detectedMedia`, filtra por [NanoMediaType]
-// y delega la descarga real en `controller.downloadMedia(...)`.
+// Escucha `widget.controller`, sincroniza la selección con `controller.detectedMedia`,
+// filtra por [NanoMediaType] y delega la descarga real en `controller.downloadMedia(...)`.
 //
-// POR QUÉ:
-// Ofrece una experiencia visual clara, monocromática y sin bordes de color (< 200 líneas).
+// POR QUÉ EXISTE:
+// Ofrece una experiencia visual clara, adaptable a horizontal y sin bordes de color (< 200 líneas).
 library;
 
 import 'package:flutter/material.dart';
 import 'nano_ai_controller.dart';
 import 'nano_ai_models.dart';
+
+part 'nano_media_lead_card.part.dart';
 
 class NanoMediaSheet extends StatefulWidget {
   const NanoMediaSheet({super.key, required this.controller});
@@ -32,17 +34,38 @@ class _NanoMediaSheetState extends State<NanoMediaSheet> {
   @override
   void initState() {
     super.initState();
+    widget.controller.addListener(_onControllerChanged);
     _syncSelection(widget.controller.detectedMedia);
   }
 
   @override
   void didUpdateWidget(covariant NanoMediaSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller)) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      widget.controller.addListener(_onControllerChanged);
+    }
     if (!identical(_lastSource, widget.controller.detectedMedia)) {
       _syncSelection(widget.controller.detectedMedia);
     }
   }
 
+  @override
+  void dispose() {
+    // Libera el listener al desmontar para evitar fugas de memoria o callbacks zombi.
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    final items = widget.controller.detectedMedia;
+    if (!identical(_lastSource, items)) {
+      setState(() => _syncSelection(items));
+    }
+  }
+
+  /// Preselecciona el primer formato si hay varios tipos o todos si son homogéneos.
   void _syncSelection(List<NanoMediaResource> items) {
     _lastSource = items;
     _selected.clear();
@@ -54,14 +77,13 @@ class _NanoMediaSheetState extends State<NanoMediaSheet> {
   Widget build(BuildContext context) {
     final allItems = widget.controller.detectedMedia;
     if (allItems.isEmpty) return const SizedBox.shrink();
-    if (!identical(_lastSource, allItems)) _syncSelection(allItems);
 
     final items = _filterType == null
         ? allItems
         : allItems.where((e) => e.type == _filterType).toList();
     final hasMultipleTypes = allItems.map((e) => e.type).toSet().length > 1;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
+    final isLandscape = MediaQuery.orientationOf(context) == Orientation.landscape;
     final lead = allItems.first;
     final leadThumb = allItems
         .map((e) => e.thumbnailUrl ?? (e.type == NanoMediaType.image ? e.url : null))
@@ -73,51 +95,12 @@ class _NanoMediaSheetState extends State<NanoMediaSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerHigh.withValues(alpha: 0.72),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: SizedBox(
-                    width: 84,
-                    height: 52,
-                    child: leadThumb != null
-                        ? Image.network(
-                            leadThumb,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _thumbFallback(lead.type, colors),
-                          )
-                        : _thumbFallback(lead.type, colors),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        lead.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$host · ${allItems.length} formato(s) disponibles',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          _NanoMediaLeadCard(
+            lead: lead,
+            leadThumb: leadThumb,
+            host: host,
+            totalFormats: allItems.length,
+            fallbackIcon: _iconFor(lead.type),
           ),
           const SizedBox(height: 8),
           if (hasMultipleTypes)
@@ -136,41 +119,13 @@ class _NanoMediaSheetState extends State<NanoMediaSheet> {
                 ],
               ),
             ),
+          // En horizontal reduce la altura máxima de lista para evitar desbordamientos.
           ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 175),
+            constraints: BoxConstraints(maxHeight: isLandscape ? 112 : 175),
             child: ListView.builder(
               shrinkWrap: true,
               itemCount: items.length,
-              itemBuilder: (context, i) {
-                final item = items[i];
-                final sizeStr = _formatSize(item.estimatedBytes);
-                final qStr = item.quality ?? 'Original';
-                return CheckboxListTile(
-                  dense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  value: _selected.contains(item),
-                  secondary: Icon(_iconFor(item.type), size: 20, color: colors.onSurface),
-                  title: Text(
-                    '${item.typeLabel} · $qStr',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    sizeStr != null ? '$sizeStr · ${item.title}' : item.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  onChanged: (val) => setState(() {
-                    if (val == true) {
-                      _selected.add(item);
-                    } else {
-                      _selected.remove(item);
-                    }
-                  }),
-                );
-              },
+              itemBuilder: (context, i) => _buildResourceTile(items[i], colors),
             ),
           ),
           const SizedBox(height: 6),
@@ -186,11 +141,36 @@ class _NanoMediaSheetState extends State<NanoMediaSheet> {
     );
   }
 
-  Widget _thumbFallback(NanoMediaType type, ColorScheme colors) => Container(
-    color: colors.surfaceContainerHighest,
-    alignment: Alignment.center,
-    child: Icon(_iconFor(type), size: 22, color: colors.onSurfaceVariant),
-  );
+  /// Construye la fila seleccionable de cada formato multimedia disponible.
+  Widget _buildResourceTile(NanoMediaResource item, ColorScheme colors) {
+    final sizeStr = _formatSize(item.estimatedBytes);
+    final qStr = item.quality ?? 'Original';
+    return CheckboxListTile(
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+      value: _selected.contains(item),
+      secondary: Icon(_iconFor(item.type), size: 20, color: colors.onSurface),
+      title: Text(
+        '${item.typeLabel} · $qStr',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        sizeStr != null ? '$sizeStr · ${item.title}' : item.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 11),
+      ),
+      onChanged: (val) => setState(() {
+        if (val == true) {
+          _selected.add(item);
+        } else {
+          _selected.remove(item);
+        }
+      }),
+    );
+  }
 
   Widget _buildFilterChip(NanoMediaType? type, String label) => Padding(
     padding: const EdgeInsets.only(right: 6),

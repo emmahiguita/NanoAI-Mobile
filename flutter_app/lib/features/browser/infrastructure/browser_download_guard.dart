@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:nanoai/core/platform/browser_web_compatibility_bridge.dart';
+import 'browser_file_signature_sniffer.dart';
 
 /// Nivel de riesgo evaluado por Nano Download Guard.
 enum DownloadRiskLevel { low, medium, high, critical }
@@ -127,27 +127,26 @@ abstract final class BrowserDownloadGuard {
     required String declaredMime,
     required String sourceUrl,
   }) async {
-    final digest = await sha256.bind(file.openRead()).first;
-    final size = await file.length();
-    final warnings = <String>[];
-    if (sourceUrl.startsWith('http://')) {
-      warnings.add('Descargado por HTTP sin cifrado TLS.');
+    final raw = await BrowserFileSignatureSniffer.inspectAsMap(
+      file: file,
+      declaredMime: declaredMime,
+      sourceUrl: sourceUrl,
+    );
+    if (raw['ok'] == true) {
+      return _fromNativeMap(file.path, raw);
     }
-    final isApk = file.path.toLowerCase().endsWith('.apk');
     return BrowserDownloadInspectionReport(
       filename: file.uri.pathSegments.lastOrNull ?? 'archivo',
       path: file.path,
-      sizeBytes: size,
-      sha256: digest.toString(),
+      sizeBytes: await file.exists() ? await file.length() : 0,
+      sha256: '',
       declaredMime: declaredMime,
-      realMime: declaredMime.isEmpty ? 'application/octet-stream' : declaredMime,
+      realMime: 'application/octet-stream',
       mimeMismatch: false,
-      isApk: isApk,
+      isApk: file.path.toLowerCase().endsWith('.apk'),
       sourceUrl: sourceUrl,
-      riskLevel: warnings.isNotEmpty || isApk
-          ? DownloadRiskLevel.medium
-          : DownloadRiskLevel.low,
-      warnings: warnings,
+      riskLevel: DownloadRiskLevel.low,
+      warnings: const ['No se pudo calcular la firma del archivo.'],
     );
   }
 

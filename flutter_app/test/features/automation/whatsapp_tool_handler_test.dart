@@ -31,6 +31,7 @@ class _FakeMediaShare extends WhatsAppMediaShare {
     required String contact,
     String text = '',
     String? packageName,
+    String? expectedAlias,
     bool autoSend = true,
   }) async {
     lastContact = contact;

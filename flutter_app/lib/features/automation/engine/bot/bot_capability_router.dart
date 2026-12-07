@@ -53,7 +53,13 @@ final class BotCapabilityRouter {
   }
 
   /// Ejecuta la herramienta de forma segura con verificación previa de gobernanza.
-  Future<ToolOutcome> executeTool(ToolCall call) async {
+  /// Propaga [humanInitiated] y [confirmed] para que el dueño pueda aprobar acciones
+  /// que requieren confirmación explícita sin desactivar el motor de políticas.
+  Future<ToolOutcome> executeTool(
+    ToolCall call, {
+    bool humanInitiated = false,
+    bool confirmed = false,
+  }) async {
     if (!isAuthorized(call.tool)) {
       debugPrint(
         '[BotCapabilityRouter] Bloqueo de seguridad: Bot "${bot.name}" no tiene permiso para "${call.tool}".',
@@ -67,7 +73,11 @@ final class BotCapabilityRouter {
     }
 
     try {
-      return await dispatcher.runToolGuarded(call);
+      return await dispatcher.runToolGuarded(
+        call,
+        humanInitiated: humanInitiated,
+        confirmed: confirmed,
+      );
     } catch (e) {
       return ToolOutcome(
         verdict: PolicyVerdict.denied,

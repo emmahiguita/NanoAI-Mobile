@@ -1,18 +1,9 @@
-// whatsapp_web_scripts.dart
-//
-// QUÉ HACE:
-// Fachada para la inyección de scripts JS en WhatsApp Web InAppWebView.
-// Adapta la interfaz responsive móvil y sincroniza el estado de navegación de chats.
-//
-// CÓMO FUNCIONA:
-// - buildResponsiveScript: Configura el viewport dinámico móvil y aplica estilos CSS.
-// - buildObserverScript: Observa mutaciones en el DOM para detectar si el usuario está en
-//   la lista de contactos o dentro de una conversación (incluyendo grabación de voz y medios).
-// - Detecta `#main` mediante su header/footer para mantener el chat visible durante notas de voz.
-//
-// POR QUÉ:
-// Respeta SOLID (SRP, Facade), mantiene los scripts desacoplados y < 200 líneas.
+// whatsapp_web_scripts.dart — Fachada JS de adaptación responsive y navegación para WhatsApp Web.
+// QUÉ HACE: Inyecta CSS responsive móvil/tablet, oculta banners de descarga y observa el DOM.
+// CÓMO FUNCIONA: Configura viewport dinámico, marca paneles `#side`/`#main` y sincroniza el estado.
+// POR QUÉ EXISTE: Respeta SRP/Facade y mantiene los scripts desacoplados (< 199 líneas).
 
+import 'whatsapp_web_desktop_scripts.dart';
 import 'whatsapp_web_navigation_scripts.dart';
 import 'whatsapp_web_touch_scripts.dart';
 
@@ -51,9 +42,13 @@ class WhatsAppWebScripts {
       var css = $encodedCss;
       if (style.textContent !== css) style.textContent = css;
       style.dataset.nanoVariant = '$variant';
-      var bFix = document.getElementById('nano-wa-web-mode-banner-fix');
-      if (bFix) bFix.remove(); document.documentElement.classList.remove('nano-wa-web-mode'); document.body.classList.remove('nano-web-chat');
+      ['nano-wa-web-mode-banner-fix', 'nano-wa-desktop-native-style'].forEach(function(id){ var n = document.getElementById(id); if (n) n.remove(); });
+      if (window.__nanoWaDesktopObs?.disconnect) window.__nanoWaDesktopObs.disconnect();
+      document.documentElement.classList.remove('nano-wa-web-mode', 'nano-wa-desktop-native');
+      document.body.classList.remove('nano-web-chat');
       document.documentElement.classList.add('nano-wa-mobile-shell');
+      ${WhatsAppWebDesktopScripts.hideUpsellHelperJs}
+      window.__nanoWaHideUpsells();
 
       window.__nanoWaMarkPanels = function() {
         var side = document.getElementById('side');
@@ -134,6 +129,7 @@ class WhatsAppWebScripts {
         var now = Date.now();
         if (window.__nanoWaMarkPanels && now - lastScan >= 1000) {
           window.__nanoWaMarkPanels();
+          if (window.__nanoWaHideUpsells) window.__nanoWaHideUpsells();
           lastScan = now;
         }
         var main = document.getElementById('main');
@@ -188,12 +184,8 @@ class WhatsAppWebScripts {
     ''';
   }
 
-  static String buildSuspendObserverScript() =>
-      WhatsAppWebNavigationScripts.buildSuspendObserverScript();
-
-  static String buildRestoreOriginalScript() =>
-      WhatsAppWebNavigationScripts.buildRestoreOriginalScript();
-
-  static String buildBackPressScript() =>
-      WhatsAppWebNavigationScripts.buildBackPressScript();
+  static String buildSuspendObserverScript() => WhatsAppWebNavigationScripts.buildSuspendObserverScript();
+  static String buildRestoreOriginalScript({bool isNativeDesktop = false}) =>
+      WhatsAppWebNavigationScripts.buildRestoreOriginalScript(isNativeDesktop: isNativeDesktop);
+  static String buildBackPressScript() => WhatsAppWebNavigationScripts.buildBackPressScript();
 }

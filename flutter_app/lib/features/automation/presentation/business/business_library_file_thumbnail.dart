@@ -48,14 +48,11 @@ class BusinessLibraryFileThumbnail extends StatelessWidget {
   Widget _fallback(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
-      width: 44,
-      height: 52,
-      child: Hero(
-        tag: 'library_doc_${document.file.path}',
-        child: FittedBox(
-          fit: BoxFit.contain,
-          child: Business3dFilePreview(document: document, isDark: isDark),
-        ),
+      width: 40,
+      height: 48,
+      child: FittedBox(
+        fit: BoxFit.contain,
+        child: Business3dFilePreview(document: document, isDark: isDark),
       ),
     );
   }

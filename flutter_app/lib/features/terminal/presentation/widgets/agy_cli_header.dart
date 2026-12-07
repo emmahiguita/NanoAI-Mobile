@@ -11,10 +11,23 @@ class AgyCliHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: AgyBridgeServer.instance.stateRevision,
+      builder: (context, _, _) => _buildHeader(context),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final email = AgySessionHelper.readActiveAccountEmail('');
     final model = AgyBridgeServer.instance.activeModel;
+    final plan = AgyBridgeServer.instance.subscriptionPlan;
     final hasEmail = email != null && email.isNotEmpty;
+    final emailLine = hasEmail
+        ? (plan != null && plan.isNotEmpty
+              ? 'Google: $email · $plan'
+              : 'Google: $email')
+        : 'Sin cuenta Google vinculada (usa /login)';
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 360;
@@ -91,9 +104,7 @@ class AgyCliHeader extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        hasEmail
-                            ? 'Google: $email'
-                            : 'Sin cuenta Google vinculada (usa Perfil)',
+                        emailLine,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(

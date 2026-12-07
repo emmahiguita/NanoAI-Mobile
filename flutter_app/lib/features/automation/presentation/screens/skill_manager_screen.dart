@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/widgets/navigation/nano_nav_constants.dart'
-    show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
+import '../../../../core/widgets/navigation/nano_dock_geometry.dart'
+    show nanoDockBottomReserve;
 
 import '../../engine/skills/prompt_skill.dart';
 import '../../engine/skills/prompt_skill_importer.dart';
@@ -46,11 +46,7 @@ class _SkillManagerScreenState extends ConsumerState<SkillManagerScreen> {
         builder: (context) {
           final visual = AutomationVisual.of(context);
           final isDark = visual.isDark;
-          final isLandscape =
-              MediaQuery.orientationOf(context) == Orientation.landscape;
-          final bottomReserve = isLandscape
-              ? kNanoBarScrollReserveLandscape
-              : kNanoBarScrollReserve;
+          final bottomReserve = nanoDockBottomReserve(context);
           final titleStyle = TextStyle(
             fontFamily: 'Inter',
             color: visual.text,

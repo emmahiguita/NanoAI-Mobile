@@ -23,6 +23,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../../core/services/api_provider_models.dart';
 import '../../../../core/services/api_provider_settings_store.dart';
+import '../../../../core/services/voice/desktop_pcm_tts_player.dart';
 import '../../../../core/services/voice/live_audio_channel.dart';
 import 'voice_runtime.dart';
 
@@ -44,10 +45,13 @@ class OpenAiSpeechSynthesisBackend implements SpeechSynthesisBackend {
   bool _cancelled = false;
   bool _speaking = false;
 
+  bool get _desktopPlayback => DesktopPcmTtsPlayer.supported;
+
   @override
   Future<bool> speak(String text) => speakAndWait(text, onlineVoice: true);
 
   Future<bool> speakAndWait(String text, {bool onlineVoice = true}) async {
+    if (LiveAudioChannel.audioOutputMuted.value) return false;
     final clean = text.trim();
     if (clean.isEmpty) return true;
     if (!onlineVoice) return _speakFallback(clean, onlineVoice: false);
@@ -63,7 +67,6 @@ class OpenAiSpeechSynthesisBackend implements SpeechSynthesisBackend {
     _speaking = true;
     var openedAudio = false;
     final client = _activeClient = http.Client();
-    final sw = Stopwatch()..start();
     try {
       final resp = await client
           .post(
@@ -73,8 +76,8 @@ class OpenAiSpeechSynthesisBackend implements SpeechSynthesisBackend {
               'Content-Type': 'application/json',
             },
             body: jsonEncode({
-              'model': 'tts-1',
-              'input': clean.length > 1500 ? clean.substring(0, 1500) : clean,
+              'model': 'tts-1-hd',
+              'input': clean.length > 4096 ? clean.substring(0, 4096) : clean,
               'voice': voice,
               'response_format': 'pcm',
             }),
@@ -82,8 +85,18 @@ class OpenAiSpeechSynthesisBackend implements SpeechSynthesisBackend {
           .timeout(const Duration(seconds: 25));
       if (_cancelled) return false;
       if (resp.statusCode >= 200 && resp.statusCode < 300 && resp.bodyBytes.isNotEmpty) {
+        final pcm = resp.bodyBytes;
+        if (_desktopPlayback) {
+          // V02: sin canal `live_audio` en Windows; reproducir por WAV temporal + MCI.
+          final played = await DesktopPcmTtsPlayer.instance.play(
+            pcm, sampleRate: 24000, isCancelled: () => _cancelled);
+          if (played) return true;
+          return _cancelled ? false : _speakFallback(clean, onlineVoice: onlineVoice);
+        }
         openedAudio = await _audio.startDuplex(captureMic: false);
         if (openedAudio) {
+          // Mide la duración real desde el inicio de reproducción (sin restar latencia HTTP).
+          final sw = Stopwatch()..start();
           final pcm = resp.bodyBytes;
           const chunkSize = 4800; // 100ms @ 24kHz 16-bit mono
           for (var offset = 0; offset < pcm.length && !_cancelled; offset += chunkSize) {
@@ -120,7 +133,7 @@ class OpenAiSpeechSynthesisBackend implements SpeechSynthesisBackend {
   Future<bool> _speakFallback(String text, {required bool onlineVoice}) async {
     final fb = _fallback;
     if (fb is CompletedSpeechSynthesisBackend) {
-      return (fb as CompletedSpeechSynthesisBackend).speakAndWait(
+      return fb.speakAndWait(
         text,
         onlineVoice: onlineVoice,
       );
@@ -137,6 +150,7 @@ class OpenAiSpeechSynthesisBackend implements SpeechSynthesisBackend {
     _activeClient = null;
     await _audio.flushOutput();
     await _audio.stopDuplex();
+    unawaited(DesktopPcmTtsPlayer.instance.stop());
     await _fallback.stop();
   }
 

@@ -47,14 +47,23 @@ class CommandBuiltinRunner {
     );
   }
 
+  /// Ejecuta `source <ruta>` pasando la ruta como parámetro posicional `$1`.
+  ///
+  /// Evita la expansión de subshells (`$(...)`, backticks y `$VAR`) que ocurriría
+  /// al interpolar la ruta dentro de comillas dobles en `ash -c`.
   static Future<void> runSource(List<String> args, CmdExecCtx x) async {
     if (args.isEmpty) {
       x.out('source: falta archivo', Ln.stderr);
       return;
     }
     if (x.shell != null && x.shell!.initialized) {
-      final safePath = args[0].replaceAll(r'\', r'\\').replaceAll('"', r'\"');
-      final r = await x.shell!.toybox(['ash', '-c', 'source "$safePath"']);
+      final r = await x.shell!.toybox([
+        'ash',
+        '-c',
+        r'source "$1"',
+        '_',
+        args[0],
+      ]);
       x.shellOut(r);
       return;
     }

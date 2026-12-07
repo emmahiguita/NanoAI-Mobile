@@ -1,5 +1,5 @@
-// external_api_inference_adapter.dart — Adaptador de inferencia para Antigravity CLI (agy)
-// y APIs Cloud compatibles con OpenAI (/v1/chat/completions).
+// external_api_inference_adapter.dart — Adaptador para Antigravity CLI, Ollama local
+// y APIs compatibles con OpenAI (/v1/chat/completions).
 // QUÉ HACE: Permite que Chat, Automatización, WhatsApp y Terminal usen `agy` o una API
 //   externa como motor principal de razonamiento sin cargar un modelo local en RAM.
 // POR QUÉ: Desacopla el protocolo OpenAI/CLI del cliente HTTP nativo de llama.cpp (< 199 líneas).
@@ -9,7 +9,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
-import '../../features/terminal/agy_agent_logic.dart';
 import '../../features/terminal/terminal_types.dart';
 import 'api_provider_vision_payload.dart';
 import 'inference_media_input.dart';
@@ -19,6 +18,8 @@ import 'rootfs_manager.dart';
 import 'shell_executor.dart';
 
 part 'external_api_agy_parser.part.dart';
+part 'external_api_stream.part.dart';
+part 'external_api_cloud_generation.part.dart';
 
 class ExternalApiInferenceAdapter {
   RemoteInferenceConfig _config = const RemoteInferenceConfig();
@@ -46,23 +47,30 @@ class ExternalApiInferenceAdapter {
       (source.contains('Nano Antigravity CLI') ||
           source.contains('127.0.0.1:7788'));
 
+  /// Acepta endpoints locales sin llave y exige credencial para servicios cloud.
   Future<bool> isReady() async {
     if (_config.usesAntigravityCli) {
       final executable = File('$_usrDir/bin/agy');
       if (!executable.existsSync() || _isNanoBridgeClient(executable)) {
-        return true;
+        return false;
       }
       if (!_shell.initialized) await _shell.init();
-      final res = await _shell.execRootfs(
-        '$_usrDir/bin/agy',
-        const ['--version'],
-        timeout: const Duration(seconds: 4),
-      );
+      final res = await _shell.execRootfs('$_usrDir/bin/agy', const [
+        '--version',
+      ], timeout: const Duration(seconds: 4));
       return res.exitCode == 0;
     }
     if (_config.usesCloudApi) {
-      return _config.serverUrl.trim().isNotEmpty &&
-          _config.apiKey.trim().isNotEmpty;
+      final endpoint = Uri.tryParse(_config.serverUrl.trim());
+      final local =
+          endpoint != null &&
+          (endpoint.host == 'localhost' ||
+              endpoint.host == '127.0.0.1' ||
+              endpoint.host == '::1');
+      return endpoint != null &&
+          endpoint.hasScheme &&
+          endpoint.host.isNotEmpty &&
+          (local || _config.apiKey.trim().isNotEmpty);
     }
     return false;
   }
@@ -112,6 +120,7 @@ class ExternalApiInferenceAdapter {
     }
   }
 
+  /// Conserva streaming incremental para Ollama, CLI y backends compatibles con OpenAI.
   Stream<LLMStreamToken> generateTokens({
     required String prompt,
     double temperature = 0.7,
@@ -120,79 +129,14 @@ class ExternalApiInferenceAdapter {
     List<Map<String, String>>? history,
     List<InferenceMediaInput> mediaInputs = const [],
     String? requestId,
-  }) async* {
-    final id = requestId ?? LLMEngineClient.newRequestId();
-    final res = await generate(
-      prompt: prompt,
-      temperature: temperature,
-      maxTokens: maxTokens,
-      context: context,
-      history: history,
-      mediaInputs: mediaInputs,
-      requestId: id,
-    );
-    if (res.text.isNotEmpty) {
-      for (final m in RegExp(r'\S+\s*').allMatches(res.text)) {
-        yield LLMStreamToken(content: m.group(0)!, stop: false);
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-    }
-    yield LLMStreamToken(content: '', stop: true, tps: res.tps);
-  }
-
-  Future<LLMResult> _generateViaCloudApi({
-    required String requestId,
-    required String prompt,
-    required double temperature,
-    required int maxTokens,
-    String? context,
-    List<Map<String, String>>? history,
-    List<InferenceMediaInput> mediaInputs = const [],
-    required Duration timeout,
-  }) async {
-    final base = _config.serverUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    final endpoint = base.endsWith('/chat/completions')
-        ? base
-        : (base.endsWith('/v1') ? '$base/chat/completions' : '$base/v1/chat/completions');
-    final messages = await _buildCloudMessages(
-      prompt: prompt,
-      context: context,
-      history: history,
-      mediaInputs: mediaInputs,
-    );
-    final client = _httpClients[requestId] = http.Client();
-    final sw = Stopwatch()..start();
-    try {
-      final model = _config.apiModel.trim().isEmpty ? 'gpt-4o-mini' : _config.apiModel.trim();
-      final resp = await client.post(
-        Uri.parse(endpoint),
-        headers: {
-          'Content-Type': 'application/json',
-          if (_config.apiKey.trim().isNotEmpty)
-            'Authorization': 'Bearer ${_config.apiKey.trim()}',
-        },
-        body: jsonEncode({
-          'model': model,
-          'messages': messages,
-          'temperature': temperature,
-          'max_tokens': maxTokens,
-        }),
-      ).timeout(timeout);
-      sw.stop();
-      if (resp.statusCode < 200 || resp.statusCode >= 300) {
-        throw LLMEngineException('API HTTP ${resp.statusCode}: ${resp.body}');
-      }
-      final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
-      final choices = decoded['choices'] as List?;
-      final first = (choices != null && choices.isNotEmpty)
-          ? choices.first as Map<String, dynamic>
-          : null;
-      final msg = first?['message'] as Map<String, dynamic>?;
-      final text = (msg?['content'] ?? first?['text'] ?? '').toString().trim();
-      final secs = (sw.elapsedMilliseconds / 1000.0).clamp(0.1, 3600.0);
-      return LLMResult(text: text, tps: (text.length / 4.0) / secs);
-    } finally {
-      _httpClients.remove(requestId)?.close();
-    }
-  }
+  }) => externalApiStreamTokens(
+    this,
+    prompt: prompt,
+    temperature: temperature,
+    maxTokens: maxTokens,
+    context: context,
+    history: history,
+    mediaInputs: mediaInputs,
+    requestId: requestId,
+  );
 }

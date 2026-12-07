@@ -23,7 +23,7 @@ class GlassSettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     final textTheme = Theme.of(context).textTheme;
 
     return Column(

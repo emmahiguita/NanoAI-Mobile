@@ -1,0 +1,170 @@
+import 'package:flutter/material.dart';
+import '../../domain/bot/bot_skill.dart';
+
+/// Habilidades estándar del bot, separadas del registro para mantenerlo compacto.
+const BotSkill nanoSkillLinux = BotSkill(
+  id: 'skill_linux',
+  name: 'Linux, Scripts & Antigravity CLI',
+  category: 'Sistema y Archivos',
+  description:
+      'Ejecución de scripts Python/Bash, Antigravity CLI (agy headless), procesamiento de datos y utilidades en NanoShell.',
+  icon: Icons.terminal_rounded,
+  toolNames: [
+    'linux.exec',
+    'linux.file.read',
+    'linux.file.write',
+    'linux.script.run',
+    'linux.run',
+    'linux.list',
+    'linux.readFile',
+    'linux.writeFile',
+    'linux.agy',
+  ],
+  requiresPrivilege: false,
+);
+
+const BotSkill nanoSkillBrowser = BotSkill(
+  id: 'skill_browser',
+  name: 'Navegación & Automatización DOM',
+  category: 'Conectividad',
+  description:
+      'Apertura de sitios web, búsqueda factual, inspección DOM, llenado seguro de formularios y clics verificados.',
+  icon: Icons.language_rounded,
+  toolNames: [
+    'browser.open',
+    'browser.navigate',
+    'browser.extract',
+    'browser.read_page',
+    'browser.search',
+    'browser.inspect_dom',
+    'browser.fill_form',
+    'browser.click',
+    'browser.download',
+    'browser.audit_security',
+    'browser.inspect_services',
+  ],
+  requiresPrivilege: false,
+);
+
+const BotSkill nanoSkillWhatsApp = BotSkill(
+  id: 'skill_whatsapp',
+  name: 'Mensajería WhatsApp',
+  category: 'Comunicación',
+  description:
+      'Envío de respuestas formateadas, archivos PDF, cotizaciones e inspección de contactos reales.',
+  icon: Icons.forum_rounded,
+  toolNames: ['whatsapp.send', 'whatsapp.sendMedia', 'whatsapp.contacts'],
+  requiresPrivilege: false,
+);
+
+const BotSkill nanoSkillTelegram = BotSkill(
+  id: 'skill_telegram',
+  name: 'Mensajería Telegram',
+  category: 'Comunicación',
+  description:
+      'Apertura de chats, envío verificado en Telegram UI, adjuntos, contactos y Bot API oficial.',
+  icon: Icons.send_rounded,
+  toolNames: [
+    'telegram.open_chat',
+    'telegram.send_message',
+    'telegram.share_file',
+    'telegram.contacts',
+  ],
+  requiresPrivilege: false,
+);
+
+const BotSkill nanoSkillAndroidUi = BotSkill(
+  id: 'skill_android_ui',
+  name: 'Accesibilidad Android',
+  category: 'Automatización UI',
+  description:
+      'Interacción directa con la pantalla, pulsaciones, gestos y verificación de estado en apps móviles.',
+  icon: Icons.touch_app_rounded,
+  toolNames: [
+    'android.tap',
+    'android.scroll',
+    'android.type',
+    'android.screenshot',
+  ],
+  requiresPrivilege: true,
+);
+
+const BotSkill nanoSkillCatalog = BotSkill(
+  id: 'skill_catalog',
+  name: 'Catálogo & Inventario',
+  category: 'Comercio',
+  description:
+      'Consulta factual de productos, listas de precios, descuentos y verificación real de existencias.',
+  icon: Icons.inventory_2_rounded,
+  toolNames: ['catalog.search', 'catalog.getPrice', 'inventory.check'],
+  requiresPrivilege: false,
+);
+
+const BotSkill nanoSkillPersonalMemory = BotSkill(
+  id: 'skill_memory',
+  name: 'Memoria & Estilo Personal',
+  category: 'Inteligencia',
+  description:
+      'Recuperación de ejemplos de respuesta, hechos episódicos y adaptación de registro comunicativo.',
+  icon: Icons.psychology_rounded,
+  toolNames: ['memory.get', 'memory.save', 'contact.style'],
+  requiresPrivilege: false,
+);
+
+const BotSkill nanoSkillCalendar = BotSkill(
+  id: 'skill_calendar',
+  name: 'Calendario & Citas',
+  category: 'Productividad',
+  description:
+      'Consulta de disponibilidad horaria, agendamiento de citas y recordatorios automáticos.',
+  icon: Icons.event_available_rounded,
+  toolNames: ['calendar.available', 'calendar.book'],
+  requiresPrivilege: false,
+);
+
+const BotSkill nanoSkillBrowserAi = BotSkill(
+  id: 'skill_browser_ai',
+  name: 'IA Web Externa (Gateway)',
+  category: 'Inteligencia',
+  description:
+      'Razonamiento profundo con ChatGPT, Gemini, Claude y DeepSeek en el navegador.',
+  icon: Icons.auto_awesome_rounded,
+  toolNames: [
+    'browser.ai.ask',
+    'browser.ai.providers',
+    'browser.ai.open',
+    'browser.ai.get_response',
+  ],
+  requiresPrivilege: false,
+);
+
+const BotSkill nanoSkillMcp = BotSkill(
+  id: 'skill_mcp',
+  name: 'Agentes Externos (MCP)',
+  category: 'Orquestación',
+  description:
+      'Conexión gobernada con Hermes Agent, n8n y servidores MCP externos.',
+  icon: Icons.hub_rounded,
+  toolNames: ['mcp.read', 'mcp.device', 'mcp.externalWrite'],
+  requiresPrivilege: false,
+);
+
+const BotSkill nanoSkillDocumentIntelligence = BotSkill(
+  id: 'skill_document_intelligence',
+  name: 'Inteligencia Documental, Lógica & Mate',
+  category: 'Inteligencia',
+  description:
+      'Escáner OCR/PDF, análisis estructural, perfil lingüístico, resumen, redacción PDF, matemática y lógica.',
+  icon: Icons.document_scanner_rounded,
+  toolNames: [
+    'doc.analyze',
+    'doc.summarize',
+    'doc.draft',
+    'doc.query',
+    'doc.library_query',
+    'doc.compare',
+    'math.evaluate',
+    'logic.evaluate',
+  ],
+  requiresPrivilege: false,
+);

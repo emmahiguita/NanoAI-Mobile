@@ -12,7 +12,7 @@ mixin _ModelsNotifierScan on StateNotifier<ModelsState> {
   List<DetectedModel> get _huggingFaceImports;
   Future<void> _load();
 
-  // QUÉ HACE: Escaneos de almacenamiento SAF y general con auto-detección y permisos.
+  // QUÉ HACE: Ejecuta escaneos y distingue permisos Android de errores del runtime PC.
   Future<void> scanStorage() => _runScan(_scanner.scanSaf);
   Future<void> scanStorageAll() => _runScan(_scanner.scanAll);
 
@@ -50,6 +50,7 @@ mixin _ModelsNotifierScan on StateNotifier<ModelsState> {
     granted ? await scanStorageAll() : await maybeAutoScan();
   }
 
+  /// Conserva errores de PC como fallos y reserva el mensaje de permiso para Android.
   Future<void> _runScan(Future<List<DetectedModel>> Function() scanner) async {
     if (state.scanning) return;
     state = state.copyWith(scanning: true, scanError: null);
@@ -59,9 +60,13 @@ mixin _ModelsNotifierScan on StateNotifier<ModelsState> {
     } catch (e) {
       if (!mounted) return;
       _scanner.resetThrottles();
+      final message = e is StateError ? e.message.toString() : '';
+      final permissionMissing =
+          message.contains('storage tree no concedido') ||
+          message.contains('acceso a todos los archivos no concedido');
       state = state.copyWith(
         scanning: false,
-        scanError: e is StateError
+        scanError: permissionMissing
             ? 'Permiso requerido.'
             : 'Escaneo falló: $e',
       );

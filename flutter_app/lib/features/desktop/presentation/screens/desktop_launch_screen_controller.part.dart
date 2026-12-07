@@ -88,14 +88,20 @@ extension _DesktopLaunchController on _DesktopLaunchScreenState {
           _detail = 'Configurando entorno inicial...';
         });
         final ok = await _rootfs.install();
-        if (!ok && mounted) {
+        if (!ok) {
           _stopStopwatch();
-          setState(() {
-            _busy = false;
-            _progress = 0.0;
-            _status = 'Fallo en la instalación';
-            _detail = 'No se pudo instalar el entorno base.';
-          });
+          if (mounted) {
+            setState(() {
+              _busy = false;
+              _progress = 0.0;
+              _status = 'Fallo en la instalación';
+              _detail = 'No se pudo instalar el entorno base.';
+            });
+          }
+          return;
+        }
+        if (!mounted) {
+          _stopStopwatch();
           return;
         }
         _rootfsReady = true;
@@ -136,16 +142,26 @@ extension _DesktopLaunchController on _DesktopLaunchScreenState {
   Future<void> _stop() async {
     if (_busy) return;
     setState(() => _busy = true);
-    await _pkg.stopDesktop();
-    if (mounted) {
-      setState(() {
-        _busy = false;
-        _desktopReady = false;
-        _status = 'Escritorio detenido';
-        _detail = 'Servidor gráfico cerrado.';
-        _stageLabel = 'Detenido';
-        _progress = 0.0;
-      });
+    try {
+      await _pkg.stopDesktop();
+      if (mounted) {
+        setState(() {
+          _desktopReady = false;
+          _status = 'Escritorio detenido';
+          _detail = 'Servidor gráfico cerrado.';
+          _stageLabel = 'Detenido';
+          _progress = 0.0;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _status = 'Error al detener';
+          _detail = '$e';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 }

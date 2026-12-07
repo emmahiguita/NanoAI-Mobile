@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'runtime_channels.dart';
@@ -8,8 +9,20 @@ mixin RuntimeExecMixin on RuntimeChannelSupport {
   static const _exec = MethodChannel(NanoRuntimeChannels.execBin);
   static const _runtime = MethodChannel(NanoRuntimeChannels.runtime);
 
-  /// Ruta base del sandbox (`files/nano/` en Android o Application Support en iOS).
+  /// Ruta base del sandbox (`files/nano/` en Android, `%LOCALAPPDATA%\NanoAI` en Windows).
   Future<String?> getFilesDir() async {
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      final base = Platform.environment['LOCALAPPDATA'] ??
+          Platform.environment['HOME'] ??
+          Directory.systemTemp.path;
+      final dir = Directory('$base${Platform.pathSeparator}NanoAI');
+      if (!dir.existsSync()) {
+        try {
+          dir.createSync(recursive: true);
+        } catch (_) {}
+      }
+      return dir.path;
+    }
     try {
       final path = await _exec.invokeMethod<String>('getFilesDir');
       if (path != null && path.isNotEmpty) return path;
@@ -18,6 +31,16 @@ mixin RuntimeExecMixin on RuntimeChannelSupport {
       return await _runtime.invokeMethod<String>('getFilesDir');
     } catch (e) {
       debugPrint('[runtime] getFilesDir error: $e');
+      return null;
+    }
+  }
+
+  /// Ruta `nativeLibraryDir` de Android para ejecutar binarios (`libproot.so`) bajo W^X.
+  Future<String?> getNativeLibDir() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      return await _exec.invokeMethod<String>('getNativeLibDir');
+    } catch (_) {
       return null;
     }
   }
@@ -34,21 +57,37 @@ mixin RuntimeExecMixin on RuntimeChannelSupport {
     return (resp?['filesExtracted'] as num?)?.toInt() ?? -1;
   }
 
-  Future<bool> isBootstrapInstalled(String usrDir) =>
-      invokeBool(_exec, 'isBootstrapInstalled', usrDir);
+  Future<bool> isBootstrapInstalled(String usrDir) => Platform.isWindows
+      ? Future<bool>.value(false)
+      : invokeBool(_exec, 'isBootstrapInstalled', usrDir);
 
   Future<bool> downloadFile(String url, String destPath) =>
       invokeBool(_exec, 'downloadFile', {'url': url, 'destPath': destPath});
 
-  Future<bool> makeExecutable(String path) =>
-      invokeBool(_exec, 'makeExecutable', path);
+  Future<bool> makeExecutable(String path) async {
+    if (Platform.isWindows) return File(path).existsSync();
+    return invokeBool(_exec, 'makeExecutable', path);
+  }
 
   /// Ejecuta un binario y captura salida completa. Map {rc, out, err} o null.
   Future<Map<dynamic, dynamic>?> probeExec(
     String path,
     List<String> args,
-  ) =>
-      invokeMapNullable(_exec, 'probeExec', {'path': path, 'args': args});
+  ) async {
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      try {
+        final res = await Process.run(path, args);
+        return <String, Object>{
+          'rc': res.exitCode,
+          'out': '${res.stdout}',
+          'err': '${res.stderr}',
+        };
+      } catch (_) {
+        return null;
+      }
+    }
+    return invokeMapNullable(_exec, 'probeExec', {'path': path, 'args': args});
+  }
 
   /// Spawnea un binario en el proceso `:nanoshell` (sin GPU). Retorna taskId.
   Future<String?> workerSpawn({

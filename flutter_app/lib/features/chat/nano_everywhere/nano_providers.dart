@@ -6,6 +6,7 @@ import '../../browser_ai/application/browser_ai_gateway.dart';
 import '../../browser_ai/domain/browser_ai_query.dart';
 import '../../automation/engine/agent_dependencies.dart';
 import '../../automation/application/automation_engine_provider.dart';
+import '../../../core/services/nano_runtime_api.dart';
 import '../../../core/services/runtime_engine.dart';
 import 'nano_ai_models.dart';
 import 'nano_local_provider.dart';
@@ -18,10 +19,16 @@ import '../../automation/application/whatsapp_contacts_provider.dart';
 import '../../automation/engine/execution/handlers/whatsapp_contact_resolver.dart';
 import '../../automation/engine/execution/handlers/whatsapp_command_input.dart';
 
-/// Nivel de audio del micrófono 0..1 compartido por toda la sesión.
+/// Nivel de audio del micrófono 0..1 conectado en tiempo real al canal nativo de voz.
 final nanoAudioLevelProvider = Provider<ValueNotifier<double>>((ref) {
   final level = ValueNotifier(0.0);
-  ref.onDispose(level.dispose);
+  final sub = NanoRuntimeApi.instance.voiceRmsStream.listen((rms) {
+    level.value = rms;
+  });
+  ref.onDispose(() {
+    sub.cancel();
+    level.dispose();
+  });
   return level;
 });
 

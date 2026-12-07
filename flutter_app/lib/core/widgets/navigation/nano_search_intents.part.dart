@@ -4,8 +4,9 @@ final _searchPrefixRegex = RegExp(
   r'^(web:|search:|buscar:|buscar\s+|busca\s+)',
   caseSensitive: false,
 );
+// Requiere '!' para ai/chat/deepseek/chatgpt para no desviar lenguaje natural al navegador.
 final _bangPrefixRegex = RegExp(
-  r'^(!?(yt|youtube|g|google|w|wiki|wikipedia|gh|github|d|ddg|duck|ai|chat|deepseek|chatgpt|maps|map|img|images|r|reddit|news))\s+\S',
+  r'^(!?(yt|youtube|g|google|w|wiki|wikipedia|gh|github|d|ddg|duck|maps|map|img|images|r|reddit|news)|!(ai|chat|deepseek|chatgpt))\s+\S',
   caseSensitive: false,
 );
 final _ipOrLocalhostRegex = RegExp(
@@ -53,7 +54,7 @@ const _directRoutes = <String, (String path, bool useGo)>{
   'automatización': ('/automation', true),
   'automatizacion': ('/automation', true),
   'automation': ('/automation', true),
-  'reglas': ('/automation/rules', false),
+  'reglas': ('/automation', true),
   'mensajes': ('/automation/messages', false),
   'mensajería': ('/automation/messages', false),
   'mensajeria': ('/automation/messages', false),

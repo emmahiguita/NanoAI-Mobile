@@ -78,6 +78,46 @@ class FrostLoginSurface extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
+              // Foto de mensajería con fundido barato al color base (sin ShaderMask a pantalla completa).
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: MediaQuery.sizeOf(context).height * 0.62,
+                child: IgnorePointer(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(
+                        'assets/automation/messaging_ice_header.webp',
+                        fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
+                        color: Colors.white.withValues(alpha: 0.62),
+                        colorBlendMode: BlendMode.dstIn,
+                        cacheWidth: (MediaQuery.sizeOf(context).width *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .round()
+                            .clamp(320, 1080),
+                        filterQuality: FilterQuality.low,
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              Colors.transparent,
+                              FrostLoginSurface.iceWhite,
+                            ],
+                            stops: [0.0, 0.58, 1.0],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               // Resplandor galáctico superior detrás del área de Nano Owl
               const Positioned(
                 top: -70,

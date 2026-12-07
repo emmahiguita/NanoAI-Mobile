@@ -27,7 +27,8 @@ mixin _ModelsNotifierLifecycle on StateNotifier<ModelsState> {
           ref: _ref,
           item: item,
           confirmedExtreme: confirmedExtreme,
-        )) {
+        ) &&
+        mounted) {
       state = state.copyWith(models: List.from(state.models));
     }
   }
@@ -46,7 +47,7 @@ mixin _ModelsNotifierLifecycle on StateNotifier<ModelsState> {
     final item = state.models.where((m) => m.id == id).firstOrNull;
     if (item == null || _downloadingId == id) return false;
     final deleted = await _lifecycle.deleteModel(ref: _ref, item: item);
-    if (deleted) {
+    if (deleted && mounted) {
       _update(
         id,
         downloadState: ModelDownloadState.notInstalled,
@@ -72,6 +73,7 @@ mixin _ModelsNotifierLifecycle on StateNotifier<ModelsState> {
           .toList(growable: false);
       final prefs = await SharedPreferences.getInstance();
       await _hfCoordinator.saveImports(prefs, _huggingFaceImports);
+      if (!mounted) return deleted;
       state = state.copyWith(
         detected: state.detected
             .where((m) => m.path != model.path && m != model)
@@ -110,17 +112,29 @@ mixin _ModelsNotifierLifecycle on StateNotifier<ModelsState> {
   }
 
   Future<bool> pickCustomModelFile() async {
-    final model = await _picker.pickModel();
-    if (model == null) return false;
-    state = state.copyWith(
-      detected: [
-        model,
-        for (final m in state.detected)
-          if (m.path != model.path) m,
-      ],
-      scanError: null,
-    );
-    await useDetected(model);
-    return true;
+    try {
+      final model = await _picker.pickModel();
+      if (model == null || !mounted) return false;
+      state = state.copyWith(
+        detected: [
+          model,
+          for (final m in state.detected)
+            if (m.path != model.path) m,
+        ],
+        scanError: null,
+      );
+      await useDetected(model);
+      return true;
+    } catch (e) {
+      if (mounted) {
+        state = state.copyWith(
+          scanError: e.toString().replaceFirst(
+            RegExp(r'^(FormatException|FileSystemException):\s*'),
+            '',
+          ),
+        );
+      }
+      return false;
+    }
   }
 }

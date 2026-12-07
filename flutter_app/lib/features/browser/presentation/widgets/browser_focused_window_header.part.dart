@@ -26,6 +26,7 @@ extension _BrowserFocusedWindowHeader on BrowserFocusedWindow {
       onCloseTab: onCloseTab,
       onAddTab: onAddTab,
       onSelectTab: onSelectFocusedTab,
+      onReorderTabs: onReorderTabs,
     );
 
     return Column(
@@ -51,4 +52,55 @@ extension _BrowserFocusedWindowHeader on BrowserFocusedWindow {
       ],
     );
   }
+
+  /// Atajos reales de inspección en PC: `F12` DevTools acoplado, `Ctrl+Shift+I` nativo WebView2, `Ctrl+Shift+C` selector DOM.
+  Widget _wrapDesktopInspectorShortcuts({
+    required BuildContext context,
+    required WidgetRef ref,
+    required BrowserWebViewRegistry registry,
+    required BrowserTabModel active,
+    required Widget child,
+  }) {
+    if (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS) {
+      return child;
+    }
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.f12): () =>
+            ref.read(browserDevToolsTelemetryProvider).toggleDocked(),
+        const SingleActivator(LogicalKeyboardKey.keyI, control: true, shift: true): () {
+          final ctrl = registry.controllerFor(active.id);
+          if (ctrl != null && Platform.isWindows) {
+            unawaited(ctrl.openDevTools());
+          } else {
+            ref.read(browserDevToolsTelemetryProvider).openDocked('elements');
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.keyC, control: true, shift: true): () async {
+          final telemetry = ref.read(browserDevToolsTelemetryProvider);
+          telemetry.openDocked('elements');
+          final ctrl = registry.controllerFor(active.id);
+          if (ctrl == null) return;
+          await ctrl.evaluateJavascript(source: BrowserServiceInspector.interceptorScript);
+          await BrowserServiceInspector.setPickerMode(ctrl, true);
+          telemetry.setPickerState(active.id, true);
+        },
+      },
+      child: child,
+    );
+  }
+
+  Widget _frameViewport(BuildContext context, double radius, Widget child) =>
+      Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(radius),
+          border: isEmbedded
+              ? Border.all(color: Theme.of(context).colorScheme.outlineVariant)
+              : null,
+        ),
+        child: isEmbedded
+            ? ClipRRect(borderRadius: BorderRadius.circular(radius), child: child)
+            : child,
+      );
 }

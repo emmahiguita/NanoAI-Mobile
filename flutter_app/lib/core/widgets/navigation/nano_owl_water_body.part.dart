@@ -78,14 +78,11 @@ class _OwlWaterBody {
   final double energy, lateral, scale, lift, time;
   final bool sleeping, reduced;
 
-  /// Sin anillo/borde perimetral alrededor del búho en la barra de navegación.
-  bool get hasRim => false;
-
   /// Membrana viscoelástica tipo gelatina con conservación exacta de área
   /// (`length * thickness == scale²`): `energy` viene del resorte subamortiguado,
   /// así que se estira (hasta 22 %) y al soltar se encoge (valores negativos)
   /// antes de asentarse. Los ojos y el rostro nunca se deforman.
-  Widget layer({bool rim = false}) {
+  Widget layer() {
     final jelly = reduced ? 0.0 : energy.clamp(-0.45, 1.25).toDouble();
     final activeMotion = jelly.clamp(0.0, 1.0).toDouble();
     final angle = direction.distanceSquared > .001
@@ -100,7 +97,8 @@ class _OwlWaterBody {
       ..rotateZ(angle)
       ..scaleByDouble(length, thickness, 1, 1)
       ..rotateZ(-angle);
-    final extent = face.size * 1.12;
+    // Reserva margen amplio (1.24x) para que la luz blanca perimetral nunca se corte.
+    final extent = face.size * 1.24;
     final dark = face.brightness == Brightness.dark;
 
     return IgnorePointer(
@@ -115,24 +113,17 @@ class _OwlWaterBody {
           child: RepaintBoundary(
             child: CustomPaint(
               size: Size.square(extent),
-              painter: rim
-                  ? _OwlPlasmaRimPainter(
-                      phase: time,
-                      energy: activeMotion,
-                      dark: dark,
-                      glow: !NanoDevicePerformanceTier.instance.isLowRam,
-                    )
-                  : _WhiteLiquidHaloPainter(
-                      phase: time,
-                      morph: activeMotion,
-                      lookVector: direction,
-                      dark: dark,
-                      active: face.active,
-                      pressed: face.pressed,
-                      isSleeping: sleeping,
-                      featherTexture: _sharedFeatherTexture,
-                      waterProgram: _sharedLiquidWaterProgram,
-                    ),
+              painter: _WhiteLiquidHaloPainter(
+                phase: time,
+                morph: activeMotion,
+                lookVector: direction,
+                dark: dark,
+                active: face.active,
+                pressed: face.pressed,
+                isSleeping: sleeping,
+                featherTexture: _sharedFeatherTexture,
+                waterProgram: _sharedLiquidWaterProgram,
+              ),
             ),
           ),
         ),

@@ -4,72 +4,30 @@ import 'dart:io';
 import '../../data/media/document_data_analyzer.dart';
 import '../../data/media/message_document_reader.dart';
 import '../business/proposals/pdf_text_extraction_service.dart';
+import 'document_intelligence_report.dart';
 import 'document_linguistic_profiler.dart';
 import 'logic_reasoning_engine.dart';
 import 'math_expression_evaluator.dart';
 import 'ooxml_document_reader.dart';
+import 'scanner/generic_document_extractor.dart';
 
-/// Reporte integral de escáner, análisis, lingüística, lógica, matemática y resumen.
-final class DocumentIntelligenceReport {
-  final String sourceName;
-  final String rawText;
-  final bool ocrUsed;
-  final DocumentDataAnalysis dataAnalysis;
-  final DocumentLinguisticProfile linguisticProfile;
-  final LogicEvaluationResult logicAnalysis;
-  final List<String> mathAuditFindings;
-  final String executiveSummary;
+export 'document_intelligence_report.dart';
 
-  const DocumentIntelligenceReport({
-    required this.sourceName,
-    required this.rawText,
-    required this.ocrUsed,
-    required this.dataAnalysis,
-    required this.linguisticProfile,
-    required this.logicAnalysis,
-    required this.mathAuditFindings,
-    required this.executiveSummary,
-  });
-
-  String toStructuredOutput() {
-    final buf = StringBuffer()
-      ..writeln('=== INTELIGENCIA DOCUMENTAL: $sourceName ===')
-      ..writeln('Fuente procesada: ${ocrUsed ? "PDF/Imagen con OCR" : "Texto/Datos"} (${rawText.length} caracteres).')
-      ..writeln()
-      ..writeln('1. RESUMEN EJECUTIVO')
-      ..writeln(executiveSummary)
-      ..writeln()
-      ..writeln('2. ANÁLISIS LINGÜÍSTICO')
-      ..writeln(linguisticProfile.toSummaryBlock())
-      ..writeln()
-      ..writeln('3. ANÁLISIS DE DATOS Y ESTRUCTURA')
-      ..writeln(dataAnalysis.toPromptSummary(documentName: sourceName))
-      ..writeln()
-      ..writeln('4. ANÁLISIS LÓGICO Y NORMATIVO')
-      ..writeln(logicAnalysis.summary);
-    for (final rule in logicAnalysis.rulesDetected.take(8)) {
-      buf.writeln('  - $rule');
-    }
-    for (final c in logicAnalysis.contradictions) {
-      buf.writeln('  [ALERTA] $c');
-    }
-    if (mathAuditFindings.isNotEmpty) {
-      buf.writeln('\n5. AUDITORÍA MATEMÁTICA');
-      for (final f in mathAuditFindings) {
-        buf.writeln('  - $f');
-      }
-    }
-    return buf.toString().trim();
-  }
-}
-
-/// Motor unificado que conecta escáner (PDF/OCR/texto), análisis estructural,
-/// perfil lingüístico, auditoría matemática, razonamiento lógico y resumen.
+/// QUÉ HACE: Motor unificado de escaneo e inteligencia documental local.
+/// CÓMO FUNCIONA: Lee archivos (PDF, imágenes vía ML Kit OCR, OOXML o texto),
+///   clasifica y extrae campos estructurados mediante `DocumentExtractorRegistry`
+///   y complementa con análisis de datos, lingüística, lógica y matemática.
+/// POR QUÉ EXISTE: Centraliza el pipeline documental con inyección de dependencias
+///   (DIP) y sin depender de servicios externos para la lectura inicial.
 final class DocumentIntelligenceEngine {
-  DocumentIntelligenceEngine({MessageDocumentReader? documentReader})
-    : _documentReader = documentReader ?? MessageDocumentReader();
+  DocumentIntelligenceEngine({
+    MessageDocumentReader? documentReader,
+    DocumentExtractorRegistry? extractorRegistry,
+  }) : _documentReader = documentReader ?? MessageDocumentReader(),
+       _extractorRegistry = extractorRegistry ?? DocumentExtractorRegistry();
 
   final MessageDocumentReader _documentReader;
+  final DocumentExtractorRegistry _extractorRegistry;
   static const _linguistics = DocumentLinguisticProfiler();
   static const _logic = LogicReasoningEngine();
   static const _math = MathExpressionEvaluator();
@@ -130,6 +88,22 @@ final class DocumentIntelligenceEngine {
     return analyzeText(extracted, sourceName: name, ocrUsed: ocrUsed);
   }
 
+  /// Ejecuta OCR directo sobre las imágenes de cada página escaneada en alta resolución.
+  Future<DocumentIntelligenceReport> analyzePageImages(
+    List<String> imagePaths, {
+    required String sourceName,
+  }) async {
+    final chunks = <String>[];
+    for (var i = 0; i < imagePaths.length; i++) {
+      final raw = await _documentReader.read(imagePaths[i], image: true);
+      final text = '${raw['text'] ?? raw['ocrText'] ?? ''}'.trim();
+      if (text.isNotEmpty) {
+        chunks.add(imagePaths.length > 1 ? '--- Página ${i + 1} ---\n$text' : text);
+      }
+    }
+    return analyzeText(chunks.join('\n\n'), sourceName: sourceName, ocrUsed: true);
+  }
+
   /// Analiza texto crudo ya extraído de cualquier documento.
   DocumentIntelligenceReport analyzeText(
     String text, {
@@ -137,6 +111,7 @@ final class DocumentIntelligenceEngine {
     bool ocrUsed = false,
   }) {
     final clean = text.trim();
+    final structured = _extractorRegistry.process(clean);
     final data = DocumentDataAnalyzer.analyze(clean, documentName: sourceName);
     final ling = _linguistics.profile(clean);
     final logic = _logic.analyzeText(clean);
@@ -152,6 +127,7 @@ final class DocumentIntelligenceEngine {
       logicAnalysis: logic,
       mathAuditFindings: mathFindings,
       executiveSummary: summary,
+      structuredData: structured,
     );
   }
 

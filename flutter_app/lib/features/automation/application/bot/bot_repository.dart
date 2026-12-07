@@ -15,17 +15,18 @@ library;
 
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/bot/bot_definition.dart';
 import '../../domain/bot/bot_permissions.dart';
 import '../../domain/bot/bot_role.dart';
+import 'bot_auditor_presets.dart';
 import 'bot_skills_catalog.dart';
 
 part 'bot_presets_seed.part.dart';
 
 class BotRepository {
   static const _storageKey = 'nano_bots_registry_v1';
+  static const _securitySkillMigrationKey = 'nano_security_skill_migrated_v1';
   static final BotRepository instance = BotRepository._();
   BotRepository._();
 
@@ -50,6 +51,7 @@ class BotRepository {
         await _seedDefaultBots();
       }
       await _ensureAutomationPresets();
+      await _migrateSecuritySkills();
       _initialized = true;
     } catch (e) {
       debugPrint('[BotRepository] Error cargando bots: $e');
@@ -149,12 +151,3 @@ class BotRepository {
     await _persist();
   }
 }
-
-final botRepositoryProvider = Provider<BotRepository>(
-  (ref) => BotRepository.instance,
-);
-
-final botsListProvider = FutureProvider<List<BotDefinition>>((ref) async {
-  final repo = ref.watch(botRepositoryProvider);
-  return repo.listBots();
-});

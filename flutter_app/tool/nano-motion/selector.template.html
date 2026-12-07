@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movimiento para Nano Mobile</title>
+<style>
+:root { color-scheme: light; font-family: Inter, system-ui, sans-serif; color: #172942; background: #edf2f8; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(100% - 2rem, 66rem); margin: 3.8rem auto; }
+header { max-width: 42rem; }
+h1 { font-size: clamp(2rem, 6vw, 3.4rem); letter-spacing: -.055em; margin: 0 0 .6rem; line-height: 1.05; }
+h2 { font-size: 1.4rem; margin: 0 0 .85rem; }
+h3 { font-size: 1.15rem; margin: 0 0 .5rem; }
+p { line-height: 1.55; }
+header p, #status { color: #425874; }
+fieldset { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; padding: 1.15rem; margin: 1.7rem 0; border: 1px solid #c1cfdf; border-radius: 1rem; background: #fff; }
+legend, label { font-weight: 650; }
+label { display: grid; gap: .35rem; }
+select, input[type=text], textarea, button { font: inherit; }
+select, input[type=text], textarea { width: 100%; background: #f8fafc; color: inherit; border: 1px solid #a8bacf; border-radius: .55rem; padding: .6rem .7rem; }
+.check { align-self: center; display: flex; gap: .5rem; align-items: center; min-height: 2.75rem; }
+.check input { width: 1.2rem; height: 1.2rem; accent-color: #174caa; }
+.target { grid-column: span 2; }
+#effects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: .9rem; }
+article, #command { background: #fff; border-radius: .9rem; border: 1px solid #bacce2; padding: 1rem 1.1rem; }
+article p { margin: .55rem 0; }
+.kind { display: inline-block; font-size: .86rem; color: #324c6a; background: #eaf1f8; border-radius: .4rem; padding: .26rem .5rem; }
+a { color: #174caa; text-underline-offset: .18rem; }
+button { min-height: 2.75rem; padding: .55rem .85rem; border: 0; border-radius: .55rem; cursor: pointer; background: #174caa; color: #fff; }
+:focus-visible { outline: 3px solid #a3471b; outline-offset: 3px; }
+.actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem; margin-top: .8rem; }
+#command { margin-top: 1rem; }
+textarea { resize: vertical; min-height: 5rem; margin: .4rem 0; }
+#copy-status { margin-left: .5rem; color: #425874; }
+@media (max-width: 40rem) {
+  main { margin-top: 2rem; }
+  fieldset { grid-template-columns: 1fr; }
+  .target { grid-column: auto; }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Movimiento para Nano Mobile</h1>
+  <p>Elige una técnica o recibe una propuesta según el componente y la plataforma. El selector prepara una solicitud para Codex.</p>
+</header>
+<fieldset>
+  <legend>Configurar la selección</legend>
+  <label>Plataforma
+    <select id="platform">
+      <option value="flutter">Flutter · Android e iOS</option>
+      <option value="swiftui">iOS · SwiftUI</option>
+      <option value="compose">Android · Compose</option>
+    </select>
+  </label>
+  <label>Componente <select id="component"></select></label>
+  <label>Modo
+    <select id="mode">
+      <option value="manual">Elegir del catálogo</option>
+      <option value="auto">Propuesta automática</option>
+    </select>
+  </label>
+  <label class="target">Pantalla o archivo
+    <input id="target" type="text" placeholder="Por ejemplo, barra inferior de Inicio">
+  </label>
+  <label class="check"><input id="reduced" type="checkbox"> Reducir movimiento</label>
+</fieldset>
+<section aria-labelledby="effects-title">
+  <h2 id="effects-title">Efectos disponibles</h2>
+  <p id="status" role="status"></p>
+  <div id="effects"></div>
+</section>
+<section id="command" aria-labelledby="command-title" hidden>
+  <h2 id="command-title">Solicitud para Codex</h2>
+  <textarea id="prompt" aria-label="Solicitud para Codex" readonly></textarea>
+  <button type="button" id="copy">Copiar solicitud</button>
+  <span id="copy-status" role="status"></span>
+</section>
+</main>
+<script id="catalog" type="application/json">__CATALOG_JSON__</script>
+<script>
+const data = JSON.parse(document.getElementById("catalog").textContent);
+const $ = id => document.getElementById(id);
+const components = {
+  button: "Botones", route: "Rutas", form: "Formularios", sheet: "Hojas y modales",
+  dock: "Pestañas y dock", surface: "Cristal y superficies", loading: "Carga y progreso",
+  list: "Listas", icon: "Iconos", scroll: "Desplazamiento",
+};
+const tiers = { ready: "Puede aplicarse con la base existente", review: "Requiere revisión", measure: "Requiere medición" };
+let selected = null;
+for (const [value, label] of Object.entries(components)) {
+  $("component").append(new Option(label, value));
+}
+$("reduced").checked = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function node(tag, content, className) {
+  const element = document.createElement(tag);
+  element.textContent = content;
+  if (className) element.className = className;
+  return element;
+}
+
+function updatePrompt() {
+  $("command").hidden = selected === null;
+  if (!selected) return;
+  const target = $("target").value.trim();
+  const scope = target ? ` en ${target}` : ` para ${components[$("component").value].toLowerCase()}`;
+  const platform = $("platform").value;
+  const reduced = $("reduced").checked ? " Usa la alternativa estática." : " Respeta Reducir movimiento.";
+  const effect = $("mode").value === "auto"
+    ? "Aplica automáticamente un efecto de nano-motion"
+    : `Aplica el efecto nano-motion ${selected.id}`;
+  $("prompt").value = `${effect}${scope} (${platform}).${reduced}`;
+  $("copy-status").textContent = "";
+}
+
+function render(event) {
+  const platform = data[$("platform").value];
+  const component = $("component").value;
+  const automatic = $("mode").value === "auto";
+  const reduced = $("reduced").checked;
+  const options = platform.effects.filter(effect => effect.components.includes(component));
+  const proposed = options.find(effect => effect.id === platform.automatic[component]);
+  const shown = automatic ? (proposed ? [proposed] : []) : options;
+  const previous = event?.target.id === "reduced"
+    ? options.find(effect => effect.id === selected?.id)
+    : null;
+  selected = automatic ? (proposed ?? null) : (previous ?? null);
+  $("effects").replaceChildren();
+  $("status").textContent = shown.length
+    ? (automatic ? "Propuesta del catálogo" : `${shown.length} opciones para comparar`)
+    : "No hay una propuesta apta para esta combinación.";
+  for (const effect of shown) {
+    const card = node("article", "");
+    const source = node("a", "Ver fuente");
+    source.href = effect.source;
+    source.target = "_blank";
+    source.rel = "noopener noreferrer";
+    card.append(
+      node("h3", effect.name),
+      node("span", reduced ? "Alternativa estática" : tiers[effect.tier], "kind"),
+      node("p", reduced ? effect.reduced : effect.implementation),
+    );
+    if (!reduced) card.append(node("p", effect.guard));
+    const actions = node("div", "", "actions");
+    actions.append(source);
+    if (!automatic) {
+      const choose = node("button", "Elegir");
+      choose.type = "button";
+      choose.setAttribute("aria-label", `Elegir ${effect.name}`);
+      choose.onclick = () => { selected = effect; updatePrompt(); $("prompt").focus(); };
+      actions.append(choose);
+    }
+    card.append(actions);
+    $("effects").append(card);
+  }
+  updatePrompt();
+}
+
+for (const id of ["platform", "component", "mode", "reduced"]) $(id).addEventListener("change", render);
+$("target").addEventListener("input", updatePrompt);
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("prompt").value);
+    $("copy-status").textContent = "Solicitud copiada.";
+  } catch {
+    $("prompt").select();
+    $("copy-status").textContent = "Usa Ctrl+C o ⌘C para copiar.";
+  }
+};
+render();
+</script>
+</body>
+</html>

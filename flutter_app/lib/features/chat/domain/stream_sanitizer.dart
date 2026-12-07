@@ -34,6 +34,7 @@ class StreamSanitizer {
         .replaceAll(RegExp(r'<system>\s*'), '')
         .replaceAll(RegExp(r'\[\s*/?INST\s*\]'), '')
         .trim();
-    return clean.isEmpty ? raw : clean;
+    // Si la salida solo contenía tokens de control, devolver vacío evita mostrar basura en la UI.
+    return clean;
   }
 }

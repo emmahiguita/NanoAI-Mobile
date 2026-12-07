@@ -24,7 +24,16 @@ part 'terminal_screen_command_editor.part.dart';
 /// para que los comandos `ai` e `infer` funcionen con LiteRT-LM, GGUF, MNN y PC/LAN (AUD-P0-02).
 class TerminalTabScreen extends ConsumerStatefulWidget {
   final String? initialCommand;
-  const TerminalTabScreen({super.key, this.initialCommand});
+  /// Activa modo embebido dentro del panel dividido de escritorio (sin flecha atrás ni doble cabecera).
+  final bool embedded;
+  /// Acciones adicionales a la derecha de la barra de pestañas en modo embebido (ej. SQLite, cerrar panel).
+  final Widget? embeddedTrailing;
+  const TerminalTabScreen({
+    super.key,
+    this.initialCommand,
+    this.embedded = false,
+    this.embeddedTrailing,
+  });
 
   @override
   ConsumerState<TerminalTabScreen> createState() => _TerminalTabScreenState();

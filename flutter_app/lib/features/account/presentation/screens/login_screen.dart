@@ -82,6 +82,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).height < 660;
     ref.listen<AuthState>(sessionGateProvider, (previous, next) {
       // Una cuenta observada no debe cerrar un formulario abierto encima.
       if (mounted && !_isLoading && ModalRoute.isCurrentOf(context) == true &&
@@ -141,7 +142,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: compact ? 4 : 8),
                 Text(
                   'Dev emm Ai',
                   style: TextStyle(

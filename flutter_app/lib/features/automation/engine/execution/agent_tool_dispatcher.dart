@@ -3,6 +3,7 @@ import '../../ledger/automation_command_audit.dart';
 export 'agent_dispatcher_exports.dart';
 
 part 'agent_tool_command_router.dart';
+part 'agent_tool_browser_router.dart';
 part 'agent_tool_execution_router.dart';
 part 'agent_tool_messaging_router.dart';
 part 'agent_tool_device_helpers.dart';

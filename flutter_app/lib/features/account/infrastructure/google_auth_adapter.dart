@@ -39,13 +39,11 @@ class GoogleAuthAdapter {
     );
   }
 
-  /// Detecta si ya existe una sesión activa de Google en el navegador o en el SDK silencioso.
+  /// Detecta una sesión de Google ya presente en el navegador integrado.
+  ///
+  /// No usa Credential Manager al arrancar: en Android antiguos abre un selector
+  /// bloqueante. La restauración del SDK silencioso ocurre solo tras login explícito.
   Future<AuthUser?> restoreExistingSession() async {
-    final silent = await _identityProvider.attemptSilentAuthenticate();
-    if (silent != null) {
-      return _persistIdentity(silent);
-    }
-
     final browserProfile =
         await BrowserGoogleWebSession.detectAuthenticatedProfile(
           repository: _accountRepository,

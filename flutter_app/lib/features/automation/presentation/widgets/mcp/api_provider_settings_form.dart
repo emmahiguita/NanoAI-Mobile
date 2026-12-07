@@ -22,63 +22,37 @@ extension _ApiProviderForm on _McpApiProviderSettingsCardState {
               children: [
                 _buildHeader(context, visual),
                 Expanded(
-                  child: ListView(
-                    padding: EdgeInsets.fromLTRB(16, 8, 16, bottomReserve),
-                    children: [
-                      Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 600),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (_active case final active?)
-                                _activeStatus(active, visual),
-                              const SizedBox(height: 16),
-                              _providerSelector(config, visual, isDark),
-                              if (config != null) ...[
-                                const SizedBox(height: 16),
-                                if (config.provider == ApiProviderKind.local)
-                                  _localStatusCard(visual)
-                                else
-                                  ..._remoteFields(config, visual, isDark),
-                              ],
-                              if (_busy) ...[
-                                const SizedBox(height: 16),
-                                const LinearProgressIndicator(),
-                              ],
-                              if (_feedback case final message?) ...[
-                                const SizedBox(height: 12),
-                                Semantics(
-                                  liveRegion: true,
-                                  child: Text(
-                                    message,
-                                    style: TextStyle(
-                                      color: _failed
-                                          ? const Color(0xFFEF4444)
-                                          : visual.accent,
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              if (config != null) ...[
-                                const SizedBox(height: 24),
-                                FilledButton.icon(
-                                  onPressed: _busy ? null : _save,
-                                  style: FilledButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
-                                  ),
-                                  icon: const Icon(Icons.check_rounded, size: 18),
-                                  label: const Text('Guardar y activar',
-                                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                                ),
-                              ],
-                            ],
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth >= 780) {
+                        return _buildDesktopWorkspace(
+                          context,
+                          config,
+                          visual,
+                          isDark,
+                        );
+                      }
+                      return ListView(
+                        padding: EdgeInsets.fromLTRB(16, 8, 16, bottomReserve),
+                        children: [
+                          Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 600),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (_active case final active?)
+                                    _activeStatus(active, visual),
+                                  const SizedBox(height: 16),
+                                  _providerSelector(config, visual, isDark),
+                                  ..._detailSections(config, visual, isDark),
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    ],
+                        ],
+                      );
+                    },
                   ),
                 ),
               ],
@@ -89,35 +63,42 @@ extension _ApiProviderForm on _McpApiProviderSettingsCardState {
     );
   }
 
-  /// Barra de navegación superior integrada en el backdrop Liquid Glass.
+  /// Barra superior adaptada: flecha atrás en móvil o cierre limpio con divisor en PC.
   Widget _buildHeader(BuildContext context, AutomationVisualPalette visual) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
-        children: [
-          IconButton(
-            icon: const Icon(Icons.arrow_back_rounded, size: 22),
-            color: visual.text,
-            tooltip: 'Regresar',
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Text(
-              'Proveedor del agente',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'Inter',
+    final isWide = MediaQuery.sizeOf(context).width >= 780;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: isWide ? 16 : 8, vertical: isWide ? 8 : 4),
+          child: Row(
+            children: [
+              IconButton(
+                icon: Icon(isWide ? Icons.close_rounded : Icons.arrow_back_rounded, size: 22),
                 color: visual.text,
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-                letterSpacing: -0.3,
+                tooltip: isWide ? 'Cerrar' : 'Regresar',
+                onPressed: () => Navigator.of(context).maybePop(),
               ),
-            ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  isWide ? 'Proveedores API y conexiones de modelos' : 'Proveedor del agente',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    color: visual.text,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 18,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+        if (isWide) Divider(height: 1, color: visual.line),
+      ],
     );
   }
 

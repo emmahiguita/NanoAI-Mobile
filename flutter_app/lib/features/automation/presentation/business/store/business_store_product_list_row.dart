@@ -12,10 +12,11 @@ class BusinessStoreProductListRow extends StatelessWidget {
     required this.onTap,
     required this.onEdit,
     required this.onShare,
+    required this.onDelete,
   });
 
   final BusinessProduct product;
-  final ValueChanged<BusinessProduct> onTap, onEdit, onShare;
+  final ValueChanged<BusinessProduct> onTap, onEdit, onShare, onDelete;
 
   /// Da prioridad al título y permite que precio y estado se repartan en líneas.
   @override
@@ -46,7 +47,11 @@ class BusinessStoreProductListRow extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: BusinessStoreMediaView(
-                      mediaPath: product.imagePath,
+                      mediaPath: (product.imagePath ?? '').trim().isNotEmpty
+                          ? product.imagePath
+                          : (product.mediaPaths.isNotEmpty
+                              ? product.mediaPaths.first
+                              : null),
                       width: 76,
                       height: 76,
                       fit: BoxFit.contain,
@@ -110,6 +115,7 @@ class BusinessStoreProductListRow extends StatelessWidget {
                   onOpen: onTap,
                   onEdit: onEdit,
                   onShare: onShare,
+                  onDelete: onDelete,
                 ),
               ],
             ),

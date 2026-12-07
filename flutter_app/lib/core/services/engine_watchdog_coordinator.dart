@@ -20,7 +20,7 @@ class EngineWatchdogCoordinator {
   final void Function(EngineStatus status) _onStatusUpdate;
 
   final EngineSupervisorState _supervisor = EngineSupervisorState();
-  final MemoryGuardState _memoryGuard = MemoryGuardState();
+  final MemoryGuardState _memoryGuard = MemoryGuardState.forDeviceTier();
   Timer? _healthTimer;
   bool _paused = false;
 

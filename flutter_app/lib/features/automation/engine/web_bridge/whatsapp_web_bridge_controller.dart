@@ -1,4 +1,14 @@
 /// Coordina el WebView vinculado; retiene su identidad y delega parsing/envíos.
+///
+/// QUÉ HACE:
+/// Gestiona el enlace con `InAppWebViewController`, escucha eventos JS de WhatsApp Web,
+/// persiste en caché los resúmenes de conversación por cuenta y despacha textos/multimedia.
+///
+/// CÓMO FUNCIONA:
+/// Expone streams reactivos `sessionStream` y `conversationsStream` y libera sus recursos en `dispose()`.
+///
+/// POR QUÉ EXISTE:
+/// Centraliza el puente bidireccional entre el motor de automatización y WhatsApp Web (< 199 líneas).
 library;
 
 import 'dart:async';
@@ -12,15 +22,13 @@ import 'whatsapp_web_conversation_decoder.dart';
 import 'whatsapp_web_conversation_snapshot.dart';
 import 'whatsapp_web_message_transport.dart';
 import 'whatsapp_web_observer_access.dart';
-import 'whatsapp_web_session_decoder.dart';
 
 export 'whatsapp_web_conversation_decoder.dart'
     show WhatsAppWebConversationSummary;
 
 final class WhatsAppWebBridgeController {
   InAppWebViewController? _controller;
-  final _sessionController =
-      StreamController<WhatsAppWebSessionInfo>.broadcast();
+  final _sessionController = StreamController<WhatsAppWebSessionInfo>.broadcast();
   final _conversationsController =
       StreamController<List<WhatsAppWebConversationSummary>>.broadcast();
   WhatsAppWebSessionInfo _currentSession = const WhatsAppWebSessionInfo(
@@ -34,56 +42,33 @@ final class WhatsAppWebBridgeController {
   InAppWebViewController? get retainedController => _controller;
   WhatsAppWebSessionInfo get currentSession => _currentSession;
   Stream<WhatsAppWebSessionInfo> get sessionStream => _sessionController.stream;
-  List<WhatsAppWebConversationSummary> get currentConversations =>
-      _currentConversations;
+  List<WhatsAppWebConversationSummary> get currentConversations => _currentConversations;
   String? get conversationAccount => _conversationAccount;
   Stream<List<WhatsAppWebConversationSummary>> get conversationsStream =>
       _conversationsController.stream;
 
+  /// Enlaza el controlador activo del WebView y sincroniza el observador del DOM.
   void attachController(InAppWebViewController controller) {
     _controller = controller;
-    _registerJsHandlers(controller);
+    WhatsAppWebBridgeActions.registerJsHandlers(
+      controller,
+      onSessionChanged: _updateSession,
+      isFeedEnabled: () => _conversationFeedEnabled,
+      onConversations: _handleConversationEvent,
+    );
     unawaited(_syncConversationObserver());
   }
 
+  /// Desvincula la referencia al controlador nativo al desmontar la vista.
   void detachController() => _controller = null;
-
-  void _registerJsHandlers(InAppWebViewController controller) {
-    controller.removeJavaScriptHandler(handlerName: 'WhatsAppWebEvent');
-    controller.addJavaScriptHandler(
-      handlerName: 'WhatsAppWebEvent',
-      callback: (args) {
-        if (args.isEmpty || args.first is! Map) return {'accepted': false};
-        final map = Map<String, dynamic>.from(args.first as Map);
-        final event = map['event'] as String?;
-        final data = map['data'] is Map
-            ? Map<String, dynamic>.from(map['data'] as Map)
-            : <String, dynamic>{};
-        if (event == 'status_changed') {
-          _updateSession(decodeWhatsAppWebSession(data));
-        } else if (event == 'conversations_changed') {
-          if (!_conversationFeedEnabled || data['conversations'] is! List) {
-            return {'accepted': false};
-          }
-          final account = '${data['account'] ?? ''}';
-          if (account.isEmpty) return {'accepted': false};
-          _handleConversationEvent(data['conversations'], account);
-          return {'accepted': true};
-        }
-        return {'accepted': false};
-      },
-    );
-  }
 
   // Una única publicación por snapshot recibido y reconocido por Flutter.
   void _handleConversationEvent(Object? rawValue, String account) {
     // Otra cuenta vinculada no hereda los chats de la anterior.
     final previous =
-        account.isNotEmpty &&
-            _conversationAccount != null &&
-            _conversationAccount != account
-        ? const <WhatsAppWebConversationSummary>[]
-        : _currentConversations;
+        account.isNotEmpty && _conversationAccount != null && _conversationAccount != account
+            ? const <WhatsAppWebConversationSummary>[]
+            : _currentConversations;
     if (account.isNotEmpty) _conversationAccount = account;
     final changed = _publishConversations(
       WhatsAppWebConversationDecoder().decode(rawValue, previous),
@@ -102,6 +87,7 @@ final class WhatsAppWebBridgeController {
     return true;
   }
 
+  /// Activa o pausa la observación en tiempo real del listado de chats.
   Future<void> setConversationFeedEnabled(bool enabled) async {
     _conversationFeedEnabled = enabled;
     if (!enabled) {
@@ -136,9 +122,7 @@ final class WhatsAppWebBridgeController {
 
   void _updateSession(WhatsAppWebSessionInfo info) {
     _currentSession = info;
-    if (!_sessionController.isClosed) {
-      _sessionController.add(info);
-    }
+    if (!_sessionController.isClosed) _sessionController.add(info);
   }
 
   /// Inyecta el script de observación cuando la página termina de cargar.
@@ -191,6 +175,7 @@ final class WhatsAppWebBridgeController {
   Future<void> reloadSession() =>
       WhatsAppWebBridgeActions.reloadSession(_controller);
 
+  /// Cierra los StreamControllers y limpia referencias al destruir el controlador.
   void dispose() {
     _sessionController.close();
     _conversationsController.close();

@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nanoai/features/browser/domain/browser_pip_model.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_scripts.dart';
 
 void main() {
@@ -27,21 +26,6 @@ void main() {
 
       expect(script, contains('86400.000'));
       expect(script, contains('media.pause()'));
-    });
-
-    test('PiP state keeps transfer and native mode independently', () {
-      const initial = BrowserPipState();
-      final transferring = initial.copyWith(
-        isActive: true,
-        transferPending: true,
-        resumePositionSeconds: 42.5,
-      );
-      final native = transferring.copyWith(isSystemPip: true);
-
-      expect(native.isActive, isTrue);
-      expect(native.isSystemPip, isTrue);
-      expect(native.transferPending, isTrue);
-      expect(native.resumePositionSeconds, 42.5);
     });
   });
 }

@@ -60,4 +60,56 @@ extension _BrowserInstanceNavigation on _BrowserInstanceLifecycle {
 
   Future<void> _goBack() => _stepHistory(forward: false);
   Future<void> _goForward() => _stepHistory(forward: true);
+
+  /// Sincroniza cambios reactivos de URL, modo mosaico, escala, tema oscuro e identidad desktop.
+  void _syncUrlAndAppearance(
+    SingleBrowserInstanceWidget oldWidget,
+    InAppWebViewController? controller,
+    bool wantsVisible,
+  ) {
+    final urlChanged = !areUrlsEquivalent(widget.tab.url, oldWidget.tab.url);
+    final notReported = !areUrlsEquivalent(widget.tab.url, _handler.reportedUrl);
+    if (urlChanged && notReported) {
+      if (controller == null && wantsVisible && !_recoveringRenderer) {
+        _evictedSuspended = false;
+        _hasBeenActivated = true;
+        _webViewGeneration++;
+      } else {
+        final address = BrowserNavigationPrivacy.prepareAddress(
+          widget.tab.url,
+          ref.read(browserPrivacyShieldProvider),
+        );
+        final target = widget.tab.hasIsolatedProfile
+            ? address
+            : GoogleSessionCookieBridge.prepareGoogleUrl(
+                address,
+                activeEmail: ref.read(googleAccountProvider).email.trim(),
+              );
+        controller?.loadUrl(urlRequest: URLRequest(url: WebUri(target)));
+      }
+    }
+    if (widget.tab.isGridView != oldWidget.tab.isGridView) {
+      controller?.evaluateJavascript(
+        source: BrowserZoomScripts.setGridModeScript(widget.tab.isGridView),
+      );
+    }
+    if (widget.currentZoom != oldWidget.currentZoom) {
+      controller?.evaluateJavascript(
+        source: BrowserScripts.setZoomLevelScript(widget.currentZoom),
+      );
+    }
+    if (widget.isDarkModeWeb != oldWidget.isDarkModeWeb) {
+      controller?.evaluateJavascript(
+        source: BrowserScripts.setDarkModeWebScript(widget.isDarkModeWeb),
+      );
+    }
+    final oldDesktop = BrowserSiteProfile.usesDesktop(
+      url: oldWidget.tab.url,
+      userDesktopMode: oldWidget.isDesktopMode,
+    );
+    if (oldDesktop != _identity.usesDesktop(widget.tab.url) &&
+        controller != null) {
+      unawaited(_identity.applyPreference(controller, widget.tab.url));
+    }
+  }
 }

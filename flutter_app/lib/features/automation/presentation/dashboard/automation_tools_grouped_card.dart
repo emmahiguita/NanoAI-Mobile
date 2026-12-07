@@ -13,9 +13,15 @@
 library;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import '../../../../core/theme/nano_motion.dart';
 import '../automation_visual_theme.dart';
+import '../widgets/nano_qa_report_sheet.dart';
 import 'automation_row_item.dart';
+
+part 'automation_tools_desktop_grid.part.dart';
 
 class AutomationToolsGroupedCard extends StatelessWidget {
   const AutomationToolsGroupedCard({
@@ -54,48 +60,53 @@ class AutomationToolsGroupedCard extends StatelessWidget {
       color: dividerColor,
     );
 
-    final tools = <Widget>[
-      AutomationRowItem(
+    final isDesktopHost =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS);
+
+    final entries = <_DesktopToolEntry>[
+      _DesktopToolEntry(
         icon: CupertinoIcons.link,
         title: 'Conexiones y API',
         subtitle: 'Proveedores, claves y MCP',
         onTap: onMcpTap,
       ),
-      buildDivider(),
-      AutomationRowItem(
+      _DesktopToolEntry(
         icon: CupertinoIcons.chat_bubble_2,
         title: 'Chat IA',
         subtitle: 'Conversaciones con modelos y agentes',
         onTap: onChatTap,
       ),
-      if (onWhatsAppWebTap != null) ...[
-        buildDivider(),
-        AutomationRowItem(
+      if (onWhatsAppWebTap != null)
+        _DesktopToolEntry(
           icon: CupertinoIcons.chat_bubble,
           title: 'WhatsApp Web',
           subtitle: 'Automatización y sincronización web',
           onTap: onWhatsAppWebTap,
         ),
-      ],
-      buildDivider(),
-      AutomationRowItem(
+      _DesktopToolEntry(
         icon: CupertinoIcons.compass,
         title: 'Navegador',
         subtitle: 'Explora la web con asistencia',
         onTap: onBrowserTap,
       ),
-      if (onTerminalTap != null) ...[
-        buildDivider(),
-        AutomationRowItem(
+      if (onTerminalTap != null)
+        _DesktopToolEntry(
           icon: CupertinoIcons.chevron_left_slash_chevron_right,
-          title: 'Terminal Linux',
+          title: isDesktopHost ? 'Terminal y Shell' : 'Terminal Linux',
           subtitle: 'Comandos y entorno de ejecución',
           onTap: onTerminalTap,
         ),
-      ],
       if (onSettingsTap != null) ...[
-        buildDivider(),
-        AutomationRowItem(
+        _DesktopToolEntry(
+          icon: CupertinoIcons.checkmark_shield,
+          title: 'Estudio QA y Flujos',
+          subtitle: 'Escanea apps, scripts e historial QA',
+          onTap: () => NanoQaReportSheet.show(context),
+        ),
+        _DesktopToolEntry(
           icon: CupertinoIcons.slider_horizontal_3,
           title: 'Ajustes del sistema',
           subtitle: 'Configuración y preferencias',
@@ -104,9 +115,26 @@ class AutomationToolsGroupedCard extends StatelessWidget {
       ],
     ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: tools,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 480) {
+          return _AutomationToolsDesktopGrid(entries: entries, visual: visual);
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < entries.length; i++) ...[
+              if (i > 0) buildDivider(),
+              AutomationRowItem(
+                icon: entries[i].icon,
+                title: entries[i].title,
+                subtitle: entries[i].subtitle,
+                onTap: entries[i].onTap,
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

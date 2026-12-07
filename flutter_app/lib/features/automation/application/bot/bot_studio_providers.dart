@@ -1,9 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/services/runtime_engine.dart' show runtimeEngineProvider;
 import '../../domain/bot/bot_definition.dart';
+import '../../domain/bot/bot_permissions.dart';
 import '../../domain/bot/bot_role.dart';
 import '../../engine/agent_dependencies.dart';
 import '../../engine/bot/bot_agent_dispatcher.dart';
+import '../../engine/mcp/http_mcp_client.dart' show HttpMcpClient;
+import '../../engine/mcp/mcp_client_port.dart' show McpTransportKind;
+import '../../engine/mcp/mcp_server_restorer.dart'
+    show restorePersistedMcpConnections;
+import '../../engine/mcp/stdio_mcp_client.dart' show StdioMcpClient;
+import '../../engine/skills/prompt_skill_provider.dart'
+    show promptSkillStoreProvider;
 import 'bot_repository.dart';
+import 'bot_skills_catalog.dart';
 
 /// QUÉ HACE:
 /// Provee la instancia global del repositorio de bots.
@@ -66,28 +76,38 @@ class BotsListNotifier extends AsyncNotifier<List<BotDefinition>> {
 
     final updatedBot = target.copyWith(
       skillIds: updatedSkills,
+      permissions: BotPermissions.forSkills(
+        skillIds: updatedSkills,
+        allowPaymentCreation: target.permissions.allowPaymentCreation,
+      ),
       updatedAt: DateTime.now(),
     );
 
     await saveBot(updatedBot);
   }
 
-  /// Crea un nuevo bot con valores predeterminados según su rol.
+  /// Crea un nuevo bot con skills, canales y permisos RBAC sincronizados según su rol.
   Future<BotDefinition> createNewBot({
     required String name,
     required BotRole role,
     String description = '',
   }) async {
     final now = DateTime.now();
+    final skills = BotSkillsCatalog.defaultSkillsForRole(role);
     final newBot = BotDefinition(
-      id: "bot_${now.millisecondsSinceEpoch}",
+      id: 'bot_${now.millisecondsSinceEpoch}',
       name: name,
       role: role,
       description: description,
       goal: role.defaultGoal,
-      skillIds: role == BotRole.personal
-          ? ['skill_linux', 'skill_browser', 'skill_whatsapp', 'skill_memory']
-          : ['skill_whatsapp', 'skill_catalog'],
+      channels: role == BotRole.sales
+          ? const ['whatsapp_business', 'app_ui']
+          : const ['whatsapp', 'app_ui'],
+      skillIds: skills,
+      permissions: BotPermissions.forSkills(
+        skillIds: skills,
+        allowPaymentCreation: role == BotRole.sales,
+      ),
       createdAt: now,
       updatedAt: now,
     );
@@ -124,9 +144,25 @@ final activeBotProvider = Provider<BotDefinition?>((ref) {
   );
 });
 
-/// QUÉ HACE:
-/// Provee el despachador de bots con las herramientas reales del agente.
+/// Provee el despachador de bots conectado al motor LLM enrutado, MCP, herramientas y skills.
 final botAgentDispatcherProvider = Provider<BotAgentDispatcher>((ref) {
   final dispatcher = ref.watch(agentDispatcherProvider);
-  return BotAgentDispatcher(toolDispatcher: dispatcher);
+  final llmClient = ref.read(runtimeEngineProvider.notifier).client;
+  return BotAgentDispatcher(
+    toolDispatcher: dispatcher,
+    llmEngine: llmClient,
+    ensureMcpReady: () => restorePersistedMcpConnections(
+      registry: ref.read(mcpConnectionRegistryProvider),
+      persistence: ref.read(mcpServerPersistenceProvider),
+      createClient: (saved) =>
+          saved.descriptor.transport == McpTransportKind.stdio
+              ? StdioMcpClient(descriptor: saved.descriptor)
+              : HttpMcpClient(
+                  descriptor: saved.descriptor,
+                  credentialToken: saved.credentialToken,
+                ),
+    ),
+    skillContextSource: (query) =>
+        ref.read(promptSkillStoreProvider).contextFor(query),
+  );
 });

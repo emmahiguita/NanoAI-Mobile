@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -24,24 +25,41 @@ class LiveAudioChannel {
     Future<bool> Function()? requestPermissions,
   }) : _requestPermissions = requestPermissions;
 
+  /// Compuerta global reactiva para activar/silenciar salida de audio en toda la app.
+  static final ValueNotifier<bool> audioOutputMuted = ValueNotifier<bool>(false);
+
+  /// Alterna o fija el estado de silencio global deteniendo cualquier audio en curso.
+  static Future<void> setMuted(bool muted, {Future<void> Function()? stopTts}) async {
+    audioOutputMuted.value = muted;
+    if (muted) {
+      await stopTts?.call();
+      try {
+        await _method.invokeMethod<void>('flushOutput');
+      } catch (_) {}
+    }
+  }
+
   static const _method = MethodChannel(NanoRuntimeChannels.liveAudio);
   static const _micStream = EventChannel(NanoRuntimeChannels.liveAudioMic);
 
   final Future<bool> Function()? _requestPermissions;
 
   /// Stream continuo de frames PCM (~20ms) con su RMS normalizado (0..1).
-  Stream<LiveMicFrame> get micFrames => _micStream
-      .receiveBroadcastStream()
-      .where((event) => event is Map)
-      .map((event) {
-        final map = event as Map;
-        final rawPcm = map['pcm'];
-        final pcm = rawPcm is Uint8List
-            ? rawPcm
-            : Uint8List.fromList(List<int>.from(rawPcm as List));
-        final rms = (map['rms'] as num?)?.toDouble() ?? 0.0;
-        return LiveMicFrame(pcm: pcm, rms: rms.clamp(0.0, 1.0));
-      });
+  Stream<LiveMicFrame> get micFrames {
+    if (kIsWeb || !Platform.isAndroid) return const Stream.empty();
+    return _micStream
+        .receiveBroadcastStream()
+        .where((event) => event is Map)
+        .map((event) {
+          final map = event as Map;
+          final rawPcm = map['pcm'];
+          final pcm = rawPcm is Uint8List
+              ? rawPcm
+              : Uint8List.fromList(List<int>.from(rawPcm as List));
+          final rms = (map['rms'] as num?)?.toDouble() ?? 0.0;
+          return LiveMicFrame(pcm: pcm, rms: rms.clamp(0.0, 1.0));
+        });
+  }
 
   Future<bool> startDuplex({bool captureMic = true}) async {
     try {
@@ -67,7 +85,7 @@ class LiveAudioChannel {
   }
 
   Future<bool> writePcm(Uint8List pcm) async {
-    if (pcm.isEmpty) return false;
+    if (audioOutputMuted.value || pcm.isEmpty) return false;
     try {
       return await _method.invokeMethod<bool>('writePcm', {'pcm': pcm}) == true;
     } catch (_) {

@@ -12,6 +12,7 @@ class BusinessLibraryFileList extends StatelessWidget {
   final ValueChanged<BusinessDocument> onSelectDocument, onOpen, onShare;
   final ValueChanged<BusinessDocument> onAnalyzeDocument;
   final ValueChanged<BusinessDocument> onRenameDocument, onDeleteDocument;
+  final VoidCallback? onDocumentSaved;
 
   const BusinessLibraryFileList({
     super.key,
@@ -26,6 +27,7 @@ class BusinessLibraryFileList extends StatelessWidget {
     required this.onAnalyzeDocument,
     required this.onRenameDocument,
     required this.onDeleteDocument,
+    this.onDocumentSaved,
   });
 
   @override
@@ -39,19 +41,19 @@ class BusinessLibraryFileList extends StatelessWidget {
           final doc = documents[index];
           final selected = selectedPaths.contains(doc.file.path);
           return Container(
-            constraints: const BoxConstraints(minHeight: 60),
-            margin: const EdgeInsets.only(bottom: 6),
+            constraints: const BoxConstraints(minHeight: 54),
+            margin: const EdgeInsets.only(bottom: 5),
             decoration: BoxDecoration(
               color: selected
                   ? colors.primaryContainer.withValues(alpha: .48)
                   : colors.surfaceContainerHighest.withValues(alpha: isDark ? .14 : .30),
               borderRadius: BorderRadius.circular(12),
-              border: selected
-                  ? Border.all(
-                      color: colors.outlineVariant.withValues(alpha: 0.65),
-                      width: 1.0,
-                    )
-                  : null,
+              border: Border.all(
+                color: selected
+                    ? colors.primary.withValues(alpha: 0.65)
+                    : colors.outlineVariant.withValues(alpha: isDark ? 0.16 : 0.22),
+                width: 0.7,
+              ),
             ),
             child: Material(
               color: Colors.transparent,
@@ -67,6 +69,7 @@ class BusinessLibraryFileList extends StatelessWidget {
                     onRename: onRenameDocument,
                     onDelete: onDeleteDocument,
                     onAnalyze: onAnalyzeDocument,
+                    onDocumentSaved: onDocumentSaved,
                   );
                 },
                 borderRadius: BorderRadius.circular(12),
@@ -128,6 +131,7 @@ class BusinessLibraryFileList extends StatelessWidget {
                           onAnalyze: onAnalyzeDocument,
                           onRename: onRenameDocument,
                           onDelete: onDeleteDocument,
+                          onDocumentSaved: onDocumentSaved,
                         ),
                     ],
                   ),
@@ -146,9 +150,6 @@ class BusinessLibraryFileList extends StatelessWidget {
       : bytes < 1048576
       ? '${(bytes / 1024).toStringAsFixed(0)} KB'
       : '${(bytes / 1048576).toStringAsFixed(1)} MB';
-  String _formatDate(DateTime date) {
-    final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
-    final minute = date.minute.toString().padLeft(2, '0');
-    return '${date.day}/${date.month}/${date.year}, $hour:$minute ${date.hour < 12 ? 'a. m.' : 'p. m.'}';
-  }
+  String _formatDate(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year % 100}';
 }

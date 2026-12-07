@@ -58,10 +58,11 @@ class SubscriptionController extends StateNotifier<SubscriptionState> {
   Future<void> _init() async {
     state = state.copyWith(isLoading: true);
     final products = await _repository.getAvailableProducts();
+    if (!mounted) return;
     state = state.copyWith(products: products, isLoading: false);
 
     _subscription = _repository.subscriptionPlanStream.listen((plan) {
-      state = state.copyWith(plan: plan);
+      if (mounted) state = state.copyWith(plan: plan);
     });
   }
 
@@ -69,19 +70,23 @@ class SubscriptionController extends StateNotifier<SubscriptionState> {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final success = await _repository.purchaseSubscription(productId);
+      if (!mounted) return success;
       state = state.copyWith(
         isLoading: false,
-        successMessage: '¡Suscripción activada con éxito!',
+        successMessage: success ? '¡Suscripción activada con éxito!' : null,
+        errorMessage: success ? null : 'La suscripción no pudo completarse.',
       );
       return success;
     } on AccountException catch (e) {
-      state = state.copyWith(isLoading: false, errorMessage: e.message);
+      if (mounted) state = state.copyWith(isLoading: false, errorMessage: e.message);
       return false;
     } catch (_) {
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: 'Error al procesar la compra en Google Play.',
-      );
+      if (mounted) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: 'Error al procesar la compra en Google Play.',
+        );
+      }
       return false;
     }
   }
@@ -90,6 +95,7 @@ class SubscriptionController extends StateNotifier<SubscriptionState> {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final restored = await _repository.restorePurchases();
+      if (!mounted) return;
       if (restored.isProOrHigher) {
         state = state.copyWith(
           plan: restored,
@@ -103,10 +109,12 @@ class SubscriptionController extends StateNotifier<SubscriptionState> {
         );
       }
     } catch (_) {
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: 'Error al consultar compras anteriores.',
-      );
+      if (mounted) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: 'Error al consultar compras anteriores.',
+        );
+      }
     }
   }
 

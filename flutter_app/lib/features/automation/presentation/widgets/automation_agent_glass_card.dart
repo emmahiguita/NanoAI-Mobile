@@ -7,6 +7,7 @@ library;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../core/performance/nano_device_performance_tier.dart';
 import '../automation_visual_theme.dart';
 import 'automation_agent_card_content.dart';
 
@@ -45,7 +46,7 @@ class _AutomationAgentGlassCardState extends State<AutomationAgentGlassCard> {
     final visual = AutomationVisual.of(context);
     final disableAnimations =
         MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.of(context).accessibleNavigation;
+        MediaQuery.accessibleNavigationOf(context);
 
     final scale = _pressed && !disableAnimations ? 0.975 : 1.0;
     const radius = BorderRadius.all(Radius.circular(16));
@@ -101,7 +102,9 @@ class _AutomationAgentGlassCardState extends State<AutomationAgentGlassCard> {
                       filterQuality: FilterQuality.medium,
                       excludeFromSemantics: true,
                     )
-                  else
+                  else if (NanoDevicePerformanceTier
+                      .instance
+                      .allowGlassBackdropBlur)
                     BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                       child: DecoratedBox(
@@ -111,6 +114,16 @@ class _AutomationAgentGlassCardState extends State<AutomationAgentGlassCard> {
                             end: Alignment.bottomRight,
                             colors: widget.gradientColors,
                           ),
+                        ),
+                      ),
+                    )
+                  else
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: widget.gradientColors,
                         ),
                       ),
                     ),

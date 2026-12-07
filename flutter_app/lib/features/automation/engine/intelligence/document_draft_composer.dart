@@ -39,6 +39,34 @@ final class DocumentDraftComposer {
     };
   }
 
+  /// Genera y guarda un PDF fiel con el texto real del documento (sin secciones analíticas).
+  Future<File> exportFaithfulTextToPdf({
+    required String title,
+    required String text,
+    String business = 'General',
+    String category = 'Otros',
+  }) async {
+    final fontData = await rootBundle.load('assets/fonts/Inter-Regular.ttf');
+    final inter = pw.Font.ttf(fontData);
+    final pdf = pw.Document(title: title, creator: 'NanoAI Escáner Documental');
+    final lines = text.replaceAll('\r\n', '\n').split('\n');
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        theme: pw.ThemeData.withFont(base: inter, bold: inter),
+        build: (_) => [
+          for (final line in lines)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 4),
+              child: pw.Text(line.isEmpty ? ' ' : line, style: const pw.TextStyle(fontSize: 11)),
+            ),
+        ],
+      ),
+    );
+    return _library.saveBytes(await pdf.save(), business, category, title);
+  }
+
   /// Genera y guarda un PDF real en la biblioteca del negocio (o ruta indicada).
   Future<File> exportDraftToPdf({
     required String title,

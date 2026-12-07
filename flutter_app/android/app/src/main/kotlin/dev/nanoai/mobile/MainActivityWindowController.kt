@@ -12,18 +12,29 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 /**
- * Configura el modo Edge-to-Edge e inmersión sticky de [MainActivity].
+ * Controlador del modo Edge-to-Edge e inmersión sticky de [MainActivity].
  *
- * Responsabilidad única (SRP): aislar la manipulación de `Window`, cutouts y
- * `WindowInsetsController` evitando registrar múltiples listeners duplicados
- * en `decorView` o reprogramar callbacks tras destruir la Activity.
+ * QUÉ HACE:
+ * Configura barras del sistema transparentes, soporte de display cutout y modo
+ * inmersivo (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`) para la ventana principal.
+ *
+ * POR QUÉ EXISTE:
+ * Aísla la manipulación de [android.view.Window] fuera de `MainActivity` (SRP) y evita
+ * registrar listeners duplicados o manipular una ventana destruida.
+ *
+ * ADMINISTRACIÓN DE RECURSOS:
+ * Registra un único listener en `decorView` y verifica siempre `isFinishing`
+ * e `isDestroyed` antes de tocar la ventana nativa.
  */
 internal class MainActivityWindowController(
     private val activity: Activity,
 ) {
     private var listenerAttached = false
 
-    /** Configura ventanas sin bordes, cutout en muesca y barras transparentes en `onCreate`. */
+    /**
+     * Inicializa Edge-to-Edge, recorte de pantalla (cutout) y barras transparentes en `onCreate`.
+     */
+    @Suppress("DEPRECATION")
     fun configureEdgeToEdge() {
         val window = activity.window
         window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
@@ -37,7 +48,8 @@ internal class MainActivityWindowController(
         applyImmersiveMode()
     }
 
-    /** Oculta barras del sistema en modo sticky y registra el listener una sola vez. */
+    /** Oculta las barras del sistema en modo sticky y registra el listener una sola vez. */
+    @Suppress("DEPRECATION")
     fun applyImmersiveMode() {
         if (activity.isFinishing || activity.isDestroyed) return
         val window = activity.window

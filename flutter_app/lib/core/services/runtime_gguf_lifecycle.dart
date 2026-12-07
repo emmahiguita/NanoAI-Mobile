@@ -152,10 +152,18 @@ mixin _RuntimeGgufLifecycle on StateNotifier<EngineStatus> {
     return false;
   }
 
+  /// Sincroniza el estado y la URL del cliente con el puerto que eligió el supervisor.
   void _applyStateMap(
     Map<dynamic, dynamic> map, {
     bool scheduleRefresh = true,
   }) {
+    final port = map['port'];
+    if (port is int && port > 0 && port != state.port) {
+      state = state.copyWith(port: port);
+      if (!isRemoteInference) {
+        _client.updateEndpoint(baseUrl: 'http://127.0.0.1:$port');
+      }
+    }
     final raw = map['state'];
     if (raw is! String) return;
     final pid = map['pid'];

@@ -76,68 +76,12 @@ class WhatsAppToolHandler {
   Future<String> shareFile(
     ToolCall call, {
     ExecutionCancellationToken? cancellation,
-  }) async {
-    final contactQ = _str(call, 'contact').isNotEmpty
-        ? _str(call, 'contact')
-        : (call.selectorArg ?? '');
-    final path = _str(call, 'path').isNotEmpty
-        ? _str(call, 'path')
-        : (call.textArg ?? '');
-    final caption = _str(call, 'caption');
-
-    if (contactQ.isEmpty) {
-      return '[error] Falta especificar el contacto destinatario.';
-    }
-    if (path.isEmpty) {
-      return '[error] No se especificó la ruta del archivo a compartir.';
-    }
-
-    final resolved = await _contactResolver.resolve(contactQ);
-    if (resolved == null) {
-      return '[error] No se encontró el contacto "$contactQ" en la agenda del dispositivo.';
-    }
-
-    final targetPackage = whatsAppFileAccount(call, resolved);
-    // Solo metadatos de WhatsApp acreditan el JID. Sin ellos conserva el
-    // selector manual; no falsea recipientVerified para forzar un clic.
-    Future<bool> launch() => _share.shareFile(
-      path: path,
-      contact: resolved.isWhatsAppVerified && resolved.jid.isNotEmpty
-          ? resolved.jid
-          : resolved.number,
-      recipientName: resolved.name,
-      recipientKind: resolved.isGroup ? 'group' : 'direct',
-      recipientVerified: resolved.isWhatsAppVerified,
-      packageName: targetPackage,
-      caption: caption,
-      autoSend: true,
-    );
-    final bool ok;
-    try {
-      ok = resolved.isWhatsAppVerified
-          ? await WhatsAppSendMonitor().launchAndWait(
-              launch,
-              cancellation: cancellation,
-              recipient: resolved.name,
-              action: 'Enviar archivo',
-              packageName: targetPackage ?? 'com.whatsapp',
-            )
-          : await launch();
-    } on WhatsAppAutomationFailure catch (error) {
-      return '[error] ${error.message}';
-    } on WhatsAppOutcomeUnknown catch (error) {
-      return '[timeoutOutcomeUnknown] ${error.reason}';
-    }
-
-    if (ok && resolved.isWhatsAppVerified) {
-      return '[completedUnverified] Clic del archivo y regreso a Nano observados para "${resolved.name}"; entrega no confirmada.';
-    }
-    return ok
-        ? '[completedUnverified] Flujo de archivo abierto para '
-              '"${resolved.name}" (${resolved.number}); el clic y la entrega '
-              'no están verificados.'
-        : '[error] No se pudo iniciar el envío del archivo a "${resolved.name}".';
-  }
+  }) => executeWhatsAppFileShare(
+    call: call,
+    share: _share,
+    contactResolver: _contactResolver,
+    cancellation: cancellation,
+  );
 
   /// Lista y filtra contactos de WhatsApp con puntuación de relevancia.
   Future<String> listContacts(ToolCall call) async {

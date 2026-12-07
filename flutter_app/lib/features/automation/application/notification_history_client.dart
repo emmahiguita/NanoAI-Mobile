@@ -1,8 +1,8 @@
-import 'package:flutter/services.dart';
+import '../engine/storage/automation_store_channel.dart';
 
 /// Lee el historial local que Android captura de notificaciones visibles.
 class NotificationHistoryClient {
-  static const _channel = MethodChannel('com.nanoai/automation_store');
+  static const _channel = AutomationStoreChannel();
   final _recentPages = <String, List<Map<String, dynamic>>>{};
 
   /// Snapshot visual inmediato al reabrir; siempre se revalida con SQLite.

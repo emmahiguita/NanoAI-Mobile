@@ -4,13 +4,13 @@
 /// normalizado junto con el snapshot JSON en una sola transacción.
 library;
 
-import 'package:flutter/services.dart';
+import 'automation_store_channel.dart';
 
 final class ConversationCleanupClient {
   ConversationCleanupClient._();
 
   static final instance = ConversationCleanupClient._();
-  static const _channel = MethodChannel('com.nanoai/automation_store');
+  static const _channel = AutomationStoreChannel();
 
   Future<bool> clear({
     required String scopeId,

@@ -1,6 +1,8 @@
 # nanocore-kmp
 
-Módulo **Kotlin Multiplatform** compartido entre **Android** e **iOS** para NanoAI.
+Código del módulo **Kotlin Multiplatform** propuesto para Android e iOS. La app
+Flutter comparte actualmente su lógica en Dart y usa canales nativos en Kotlin
+para Android y Swift para iOS.
 
 ## Arquitectura
 
@@ -30,10 +32,10 @@ nanocore-kmp/
     │       ├── NotificationBridge.kt       → StatusBarNotification → MessageEvidence
     │       └── PlatformUrlOpener.kt        → Intent.ACTION_VIEW
     │
-    ├── iosMain/           ← `actual` con APIs de Apple (sin sandbox)
+    ├── iosMain/           ← `actual` sujetos al sandbox de iOS
     │   ├── inference/
     │   │   ├── PlatformThermalProvider.kt  → NSProcessInfo.thermalState
-    │   │   └── InferenceEngine.kt          → llama.cpp / Metal / CoreML
+    │   │   └── InferenceEngine.kt          → contrato para llama.cpp, pendiente del bridge nativo
     │   └── messaging/
     │       ├── PlatformHashProvider.kt     → CommonCrypto CC_SHA256
     │       ├── IosNotificationBridge.kt    → UNNotification + WhatsApp URL Scheme
@@ -54,29 +56,33 @@ nanocore-kmp/
 | `ThermalPolicy` (reglas) | ✅ | — | — |
 | `PlatformThermalProvider` | `expect` | `PowerManager` | `NSProcessInfo` |
 | `ModelGate` (mutex) | ✅ | — | — |
-| `InferenceEngine` (contrato) | `expect` | LiteRT / MNN JNI | llama.cpp Metal |
+| `InferenceEngine` (contrato) | `expect` | Adaptador Android | Bridge llama.cpp pendiente |
 | `AgentLedger` | ✅ | — | — |
 | `SensitiveDataPolicy` | ✅ | — | — |
 | `TargetMatchPolicy` | ✅ | — | — |
 | `MessageClassifier` (reglas) | ✅ | — | — |
-| Fuente de notificaciones | — | `NotificationListenerService` | Share Extension / UNNotification |
-| Envío de respuesta | — | `RemoteInput` | `whatsapp://` URL Scheme |
+| Fuente de notificaciones | — | `NotificationListenerService` | Adaptador para notificaciones propias de Nano |
+| Acción de respuesta | — | `RemoteInput` | Apertura de WhatsApp con confirmación manual |
 
 ## Integración con Flutter
 
-El módulo se consume desde el flutter_app de cada plataforma vía `MethodChannel`:
+El proyecto Android todavía no incluye `nanocore-kmp` y el target Runner de
+Xcode no enlaza `NanoCoreKMP.framework`. Los contratos activos son los canales
+existentes de `flutter_app`:
 
 ```
-Flutter (Dart) ←MethodChannel→ nanocore-kmp (commonMain)
-                                     ↓
-                              androidMain / iosMain actual
+Flutter (Dart) ← MethodChannel → Android Kotlin / iOS Swift
 ```
 
-## TODOs pendientes para iOS
+## Requisitos para integrar KMP
 
-1. **cinterop llama.cpp** — compilar llama.cpp con `-DGGML_METAL=ON` para arm64 y
-   conectar `NativeLlamaBridge` con los símbolos reales de `llama.h`.
-2. **cinterop CommonCrypto** — `CryptoKitBridge.sha256Hex()` con `CC_SHA256`.
-3. **Share Extension** — target Xcode separado que alimenta `IosNotificationBridge`.
-4. **App Intents / Siri Shortcuts** — definir `AppIntent` para las acciones del agente.
-5. **Añadir target `ios/`** en flutter_app — `flutter create --platforms=ios .`
+1. Definir un proyecto Gradle y un catálogo para resolver las referencias `libs`
+   del módulo.
+2. Compilar y validar el framework Kotlin/Native en macOS para dispositivos y
+   simuladores, y conectar los símbolos reales de llama.cpp a
+   `NativeLlamaBridge` antes de publicar el motor.
+3. Elegir una primera política compartida que ya tenga consumidores en ambas
+   plataformas y conectarla a sus canales sin duplicar las reglas de Dart.
+4. Para compartir contenido con Nano desde otras apps, crear y firmar una
+   extensión de compartir con su propio target. El adaptador de notificaciones
+   recibe evidencia de Nano y no puede leer notificaciones privadas de otras apps.

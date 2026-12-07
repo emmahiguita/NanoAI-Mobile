@@ -22,8 +22,10 @@ extension NanoAiDownloads on NanoAiController {
       activity = downloaded.isNotEmpty
           ? NanoActivity.success
           : NanoActivity.error;
+      final destination = await _mediaDownloader.destinationLabel();
+      if (!_current(token)) return 0;
       status = downloaded.isNotEmpty
-          ? 'Guardados ${downloaded.length}/${items.length} en Descargas/NanoAI.'
+          ? 'Guardados ${downloaded.length}/${items.length} en $destination.'
           : 'No se guardó el archivo. El enlace puede haber vencido o dejar de ofrecer la descarga.';
       return downloaded.length;
     } on Object {

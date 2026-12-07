@@ -7,6 +7,7 @@ library;
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../../../../core/performance/nano_device_performance_tier.dart';
 
 /// Contenedor de cristal líquido con borde de luz giratorio continuo en 360 grados.
 class AutomationGlass360 extends StatefulWidget {
@@ -105,13 +106,15 @@ class _AutomationGlass360State extends State<AutomationGlass360>
                   ),
           ),
 
-          // 2. Cristal templado interior con BackdropFilter
+          // 2. Cristal templado interior; omite BackdropFilter en gama baja para mantener 60 FPS.
           ClipRRect(
             borderRadius: radius,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: widget.child,
-            ),
+            child: NanoDevicePerformanceTier.instance.allowGlassBackdropBlur
+                ? BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                    child: widget.child,
+                  )
+                : widget.child,
           ),
         ],
       ),

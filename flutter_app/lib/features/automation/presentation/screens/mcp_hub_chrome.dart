@@ -149,7 +149,14 @@ extension _McpHubChrome on _McpSkillsHubScreenState {
     return McpToolsBrowser(
       registry: ref.watch(mcpConnectionRegistryProvider),
       query: _storeSearchQuery,
+      promptSkillsTotal: _promptSkillsTotal,
+      promptSkillsActive: _promptSkillsActive,
+      approvedSkillsCount: _approvedSkillsCount,
+      draftSkillsCount: _draftSkillsCount,
       onToggleGraph: () => _update(() => _showGraph = true),
+      onRetryDiscovery: () => _refreshCatalog(context),
+      onOpenConnections: () => _tabController.animateTo(2),
+      onSkillsReturned: _loadSkillCounts,
     );
   }
 }

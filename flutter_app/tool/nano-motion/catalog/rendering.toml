@@ -1,0 +1,74 @@
+[[effect]]
+id = "glass-surface"
+name = "Superficie de cristal"
+components = ["surface"]
+tier = "ready"
+guard = "Usa una superficie compartida y evita añadir filtros superpuestos o animar el blur."
+reduced = "Usa vidrio estático o una superficie sólida del tema."
+flutter = { implementation = "Reutiliza GlassSurface de Nano con el radio, el contraste y el fondo del tema.", source = "https://api.flutter.dev/flutter/widgets/BackdropFilter-class.html" }
+swiftui = { implementation = "Usa Liquid Glass nativo solo en versiones admitidas y un material alternativo en las demás.", source = "https://developer.apple.com/documentation/TechnologyOverviews/liquid-glass" }
+compose = { implementation = "Usa Surface y elevación tonal de Material 3 para jerarquía y contraste.", source = "https://developer.android.com/develop/ui/compose/designsystems/material3" }
+
+[[effect]]
+id = "progress-state"
+name = "Carga y progreso con estados"
+components = ["loading"]
+tier = "ready"
+guard = "Representa carga, resultado y error reales. Usa porcentaje solo cuando exista una medida."
+reduced = "Muestra texto de estado o progreso real sin animación continua."
+flutter = { implementation = "Usa LinearProgressIndicator determinista o un estado estático con Semantics.", source = "https://api.flutter.dev/flutter/material/LinearProgressIndicator-class.html" }
+swiftui = { implementation = "Vincula ProgressView al progreso medido, con texto estático si se reduce movimiento.", source = "https://developer.apple.com/documentation/swiftui/progressview" }
+compose = { implementation = "Usa componentes de progreso con estado accesible y fallback estático.", source = "https://developer.android.com/develop/ui/compose/components/progress" }
+
+[[effect]]
+id = "shimmer"
+name = "Brillo en skeleton"
+components = ["loading"]
+tier = "measure"
+guard = "Mide GPU y fluidez antes de extenderlo a listas. Acota la superficie y detén el efecto fuera de vista."
+reduced = "Deja el skeleton inmóvil."
+flutter = { implementation = "Empieza por un skeleton estático. Usa un shimmer solo donde haya una carga real prolongada.", source = "https://docs.flutter.dev/cookbook/effects/shimmer-loading" }
+
+[[effect]]
+id = "lottie-feedback"
+name = "Confirmación o estado vacío con Lottie"
+components = ["loading", "icon"]
+tier = "review"
+guard = "Verifica la licencia del archivo y evita bucles en confirmaciones. Revisa el peso del recurso."
+reduced = "Muestra el fotograma de reposo o una ilustración estática del tema."
+flutter = { implementation = "Reproduce un asset local con lottie. Mantén el texto y los controles como widgets.", source = "https://pub.dev/packages/lottie" }
+swiftui = { implementation = "Usa el reproductor iOS del proyecto Lottie y conserva una alternativa estática.", source = "https://github.com/airbnb/lottie-ios" }
+compose = { implementation = "Usa el runtime Lottie para Compose si el recurso fue aprobado.", source = "https://github.com/airbnb/lottie-android" }
+
+[[effect]]
+id = "scroll-progress"
+name = "Progreso al desplazar"
+components = ["scroll"]
+tier = "ready"
+guard = "Lee el scroll existente. Mantén el efecto decorativo y evita redibujar toda la pantalla."
+reduced = "Actualiza el indicador directamente y evita desplazamiento decorativo."
+flutter = { implementation = "Lee ScrollNotification o el ScrollController existente. Aísla el indicador en su propio widget.", source = "https://api.flutter.dev/flutter/widgets/ScrollNotification-class.html" }
+swiftui = { implementation = "Deriva un valor pequeño de la geometría de scroll y úsalo solo en el indicador.", source = "https://developer.apple.com/documentation/swiftui/view/onscrollgeometrychange(for:of:action:)" }
+compose = { implementation = "Deriva el progreso de LazyListState y lee el valor en la fase visual más baja posible.", source = "https://developer.android.com/develop/ui/compose/lists" }
+
+[[effect]]
+id = "parallax"
+name = "Parallax de una cabecera"
+components = ["scroll"]
+tier = "measure"
+guard = "Reserva para una cabecera con propósito visual. Comprueba contraste y coste durante scroll real."
+reduced = "Mantén la cabecera fija con el mismo contenido."
+flutter = { implementation = "Reutiliza la posición de scroll con un desplazamiento limitado, sin controlador adicional.", source = "https://docs.flutter.dev/cookbook/effects/parallax-scrolling" }
+swiftui = { implementation = "Evalúa scrollTransition para una sola cabecera y desactívala con movimiento reducido.", source = "https://developer.apple.com/documentation/swiftui/view/scrolltransition(_:axis:transition:)" }
+compose = { implementation = "Deriva un desplazamiento acotado y aplícalo solo a la capa de dibujo.", source = "https://developer.android.com/develop/ui/compose/animation/quick-guide" }
+
+[[effect]]
+id = "fragment-shader"
+name = "Refracción y efectos de fragmento"
+components = ["surface", "loading"]
+tier = "measure"
+guard = "Requiere una comparación visual y mediciones de GPU en la plataforma objetivo. Evita usar un shader como única señal de estado."
+reduced = "Usa un material estático con contraste del tema."
+flutter = { implementation = "Evalúa FragmentProgram o flutter_shaders_ui de forma localizada y con fallback por renderer.", source = "https://docs.flutter.dev/ui/design/graphics/fragment-shaders" }
+swiftui = { implementation = "Evalúa los shaders Metal de la vista, con disponibilidad y fallback definidos.", source = "https://developer.apple.com/documentation/swiftui/shader" }
+compose = { implementation = "Evalúa AGSL RuntimeShader a partir de Android 13 y usa una superficie alternativa en versiones anteriores.", source = "https://developer.android.com/develop/ui/views/graphics/agsl" }

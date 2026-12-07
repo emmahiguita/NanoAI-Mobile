@@ -91,21 +91,24 @@ class Browser3DCarouselDots extends StatelessWidget {
           color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(count, (idx) {
-            final isSel = idx == currentPage;
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.symmetric(horizontal: 2.5),
-              width: isSel ? 18 : 6,
-              height: 4,
-              decoration: BoxDecoration(
-                color: isSel ? scheme.primary : scheme.outlineVariant,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            );
-          }),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(count, (idx) {
+              final isSel = idx == currentPage;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                width: isSel ? 18 : 6,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: isSel ? scheme.primary : scheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              );
+            }),
+          ),
         ),
       ),
     );

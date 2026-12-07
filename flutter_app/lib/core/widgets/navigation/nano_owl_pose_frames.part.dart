@@ -128,7 +128,8 @@ class _OwlPortrait extends StatelessWidget {
       child: ShaderMask(
         shaderCallback: (bounds) => const RadialGradient(
           colors: [Colors.white, Colors.white, Colors.transparent],
-          stops: [0.0, .74, .97],
+          // Fundido gradual que oculta el borde sombreado del retrato y lo une a la luz blanca.
+          stops: [0.0, .68, .92],
         ).createShader(bounds),
         blendMode: BlendMode.dstIn,
         child: _OwlPoseImage(

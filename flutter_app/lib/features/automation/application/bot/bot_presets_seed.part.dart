@@ -17,10 +17,7 @@ extension _BotPresetsSeed on BotRepository {
             'Orquestar peticiones hacia servidores MCP conectados mediante mcp.read/mcp.device y reportar resultados verificados.',
         enabled: true,
         channels: const ['terminal', 'app_ui'],
-        skillIds: const [
-          'skill_mcp',
-          'skill_linux',
-        ],
+        skillIds: const ['skill_mcp', 'skill_linux'],
         permissions: const BotPermissions(
           allowLinuxExec: true,
           allowAndroidUiAutomation: false,
@@ -47,10 +44,7 @@ extension _BotPresetsSeed on BotRepository {
             'Navegar fuentes web solicitadas, extraer titulares o hilos relevantes del DOM y guardar hallazgos sin repetir temas previos.',
         enabled: true,
         channels: const ['terminal', 'app_ui'],
-        skillIds: const [
-          'skill_browser',
-          'skill_memory',
-        ],
+        skillIds: const ['skill_browser', 'skill_memory'],
         permissions: const BotPermissions(
           allowLinuxExec: false,
           allowAndroidUiAutomation: false,
@@ -128,6 +122,36 @@ extension _BotPresetsSeed on BotRepository {
         createdAt: now,
         updatedAt: now,
       ),
+      BotAuditorPresets.cybersecurity(now),
+      BotDefinition(
+        id: 'bot_multi_ai_researcher',
+        name: 'Investigador Multi-IA (Consejo + Web)',
+        role: BotRole.assistant,
+        description:
+            'Consulta ChatGPT, Gemini, Claude y DeepSeek en Nano Browser, cruza fuentes web y genera reportes PDF.',
+        goal:
+            'Investigar temas con browser.search y browser.ai.ask, contrastar respuestas de proveedores IA externos y entregar síntesis verificadas.',
+        enabled: true,
+        channels: const ['terminal', 'app_ui'],
+        skillIds: const [
+          'skill_browser_ai',
+          'skill_browser',
+          'skill_document_intelligence',
+          'skill_memory',
+        ],
+        permissions: const BotPermissions(
+          allowBrowserAutomation: true,
+          allowMessagingSend: false,
+          allowFileSystemWrite: true,
+        ),
+        policies: const {
+          'contrastar_fuentes_antes_de_concluir': 'true',
+          'no_inventar_citas_ni_respuestas_ia': 'true',
+        },
+        createdAt: now,
+        updatedAt: now,
+      ),
+      ...BotAuditorPresets.extra(now),
     ];
 
     var added = false;
@@ -141,5 +165,23 @@ extension _BotPresetsSeed on BotRepository {
       await _persist();
     }
     return added;
+  }
+
+  /// Migra una sola vez los perfiles auditores guardados antes de la Skill CyberRange.
+  Future<bool> _migrateSecuritySkills() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(BotRepository._securitySkillMigrationKey) == true) {
+      return false;
+    }
+    var changed = false;
+    for (final id in ['bot_cybersecurity_auditor', 'bot_web_bug_nav_auditor']) {
+      final bot = _cache[id];
+      if (bot == null || bot.skillIds.contains('skill_security')) continue;
+      _cache[id] = bot.copyWith(skillIds: [...bot.skillIds, 'skill_security']);
+      changed = true;
+    }
+    if (changed && !await _persist()) return false;
+    await prefs.setBool(BotRepository._securitySkillMigrationKey, true);
+    return changed;
   }
 }

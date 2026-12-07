@@ -13,28 +13,31 @@ internal object NanoAccessibilityInput {
      * Prioriza la conexión accesible verificable; no repite tras resultado incierto.
      * La aceptación solo inicia la comprobación del texto, nunca acredita envío. */
     fun write(service: AccessibilityService, text: String, id: String, bounds: IntArray): Boolean {
+        if (id.isBlank() && bounds.size == 4 && bounds.all { it == 0 }) {
+            return NanoAccessibilityFocusedInput.write(service, text)
+        }
         val root = targetRoot(service, id) ?: return false
         val node = try { findEditor(root, id, bounds) } finally { root.recycle() }
             ?: return false
         return try {
             if (!node.refresh() || !matches(node, id, bounds)) return false
             val pkg = node.packageName?.toString().orEmpty()
-            if (pkg in setOf("com.whatsapp", "com.whatsapp.w4b") &&
+            val isNonEmptyWa = pkg in setOf("com.whatsapp", "com.whatsapp.w4b") &&
                 node.viewIdResourceName == "$pkg:id/entry" &&
-                !NanoAccessibilityText.isEmptyEditor(node)) return false
-            // La conexión accesible solo se usa cuando acredita el mismo editor.
-            // Un resultado incierto nunca permite repetir la escritura por otra ruta.
-            when (NanoAccessibleInputConnection.write(service, node, text)) {
-                NanoAccessibleInputConnection.Result.DISPATCHED -> return true
-                // El canal booleano no representa incertidumbre: aborta sin repetir.
-                NanoAccessibleInputConnection.Result.UNCERTAIN -> return false
-                NanoAccessibleInputConnection.Result.UNAVAILABLE -> Unit
+                !NanoAccessibilityText.isEmptyEditor(node)
+            if (!isNonEmptyWa) {
+                when (NanoAccessibleInputConnection.write(service, node, text)) {
+                    NanoAccessibleInputConnection.Result.DISPATCHED -> return true
+                    NanoAccessibleInputConnection.Result.UNCERTAIN -> return false
+                    NanoAccessibleInputConnection.Result.UNAVAILABLE -> Unit
+                }
             }
-            // El foco o borrador pueden cambiar mientras se consulta la conexión.
             if (!node.refresh() || !matches(node, id, bounds)) return false
-            if (pkg in setOf("com.whatsapp", "com.whatsapp.w4b") &&
-                node.viewIdResourceName == "$pkg:id/entry" &&
-                !NanoAccessibilityText.isEmptyEditor(node)) return false
+            if (isNonEmptyWa) {
+                val append = if (text.startsWith(" ")) text else " $text"
+                return NanoAccessibleInputConnection.writeFocused(service, append) ==
+                    NanoAccessibleInputConnection.Result.DISPATCHED
+            }
             if (!node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SET_TEXT }) {
                 val previous = if (NanoAccessibilityText.isEmptyEditor(node)) "" else
                     node.text?.toString() ?: return false
@@ -43,9 +46,12 @@ internal object NanoAccessibilityInput {
                         uniqueImeEditor(service, pkg, id)
                 }
             }
-            node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+            val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
             })
+            if (ok) true
+            else NanoAccessibleInputConnection.writeFocused(service, text) ==
+                NanoAccessibleInputConnection.Result.DISPATCHED
         } finally { node.recycle() }
     }
 
@@ -72,41 +78,51 @@ internal object NanoAccessibilityInput {
         return count == 1
     }
 
-    /** Mantiene la ventana activa si es del destino; con IME busca una única app enfocada. */
+    /** Prioriza ventanas de aplicación (ignora IME/overlays) y campos enfocados sin ID. */
     private fun targetRoot(service: AccessibilityService, id: String): AccessibilityNodeInfo? {
         val pkg = id.substringBefore(":id/", "")
         val active = service.rootInActiveWindow
-        if (active != null && (pkg.isEmpty() || active.packageName?.toString() == pkg)) return active
+        val isAppWin = active?.window?.type == AccessibilityWindowInfo.TYPE_APPLICATION
+        if (active != null && isAppWin && (pkg.isEmpty() || active.packageName?.toString() == pkg)) {
+            return active
+        }
         active?.recycle()
-        if (pkg.isEmpty()) return null
         var match: AccessibilityNodeInfo? = null
         for (window in service.windows.orEmpty()) {
-            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION ||
-                (!window.isActive && !window.isFocused)) continue
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
             val root = window.root ?: continue
-            if (root.packageName?.toString() != pkg) { root.recycle(); continue }
-            if (match != null) {
-                root.recycle()
-                match.recycle()
-                return null
+            if (pkg.isNotEmpty()) {
+                if ((!window.isActive && !window.isFocused) || root.packageName?.toString() != pkg) {
+                    root.recycle(); continue
+                }
+            } else {
+                val f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                val hasFocus = f != null
+                f?.recycle()
+                if (!hasFocus && !window.isActive && !window.isFocused) { root.recycle(); continue }
             }
+            if (match != null) { root.recycle(); match.recycle(); return null }
             match = root
         }
         return match
     }
 
-    /** Recorrido acotado con propiedad explícita; dos candidatos rechazan la escritura. */
+    /** Busca primero en foco O(1); luego recorrido acotado sin descartar hallazgo único. */
     private fun findEditor(root: AccessibilityNodeInfo, id: String, bounds: IntArray): AccessibilityNodeInfo? {
+        root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { focused ->
+            if (matches(focused, id, bounds)) return focused
+            focused.recycle()
+        }
         var found: AccessibilityNodeInfo? = null
         val pending = ArrayDeque<AccessibilityNodeInfo>()
         for (i in 0 until root.childCount) root.getChild(i)?.let(pending::addLast)
         if (matches(root, id, bounds)) {
             pending.forEach { it.recycle() }
-            return null // Un root editable no acredita un editor único dentro de una app.
+            return null
         }
         var count = 0
         try {
-            while (pending.isNotEmpty() && count++ < 800) {
+            while (pending.isNotEmpty() && count++ < 2000) {
                 val node = pending.removeLast()
                 if (matches(node, id, bounds)) {
                     if (found != null) { node.recycle(); found.recycle(); return null }
@@ -116,7 +132,6 @@ internal object NanoAccessibilityInput {
                     node.recycle()
                 }
             }
-            if (pending.isNotEmpty()) { found?.recycle(); return null }
             return found
         } finally { pending.forEach { it.recycle() } }
     }

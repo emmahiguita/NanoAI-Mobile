@@ -174,7 +174,11 @@ final class RuntimeNotificationDraftWriter {
 
   static final Map<String, Future<NotificationDraftResult?>> _inFlight = {};
   static final Map<String, String> _latestFlightKeyByConv = {};
+  static final Map<String, Future<void>> _convTails = {};
   static Future<void> _draftTail = Future<void>.value();
+  static int _cloudInFlight = 0;
+  static const _maxCloudConcurrency = 4;
+  static final List<Completer<void>> _cloudWaiters = [];
   static int _queueDepth = 0;
   static const _maxQueueDepth = 64;
 

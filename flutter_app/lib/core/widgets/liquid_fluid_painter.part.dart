@@ -2,7 +2,7 @@ part of 'liquid_fluid_background.dart';
 
 class _LiquidPainter extends CustomPainter {
   final double t;
-  final dynamic colors;
+  final NanoColors colors;
   final bool isDark;
   final double opacity;
 
@@ -13,18 +13,6 @@ class _LiquidPainter extends CustomPainter {
     required this.opacity,
   });
 
-  static const _lightBase = [
-    Color(0xFFFAFAFA),
-    Color(0xFFF8FAFC),
-    Color(0xFFF1F5F9),
-  ];
-  static const _lightBlobs = [
-    (Color(0xFFFFB74D), 0.12),
-    (Color(0xFFFF9E40), 0.10),
-    (Color(0xFFFF8C2A), 0.08),
-  ];
-  static const _lightSpark = Color(0xFFFF8C2A);
-
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
@@ -32,26 +20,21 @@ class _LiquidPainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: isDark
-            ? const [Color(0xFF05080F), Color(0xFF0B1220), Color(0xFF08101C)]
-            : _lightBase,
+        colors: [colors.bgTop, colors.bgMiddle, colors.bgBottom],
       ).createShader(rect);
     canvas.drawRect(rect, base);
-    if (isDark) {
-      _paintDark(canvas, size);
-    } else {
-      _paintLight(canvas, size);
-    }
+    _paintPalette(canvas, size);
   }
 
-  void _paintDark(Canvas canvas, Size size) {
+  void _paintPalette(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
     final blobs = [
-      _Blob(colors.accentCyan, phase: 0.0, amp: 0.6, rad: 0.9),
+      _Blob(colors.primary, phase: 0.0, amp: 0.6, rad: 0.9),
       _Blob(colors.accentLavender, phase: 2.1, amp: 0.7, rad: 1.1),
-      _Blob(colors.accentBlue, phase: 4.2, amp: 0.5, rad: 0.8),
+      _Blob(colors.secondary, phase: 4.2, amp: 0.5, rad: 0.8),
     ];
+    final glowAlpha = isDark ? 0.22 : 0.11;
     for (final b in blobs) {
       final center = _driftCenter(w, h, b, t);
       final r =
@@ -61,48 +44,18 @@ class _LiquidPainter extends CustomPainter {
       final glow = Paint()
         ..shader = RadialGradient(
           colors: [
-            b.color.withValues(alpha: 0.22 * opacity),
+            b.color.withValues(alpha: glowAlpha * opacity),
             b.color.withValues(alpha: 0.0),
           ],
         ).createShader(Rect.fromCircle(center: center, radius: r));
       canvas.drawCircle(center, r, glow);
     }
 
-    final sparkColor = colors.accentCyan;
+    final sparkColor = isDark ? colors.primary : colors.secondary;
+    final sparkAlpha = isDark ? 0.42 : 0.24;
+    final sparkRatio = isDark ? 0.014 : 0.011;
     for (var i = 0; i < 7; i++) {
-      _paintSpark(canvas, w, h, t, i, sparkColor, 0.45, 0.014);
-    }
-  }
-
-  void _paintLight(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    const phases = [0.0, 2.1, 4.2];
-    for (var i = 0; i < _lightBlobs.length; i++) {
-      final (color, alpha) = _lightBlobs[i];
-      final b = _Blob(
-        color,
-        phase: phases[i],
-        amp: 0.6 + i * 0.05,
-        rad: 0.9 + i * 0.1,
-      );
-      final center = _driftCenter(w, h, b, t);
-      final r =
-          math.min(w, h) *
-          b.rad *
-          (0.9 + 0.1 * math.sin(2 * math.pi * (t * 1.3 + b.phase)));
-      final glow = Paint()
-        ..shader = RadialGradient(
-          colors: [
-            b.color.withValues(alpha: alpha * opacity),
-            b.color.withValues(alpha: 0.0),
-          ],
-        ).createShader(Rect.fromCircle(center: center, radius: r));
-      canvas.drawCircle(center, r, glow);
-    }
-
-    for (var i = 0; i < 7; i++) {
-      _paintSpark(canvas, w, h, t, i, _lightSpark, 0.30, 0.011);
+      _paintSpark(canvas, w, h, t, i, sparkColor, sparkAlpha, sparkRatio);
     }
   }
 
@@ -143,7 +96,11 @@ class _LiquidPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _LiquidPainter old) =>
-      old.t != t || old.opacity != opacity || old.isDark != isDark;
+      old.t != t ||
+      old.opacity != opacity ||
+      old.isDark != isDark ||
+      old.colors.primary != colors.primary ||
+      old.colors.background != colors.background;
 }
 
 class _Blob {

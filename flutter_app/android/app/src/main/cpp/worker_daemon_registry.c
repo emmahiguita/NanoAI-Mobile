@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 extern int nanoshell_worker_spawn_detached(const char*, const char* const[],
@@ -22,6 +23,7 @@ typedef struct daemon_entry {
 
 static daemon_entry* entries;
 static pthread_mutex_t registry_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t registry_cond = PTHREAD_COND_INITIALIZER;
 static int reaper_started; /* Solo se lee/escribe bajo registry_lock. */
 
 // QUÉ: recoge exclusivamente hijos registrados, no roba estados de tareas/PTY.
@@ -48,16 +50,25 @@ static void reap_locked(void) {
     }
 }
 
-// Un hilo por worker, sin esperas bloqueantes sobre un hijo ni hilos por PID.
+// QUÉ: hilo recolector sin polling en reposo (0 wakeups cuando no hay daemons).
+// CÓMO: duerme en pthread_cond_wait si entries==NULL; si hay daemons activos
+//       espera 1 s con pthread_cond_timedwait o despierta al recibir señal.
+// POR QUÉ: elimina 4 wakeups/s permanentes y ahorra batería en el proceso worker.
 static void* reaper_loop(void* unused) {
     (void)unused;
+    pthread_mutex_lock(&registry_lock);
     for (;;) {
-        pthread_mutex_lock(&registry_lock);
         reap_locked();
-        int active = entries != NULL;
-        pthread_mutex_unlock(&registry_lock);
-        usleep(active ? 250000 : 2000000);
+        if (entries == NULL) {
+            pthread_cond_wait(&registry_cond, &registry_lock);
+        } else {
+            struct timespec ts;
+            clock_gettime(CLOCK_REALTIME, &ts);
+            ts.tv_sec += 1;
+            pthread_cond_timedwait(&registry_cond, &registry_lock, &ts);
+        }
     }
+    pthread_mutex_unlock(&registry_lock);
     return NULL;
 }
 
@@ -113,6 +124,7 @@ int worker_daemon_spawn(const char* binary, const char* const argv[],
         item->pid = pid;
         item->next = entries;
         entries = item;
+        pthread_cond_signal(&registry_cond);
     } else {
         free(item->name);
         free(item);
@@ -146,7 +158,10 @@ int worker_daemon_kill(int pid) {
     for (daemon_entry* item = entries; item; item = item->next) {
         if (item->pid == pid) {
             result = kill(pid, SIGKILL) == 0 ? 0 : -1;
-            if (result == 0) item->retired = 1;
+            if (result == 0) {
+                item->retired = 1;
+                pthread_cond_signal(&registry_cond);
+            }
             break;
         }
     }

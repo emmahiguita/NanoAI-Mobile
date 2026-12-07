@@ -2,6 +2,8 @@
 /// API Cloud (OpenAI/Gemini/DeepSeek) o Servidor PC (nanortime).
 library;
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'nano_keystore_storage.dart';
@@ -40,8 +42,15 @@ class RemoteInferenceConfig {
   bool get usesRemotePc => target == InferenceExecutionTarget.remotePc;
   bool get usesExternalAdapter => usesAntigravityCli || usesCloudApi;
 
+  static bool get _isDesktop =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
   String get targetLabel => switch (target) {
-        InferenceExecutionTarget.onDevice => 'Local (Móvil)',
+        InferenceExecutionTarget.onDevice =>
+          _isDesktop ? 'Local (PC)' : 'Local (Móvil)',
         InferenceExecutionTarget.antigravityCli => 'Antigravity CLI (agy)',
         InferenceExecutionTarget.cloudApi =>
           'API Cloud (${apiModel.isEmpty ? "OpenAI" : apiModel})',

@@ -2,6 +2,7 @@ package dev.nanoai.mobile.services
 
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.net.URLEncoder
 
@@ -11,22 +12,41 @@ import java.net.URLEncoder
  * QUÉ HACE:
  * Resuelve publicaciones de redes sociales en múltiples variantes (Video HD/SD MP4,
  * Audio MP3/M4A y Galerías de Fotos HD) antes de recurrir al WebView Sniffer.
+ * Valida estrictamente el esquema HTTPS y el host real de la URI para evitar SSRF.
  */
 object NanoSocialApiExtractor {
 
     private const val UA =
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 
+    private val ALLOWED_FETCH_HOSTS = listOf(
+        "api.vxtwitter.com", "tikwm.com", "reddit.com", "redd.it",
+        "player.vimeo.com", "pinterest.com", "pin.it",
+    )
+
+    private fun isHost(host: String, domain: String): Boolean =
+        host == domain || host.endsWith(".$domain")
+
+    private fun isAllowedTarget(uri: URI): Boolean {
+        val scheme = uri.scheme?.lowercase() ?: return false
+        val host = uri.host?.lowercase() ?: return false
+        if (scheme != "https") return false
+        return ALLOWED_FETCH_HOSTS.any { isHost(host, it) } || host.startsWith("pinterest.") || host.contains(".pinterest.")
+    }
+
     fun extract(url: String, service: String): List<ResolvedFormatItem> {
-        val lower = url.lowercase()
+        val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return emptyList()
+        val scheme = uri.scheme?.lowercase()
+        val host = uri.host?.lowercase() ?: return emptyList()
+        if (scheme != "https" && scheme != "http") return emptyList()
         return try {
             when {
-                lower.contains("youtube.com/") || lower.contains("youtu.be/") -> NanoYouTubeApiExtractor.extract(url)
-                lower.contains("x.com/") || lower.contains("twitter.com/") -> extractTwitter(url)
-                lower.contains("tiktok.com/") -> extractTikTok(url)
-                lower.contains("reddit.com/") || lower.contains("redd.it/") -> extractReddit(url)
-                lower.contains("vimeo.com/") -> extractVimeo(url)
-                lower.contains("pinterest.") || lower.contains("pin.it/") -> extractPinterest(url)
+                isHost(host, "youtube.com") || isHost(host, "youtu.be") -> NanoYouTubeApiExtractor.extract(url)
+                isHost(host, "x.com") || isHost(host, "twitter.com") -> extractTwitter(url)
+                isHost(host, "tiktok.com") -> extractTikTok(url)
+                isHost(host, "reddit.com") || isHost(host, "redd.it") -> extractReddit(url)
+                isHost(host, "vimeo.com") -> extractVimeo(url)
+                host == "pin.it" || host.startsWith("pinterest.") || host.contains(".pinterest.") -> extractPinterest(url)
                 else -> emptyList()
             }
         } catch (_: Exception) {
@@ -34,20 +54,32 @@ object NanoSocialApiExtractor {
         }
     }
 
+    /** Ejecuta GET HTTPS validando cada salto de redirección contra hosts permitidos (anti-SSRF). */
     private fun httpGet(targetUrl: String): String? {
-        val conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 5500
-            readTimeout = 5500
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", UA)
-            setRequestProperty("Accept", "application/json, text/html, */*")
+        var current = targetUrl
+        for (hop in 0..2) {
+            val uri = runCatching { URI(current) }.getOrNull() ?: return null
+            if (!isAllowedTarget(uri)) return null
+            val conn = (URL(current).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5500
+                readTimeout = 5500
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", UA)
+                setRequestProperty("Accept", "application/json, text/html, */*")
+            }
+            try {
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val loc = conn.getHeaderField("Location")?.trim() ?: return null
+                    current = uri.resolve(loc).toString()
+                    continue
+                }
+                return if (code in 200..299) conn.inputStream.bufferedReader().use { it.readText() } else null
+            } finally {
+                conn.disconnect()
+            }
         }
-        return try {
-            if (conn.responseCode !in 200..299) null
-            else conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
+        return null
     }
 
     private fun extractTwitter(url: String): List<ResolvedFormatItem> {

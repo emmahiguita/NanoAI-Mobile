@@ -11,7 +11,7 @@ class OwlWorkspaceStore {
 
   /// IDs son nombres internos, nunca rutas aportadas por una conversación.
   Future<Directory> folder(String category, String id) async {
-    if (!const {'exports', 'qa'}.contains(category) ||
+    if (!const {'exports', 'qa', 'flow_scans'}.contains(category) ||
         !RegExp(r'^[a-zA-Z0-9_-]{1,100}$').hasMatch(id)) {
       throw const FormatException('Identificador de almacenamiento inválido.');
     }

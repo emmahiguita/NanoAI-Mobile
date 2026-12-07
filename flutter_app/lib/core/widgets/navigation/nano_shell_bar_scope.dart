@@ -34,6 +34,10 @@ class NanoShellBarScope extends ConsumerWidget {
   static Widget consumed({required Widget child, bool consumed = true}) =>
       _ConsumedDockSpace(consumed: consumed, child: child);
 
+  /// Indica si un ancestro ya reservó o consumió el espacio inferior del dock.
+  static bool isConsumed(BuildContext context) =>
+      _ConsumedDockSpace.maybeOf(context);
+
   /// Propaga la reserva inferior en `MediaQuery` manteniendo el área de pintado a pantalla completa.
   @override
   Widget build(BuildContext context, WidgetRef ref) {

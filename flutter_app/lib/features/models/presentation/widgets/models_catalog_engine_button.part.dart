@@ -47,47 +47,65 @@ class _ModelsEngineButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
+    final isDesktop =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS);
+    final localIcon = isDesktop
+        ? CupertinoIcons.desktopcomputer
+        : CupertinoIcons.device_phone_portrait;
     return Tooltip(
       message: 'Cambiar motor de inferencia. Motor actual: $label',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          padding: _padding,
-          decoration: BoxDecoration(
-            color: colors.onSurface.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: colors.outlineVariant.withValues(alpha: 0.35),
-              width: _border,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(999),
+          child: Container(
+            padding: _padding,
+            decoration: BoxDecoration(
+              color: colors.surfaceVariant.withValues(alpha: 0.48),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: colors.outlineVariant.withValues(alpha: 0.35),
+                width: _border,
+              ),
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                remote
-                    ? CupertinoIcons.cloud
-                    : CupertinoIcons.device_phone_portrait,
-                size: _leading,
-                color: colors.onSurfaceVariant,
-              ),
-              const SizedBox(width: _leadingGap),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _labelStyle.copyWith(color: colors.onSurface),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6.5,
+                  height: 6.5,
+                  decoration: BoxDecoration(
+                    color: remote ? colors.accent : colors.success,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
-              const SizedBox(width: _trailingGap),
-              Icon(
-                CupertinoIcons.chevron_down,
-                size: _trailing,
-                color: colors.accent,
-              ),
-            ],
+                const SizedBox(width: 5),
+                Icon(
+                  remote ? CupertinoIcons.cloud : localIcon,
+                  size: _leading,
+                  color: colors.onSurfaceVariant,
+                ),
+                const SizedBox(width: _leadingGap),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _labelStyle.copyWith(color: colors.onSurface),
+                  ),
+                ),
+                const SizedBox(width: _trailingGap),
+                Icon(
+                  CupertinoIcons.chevron_down,
+                  size: _trailing,
+                  color: colors.accent,
+                ),
+              ],
+            ),
           ),
         ),
       ),

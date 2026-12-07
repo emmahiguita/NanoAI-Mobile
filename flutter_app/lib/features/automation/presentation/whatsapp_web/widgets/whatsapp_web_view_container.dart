@@ -25,7 +25,7 @@ import '../scripts/whatsapp_web_rtc_helper.dart';
 import '../whatsapp_web_adapter.dart';
 
 class WhatsAppWebViewContainer extends StatelessWidget {
-  final InAppWebViewKeepAlive keepAlive;
+  final InAppWebViewKeepAlive? keepAlive;
   final bool hasCreatedPersistentWebView;
   final void Function(InAppWebViewController) onWebViewCreated;
   final void Function(InAppWebViewController, WebUri?) onLoadStop;
@@ -34,7 +34,7 @@ class WhatsAppWebViewContainer extends StatelessWidget {
 
   const WhatsAppWebViewContainer({
     super.key,
-    required this.keepAlive,
+    this.keepAlive,
     required this.hasCreatedPersistentWebView,
     required this.onWebViewCreated,
     required this.onLoadStop,
@@ -47,9 +47,12 @@ class WhatsAppWebViewContainer extends StatelessWidget {
     return ClipRect(
       child: InAppWebView(
         keepAlive: keepAlive,
-        // En iOS WKWebView gestiona toques, foco y teclado de forma nativa;
-        // EagerGestureRecognizer bloqueaba el foco del composer y competía con el Drawer.
-        gestureRecognizers: Platform.isIOS
+        // En iOS y Escritorio el WebView gestiona ratón, rueda, foco y teclado nativamente;
+        // EagerGestureRecognizer solo se reserva para Android táctil.
+        gestureRecognizers: (Platform.isIOS ||
+                Platform.isWindows ||
+                Platform.isMacOS ||
+                Platform.isLinux)
             ? const <Factory<OneSequenceGestureRecognizer>>{}
             : <Factory<OneSequenceGestureRecognizer>>{
                 Factory<OneSequenceGestureRecognizer>(
@@ -61,6 +64,7 @@ class WhatsAppWebViewContainer extends StatelessWidget {
             : URLRequest(url: WebUri(WhatsAppWebAdapter.entryUrl)),
         initialSettings: InAppWebViewSettings(
           userAgent: WhatsAppWebJsBridge.desktopUserAgent,
+          isInspectable: true,
           javaScriptEnabled: true,
           domStorageEnabled: true,
           cacheEnabled: true,

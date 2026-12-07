@@ -12,7 +12,7 @@ import '../widgets/automation_runtime_settings_section.dart';
 import '../widgets/automation_tools_settings_section.dart';
 import '../widgets/ai_engine_settings_card.dart';
 import '../widgets/appearance_settings_card.dart';
-import '../widgets/device_permissions_section.dart';
+import '../widgets/desktop_system_status_card.dart';
 import '../widgets/floating_assistant_section.dart';
 import '../widgets/glass_settings_card.dart';
 import '../widgets/settings_group.dart';
@@ -26,7 +26,23 @@ class SettingsScreen extends ConsumerWidget {
   /// Construye accesos plegables por finalidad con holgura segura bajo el dock.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(settingsProvider);
+    // Suscribe la vista solo a las preferencias realmente renderizadas en Ajustes.
+    ref.watch(
+      settingsProvider.select(
+        (s) => (
+          s.themeMode,
+          s.glassEnabled,
+          s.glassClarity,
+          s.glassOpacity,
+          s.glassBlur,
+          s.temperature,
+          s.topP,
+          s.maxTokens,
+          s.voiceEnabled,
+        ),
+      ),
+    );
+    final state = ref.read(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final colors = NanoThemeExtension.of(context).colors;
     final isLandscape =
@@ -55,11 +71,13 @@ class SettingsScreen extends ConsumerWidget {
               final compact = NanoBreakpoints.isShort(constraints.maxHeight);
 
               // Grupos por finalidad; el orden va de lo visual a lo técnico.
+              final activeThemeLabel = NanoThemeCatalog.normalize(state.themeMode);
               final col1 = [
                 SettingsGroup(
                   key: const PageStorageKey('settings-appearance'),
                   label: 'Apariencia',
-                  description: 'Tema, colores y efecto cristal',
+                  description:
+                      '$activeThemeLabel · ${state.glassEnabled ? "Cristal activo" : "Sólido"}',
                   icon: NanoGlyphType.tuning,
                   cards: [
                     AppearanceSettingsCard(
@@ -77,7 +95,9 @@ class SettingsScreen extends ConsumerWidget {
                 SettingsGroup(
                   key: const PageStorageKey('settings-assistant'),
                   label: 'Asistente e IA',
-                  description: 'Motor de IA y asistente flotante',
+                  description:
+                      'Creatividad ${state.temperature.toStringAsFixed(1)} · '
+                      '${state.voiceEnabled ? "Voz activa" : "Solo texto"}',
                   icon: NanoGlyphType.assistant,
                   cards: [
                     AiEngineSettingsCard(
@@ -85,13 +105,13 @@ class SettingsScreen extends ConsumerWidget {
                       notifier: notifier,
                       colors: colors,
                     ),
-                    const FloatingAssistantSection(),
+                    if (!isNanoDesktopHost) const FloatingAssistantSection(),
                   ],
                 ),
               ];
 
-              const col2 = [
-                SettingsGroup(
+              final col2 = [
+                const SettingsGroup(
                   key: PageStorageKey('settings-automation'),
                   label: 'Automatización',
                   description: 'Ejecución y herramientas del agente',
@@ -101,13 +121,7 @@ class SettingsScreen extends ConsumerWidget {
                     AutomationToolsSettingsSection(),
                   ],
                 ),
-                SettingsGroup(
-                  key: PageStorageKey('settings-system'),
-                  label: 'Sistema y permisos',
-                  description: 'Accesos y permisos del dispositivo',
-                  icon: NanoGlyphType.security,
-                  cards: [DevicePermissionsSection()],
-                ),
+                buildPlatformSystemSettingsGroup(),
               ];
 
               return ListView(
@@ -117,9 +131,9 @@ class SettingsScreen extends ConsumerWidget {
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.fromLTRB(
-                  14,
+                  twoColumns ? 24 : 14,
                   compact ? 4 : 10,
-                  14,
+                  twoColumns ? 24 : 14,
                   bottomSafeClearance,
                 ),
                 children: [
@@ -133,13 +147,13 @@ class SettingsScreen extends ConsumerWidget {
                     thickness: 0.6,
                     color: colors.outlineVariant.withValues(alpha: 0.25),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   if (twoColumns)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(child: _sections(col1, colors)),
-                        const SizedBox(width: 14),
+                        SizedBox(width: constraints.maxWidth >= 900 ? 22 : 14),
                         Expanded(child: _sections(col2, colors)),
                       ],
                     )

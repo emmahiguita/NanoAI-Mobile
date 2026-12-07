@@ -1,22 +1,31 @@
+// bot_skills_catalog_section.dart — Lista viva de skills operativas reales de Nano.
+// QUÉ HACE: Muestra las 10 skills reales de `BotSkillsCatalog` con su estado operativo actual.
+// CÓMO FUNCIONA: Reutiliza [resolveNanoMcpSkillsSnapshot] y [NanoSkillLiveTile] sin duplicar lógica.
+// POR QUÉ EXISTE: Evita mostrar un catálogo estático ciego sin saber cuáles skills sirven (< 200 líneas).
+library;
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../application/bot/bot_skills_catalog.dart';
 import '../automation_visual_theme.dart';
+import '../widgets/mcp/mcp_skills_status_resolver.dart';
+import '../widgets/mcp/mcp_status_rows.dart';
 
-/// Lista de solo lectura con las habilidades operativas del catálogo de bots.
-class BotSkillsCatalogSection extends StatelessWidget {
+/// Lista viva con las habilidades operativas reales de Nano y su estado actual.
+class BotSkillsCatalogSection extends ConsumerWidget {
   const BotSkillsCatalogSection({super.key, required this.visual});
 
   final AutomationVisualPalette visual;
 
   @override
-  Widget build(BuildContext context) {
-    const skills = BotSkillsCatalog.allSkills;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final snapshot = resolveNanoMcpSkillsSnapshot(ref);
+    final entries = snapshot.skills;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Skills operativas de Bots (${skills.length})',
+          'Skills reales de Nano · ${snapshot.activeSkillsCount}/${entries.length} funcionando',
           style: TextStyle(
             fontFamily: 'Inter',
             color: visual.text,
@@ -25,26 +34,8 @@ class BotSkillsCatalogSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        for (final botSkill in skills)
-          ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(botSkill.icon, size: 19, color: visual.accent),
-            title: Text(
-              botSkill.name,
-              style: TextStyle(
-                color: visual.text,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            subtitle: Text(
-              '${botSkill.category} · ${botSkill.toolNames.join(', ')}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: visual.textMuted, fontSize: 11),
-            ),
-          ),
+        for (final entry in entries)
+          NanoSkillLiveTile(entry: entry, visual: visual, showToolsList: true),
       ],
     );
   }

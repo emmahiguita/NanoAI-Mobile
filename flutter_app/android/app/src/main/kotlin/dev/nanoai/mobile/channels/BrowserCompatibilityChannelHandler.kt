@@ -14,6 +14,7 @@ import dev.nanoai.mobile.services.NanoRendererCrashMonitor
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
 
 /**
  * Completa capacidades Android que flutter_inappwebview no publica en Dart.
@@ -22,11 +23,7 @@ import io.flutter.plugin.common.MethodChannel
  * - Sincroniza User-Agent y Client Hints nativos mediante [BrowserIdentityHelper].
  * - Gestiona perfiles aislados MULTI_PROFILE y cookies de terceros mediante [NanoBrowserProfileManager].
  * - Supervisa bloqueos y recuperación del proceso renderer mediante [NanoRendererCrashMonitor].
- * - Inspecciona descargas y APKs (SHA-256, MIME real, permisos y firma) vía [NanoApkInspector].
- * - Delega permisos WebRTC al coordinador runtime existente.
- *
- * CÓMO SE CONECTA:
- * - Registrado en [dev.nanoai.mobile.MainActivityChannelRegistry] bajo [CHANNEL_NAME].
+ * - Inspecciona descargas y APKs en un pool acotado daemon vía [NanoApkInspector].
  */
 internal class BrowserCompatibilityChannelHandler(
     flutterEngine: FlutterEngine,
@@ -42,8 +39,13 @@ internal class BrowserCompatibilityChannelHandler(
     private val identityHelper = BrowserIdentityHelper()
     private val profileManager = NanoBrowserProfileManager()
     private val apkInspector = NanoApkInspector(appContext.applicationContext)
+    @Volatile
+    private var closed = false
+    private val inspectExecutor = Executors.newFixedThreadPool(2) { runnable ->
+        Thread(runnable, "nano-apk-inspector").apply { isDaemon = true }
+    }
     private val rendererMonitor = NanoRendererCrashMonitor { event ->
-        runCatching { channel.invokeMethod("onRendererEvent", event) }
+        if (!closed) runCatching { channel.invokeMethod("onRendererEvent", event) }
     }
 
     init {
@@ -54,6 +56,7 @@ internal class BrowserCompatibilityChannelHandler(
         when (call.method) {
             "setDesktopIdentity" -> {
                 val viewId = call.argument<String>("viewId").orEmpty()
+                identityHelper.pruneStale(liveKeepAliveIds())
                 result.success(
                     identityHelper.applyIdentity(
                         targets = resolveWebViews(viewId),
@@ -118,36 +121,59 @@ internal class BrowserCompatibilityChannelHandler(
                 rendererMonitor.terminateRenderer(call.argument<String>("tabId").orEmpty()),
             )
             "detachRendererMonitor" -> {
-                rendererMonitor.detach(call.argument<String>("tabId").orEmpty())
+                val tabId = call.argument<String>("tabId").orEmpty()
+                val viewId = rendererMonitor.boundViewId(tabId)
+                val webView = if (viewId != null) resolveWebViews(viewId).firstOrNull()?.second else null
+                rendererMonitor.detach(tabId, webView)
+                identityHelper.pruneStale(liveKeepAliveIds())
                 result.success(true)
             }
-            "inspectDownloadedFile" -> {
-                val path = call.argument<String>("path").orEmpty()
-                val declaredMime = call.argument<String>("declaredMime").orEmpty()
-                val sourceUrl = call.argument<String>("sourceUrl").orEmpty()
-                Thread {
-                    val report = apkInspector.inspectFile(path, declaredMime, sourceUrl)
-                    mainHandler.post { result.success(report) }
-                }.start()
-            }
-            "hideSoftKeyboard" -> {
-                mainHandler.post {
-                    val act = webViewPlugin?.activity
-                    val decor = act?.window?.decorView
-                    decor?.clearFocus()
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        decor?.windowInsetsController?.hide(WindowInsets.Type.ime())
-                    }
-                    val imm = (act ?: appCtx).getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-                    decor?.windowToken?.let { imm?.hideSoftInputFromWindow(it, 0) }
-                    result.success(true)
-                }
-            }
+            "inspectDownloadedFile" -> runFileInspection(call, result)
+            "hideSoftKeyboard" -> hideSoftInput(result)
             else -> result.notImplemented()
         }
     }
 
-    /** Localiza el WebView nativo por viewId o devuelve todas las vistas keepAlive activas. */
+    /** Ejecuta SHA-256 e inspección de APK en pool acotado capturando cualquier fallo de E/S o memoria. */
+    private fun runFileInspection(call: MethodCall, result: MethodChannel.Result) {
+        if (closed) {
+            result.success(mapOf("ok" to false, "error" to "Canal cerrado"))
+            return
+        }
+        val path = call.argument<String>("path").orEmpty()
+        val declaredMime = call.argument<String>("declaredMime").orEmpty()
+        val sourceUrl = call.argument<String>("sourceUrl").orEmpty()
+        runCatching {
+            inspectExecutor.execute {
+                val report = runCatching {
+                    apkInspector.inspectFile(path, declaredMime, sourceUrl)
+                }.getOrElse { err ->
+                    mapOf("ok" to false, "error" to (err.message ?: err.javaClass.simpleName))
+                }
+                if (!closed) mainHandler.post { result.success(report) }
+            }
+        }.onFailure { err ->
+            result.success(mapOf("ok" to false, "error" to (err.message ?: "Executor saturado")))
+        }
+    }
+
+    private fun hideSoftInput(result: MethodChannel.Result) {
+        mainHandler.post {
+            val act = webViewPlugin?.activity
+            val decor = act?.window?.decorView
+            decor?.clearFocus()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                decor?.windowInsetsController?.hide(WindowInsets.Type.ime())
+            }
+            val imm = (act ?: appCtx).getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            decor?.windowToken?.let { imm?.hideSoftInputFromWindow(it, 0) }
+            result.success(true)
+        }
+    }
+
+    private fun liveKeepAliveIds(): Set<String> =
+        webViewPlugin?.inAppWebViewManager?.keepAliveWebViews?.keys?.filterNotNull()?.toSet().orEmpty()
+
     private fun resolveWebViews(viewId: String): List<Pair<String, WebView>> {
         val manager = webViewPlugin?.inAppWebViewManager ?: return emptyList()
         return if (viewId.isNotEmpty()) {
@@ -158,9 +184,11 @@ internal class BrowserCompatibilityChannelHandler(
         }
     }
 
-    /** Desconecta el canal y libera referencias a WebViews y monitores activos. */
+    /** Desconecta el canal, detiene el pool de inspección y libera referencias activas. */
     fun close() {
+        closed = true
         channel.setMethodCallHandler(null)
+        inspectExecutor.shutdownNow()
         identityHelper.clear()
         rendererMonitor.clear()
     }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'browser_zoom_layout_toggle.dart';
+
 /// QUÉ HACE:
 /// Componente de selección rápida de escalas de zoom y reducción completa.
 ///
@@ -12,14 +14,18 @@ import 'package:flutter/services.dart';
 /// Permite reducción extrema libre por debajo de 30% y ajuste rápido (< 135 líneas).
 class BrowserZoomQuickScales extends StatelessWidget {
   final double currentZoom;
+  final bool isGridView;
   final ValueChanged<double> onSelectScale;
+  final ValueChanged<bool>? onGridViewChanged;
   final VoidCallback onFitToScreen;
   final VoidCallback onMobileAdapt;
 
   const BrowserZoomQuickScales({
     super.key,
     required this.currentZoom,
+    this.isGridView = false,
     required this.onSelectScale,
+    this.onGridViewChanged,
     required this.onFitToScreen,
     required this.onMobileAdapt,
   });
@@ -48,6 +54,11 @@ class BrowserZoomQuickScales extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (onGridViewChanged != null)
+          BrowserZoomLayoutToggle(
+            isGridView: isGridView,
+            onChanged: onGridViewChanged!,
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           child: Text(

@@ -14,7 +14,7 @@ extension _McpStoreField on _McpConnectionScreenState {
   }) {
     final inputBg = isDark ? Colors.white.withValues(alpha: 0.06) : Colors.white;
     final inputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.zero,
+      borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(
         color: isDark
             ? Colors.white.withValues(alpha: 0.12)
@@ -67,7 +67,7 @@ extension _McpStoreField on _McpConnectionScreenState {
               border: inputBorder,
               enabledBorder: inputBorder,
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.zero,
+                borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(
                   color: visual.outline.withValues(alpha: 0.8),
                   width: 1.2,

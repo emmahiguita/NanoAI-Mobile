@@ -66,7 +66,7 @@ abstract final class ConversationDecisionGuards {
       .replaceAll('ó', 'o')
       .replaceAll('ú', 'u');
 
-  /// Muletillas de operador prohibidas en turnos personales.
+  /// Muletillas de operador y clichés robóticos de IA prohibidos en turnos personales.
   static const List<String> callCenterPhrases = [
     'puedo ayudarte',
     'en que te ayudo',
@@ -83,6 +83,16 @@ abstract final class ConversationDecisionGuards {
     'en que puedo ayudar',
     'a su disposicion',
     'a tu disposicion',
+    'como inteligencia artificial',
+    'como modelo de lenguaje',
+    'como asistente',
+    'estoy aqui para ayudarte',
+    'estoy aqui para lo que necesites',
+    'no dudes en escribirme',
+    'no dudes en preguntarme',
+    'si necesitas algo mas',
+    'si tienes alguna duda',
+    'con mucho gusto te ayudo',
   ];
 
   static bool isCallCenterPhrase(String reply) {

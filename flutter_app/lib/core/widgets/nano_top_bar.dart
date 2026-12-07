@@ -15,6 +15,7 @@ class NanoTopBar extends StatelessWidget {
     this.center,
     this.trailing,
     this.drawerInHeader = true,
+    this.alwaysShowDrawer = false,
     this.showBack,
     this.onBack,
     this.fallbackRoute = '/dashboard',
@@ -26,6 +27,7 @@ class NanoTopBar extends StatelessWidget {
   final Widget? center;
   final Widget? trailing;
   final bool drawerInHeader;
+  final bool alwaysShowDrawer;
   final bool? showBack;
   final VoidCallback? onBack;
   final String fallbackRoute;
@@ -47,6 +49,13 @@ class NanoTopBar extends StatelessWidget {
             label: 'Atrás',
             button: true,
             child: IconButton(
+              tooltip: 'Atrás',
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                minimumSize: const Size(38, 38),
+                fixedSize: const Size(38, 38),
+                padding: EdgeInsets.zero,
+              ),
               onPressed: () {
                 if (onBack != null) {
                   onBack!();
@@ -65,7 +74,7 @@ class NanoTopBar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
         ],
         if (center != null || trailing == null)
           Expanded(
@@ -115,7 +124,9 @@ class NanoTopBar extends StatelessWidget {
 
     return Padding(
       padding: resolvedPadding,
-      child: drawerInHeader ? NanoDrawerHeader(child: row) : row,
+      child: drawerInHeader
+          ? NanoDrawerHeader(alwaysShow: alwaysShowDrawer, child: row)
+          : row,
     );
   }
 }

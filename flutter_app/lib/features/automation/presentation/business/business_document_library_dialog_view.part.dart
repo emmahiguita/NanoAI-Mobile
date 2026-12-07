@@ -14,6 +14,35 @@ part of 'business_document_library_dialog.dart';
 
 extension _BusinessDocumentLibraryDialogView
     on _BusinessDocumentLibraryDialogState {
+  int get _totalSize => _allDocuments.fold<int>(0, (sum, d) => sum + d.sizeBytes);
+
+  List<BusinessDocument> get _visibleDocuments {
+    final q = _query.toLowerCase().trim();
+    final list = _documents.where((d) {
+      final mQ =
+          q.isEmpty ||
+          d.name.toLowerCase().contains(q) ||
+          d.category.toLowerCase().contains(q);
+      final mT = switch (_fileType) {
+        'pdf' => d.isPdf,
+        'sheet' => d.isSheet,
+        'image' => d.isImage,
+        'video' => d.isVideo,
+        _ => true,
+      };
+      return mQ && mT;
+    }).toList();
+    switch (_sortBy) {
+      case 'name':
+        list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      case 'size':
+        list.sort((a, b) => b.sizeBytes.compareTo(a.sizeBytes));
+      default:
+        list.sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
+    }
+    return list;
+  }
+
   Widget _buildLibrary(BuildContext context) => BusinessDocumentLibraryView(
     title: _business,
     documentsOnly: widget.documentsOnly,
@@ -51,11 +80,15 @@ extension _BusinessDocumentLibraryDialogView
     onShowAll: _resetScope,
     onSelectDocument: _toggleSelection,
     onSelectAll: () => setState(() {
-      _selectedPaths.length == _visibleDocuments.length
-          ? _selectedPaths.clear()
-          : _selectedPaths.addAll(
-              _visibleDocuments.map((doc) => doc.file.path),
-            );
+      final visible = _visibleDocuments;
+      final allVisibleSelected =
+          visible.isNotEmpty &&
+          visible.every((doc) => _selectedPaths.contains(doc.file.path));
+      if (allVisibleSelected) {
+        _selectedPaths.removeAll(visible.map((doc) => doc.file.path));
+      } else {
+        _selectedPaths.addAll(visible.map((doc) => doc.file.path));
+      }
     }),
     onSendSelected: _sendSelected,
     onCreateFolder: () => BusinessFolderActions.createFolder(
@@ -98,6 +131,7 @@ extension _BusinessDocumentLibraryDialogView
     onAddProduct: _addProduct,
     onEditProduct: _editProduct,
     onShareProduct: _shareProduct,
+    onDeleteProduct: _deleteProduct,
     onClose: () {
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();

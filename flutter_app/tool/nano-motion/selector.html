@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movimiento para Nano Mobile</title>
+<style>
+:root { color-scheme: light; font-family: Inter, system-ui, sans-serif; color: #172942; background: #edf2f8; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(100% - 2rem, 66rem); margin: 3.8rem auto; }
+header { max-width: 42rem; }
+h1 { font-size: clamp(2rem, 6vw, 3.4rem); letter-spacing: -.055em; margin: 0 0 .6rem; line-height: 1.05; }
+h2 { font-size: 1.4rem; margin: 0 0 .85rem; }
+h3 { font-size: 1.15rem; margin: 0 0 .5rem; }
+p { line-height: 1.55; }
+header p, #status { color: #425874; }
+fieldset { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; padding: 1.15rem; margin: 1.7rem 0; border: 1px solid #c1cfdf; border-radius: 1rem; background: #fff; }
+legend, label { font-weight: 650; }
+label { display: grid; gap: .35rem; }
+select, input[type=text], textarea, button { font: inherit; }
+select, input[type=text], textarea { width: 100%; background: #f8fafc; color: inherit; border: 1px solid #a8bacf; border-radius: .55rem; padding: .6rem .7rem; }
+.check { align-self: center; display: flex; gap: .5rem; align-items: center; min-height: 2.75rem; }
+.check input { width: 1.2rem; height: 1.2rem; accent-color: #174caa; }
+.target { grid-column: span 2; }
+#effects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: .9rem; }
+article, #command { background: #fff; border-radius: .9rem; border: 1px solid #bacce2; padding: 1rem 1.1rem; }
+article p { margin: .55rem 0; }
+.kind { display: inline-block; font-size: .86rem; color: #324c6a; background: #eaf1f8; border-radius: .4rem; padding: .26rem .5rem; }
+a { color: #174caa; text-underline-offset: .18rem; }
+button { min-height: 2.75rem; padding: .55rem .85rem; border: 0; border-radius: .55rem; cursor: pointer; background: #174caa; color: #fff; }
+:focus-visible { outline: 3px solid #a3471b; outline-offset: 3px; }
+.actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem; margin-top: .8rem; }
+#command { margin-top: 1rem; }
+textarea { resize: vertical; min-height: 5rem; margin: .4rem 0; }
+#copy-status { margin-left: .5rem; color: #425874; }
+@media (max-width: 40rem) {
+  main { margin-top: 2rem; }
+  fieldset { grid-template-columns: 1fr; }
+  .target { grid-column: auto; }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Movimiento para Nano Mobile</h1>
+  <p>Elige una técnica o recibe una propuesta según el componente y la plataforma. El selector prepara una solicitud para Codex.</p>
+</header>
+<fieldset>
+  <legend>Configurar la selección</legend>
+  <label>Plataforma
+    <select id="platform">
+      <option value="flutter">Flutter · Android e iOS</option>
+      <option value="swiftui">iOS · SwiftUI</option>
+      <option value="compose">Android · Compose</option>
+    </select>
+  </label>
+  <label>Componente <select id="component"></select></label>
+  <label>Modo
+    <select id="mode">
+      <option value="manual">Elegir del catálogo</option>
+      <option value="auto">Propuesta automática</option>
+    </select>
+  </label>
+  <label class="target">Pantalla o archivo
+    <input id="target" type="text" placeholder="Por ejemplo, barra inferior de Inicio">
+  </label>
+  <label class="check"><input id="reduced" type="checkbox"> Reducir movimiento</label>
+</fieldset>
+<section aria-labelledby="effects-title">
+  <h2 id="effects-title">Efectos disponibles</h2>
+  <p id="status" role="status"></p>
+  <div id="effects"></div>
+</section>
+<section id="command" aria-labelledby="command-title" hidden>
+  <h2 id="command-title">Solicitud para Codex</h2>
+  <textarea id="prompt" aria-label="Solicitud para Codex" readonly></textarea>
+  <button type="button" id="copy">Copiar solicitud</button>
+  <span id="copy-status" role="status"></span>
+</section>
+</main>
+<script id="catalog" type="application/json">{"flutter": {"effects": [{"id": "field-focus", "name": "Foco y etiqueta del formulario", "components": ["form"], "tier": "ready", "guard": "Mantén montados el editor, el controlador y el nodo de foco al cambiar el teclado.", "reduced": "Muestra al instante el borde, la etiqueta y el mensaje de error.", "example": null, "implementation": "Parte de InputDecoration y del tema del campo existente. Evita animar su posición con el teclado.", "source": "https://api.flutter.dev/flutter/material/InputDecoration-class.html"}, {"id": "glass-surface", "name": "Superficie de cristal", "components": ["surface"], "tier": "ready", "guard": "Usa una superficie compartida y evita añadir filtros superpuestos o animar el blur.", "reduced": "Usa vidrio estático o una superficie sólida del tema.", "example": null, "implementation": "Reutiliza GlassSurface de Nano con el radio, el contraste y el fondo del tema.", "source": "https://api.flutter.dev/flutter/widgets/BackdropFilter-class.html"}, {"id": "icon-state", "name": "Icono que indica un cambio", "components": ["icon"], "tier": "ready", "guard": "Cambia solo el icono visible. Conserva la etiqueta accesible y el foco del botón.", "reduced": "Muestra directamente el icono correspondiente al estado.", "example": "state_fade.dart", "implementation": "Usa AnimatedSwitcher con claves por estado y los tokens Nano.", "source": "https://api.flutter.dev/flutter/widgets/AnimatedSwitcher-class.html"}, {"id": "interactive-sheet", "name": "Hoja modal con gesto", "components": ["sheet"], "tier": "ready", "guard": "Reutiliza el modal que ya es dueño del gesto, la barrera, el teclado y el foco.", "reduced": "Mantén la apertura y el cierre accesibles, con transición instantánea si la API lo permite.", "example": null, "implementation": "Reutiliza el modal Nano existente y sus insets. Usa setState solo para el gesto local que lo necesite.", "source": "https://api.flutter.dev/flutter/material/showModalBottomSheet.html"}, {"id": "list-state", "name": "Transición de una fila", "components": ["list"], "tier": "ready", "guard": "Anima solo filas cuyo estado cambió. Usa identidades estables y conserva posición de scroll.", "reduced": "Muestra la fila en su estado final sin desplazar el contenido.", "example": null, "implementation": "Si cambia un estado interno, usa AnimatedSwitcher dentro de la fila. Conserva la lista virtualizada.", "source": "https://api.flutter.dev/flutter/widgets/AnimatedSwitcher-class.html"}, {"id": "press-scale", "name": "Respuesta al pulsar", "components": ["button"], "tier": "ready", "guard": "Conserva la acción, el foco y el área táctil del control existente.", "reduced": "Usa color o elevación estática como respuesta.", "example": "press_scale.dart", "implementation": "Reutiliza NanoPressResponse y el onHighlightChanged del InkWell existente.", "source": "https://api.flutter.dev/flutter/material/InkWell-class.html"}, {"id": "progress-state", "name": "Carga y progreso con estados", "components": ["loading"], "tier": "ready", "guard": "Representa carga, resultado y error reales. Usa porcentaje solo cuando exista una medida.", "reduced": "Muestra texto de estado o progreso real sin animación continua.", "example": null, "implementation": "Usa LinearProgressIndicator determinista o un estado estático con Semantics.", "source": "https://api.flutter.dev/flutter/material/LinearProgressIndicator-class.html"}, {"id": "route-fade", "name": "Entrada y salida de pantalla", "components": ["route"], "tier": "ready", "guard": "Conserva GoRouter, Atrás y el historial. Cambia la transición de la ruta existente.", "reduced": "Abre y cierra la ruta sin transición añadida.", "example": null, "implementation": "Reutiliza la transición Nano de la ruta. Para rutas nuevas, considera FadeTransition con PageRouteBuilder.", "source": "https://docs.flutter.dev/cookbook/animation/page-route-animation"}, {"id": "scroll-progress", "name": "Progreso al desplazar", "components": ["scroll"], "tier": "ready", "guard": "Lee el scroll existente. Mantén el efecto decorativo y evita redibujar toda la pantalla.", "reduced": "Actualiza el indicador directamente y evita desplazamiento decorativo.", "example": null, "implementation": "Lee ScrollNotification o el ScrollController existente. Aísla el indicador en su propio widget.", "source": "https://api.flutter.dev/flutter/widgets/ScrollNotification-class.html"}, {"id": "tab-indicator", "name": "Indicador de pestaña", "components": ["dock"], "tier": "ready", "guard": "Anima únicamente el indicador. Preserva el editor y su foco cuando cambia el teclado.", "reduced": "Mueve el indicador directamente a la pestaña elegida.", "example": "tab_indicator.dart", "implementation": "Anima la alineación de la selección decorativa. El árbol de navegación y el editor permanecen montados.", "source": "https://api.flutter.dev/flutter/widgets/AnimatedAlign-class.html"}, {"id": "fragment-shader", "name": "Refracción y efectos de fragmento", "components": ["surface", "loading"], "tier": "measure", "guard": "Requiere una comparación visual y mediciones de GPU en la plataforma objetivo. Evita usar un shader como única señal de estado.", "reduced": "Usa un material estático con contraste del tema.", "example": null, "implementation": "Evalúa FragmentProgram o flutter_shaders_ui de forma localizada y con fallback por renderer.", "source": "https://docs.flutter.dev/ui/design/graphics/fragment-shaders"}, {"id": "list-gesture", "name": "Reordenar o deslizar una fila", "components": ["list"], "tier": "review", "guard": "Respeta las acciones existentes. Conserva confirmación o deshacer para operaciones destructivas.", "reduced": "Mantén el gesto directo y la acción equivalente accesible.", "example": null, "implementation": "Usa ReorderableListView o Dismissible según el gesto solicitado, con claves por elemento.", "source": "https://api.flutter.dev/flutter/material/ReorderableListView-class.html"}, {"id": "lottie-feedback", "name": "Confirmación o estado vacío con Lottie", "components": ["loading", "icon"], "tier": "review", "guard": "Verifica la licencia del archivo y evita bucles en confirmaciones. Revisa el peso del recurso.", "reduced": "Muestra el fotograma de reposo o una ilustración estática del tema.", "example": null, "implementation": "Reproduce un asset local con lottie. Mantén el texto y los controles como widgets.", "source": "https://pub.dev/packages/lottie"}, {"id": "morph-action", "name": "Botón que cambia de estado", "components": ["button"], "tier": "review", "guard": "Revisa que el cambio de forma conserve etiqueta, área, acción y foco.", "reduced": "Sustituye el estado sin interpolarlo.", "example": null, "implementation": "Anima solo la forma o el contenido de un botón. flutter_animate es opcional.", "source": "https://pub.dev/packages/flutter_animate"}, {"id": "parallax", "name": "Parallax de una cabecera", "components": ["scroll"], "tier": "measure", "guard": "Reserva para una cabecera con propósito visual. Comprueba contraste y coste durante scroll real.", "reduced": "Mantén la cabecera fija con el mismo contenido.", "example": null, "implementation": "Reutiliza la posición de scroll con un desplazamiento limitado, sin controlador adicional.", "source": "https://docs.flutter.dev/cookbook/effects/parallax-scrolling"}, {"id": "rive-machine", "name": "Icono interactivo con Rive", "components": ["icon", "button"], "tier": "review", "guard": "Necesita un archivo .riv con derechos de uso, una máquina de estados identificada y un icono estático.", "reduced": "Muestra el icono estático. Mantén operable el control.", "example": null, "implementation": "Conecta una máquina de estados de Rive al estado real del widget y libera el controlador.", "source": "https://pub.dev/packages/rive"}, {"id": "shared-element", "name": "Elemento compartido entre vistas", "components": ["route", "sheet"], "tier": "review", "guard": "Exige el mismo elemento semántico y una identidad única en origen y destino. Comprueba Atrás.", "reduced": "Abre el destino directamente y conserva su foco.", "example": null, "implementation": "Usa nanoHeroZoomRoute o Hero. Considera animations para Container Transform si hace falta.", "source": "https://docs.flutter.dev/ui/animations/hero-animations"}, {"id": "shimmer", "name": "Brillo en skeleton", "components": ["loading"], "tier": "measure", "guard": "Mide GPU y fluidez antes de extenderlo a listas. Acota la superficie y detén el efecto fuera de vista.", "reduced": "Deja el skeleton inmóvil.", "example": null, "implementation": "Empieza por un skeleton estático. Usa un shimmer solo donde haya una carga real prolongada.", "source": "https://docs.flutter.dev/cookbook/effects/shimmer-loading"}], "automatic": {"button": "press-scale", "route": "route-fade", "form": "field-focus", "sheet": "interactive-sheet", "dock": "tab-indicator", "surface": "glass-surface", "loading": "progress-state", "list": "list-state", "icon": "icon-state", "scroll": "scroll-progress"}}, "swiftui": {"effects": [{"id": "field-focus", "name": "Foco y etiqueta del formulario", "components": ["form"], "tier": "ready", "guard": "Mantén montados el editor, el controlador y el nodo de foco al cambiar el teclado.", "reduced": "Muestra al instante el borde, la etiqueta y el mensaje de error.", "example": null, "implementation": "Conserva el TextField y conecta FocusState al estilo del campo.", "source": "https://developer.apple.com/documentation/swiftui/focusstate"}, {"id": "glass-surface", "name": "Superficie de cristal", "components": ["surface"], "tier": "ready", "guard": "Usa una superficie compartida y evita añadir filtros superpuestos o animar el blur.", "reduced": "Usa vidrio estático o una superficie sólida del tema.", "example": null, "implementation": "Usa Liquid Glass nativo solo en versiones admitidas y un material alternativo en las demás.", "source": "https://developer.apple.com/documentation/TechnologyOverviews/liquid-glass"}, {"id": "icon-state", "name": "Icono que indica un cambio", "components": ["icon"], "tier": "ready", "guard": "Cambia solo el icono visible. Conserva la etiqueta accesible y el foco del botón.", "reduced": "Muestra directamente el icono correspondiente al estado.", "example": null, "implementation": "Usa symbolEffect disparado por un cambio de estado y respeta Reducir movimiento.", "source": "https://developer.apple.com/documentation/symbols"}, {"id": "interactive-sheet", "name": "Hoja modal con gesto", "components": ["sheet"], "tier": "ready", "guard": "Reutiliza el modal que ya es dueño del gesto, la barrera, el teclado y el foco.", "reduced": "Mantén la apertura y el cierre accesibles, con transición instantánea si la API lo permite.", "example": null, "implementation": "Usa sheet y presentationDetents para alturas admitidas.", "source": "https://developer.apple.com/documentation/swiftui/view/presentationdetents(_:)"}, {"id": "list-state", "name": "Transición de una fila", "components": ["list"], "tier": "ready", "guard": "Anima solo filas cuyo estado cambió. Usa identidades estables y conserva posición de scroll.", "reduced": "Muestra la fila en su estado final sin desplazar el contenido.", "example": null, "implementation": "Conserva List y una identidad estable al animar cambios puntuales.", "source": "https://developer.apple.com/documentation/swiftui/list"}, {"id": "press-scale", "name": "Respuesta al pulsar", "components": ["button"], "tier": "ready", "guard": "Conserva la acción, el foco y el área táctil del control existente.", "reduced": "Usa color o elevación estática como respuesta.", "example": null, "implementation": "Usa ButtonStyle con configuration.isPressed y accessibilityReduceMotion.", "source": "https://developer.apple.com/documentation/swiftui/buttonstyle"}, {"id": "progress-state", "name": "Carga y progreso con estados", "components": ["loading"], "tier": "ready", "guard": "Representa carga, resultado y error reales. Usa porcentaje solo cuando exista una medida.", "reduced": "Muestra texto de estado o progreso real sin animación continua.", "example": null, "implementation": "Vincula ProgressView al progreso medido, con texto estático si se reduce movimiento.", "source": "https://developer.apple.com/documentation/swiftui/progressview"}, {"id": "route-fade", "name": "Entrada y salida de pantalla", "components": ["route"], "tier": "ready", "guard": "Conserva GoRouter, Atrás y el historial. Cambia la transición de la ruta existente.", "reduced": "Abre y cierra la ruta sin transición añadida.", "example": null, "implementation": "Conserva la transición nativa de NavigationStack si ya informa la jerarquía.", "source": "https://developer.apple.com/documentation/swiftui/navigationstack"}, {"id": "scroll-progress", "name": "Progreso al desplazar", "components": ["scroll"], "tier": "ready", "guard": "Lee el scroll existente. Mantén el efecto decorativo y evita redibujar toda la pantalla.", "reduced": "Actualiza el indicador directamente y evita desplazamiento decorativo.", "example": null, "implementation": "Deriva un valor pequeño de la geometría de scroll y úsalo solo en el indicador.", "source": "https://developer.apple.com/documentation/swiftui/view/onscrollgeometrychange(for:of:action:)"}, {"id": "tab-indicator", "name": "Indicador de pestaña", "components": ["dock"], "tier": "ready", "guard": "Anima únicamente el indicador. Preserva el editor y su foco cuando cambia el teclado.", "reduced": "Mueve el indicador directamente a la pestaña elegida.", "example": null, "implementation": "Mantén TabView. Si el control es propio, anima solo el indicador.", "source": "https://developer.apple.com/documentation/swiftui/tabview"}, {"id": "fragment-shader", "name": "Refracción y efectos de fragmento", "components": ["surface", "loading"], "tier": "measure", "guard": "Requiere una comparación visual y mediciones de GPU en la plataforma objetivo. Evita usar un shader como única señal de estado.", "reduced": "Usa un material estático con contraste del tema.", "example": null, "implementation": "Evalúa los shaders Metal de la vista, con disponibilidad y fallback definidos.", "source": "https://developer.apple.com/documentation/swiftui/shader"}, {"id": "list-gesture", "name": "Reordenar o deslizar una fila", "components": ["list"], "tier": "review", "guard": "Respeta las acciones existentes. Conserva confirmación o deshacer para operaciones destructivas.", "reduced": "Mantén el gesto directo y la acción equivalente accesible.", "example": null, "implementation": "Usa onMove o swipeActions según el contrato de la lista.", "source": "https://developer.apple.com/documentation/swiftui/view/swipeactions(edge:allowsfullswipe:content:)"}, {"id": "lottie-feedback", "name": "Confirmación o estado vacío con Lottie", "components": ["loading", "icon"], "tier": "review", "guard": "Verifica la licencia del archivo y evita bucles en confirmaciones. Revisa el peso del recurso.", "reduced": "Muestra el fotograma de reposo o una ilustración estática del tema.", "example": null, "implementation": "Usa el reproductor iOS del proyecto Lottie y conserva una alternativa estática.", "source": "https://github.com/airbnb/lottie-ios"}, {"id": "morph-action", "name": "Botón que cambia de estado", "components": ["button"], "tier": "review", "guard": "Revisa que el cambio de forma conserve etiqueta, área, acción y foco.", "reduced": "Sustituye el estado sin interpolarlo.", "example": null, "implementation": "Usa withAnimation o PhaseAnimator para una secuencia acotada.", "source": "https://developer.apple.com/documentation/swiftui/controlling-the-timing-and-movements-of-your-animations"}, {"id": "parallax", "name": "Parallax de una cabecera", "components": ["scroll"], "tier": "measure", "guard": "Reserva para una cabecera con propósito visual. Comprueba contraste y coste durante scroll real.", "reduced": "Mantén la cabecera fija con el mismo contenido.", "example": null, "implementation": "Evalúa scrollTransition para una sola cabecera y desactívala con movimiento reducido.", "source": "https://developer.apple.com/documentation/swiftui/view/scrolltransition(_:axis:transition:)"}, {"id": "rive-machine", "name": "Icono interactivo con Rive", "components": ["icon", "button"], "tier": "review", "guard": "Necesita un archivo .riv con derechos de uso, una máquina de estados identificada y un icono estático.", "reduced": "Muestra el icono estático. Mantén operable el control.", "example": null, "implementation": "Integra el runtime Apple de Rive si el recurso fue aprobado.", "source": "https://rive.app/docs/runtimes/apple/apple"}, {"id": "shared-element", "name": "Elemento compartido entre vistas", "components": ["route", "sheet"], "tier": "review", "guard": "Exige el mismo elemento semántico y una identidad única en origen y destino. Comprueba Atrás.", "reduced": "Abre el destino directamente y conserva su foco.", "example": null, "implementation": "Evalúa matchedGeometryEffect o una transición nativa de navegación compatible.", "source": "https://developer.apple.com/documentation/swiftui/view/matchedgeometryeffect(id:in:properties:anchor:issource:)"}], "automatic": {"button": "press-scale", "route": "route-fade", "form": "field-focus", "sheet": "interactive-sheet", "dock": "tab-indicator", "surface": "glass-surface", "loading": "progress-state", "list": "list-state", "icon": "icon-state", "scroll": "scroll-progress"}}, "compose": {"effects": [{"id": "field-focus", "name": "Foco y etiqueta del formulario", "components": ["form"], "tier": "ready", "guard": "Mantén montados el editor, el controlador y el nodo de foco al cambiar el teclado.", "reduced": "Muestra al instante el borde, la etiqueta y el mensaje de error.", "example": null, "implementation": "Conserva TextField y refleja el foco en sus colores usando el mismo InteractionSource.", "source": "https://developer.android.com/develop/ui/compose/text/user-input"}, {"id": "glass-surface", "name": "Superficie de cristal", "components": ["surface"], "tier": "ready", "guard": "Usa una superficie compartida y evita añadir filtros superpuestos o animar el blur.", "reduced": "Usa vidrio estático o una superficie sólida del tema.", "example": null, "implementation": "Usa Surface y elevación tonal de Material 3 para jerarquía y contraste.", "source": "https://developer.android.com/develop/ui/compose/designsystems/material3"}, {"id": "icon-state", "name": "Icono que indica un cambio", "components": ["icon"], "tier": "ready", "guard": "Cambia solo el icono visible. Conserva la etiqueta accesible y el foco del botón.", "reduced": "Muestra directamente el icono correspondiente al estado.", "example": null, "implementation": "Usa Crossfade entre los iconos dentro del mismo IconButton.", "source": "https://developer.android.com/develop/ui/compose/animation/composables-modifiers"}, {"id": "interactive-sheet", "name": "Hoja modal con gesto", "components": ["sheet"], "tier": "ready", "guard": "Reutiliza el modal que ya es dueño del gesto, la barrera, el teclado y el foco.", "reduced": "Mantén la apertura y el cierre accesibles, con transición instantánea si la API lo permite.", "example": null, "implementation": "Usa ModalBottomSheet y su estado de hoja.", "source": "https://developer.android.com/develop/ui/compose/components/bottom-sheets"}, {"id": "list-state", "name": "Transición de una fila", "components": ["list"], "tier": "ready", "guard": "Anima solo filas cuyo estado cambió. Usa identidades estables y conserva posición de scroll.", "reduced": "Muestra la fila en su estado final sin desplazar el contenido.", "example": null, "implementation": "Proporciona claves estables en LazyColumn y usa animateItem solo cuando aporte información.", "source": "https://developer.android.com/develop/ui/compose/lists"}, {"id": "press-scale", "name": "Respuesta al pulsar", "components": ["button"], "tier": "ready", "guard": "Conserva la acción, el foco y el área táctil del control existente.", "reduced": "Usa color o elevación estática como respuesta.", "example": null, "implementation": "Usa InteractionSource del botón y anima graphicsLayer para no relayout.", "source": "https://developer.android.com/develop/ui/compose/animation/quick-guide"}, {"id": "progress-state", "name": "Carga y progreso con estados", "components": ["loading"], "tier": "ready", "guard": "Representa carga, resultado y error reales. Usa porcentaje solo cuando exista una medida.", "reduced": "Muestra texto de estado o progreso real sin animación continua.", "example": null, "implementation": "Usa componentes de progreso con estado accesible y fallback estático.", "source": "https://developer.android.com/develop/ui/compose/components/progress"}, {"id": "route-fade", "name": "Entrada y salida de pantalla", "components": ["route"], "tier": "ready", "guard": "Conserva GoRouter, Atrás y el historial. Cambia la transición de la ruta existente.", "reduced": "Abre y cierra la ruta sin transición añadida.", "example": null, "implementation": "Define transiciones acotadas en el destino del NavHost existente.", "source": "https://developer.android.com/develop/ui/compose/animation/introduction"}, {"id": "scroll-progress", "name": "Progreso al desplazar", "components": ["scroll"], "tier": "ready", "guard": "Lee el scroll existente. Mantén el efecto decorativo y evita redibujar toda la pantalla.", "reduced": "Actualiza el indicador directamente y evita desplazamiento decorativo.", "example": null, "implementation": "Deriva el progreso de LazyListState y lee el valor en la fase visual más baja posible.", "source": "https://developer.android.com/develop/ui/compose/lists"}, {"id": "tab-indicator", "name": "Indicador de pestaña", "components": ["dock"], "tier": "ready", "guard": "Anima únicamente el indicador. Preserva el editor y su foco cuando cambia el teclado.", "reduced": "Mueve el indicador directamente a la pestaña elegida.", "example": null, "implementation": "Anima la posición del indicador dentro de la fila de pestañas existente.", "source": "https://developer.android.com/develop/ui/compose/components/tabs"}, {"id": "fragment-shader", "name": "Refracción y efectos de fragmento", "components": ["surface", "loading"], "tier": "measure", "guard": "Requiere una comparación visual y mediciones de GPU en la plataforma objetivo. Evita usar un shader como única señal de estado.", "reduced": "Usa un material estático con contraste del tema.", "example": null, "implementation": "Evalúa AGSL RuntimeShader a partir de Android 13 y usa una superficie alternativa en versiones anteriores.", "source": "https://developer.android.com/develop/ui/views/graphics/agsl"}, {"id": "list-gesture", "name": "Reordenar o deslizar una fila", "components": ["list"], "tier": "review", "guard": "Respeta las acciones existentes. Conserva confirmación o deshacer para operaciones destructivas.", "reduced": "Mantén el gesto directo y la acción equivalente accesible.", "example": null, "implementation": "Para acciones al deslizar, usa SwipeToDismissBox dentro de una lista con claves.", "source": "https://developer.android.com/develop/ui/compose/touch-input/user-interactions/swipe-to-dismiss"}, {"id": "lottie-feedback", "name": "Confirmación o estado vacío con Lottie", "components": ["loading", "icon"], "tier": "review", "guard": "Verifica la licencia del archivo y evita bucles en confirmaciones. Revisa el peso del recurso.", "reduced": "Muestra el fotograma de reposo o una ilustración estática del tema.", "example": null, "implementation": "Usa el runtime Lottie para Compose si el recurso fue aprobado.", "source": "https://github.com/airbnb/lottie-android"}, {"id": "morph-action", "name": "Botón que cambia de estado", "components": ["button"], "tier": "review", "guard": "Revisa que el cambio de forma conserve etiqueta, área, acción y foco.", "reduced": "Sustituye el estado sin interpolarlo.", "example": null, "implementation": "Usa updateTransition para coordinar propiedades del mismo estado.", "source": "https://developer.android.com/develop/ui/compose/animation/value-based"}, {"id": "parallax", "name": "Parallax de una cabecera", "components": ["scroll"], "tier": "measure", "guard": "Reserva para una cabecera con propósito visual. Comprueba contraste y coste durante scroll real.", "reduced": "Mantén la cabecera fija con el mismo contenido.", "example": null, "implementation": "Deriva un desplazamiento acotado y aplícalo solo a la capa de dibujo.", "source": "https://developer.android.com/develop/ui/compose/animation/quick-guide"}, {"id": "rive-machine", "name": "Icono interactivo con Rive", "components": ["icon", "button"], "tier": "review", "guard": "Necesita un archivo .riv con derechos de uso, una máquina de estados identificada y un icono estático.", "reduced": "Muestra el icono estático. Mantén operable el control.", "example": null, "implementation": "Integra el runtime Android de Rive en el componente nativo que lo necesita.", "source": "https://rive.app/docs/runtimes/android/android"}, {"id": "shared-element", "name": "Elemento compartido entre vistas", "components": ["route", "sheet"], "tier": "review", "guard": "Exige el mismo elemento semántico y una identidad única en origen y destino. Comprueba Atrás.", "reduced": "Abre el destino directamente y conserva su foco.", "example": null, "implementation": "Usa SharedTransitionLayout y sharedElement para la misma identidad visual.", "source": "https://developer.android.com/develop/ui/compose/animation/shared-elements"}], "automatic": {"button": "press-scale", "route": "route-fade", "form": "field-focus", "sheet": "interactive-sheet", "dock": "tab-indicator", "surface": "glass-surface", "loading": "progress-state", "list": "list-state", "icon": "icon-state", "scroll": "scroll-progress"}}}</script>
+<script>
+const data = JSON.parse(document.getElementById("catalog").textContent);
+const $ = id => document.getElementById(id);
+const components = {
+  button: "Botones", route: "Rutas", form: "Formularios", sheet: "Hojas y modales",
+  dock: "Pestañas y dock", surface: "Cristal y superficies", loading: "Carga y progreso",
+  list: "Listas", icon: "Iconos", scroll: "Desplazamiento",
+};
+const tiers = { ready: "Puede aplicarse con la base existente", review: "Requiere revisión", measure: "Requiere medición" };
+let selected = null;
+for (const [value, label] of Object.entries(components)) {
+  $("component").append(new Option(label, value));
+}
+$("reduced").checked = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function node(tag, content, className) {
+  const element = document.createElement(tag);
+  element.textContent = content;
+  if (className) element.className = className;
+  return element;
+}
+
+function updatePrompt() {
+  $("command").hidden = selected === null;
+  if (!selected) return;
+  const target = $("target").value.trim();
+  const scope = target ? ` en ${target}` : ` para ${components[$("component").value].toLowerCase()}`;
+  const platform = $("platform").value;
+  const reduced = $("reduced").checked ? " Usa la alternativa estática." : " Respeta Reducir movimiento.";
+  const effect = $("mode").value === "auto"
+    ? "Aplica automáticamente un efecto de nano-motion"
+    : `Aplica el efecto nano-motion ${selected.id}`;
+  $("prompt").value = `${effect}${scope} (${platform}).${reduced}`;
+  $("copy-status").textContent = "";
+}
+
+function render(event) {
+  const platform = data[$("platform").value];
+  const component = $("component").value;
+  const automatic = $("mode").value === "auto";
+  const reduced = $("reduced").checked;
+  const options = platform.effects.filter(effect => effect.components.includes(component));
+  const proposed = options.find(effect => effect.id === platform.automatic[component]);
+  const shown = automatic ? (proposed ? [proposed] : []) : options;
+  const previous = event?.target.id === "reduced"
+    ? options.find(effect => effect.id === selected?.id)
+    : null;
+  selected = automatic ? (proposed ?? null) : (previous ?? null);
+  $("effects").replaceChildren();
+  $("status").textContent = shown.length
+    ? (automatic ? "Propuesta del catálogo" : `${shown.length} opciones para comparar`)
+    : "No hay una propuesta apta para esta combinación.";
+  for (const effect of shown) {
+    const card = node("article", "");
+    const source = node("a", "Ver fuente");
+    source.href = effect.source;
+    source.target = "_blank";
+    source.rel = "noopener noreferrer";
+    card.append(
+      node("h3", effect.name),
+      node("span", reduced ? "Alternativa estática" : tiers[effect.tier], "kind"),
+      node("p", reduced ? effect.reduced : effect.implementation),
+    );
+    if (!reduced) card.append(node("p", effect.guard));
+    const actions = node("div", "", "actions");
+    actions.append(source);
+    if (!automatic) {
+      const choose = node("button", "Elegir");
+      choose.type = "button";
+      choose.setAttribute("aria-label", `Elegir ${effect.name}`);
+      choose.onclick = () => { selected = effect; updatePrompt(); $("prompt").focus(); };
+      actions.append(choose);
+    }
+    card.append(actions);
+    $("effects").append(card);
+  }
+  updatePrompt();
+}
+
+for (const id of ["platform", "component", "mode", "reduced"]) $(id).addEventListener("change", render);
+$("target").addEventListener("input", updatePrompt);
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("prompt").value);
+    $("copy-status").textContent = "Solicitud copiada.";
+  } catch {
+    $("prompt").select();
+    $("copy-status").textContent = "Usa Ctrl+C o ⌘C para copiar.";
+  }
+};
+render();
+</script>
+</body>
+</html>

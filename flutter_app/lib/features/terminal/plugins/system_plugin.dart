@@ -102,10 +102,13 @@ class SystemPlugin {
 
     r('export', (a, c, o, af) {
       if (a.isEmpty) return;
-      final kv = a.join(' ').split('=');
-      if (kv.length == 2) {
-        c.env[kv[0]] = kv[1];
-        o('${kv[0]}=${kv[1]}', Ln.success);
+      final expr = a.join(' ');
+      final sep = expr.indexOf('=');
+      if (sep > 0) {
+        final key = expr.substring(0, sep).trim();
+        final value = expr.substring(sep + 1);
+        c.env[key] = value;
+        o('$key=$value', Ln.success);
       }
     });
 
@@ -114,10 +117,13 @@ class SystemPlugin {
         c.aliases.forEach((k, v) => o('$k=$v', Ln.stdout));
         return;
       }
-      final kv = a.join(' ').split('=');
-      if (kv.length == 2) {
-        c.aliases[kv[0]] = kv[1];
-        o('${kv[0]}=${kv[1]}', Ln.success);
+      final expr = a.join(' ');
+      final sep = expr.indexOf('=');
+      if (sep > 0) {
+        final key = expr.substring(0, sep).trim();
+        final value = expr.substring(sep + 1);
+        c.aliases[key] = value;
+        o('$key=$value', Ln.success);
       }
     });
 

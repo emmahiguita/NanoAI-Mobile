@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/account_exceptions.dart';
 import '../domain/account_repository.dart';
 import '../domain/auth_repository.dart';
+import '../infrastructure/google_sign_in_identity_provider.dart';
 
 /// QUÉ HACE:
 /// Controlador de casos de uso de autenticación para la capa de presentación.
@@ -152,6 +153,7 @@ class AuthController extends StateNotifier<AsyncValue<void>> {
   Future<void> signOut() async {
     state = const AsyncValue.loading();
     await _authRepository.signOut();
+    await GoogleSignInIdentityProvider.clearSilentRestoreFlag();
     state = const AsyncValue.data(null);
   }
 

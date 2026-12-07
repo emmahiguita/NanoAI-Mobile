@@ -18,6 +18,7 @@ import 'burst_history_ingester.dart';
 import 'burst_turn_gate.dart';
 import 'contact_rate_limiter.dart';
 import 'event_dedupe_store.dart';
+import 'incoming_draft_assistant.dart';
 import 'notification_admission_filter.dart';
 import 'notification_admission_queue.dart';
 import 'pipeline_memory_recorder.dart';
@@ -46,7 +47,9 @@ class RulePipeline {
     bool Function(String sender, String conversationId)? allowsStyleLearning,
     bool Function(NotificationObject notification)? allowsNotification,
     void Function(String conversationId)? onInboundMessage,
-  }) : _readiness = readiness {
+    IncomingDraftAssistant? incomingDraftAssistant,
+  }) : _readiness = readiness,
+       _incomingDraftAssistant = incomingDraftAssistant {
     final filter = NotificationAdmissionFilter(
       registry: registry,
       allowsNotification: allowsNotification,
@@ -103,6 +106,7 @@ class RulePipeline {
   late final ScheduledTickCoordinator _tickCoordinator;
   late final NotificationAdmissionQueue _admissionQueue;
   late final SingleNotificationProcessor _singleProcessor;
+  final IncomingDraftAssistant? _incomingDraftAssistant;
   Future<void>? _readiness;
 
   Future<void> _waitReady() async {
@@ -138,9 +142,25 @@ class RulePipeline {
   }
 
   /// Procesa una notificacion individual validando deduplicacion y ejecutando reglas.
+  /// Si ninguna regla actuo, ofrece un borrador IA opcional (sin enviar nada);
+  /// el asistente revalida ecos, estados, contacto y el interruptor del usuario.
   Future<List<RuleDispatchResult>> onNotification(
     NotificationObject notif, {
     bool preAdmitted = false,
-  }) =>
-      _singleProcessor.process(notif, preAdmitted: preAdmitted);
+  }) async {
+    final results = await _singleProcessor.process(
+      notif,
+      preAdmitted: preAdmitted,
+    );
+    final handledReplyOrDraft = results.any(
+      (r) => r.isReplyAttempt || r.outcome == RuleOutcome.drafted,
+    );
+    if (!handledReplyOrDraft) {
+      await _incomingDraftAssistant?.maybeDraft(
+        notif,
+        recordInbound: results.isEmpty,
+      );
+    }
+    return results;
+  }
 }

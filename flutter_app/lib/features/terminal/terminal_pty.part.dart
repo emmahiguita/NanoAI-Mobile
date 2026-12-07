@@ -54,6 +54,9 @@ mixin _TerminalPty on _TerminalStateBase {
     final effectiveEnv = <String, String>{
       ...?env,
       if (token != null && token.isNotEmpty) 'NANO_AGY_TOKEN': token,
+      if (token != null && token.isNotEmpty) 'OPENAI_API_KEY': token,
+      if (token != null && token.isNotEmpty)
+        'OPENAI_BASE_URL': 'http://127.0.0.1:7788/v1',
     };
     final ok = await pm.open(
       argv,

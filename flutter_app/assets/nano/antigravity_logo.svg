@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Antigravity">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFB53D"/>
+      <stop offset="0.38" stop-color="#25D3C4"/>
+      <stop offset="0.72" stop-color="#168FFF"/>
+      <stop offset="1" stop-color="#196FF2"/>
+    </linearGradient>
+    <radialGradient id="coral" cx="50%" cy="14%" r="44%">
+      <stop offset="0" stop-color="#FF6C5E" stop-opacity="1"/>
+      <stop offset="0.68" stop-color="#FF6C5E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="magenta" cx="76%" cy="25%" r="50%">
+      <stop offset="0" stop-color="#F43B96" stop-opacity="0.94"/>
+      <stop offset="0.68" stop-color="#8E50F2" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#8E50F2" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="green" cx="25%" cy="34%" r="36%">
+      <stop offset="0" stop-color="#40D86F" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#40D86F" stop-opacity="0"/>
+    </radialGradient>
+    <path id="mark" d="M512 116
+      C632 116 693 270 731 426
+      C770 586 815 724 900 834
+      C932 876 925 932 884 960
+      C842 988 788 977 757 936
+      C672 823 629 681 577 586
+      C556 548 536 526 512 520
+      C488 526 468 548 447 586
+      C395 681 352 823 267 936
+      C236 977 182 988 140 960
+      C99 932 92 876 124 834
+      C209 724 254 586 293 426
+      C331 270 392 116 512 116 Z"/>
+  </defs>
+  <use href="#mark" fill="url(#base)"/>
+  <use href="#mark" fill="url(#coral)"/>
+  <use href="#mark" fill="url(#green)"/>
+  <use href="#mark" fill="url(#magenta)"/>
+</svg>

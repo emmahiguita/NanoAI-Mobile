@@ -22,6 +22,8 @@ import '../../engine/web_bridge/whatsapp_web_bridge_controller.dart';
 import '../../engine/web_bridge/whatsapp_web_js_bridge.dart';
 import 'whatsapp_qr_scanner_dialog.dart';
 
+part 'whatsapp_web_link_toolbar.part.dart';
+
 class WhatsAppWebLinkView extends StatefulWidget {
   const WhatsAppWebLinkView({super.key});
 
@@ -111,139 +113,6 @@ class _WhatsAppWebLinkViewState extends State<WhatsAppWebLinkView> {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTopBar(ThemeData theme, bool isLandscape) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: isLandscape ? 8 : 12,
-        vertical: isLandscape ? 4 : 8,
-      ),
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
-      child: Row(
-        children: [
-          const Icon(Icons.qr_code_scanner, color: Colors.green, size: 20),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Vincular WA Web',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                fontSize: isLandscape ? 13 : 15,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          StreamBuilder<WhatsAppWebSessionInfo>(
-            stream: whatsAppWebBridgeController.sessionStream,
-            initialData: whatsAppWebBridgeController.currentSession,
-            builder: (_, snap) {
-              final ok =
-                  snap.data?.status == WhatsAppWebSessionStatus.connected;
-              return Chip(
-                avatar: CircleAvatar(
-                  radius: 4,
-                  backgroundColor: ok ? Colors.green : Colors.amber,
-                ),
-                label: Text(
-                  ok ? 'Conectado' : 'Pendiente',
-                  style: const TextStyle(fontSize: 10),
-                ),
-                visualDensity: VisualDensity.compact,
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.zoom_out, size: 18),
-            onPressed: () => _zoom(0.8),
-            visualDensity: VisualDensity.compact,
-          ),
-          IconButton(
-            icon: const Icon(Icons.zoom_in, size: 18),
-            onPressed: () => _zoom(1.25),
-            visualDensity: VisualDensity.compact,
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh, size: 18),
-            onPressed: () => _webViewController?.reload(),
-            visualDensity: VisualDensity.compact,
-          ),
-          IconButton(
-            icon: const Icon(Icons.close, size: 20),
-            onPressed: () => Navigator.of(context).pop(),
-            visualDensity: VisualDensity.compact,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionChips(ThemeData theme, bool isLandscape) {
-    return Container(
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.1),
-      padding: EdgeInsets.symmetric(
-        horizontal: 6,
-        vertical: isLandscape ? 2 : 4,
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            ActionChip(
-              avatar: const Icon(
-                Icons.phone_android,
-                size: 15,
-                color: Colors.green,
-              ),
-              label: const Text(
-                'Código 8 Dígitos',
-                style: TextStyle(fontSize: 11),
-              ),
-              visualDensity: VisualDensity.compact,
-              onPressed: () async {
-                final ok = await whatsAppWebBridgeController
-                    .switchToPhoneLinking();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        ok
-                            ? 'Ingresa tu teléfono en WA Web.'
-                            : 'Pulsa Vincular con teléfono.',
-                      ),
-                    ),
-                  );
-                }
-              },
-            ),
-            const SizedBox(width: 6),
-            ActionChip(
-              avatar: const Icon(Icons.launch, size: 15, color: Colors.blue),
-              label: const Text(
-                'Abrir WhatsApp',
-                style: TextStyle(fontSize: 11),
-              ),
-              visualDensity: VisualDensity.compact,
-              onPressed: () async {
-                final u = Uri.parse('whatsapp://');
-                if (await canLaunchUrl(u)) await launchUrl(u);
-              },
-            ),
-            const SizedBox(width: 6),
-            ActionChip(
-              avatar: const Icon(
-                Icons.camera_alt,
-                size: 15,
-                color: Colors.orange,
-              ),
-              label: const Text('Escanear QR', style: TextStyle(fontSize: 11)),
-              visualDensity: VisualDensity.compact,
-              onPressed: () => WhatsAppQrScannerDialog.show(context),
-            ),
-          ],
         ),
       ),
     );

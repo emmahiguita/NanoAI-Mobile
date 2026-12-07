@@ -48,7 +48,11 @@ class PdfProductExtractor {
         final parsedPrice = int.tryParse(rawPrice);
 
         if (parsedPrice != null && parsedPrice > 0 && parsedPrice < 100000000) {
-          var candidateName = line.replaceAll(match.group(0)!, '').replaceAll(RegExp(r'[-:•–]'), '').trim();
+          final candidateName = line
+              .replaceFirst(match.group(0)!, '')
+              .replaceAll(RegExp(r'^[\s\-:•–—|]+|[\s\-:•–—|]+$'), '')
+              .replaceAll(RegExp(r'\s{2,}'), ' ')
+              .trim();
           if (candidateName.length >= 3) {
             proposals.add(
               PdfProductProposal(

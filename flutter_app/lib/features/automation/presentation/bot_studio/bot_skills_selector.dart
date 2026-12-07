@@ -21,19 +21,6 @@ class BotSkillsSelector extends StatelessWidget {
     required this.onChanged,
   });
 
-  IconData _iconForCategory(String category) {
-    return switch (category) {
-      'system' => Icons.terminal_rounded,
-      'web' => Icons.language_rounded,
-      'messaging' => Icons.chat_bubble_outline_rounded,
-      'device' => Icons.touch_app_rounded,
-      'commerce' => Icons.storefront_rounded,
-      'memory' => Icons.psychology_rounded,
-      'productivity' => Icons.event_note_rounded,
-      _ => Icons.extension_rounded,
-    };
-  }
-
   void _toggle(String skillId) {
     final updated = List<String>.from(selectedSkillIds);
     if (updated.contains(skillId)) {
@@ -59,7 +46,7 @@ class BotSkillsSelector extends StatelessWidget {
         return FilterChip(
           selected: isSelected,
           avatar: Icon(
-            _iconForCategory(skill.category),
+            skill.icon,
             size: 15,
             color: isSelected
                 ? Colors.white

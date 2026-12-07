@@ -25,9 +25,7 @@ class _NanoDockTabLens extends StatelessWidget {
   Widget build(BuildContext context) {
     const inset = 6.0;
     final dark = brightness == Brightness.dark;
-    final tint = dark
-        ? NanoDockPalette.darkForeground
-        : NanoDockPalette.lightForeground;
+    final tint = NanoDockPalette.lensTint(context, brightness);
     final slot = width / count;
     final restingWidth = math.max(1.0, slot - 2 * inset);
     final lens = IgnorePointer(

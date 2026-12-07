@@ -17,12 +17,19 @@ class AgySessionHelper {
 - Si se solicita inferencia local, utiliza el endpoint local en http://127.0.0.1:8080/v1.
 ''';
 
-  /// Resuelve el directorio HOME real del entorno Nano (`/files/nano/home` o sandbox iOS).
+  /// Resuelve el directorio HOME real del entorno Nano (Android, iOS o escritorio).
   static String resolveHomeDir(String baseDir) {
     if (baseDir.isNotEmpty) return '$baseDir/home';
     if (Platform.isIOS) {
       final iosHome = Platform.environment['HOME'] ?? Directory.systemTemp.path;
       return '$iosHome/Library/Application Support/nano/home';
+    }
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      final desktopHome =
+          Platform.environment['USERPROFILE'] ??
+          Platform.environment['HOME'] ??
+          Directory.systemTemp.path;
+      return '$desktopHome/.nano/home';
     }
     return '/data/user/0/dev.nanoai.mobile/files/nano/home';
   }
@@ -58,8 +65,9 @@ class AgySessionHelper {
 
       // Asegurar ejecutables de Codex y Open Code en $HOME/bin/
       CliScriptsInstaller.ensureScripts(home);
+      if (Platform.isWindows) return;
 
-      // Inyección de Aliases en .bashrc para Antigravity, Multi-CLI y Git
+      // Inyección de Aliases en .bashrc para Antigravity, Multi-CLI y Git (POSIX)
       final bashrc = File('$home/.bashrc');
       final base = Directory(home).parent.path;
       final shBin = Platform.isIOS ? '/bin/sh' : '/system/bin/sh';

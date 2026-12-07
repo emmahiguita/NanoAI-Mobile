@@ -65,11 +65,11 @@ class OpenMeteoWeatherClient {
         'latitude': lat.toStringAsFixed(5),
         'longitude': lon.toStringAsFixed(5),
         'current':
-            'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
+            'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,cloud_cover,weather_code,wind_speed_10m',
         'timezone': 'auto',
       });
       final resp = await client
-          .get(weatherUri)
+          .get(weatherUri, headers: const {'Cache-Control': 'no-cache'})
           .timeout(const Duration(seconds: 5));
       if (resp.statusCode != 200) return null;
 
@@ -79,7 +79,11 @@ class OpenMeteoWeatherClient {
       if (current == null) return null;
 
       final temp = (current['temperature_2m'] as num?)?.toDouble();
+      final feels = (current['apparent_temperature'] as num?)?.toDouble();
       final humidity = (current['relative_humidity_2m'] as num?)?.round();
+      final clouds = (current['cloud_cover'] as num?)?.round();
+      final rainMm = (current['precipitation'] as num?)?.toDouble();
+      final windKmh = (current['wind_speed_10m'] as num?)?.round();
       final code = (current['weather_code'] as num?)?.toInt() ?? 0;
       final rawTime = '${current['time'] ?? ''}'.trim();
       if (temp == null || humidity == null) return null;
@@ -91,13 +95,21 @@ class OpenMeteoWeatherClient {
       final tempStr = temp == temp.roundToDouble()
           ? '${temp.round()}'
           : temp.toStringAsFixed(1);
+      final details = <String>[
+        desc,
+        '$tempStr °C${feels != null ? ' (sens. ${feels.round()} °C)' : ''}',
+        if (clouds != null) 'nubes $clouds%',
+        'humedad $humidity%',
+        if (rainMm != null) 'lluvia ${rainMm.toStringAsFixed(1)} mm',
+        if (windKmh != null) 'viento $windKmh km/h',
+      ].join('; ');
       final resolvedLoc = (requestedLabel?.trim().isNotEmpty == true)
           ? requestedLabel!.trim()
           : (providerArea.isNotEmpty ? providerArea : 'Ubicación actual');
 
       return AmbientContext(
         location: resolvedLoc,
-        weather: '$desc; $tempStr °C; humedad $humidity%',
+        weather: details,
         lastUpdated: DateTime.now(),
         source: weatherUri.toString(),
         observationTime: observed,

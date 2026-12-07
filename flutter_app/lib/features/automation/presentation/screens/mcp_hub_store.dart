@@ -13,9 +13,7 @@ extension _McpHubStore on _McpSkillsHubScreenState {
     );
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
-    final bottomReserve = isLandscape
-        ? kNanoBarScrollReserveLandscape
-        : kNanoBarScrollReserve;
+    final bottomReserve = nanoDockBottomReserve(context);
 
     if (isLandscape) {
       return Row(
@@ -54,6 +52,7 @@ extension _McpHubStore on _McpSkillsHubScreenState {
                   registry: registry,
                   persistence: persistence,
                   visual: visual,
+                  onRetryDiscovery: () => _refreshCatalog(context),
                 ),
               ],
             ),
@@ -133,6 +132,7 @@ extension _McpHubStore on _McpSkillsHubScreenState {
           registry: registry,
           persistence: persistence,
           visual: visual,
+          onRetryDiscovery: () => _refreshCatalog(context),
         ),
         const SizedBox(height: 16),
         McpRegistryCatalogSection(

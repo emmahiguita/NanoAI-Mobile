@@ -4,21 +4,19 @@ import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 
+import '../platform/desktop_rust_bindings.dart';
 import '../services/ios_resource_optimizer.dart';
 
 /// Nivel de capacidad real de hardware para adaptar la UI sin configuración manual.
-enum NanoDeviceTier { low, mid, high }
+enum NanoDeviceTier { ultraLow, low, mid, high }
 
-/// Detector automático de perfil de RAM para mantener 60 FPS en gama baja (≤ 4 GB).
+/// Detector automático de perfil de RAM para mantener fluidez de 2–3 GB hasta 16+ GB.
 ///
-/// - QUÉ HACE: Lee `MemTotal` desde `/proc/meminfo` en Android una sola vez al arrancar
-///   y expone presupuestos de caché de imágenes, desenfoque (`BackdropFilter`),
-///   animaciones continuas del dock y límite LRU de WebViews.
-/// - CÓMO SE CONECTA: `NanoPlatformApp` lo inicializa al inicio; `GlassSurface`,
-///   `NanoNavBarContainer`, `NanoNavigationOwlFace`, `BrowserThermalGuardNotifier`
-///   y `DashboardNotifier` leen sus límites de forma síncrona sin latencia.
-/// - POR QUÉ: Honra el pilar "Cero configuración, máxima adaptación" evitando que un
-///   celular de 4 GB ejecute blur `sigma=30`, 2 shaders a 60 FPS y 8 WebViews vivas.
+/// - QUÉ HACE: Lee `MemTotal` desde `/proc/meminfo` (con fallback a `com.nanoai/device_metrics`)
+///   una sola vez al arrancar y expone presupuestos de caché, blur, animaciones y WebViews.
+/// - CÓMO SE CONECTA: `main` y `NanoPlatformApp` lo inicializan al inicio; los widgets y
+///   `MemoryGuardState` leen sus límites de forma síncrona sin latencia.
+/// - POR QUÉ: Honra "Cero configuración, máxima adaptación" en gama ultra baja, baja, media y alta.
 class NanoDevicePerformanceTier {
   NanoDevicePerformanceTier._();
   static final NanoDevicePerformanceTier instance = NanoDevicePerformanceTier._();
@@ -29,27 +27,29 @@ class NanoDevicePerformanceTier {
 
   NanoDeviceTier get tier => _tier;
   double get totalRamGb => _totalRamGb;
-  bool get isLowRam => _tier == NanoDeviceTier.low;
+  /// Verdadero en equipos de 1–1.8 GB RAM donde el SO deja < 350 MB libres.
+  bool get isExtremeLowRam => _totalRamGb > 0 && _totalRamGb <= 1.8;
+  bool get isUltraLowRam => _tier == NanoDeviceTier.ultraLow;
+  bool get isLowRam =>
+      _tier == NanoDeviceTier.ultraLow || _tier == NanoDeviceTier.low;
   bool get isMidRam => _tier == NanoDeviceTier.mid;
   bool get isHighRam => _tier == NanoDeviceTier.high;
 
-  /// Desactiva `BackdropFilter` costoso en gama baja o bajo presión térmica en iOS.
+  /// Desactiva `BackdropFilter` costoso en gama baja/ultra baja o bajo presión térmica iOS.
   bool get allowGlassBackdropBlur =>
-      _tier != NanoDeviceTier.low &&
-      !IosResourceOptimizer.instance.isThermalThrottled;
+      !isLowRam && !IosResourceOptimizer.instance.isThermalThrottled;
 
   /// En el dock flotante (sobre WebViews/listas), evita blur costoso en gama baja o modo eco iOS.
   bool get allowDockBackdropBlur {
     if (!kIsWeb && Platform.isIOS) {
-      return _tier != NanoDeviceTier.low &&
-          !IosResourceOptimizer.instance.isEcoMode;
+      return !isLowRam && !IosResourceOptimizer.instance.isEcoMode;
     }
     return !Platform.isAndroid || _tier == NanoDeviceTier.high;
   }
 
   /// Máximo de sigma para `BackdropFilter` en tarjetas `GlassSurface`.
   double get maxGlassBlurSigma => switch (_tier) {
-    NanoDeviceTier.low => 0.0,
+    NanoDeviceTier.ultraLow || NanoDeviceTier.low => 0.0,
     NanoDeviceTier.mid => 10.0,
     NanoDeviceTier.high => 16.0,
   };
@@ -66,48 +66,67 @@ class NanoDevicePerformanceTier {
   bool get allowEagerOwlPrecache => _tier == NanoDeviceTier.high;
 
   /// Límite de pestañas WebView mantenidas vivas simultáneamente en memoria.
-  /// En Android ≤ 8.5 GB limita a 1 WebView activo (las pestañas con audio en
-  /// segundo plano siempre quedan protegidas por `isTabMediaActive` en LRU).
   int get maxBrowserKeepAlives => switch (_tier) {
-    NanoDeviceTier.low => 1,
-    NanoDeviceTier.mid => 1,
+    NanoDeviceTier.ultraLow || NanoDeviceTier.low || NanoDeviceTier.mid => 1,
     NanoDeviceTier.high => 2,
   };
 
-  /// Ancho de captura de miniaturas del navegador adaptado a la RAM real
-  /// (en 4 GB reduce 4x el tamaño de readback y el consumo en _tabScreenshots).
+  /// Ancho de captura de miniaturas del navegador adaptado a la RAM real.
   double get browserThumbnailWidth => switch (_tier) {
+    NanoDeviceTier.ultraLow => 300.0,
     NanoDeviceTier.low => 360.0,
     NanoDeviceTier.mid => 540.0,
     NanoDeviceTier.high => 720.0,
   };
 
-  /// Máximo de miniaturas JPEG retenidas en RAM para el carrusel de pestañas.
-  int get maxCachedTabThumbnails => switch (_tier) {
-    NanoDeviceTier.low => 2,
-    NanoDeviceTier.mid => 4,
-    NanoDeviceTier.high => 6,
-  };
+  /// Máximo de miniaturas JPEG retenidas en RAM; 0 en <= 1.8 GB evita picos de readback GPU.
+  int get maxCachedTabThumbnails => isExtremeLowRam
+      ? 0
+      : switch (_tier) {
+          NanoDeviceTier.ultraLow => 1,
+          NanoDeviceTier.low => 2,
+          NanoDeviceTier.mid => 4,
+          NanoDeviceTier.high => 6,
+        };
 
   /// Intervalo de sondeo de métricas del panel adaptado al hardware.
-  Duration get dashboardPollInterval => switch (_tier) {
-    NanoDeviceTier.low => const Duration(seconds: 8),
-    NanoDeviceTier.mid => const Duration(seconds: 5),
-    NanoDeviceTier.high => const Duration(seconds: 3),
-  };
+  Duration get dashboardPollInterval => isExtremeLowRam
+      ? const Duration(seconds: 15)
+      : switch (_tier) {
+          NanoDeviceTier.ultraLow => const Duration(seconds: 10),
+          NanoDeviceTier.low => const Duration(seconds: 8),
+          NanoDeviceTier.mid => const Duration(seconds: 5),
+          NanoDeviceTier.high => const Duration(seconds: 3),
+        };
 
   /// Presupuesto de `PaintingBinding.instance.imageCache` en bytes.
-  int get imageCacheMaxBytes => switch (_tier) {
-    NanoDeviceTier.low => 16 << 20,
-    NanoDeviceTier.mid => 24 << 20,
-    NanoDeviceTier.high => 40 << 20,
-  };
+  int get imageCacheMaxBytes => isExtremeLowRam
+      ? 6 << 20
+      : switch (_tier) {
+          NanoDeviceTier.ultraLow => 10 << 20,
+          NanoDeviceTier.low => 16 << 20,
+          NanoDeviceTier.mid => 24 << 20,
+          NanoDeviceTier.high => 40 << 20,
+        };
 
-  int get imageCacheMaxCount => switch (_tier) {
-    NanoDeviceTier.low => 60,
-    NanoDeviceTier.mid => 100,
-    NanoDeviceTier.high => 140,
-  };
+  int get imageCacheMaxCount => isExtremeLowRam
+      ? 24
+      : switch (_tier) {
+          NanoDeviceTier.ultraLow => 40,
+          NanoDeviceTier.low => 60,
+          NanoDeviceTier.mid => 100,
+          NanoDeviceTier.high => 140,
+        };
+
+  /// Guía visual no bloqueante de ajuste entre RAM del modelo y RAM física del equipo.
+  String? ramFitLabel(double modelRamGb) {
+    if (_totalRamGb <= 0 || modelRamGb <= 0) return null;
+    if (isExtremeLowRam && modelRamGb >= 0.4) return 'Usar API';
+    final ratio = modelRamGb / _totalRamGb;
+    if (ratio <= 0.42) return 'Óptimo';
+    if (ratio <= 0.68) return 'Ajustado';
+    return 'Exigente';
+  }
 
   /// Detecta RAM física real de forma asíncrona y aplica el presupuesto de caché.
   Future<void> init() async {
@@ -115,23 +134,33 @@ class NanoDevicePerformanceTier {
     _initialized = true;
     if (!kIsWeb && Platform.isAndroid) {
       _totalRamGb = await _readAndroidTotalRamGb();
-      if (_totalRamGb > 0 && _totalRamGb <= 4.5) {
-        _tier = NanoDeviceTier.low;
-      } else if (_totalRamGb > 0 && _totalRamGb <= 8.5) {
-        _tier = NanoDeviceTier.mid;
-      } else if (_totalRamGb > 8.5) {
-        _tier = NanoDeviceTier.high;
-      }
+      if (_totalRamGb <= 0) _totalRamGb = await _readChannelTotalRamGb();
+      _tier = switch (_totalRamGb) {
+        > 0 && <= 3.2 => NanoDeviceTier.ultraLow,
+        > 3.2 && <= 4.5 => NanoDeviceTier.low,
+        > 4.5 && <= 8.5 => NanoDeviceTier.mid,
+        > 8.5 => NanoDeviceTier.high,
+        _ => NanoDeviceTier.low,
+      };
     } else if (!kIsWeb && Platform.isIOS) {
-      _totalRamGb = await _readIosTotalRamGb();
-      // Umbrales calibrados para memoria unificada de iPhone/iPad (3 GB a 8+ GB).
-      if (_totalRamGb > 0 && _totalRamGb <= 3.5) {
-        _tier = NanoDeviceTier.low;
-      } else if (_totalRamGb > 0 && _totalRamGb <= 5.5) {
-        _tier = NanoDeviceTier.mid;
-      } else if (_totalRamGb > 5.5) {
-        _tier = NanoDeviceTier.high;
+      _totalRamGb = await _readChannelTotalRamGb();
+      _tier = switch (_totalRamGb) {
+        > 0 && <= 2.5 => NanoDeviceTier.ultraLow,
+        > 2.5 && <= 3.5 => NanoDeviceTier.low,
+        > 3.5 && <= 5.5 => NanoDeviceTier.mid,
+        > 5.5 => NanoDeviceTier.high,
+        _ => NanoDeviceTier.mid,
+      };
+    } else if (!kIsWeb &&
+        (Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
+      if (Platform.isWindows) {
+        try {
+          final metrics = await DesktopRustBindings.metricsJson();
+          final mb = (metrics['ramTotalMb'] as num?)?.toDouble() ?? 0;
+          if (mb > 0) _totalRamGb = mb / 1024.0;
+        } catch (e) { debugPrint('[NanoDeviceTier] metrics error: $e'); }
       }
+      _tier = NanoDeviceTier.high;
     } else {
       _tier = NanoDeviceTier.mid;
     }
@@ -140,19 +169,18 @@ class NanoDevicePerformanceTier {
 
   /// Aplica el límite de caché de imágenes acorde al perfil detectado.
   void applyImageCacheBudget() {
-    final cache = PaintingBinding.instance.imageCache;
-    cache.maximumSizeBytes = imageCacheMaxBytes;
-    cache.maximumSize = imageCacheMaxCount;
+    PaintingBinding.instance.imageCache
+      ..maximumSizeBytes = imageCacheMaxBytes
+      ..maximumSize = imageCacheMaxCount;
   }
 
-  Future<double> _readIosTotalRamGb() async {
+  Future<double> _readChannelTotalRamGb() async {
     try {
-      const channel = MethodChannel('com.nanoai/device_metrics');
-      final map = await channel.invokeMapMethod<String, dynamic>('getMetrics');
+      final map = await const MethodChannel('com.nanoai/device_metrics').invokeMapMethod<String, dynamic>('getMetrics');
       final mb = (map?['ramTotalMb'] as num?)?.toDouble() ?? 0;
       return mb > 0 ? mb / 1024.0 : 0;
-    } catch (error) {
-      debugPrint('[NanoDevicePerformanceTier] iOS RAM check unavailable: $error');
+    } catch (e) {
+      debugPrint('[NanoDevicePerformanceTier] channel RAM check unavailable: $e');
       return 0;
     }
   }
@@ -162,10 +190,9 @@ class NanoDevicePerformanceTier {
       final text = await File('/proc/meminfo').readAsString();
       final match = RegExp(r'MemTotal:\s+(\d+)\s+kB').firstMatch(text);
       if (match == null) return 0;
-      final kb = double.tryParse(match.group(1)!) ?? 0;
-      return kb / (1024.0 * 1024.0);
-    } catch (error) {
-      debugPrint('[NanoDevicePerformanceTier] /proc/meminfo unavailable: $error');
+      return (double.tryParse(match.group(1)!) ?? 0) / (1024.0 * 1024.0);
+    } catch (e) {
+      debugPrint('[NanoDevicePerformanceTier] /proc/meminfo unavailable: $e');
       return 0;
     }
   }

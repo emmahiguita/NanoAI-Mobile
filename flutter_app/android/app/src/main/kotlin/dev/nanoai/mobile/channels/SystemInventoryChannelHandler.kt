@@ -32,8 +32,14 @@ class SystemInventoryChannelHandler(context: Context) :
 
     private val service = SystemInventoryService(context.applicationContext)
     private val intentExecutor = AndroidSystemIntentExecutor(context.applicationContext)
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "nano-system-inventory").apply { isDaemon = true }
+    }
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    fun close() {
+        executor.shutdownNow()
+    }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         if (call.method == "openSystemDestination") {
@@ -47,19 +53,27 @@ class SystemInventoryChannelHandler(context: Context) :
         executor.execute {
             try {
                 when (call.method) {
-                    "getDeviceProfile" ->
-                        result.success(deviceProfileToMap(service.getDeviceProfile()))
+                    "getDeviceProfile" -> {
+                        val profile = deviceProfileToMap(service.getDeviceProfile())
+                        mainHandler.post { result.success(profile) }
+                    }
 
-                    "listLaunchableApps" ->
-                        result.success(service.listLaunchableApps().map { appToMap(it) })
+                    "listLaunchableApps" -> {
+                        val apps = service.listLaunchableApps().map { appToMap(it) }
+                        mainHandler.post { result.success(apps) }
+                    }
 
-                    "getDefaultLauncher" ->
-                        result.success(service.getDefaultLauncher())
+                    "getDefaultLauncher" -> {
+                        val launcher = service.getDefaultLauncher()
+                        mainHandler.post { result.success(launcher) }
+                    }
 
-                    else -> result.notImplemented()
+                    else -> mainHandler.post { result.notImplemented() }
                 }
             } catch (e: Exception) {
-                result.error("SYSTEM_ERR", e.message ?: "error de inventario", null)
+                mainHandler.post {
+                    result.error("SYSTEM_ERR", e.message ?: "error de inventario", null)
+                }
             }
         }
     }

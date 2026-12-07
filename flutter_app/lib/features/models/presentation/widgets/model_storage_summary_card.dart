@@ -73,15 +73,36 @@ class ModelStorageSummaryCard extends StatelessWidget {
           colors: colors,
           icon: CupertinoIcons.folder,
           title: 'Importar desde almacenamiento',
-          subtitle: downloadDir != null
-              ? 'Carpeta: $downloadDir'
-              : 'Abre archivos .gguf locales sin duplicar espacio',
+          subtitle: 'Abre archivos .gguf locales sin duplicar espacio',
           trailing: Icon(
             CupertinoIcons.chevron_right,
             size: 14,
             color: colors.onSurfaceVariant.withValues(alpha: 0.60),
           ),
           onTap: onImportFromSd,
+        ),
+        Divider(
+          height: dividerThickness,
+          thickness: dividerThickness,
+          indent: 44,
+          endIndent: 4,
+          color: dividerColor,
+        ),
+        _StorageActionRow(
+          colors: colors,
+          icon: CupertinoIcons.arrow_down_to_line,
+          title: 'Carpeta de descargas',
+          subtitle: downloadDir ?? 'Predeterminada (almacenamiento interno)',
+          trailing: Text(
+            'Cambiar',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: colors.primary,
+            ),
+          ),
+          onTap: onPickDownloadDir,
         ),
         Divider(
           height: dividerThickness,

@@ -7,7 +7,7 @@ import 'package:nanoai/core/widgets/nano_glass_window.dart';
 
 part 'messaging_theme_tile.part.dart';
 
-/// Abre la ventana flotante Glassed para seleccionar el tema del panel.
+/// Abre la ventana flotante Glassed para seleccionar el tema universal del panel.
 Future<void> showMessagingThemeSheet(BuildContext context, WidgetRef ref) {
   return showNanoGlassWindow<void>(
     context: context,
@@ -18,43 +18,13 @@ Future<void> showMessagingThemeSheet(BuildContext context, WidgetRef ref) {
 class _MessagingThemeDialogBody extends ConsumerWidget {
   const _MessagingThemeDialogBody();
 
-  static const _themeOptions = [
-    (
-      'Oscuro',
-      'Obsidiana',
-      'OLED profundo y contrastes cósmicos',
-      Icons.dark_mode_rounded,
-      Color(0xFF818CF8),
-    ),
-    (
-      'Grisáceo',
-      'Gris Espacial',
-      'Titanio pizarra mate anti-reflejos',
-      Icons.layers_rounded,
-      Color(0xFF38BDF8),
-    ),
-    (
-      'Claro',
-      'Blanco Puro',
-      'Interfaz luminosa y cristal escarchado',
-      Icons.wb_sunny_rounded,
-      Color(0xFFF59E0B),
-    ),
-    (
-      'Sistema',
-      'Automático',
-      'Sincronizado con el dispositivo Android',
-      Icons.brightness_auto_rounded,
-      Color(0xFF10B981),
-    ),
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = NanoThemeExtension.of(context).colors;
-    final currentThemeMode =
-        ref.watch(settingsProvider.select((s) => s.themeMode));
+    final isDark = NanoPaletteBrightness.isDark(colors);
+    final activeId = NanoThemeCatalog.normalize(
+      ref.watch(settingsProvider.select((s) => s.themeMode)),
+    );
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
@@ -87,7 +57,7 @@ class _MessagingThemeDialogBody extends ConsumerWidget {
                     Text(
                       'Tema Visual del Panel',
                       style: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        color: colors.onSurface,
                         fontSize: 16.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.3,
@@ -95,10 +65,9 @@ class _MessagingThemeDialogBody extends ConsumerWidget {
                     ),
                     const SizedBox(height: 1.5),
                     Text(
-                      'Personaliza el modo claro, oscuro o gris del sistema.',
+                      'Aplica cualquiera de los temas globales en toda la app.',
                       style: TextStyle(
-                        color:
-                            isDark ? Colors.white60 : const Color(0xFF64748B),
+                        color: colors.onSurfaceVariant,
                         fontSize: 11.5,
                       ),
                     ),
@@ -108,30 +77,24 @@ class _MessagingThemeDialogBody extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 14),
-          ..._themeOptions.map((opt) {
-            final key = opt.$1;
-            final isSelected = currentThemeMode == key ||
-                (key == 'Grisáceo' &&
-                    (currentThemeMode == 'Opaco' ||
-                        currentThemeMode == 'Clásico'));
-
-            return Padding(
+          for (final spec in NanoThemeCatalog.all)
+            Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _ThemeOptionTile(
-                title: opt.$2,
-                subtitle: opt.$3,
-                icon: opt.$4,
-                accentColor: opt.$5,
-                isSelected: isSelected,
+                title: spec.id,
+                subtitle: spec.description,
+                icon: spec.icon,
+                accentColor: spec.previewAccent,
+                isSelected: activeId == spec.id,
                 isDark: isDark,
+                colors: colors,
                 onTap: () {
                   HapticFeedback.mediumImpact();
-                  ref.read(settingsProvider.notifier).setThemeMode(key);
+                  ref.read(settingsProvider.notifier).setThemeMode(spec.id);
                   Navigator.of(context).pop();
                 },
               ),
-            );
-          }),
+            ),
         ],
       ),
     );

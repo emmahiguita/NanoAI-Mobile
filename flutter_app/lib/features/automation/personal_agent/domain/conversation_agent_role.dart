@@ -25,6 +25,8 @@ import 'conversation_agent_tokens.dart';
 export 'conversation_agent_message_classifier.dart';
 export 'conversation_agent_tokens.dart';
 
+part 'conversation_agent_social_routing.dart';
+
 /// Especialización que atiende el turno conversacional.
 enum ConversationAgentRole { personal, sales, support, general }
 
@@ -167,84 +169,13 @@ ConversationAgentRouting routeConversationAgent({
     );
   }
 
-  if (hasPendingQuestion &&
-      tokens.isNotEmpty &&
-      tokens.length <= 3 &&
-      !commercialIntent) {
-    if (signals.explicitProduct) {
-      reasons.add('elección de producto respondiendo la pregunta pendiente');
-      return ConversationAgentRouting(
-        role: ConversationAgentRole.sales,
-        reasons: reasons,
-        commercialIntent: commercialIntent,
-      );
-    }
-    reasons.add('respuesta a la pregunta pendiente de Nano');
-    return ConversationAgentRouting(
-      role: ConversationAgentRole.personal,
-      reasons: reasons,
-      commercialIntent: commercialIntent,
-      pendingReply: true,
-    );
-  }
-
-  final allCasual =
-      tokens.isNotEmpty &&
-      tokens.length <= 3 &&
-      tokens.every(
-        (t) => greetingTokens.contains(t) || socialCasualTokens.contains(t),
-      );
-  if (allCasual) {
-    reasons.add('social casual corto');
-    return ConversationAgentRouting(
-      role: ConversationAgentRole.personal,
-      reasons: reasons,
-      commercialIntent: commercialIntent,
-    );
-  }
-
-  if (isLooseLaughterMessage(messageText)) {
-    reasons.add('risa (patrón desordenado)');
-    return ConversationAgentRouting(
-      role: ConversationAgentRole.personal,
-      reasons: reasons,
-      commercialIntent: commercialIntent,
-    );
-  }
-
-  if (tokens.any(socialReactionTokens.contains)) {
-    reasons.add('reacción social (continuación)');
-    return ConversationAgentRouting(
-      role: ConversationAgentRole.personal,
-      reasons: reasons,
-      commercialIntent: commercialIntent,
-    );
-  }
-
-  final familyMention =
-      tokens.any(familyTokens.contains) && tokens.any(presenceVerbs.contains);
-  if (familyMention) {
-    reasons.add('familia del dueño con verbo de presencia');
-    return ConversationAgentRouting(
-      role: ConversationAgentRole.personal,
-      reasons: reasons,
-      commercialIntent: commercialIntent,
-    );
-  }
-
-  if (hasRelationship) {
-    reasons.add('relación registrada sin señal comercial');
-    return ConversationAgentRouting(
-      role: ConversationAgentRole.personal,
-      reasons: reasons,
-      commercialIntent: commercialIntent,
-    );
-  }
-
-  reasons.add('sin señales específicas');
-  return ConversationAgentRouting(
-    role: ConversationAgentRole.general,
+  return _routeSocialOrGeneral(
+    messageText: messageText,
+    tokens: tokens,
     reasons: reasons,
+    hasRelationship: hasRelationship,
     commercialIntent: commercialIntent,
+    hasPendingQuestion: hasPendingQuestion,
+    explicitProduct: signals.explicitProduct,
   );
 }

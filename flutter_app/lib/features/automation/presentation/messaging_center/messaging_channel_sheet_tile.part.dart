@@ -47,6 +47,21 @@ class _MessagingChannelsCard extends StatelessWidget {
               setChannel(MessagingPackage.whatsappBusiness, val),
           isDark: isDark,
         ),
+        Divider(
+          height: 1,
+          indent: 48,
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.06),
+        ),
+        _ChannelRow(
+          icon: Icons.send_outlined,
+          title: 'Telegram',
+          subtitle: 'Lectura de notificaciones y respuestas automáticas',
+          value: registry.isChannelRuleActive(MessagingPackage.telegramOrg),
+          onChanged: (val) => setChannel(MessagingPackage.telegramOrg, val),
+          isDark: isDark,
+        ),
       ],
     );
   }

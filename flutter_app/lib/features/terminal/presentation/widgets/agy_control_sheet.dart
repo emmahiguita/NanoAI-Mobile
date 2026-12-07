@@ -67,7 +67,7 @@ class AgyControlSheet extends StatelessWidget {
             : MediaQuery.of(context).size.height * 0.88,
       ),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F1523) : const Color(0xFFF8FAFC),
+        color: NanoThemeExtension.maybeOf(context)?.colors.surface ?? scheme.surface,
         borderRadius: embedded
             ? BorderRadius.zero
             : const BorderRadius.vertical(top: Radius.circular(28)),
@@ -89,17 +89,20 @@ class AgyControlSheet extends StatelessWidget {
             _buildHeader(context, scheme),
             const SizedBox(height: 8),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildStatusAndZoomCard(context, scheme, isDark),
-                    const SizedBox(height: 14),
-                    _buildAgentControlSection(context, scheme, isDark),
-                    const SizedBox(height: 14),
-                    _buildModelsSection(context, scheme, isDark),
-                  ],
+              child: ValueListenableBuilder<int>(
+                valueListenable: AgyBridgeServer.instance.stateRevision,
+                builder: (context, _, _) => SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildStatusAndZoomCard(context, scheme, isDark),
+                      const SizedBox(height: 14),
+                      _buildAgentControlSection(context, scheme, isDark),
+                      const SizedBox(height: 14),
+                      _buildModelsSection(context, scheme, isDark),
+                    ],
+                  ),
                 ),
               ),
             ),

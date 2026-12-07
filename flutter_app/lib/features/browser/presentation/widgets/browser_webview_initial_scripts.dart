@@ -1,13 +1,14 @@
 import 'dart:collection';
+import 'dart:io';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
-import '../../domain/browser_service_inspector_script.dart';
 import '../../domain/browser_shield_user_scripts.dart';
 import '../../infrastructure/browser_scripts.dart';
 import 'browser_web_identity_coordinator.dart';
 
 /// Prepara scripts iniciales sin alterar el orden de identidad, escudos, ahorro y audio.
+/// La sonda DevTools se inyecta bajo demanda al abrir el inspector para no frenar páginas.
 abstract final class BrowserWebViewInitialScripts {
   /// Comparte defensas con la sincronización; el ahorro de datos/térmico funciona
   /// incluso cuando Escudos está pausado en el sitio.
@@ -39,7 +40,9 @@ abstract final class BrowserWebViewInitialScripts {
         blockCookieBanners: blockCookieBanners,
         ephemeralThirdPartyStorage: ephemeralThirdPartyStorage,
       ),
-    if (desktop && !adaptiveDesktop)
+    if (desktop &&
+        !adaptiveDesktop &&
+        !(Platform.isWindows || Platform.isMacOS || Platform.isLinux))
       BrowserWebIdentityCoordinator.viewportScript,
     if (adaptiveDesktop)
       BrowserWebIdentityCoordinator.adaptiveDesktopViewportScript,
@@ -54,10 +57,6 @@ abstract final class BrowserWebViewInitialScripts {
     ),
     UserScript(
       source: BrowserScripts.audioServiceSyncScript,
-      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-    ),
-    UserScript(
-      source: BrowserServiceInspector.interceptorScript,
       injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
     ),
   ]);

@@ -75,42 +75,44 @@ abstract final class ConversationPdfAnalysisSheet {
     }
 
     if (!context.mounted) return;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = Theme.of(context).colorScheme;
+    final messenger = ScaffoldMessenger.of(context);
     await NanoGlassDialog.show<void>(
       context: context,
       title: 'Análisis de PDF y Datos',
       subtitle: documentName,
       icon: Icons.analytics_outlined,
-      iconColor: const Color(0xFF38BDF8),
+      iconColor: colors.primary,
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 340),
         child: SingleChildScrollView(
           child: SelectableText(
             summaryText,
             style: TextStyle(
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              color: colors.onSurface,
               fontSize: 12.5,
               height: 1.4,
             ),
           ),
         ),
       ),
-      actions: [
+      actionsBuilder: (dialogContext) => [
         NanoMetallicButton(
           label: 'Cerrar',
           style: NanoMetallicButtonStyle.subtle,
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.pop(dialogContext),
         ),
         NanoMetallicButton(
           label: 'Copiar análisis',
           icon: Icons.copy_rounded,
           style: NanoMetallicButtonStyle.primary,
-          onPressed: () {
-            Clipboard.setData(ClipboardData(text: summaryText));
-            Navigator.pop(context);
-            ScaffoldMessenger.of(context).showSnackBar(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: summaryText));
+            if (dialogContext.mounted) Navigator.pop(dialogContext);
+            messenger.showSnackBar(
               const SnackBar(
                 content: Text('Análisis copiado al portapapeles.'),
+                behavior: SnackBarBehavior.floating,
               ),
             );
           },

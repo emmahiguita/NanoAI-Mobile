@@ -83,28 +83,4 @@ class NanoOwnNotificationsClient {
       return false;
     }
   }
-
-  /// Consulta si la opción de mostrar siempre en el panel de notificaciones está activa.
-  static Future<bool> isAlwaysShowInPanelEnabled() async {
-    try {
-      final status = await _background.invokeMapMethod<String, dynamic>('status');
-      return status?['alwaysShowInPanel'] == true;
-    } catch (e) {
-      debugPrint('[own-notifications] isAlwaysShowInPanelEnabled error: $e');
-      return true;
-    }
-  }
-
-  /// Activa o desactiva que las notificaciones de Nano se muestren siempre en el panel.
-  static Future<bool> setAlwaysShowInPanel(bool enabled) async {
-    try {
-      final ok = await _background.invokeMethod<bool>('setAlwaysShowInPanel', {
-        'enabled': enabled,
-      });
-      return ok == true;
-    } catch (e) {
-      debugPrint('[own-notifications] setAlwaysShowInPanel error: $e');
-      return false;
-    }
-  }
 }

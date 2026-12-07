@@ -88,22 +88,27 @@ class _NanoDrawerMotionState extends State<_NanoDrawerMotion>
     }
   }
 
-  /// Anima el borde sin remontar el contenido ni alterar el lado que guarda el proveedor.
+  /// Anima el borde sin sobreimpulso para no desalinear el panel respecto al borde real.
   void _syncSide() {
     final end = widget.onRight ? 1.0 : 0.0;
     if (_reduced || _motion.isDismissed) {
       _side.value = end;
     } else {
-      _side.animateTo(end, curve: NanoMotionCurves.glassSpring);
+      _side.animateTo(
+        end,
+        duration: NanoMotionDurations.navigation,
+        curve: NanoMotionCurves.emphasized,
+      );
     }
   }
 
-  /// Comparte una simulación entre las capas y se asienta justo en el borde.
+  /// Comparte una simulación entre las capas y garantiza asentamiento exacto en 0.0 o 1.0.
+  /// Evita que `tolerance.distance` deje `_motion.value = 0.004` (`!isDismissed` eterno).
   void _syncTarget() {
     final end = widget.open && widget.available ? 1.0 : 0.0;
     final start = _motion.value;
-    if (_reduced || !widget.available || start == end) {
-      _motion.value = end;
+    if (_reduced || !widget.available || (start - end).abs() < 0.001) {
+      if (_motion.value != end) _motion.value = end;
       return;
     }
     final spring = SpringSimulation(
@@ -111,10 +116,20 @@ class _NanoDrawerMotionState extends State<_NanoDrawerMotion>
       start,
       end,
       _motion.velocity,
-      tolerance: const Tolerance(distance: .006, velocity: .08),
+      tolerance: const Tolerance(distance: .003, velocity: .05),
       snapToEnd: true,
     );
-    widget.open ? _motion.animateWith(spring) : _motion.animateBackWith(spring);
+    final ticker = widget.open
+        ? _motion.animateWith(spring)
+        : _motion.animateBackWith(spring);
+    ticker.whenCompleteOrCancel(() {
+      if (!mounted) return;
+      final desired = widget.open && widget.available ? 1.0 : 0.0;
+      if (!_motion.isAnimating && (_motion.value - desired).abs() <= 0.02) {
+        _motion.value = desired;
+        if (desired == 0.0) setState(() {});
+      }
+    });
   }
 
   /// Al terminar la salida recupera la cabecera sin reconstruir por cada tick.

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fondo circular gradiente cósmico (Halo de energía para Nano).
+  Centrado explícito (0.5, 0.5) y alpha limpio sin halos negros para Android Studio.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:type="radial"
+        android:gradientRadius="110dp"
+        android:centerX="0.5"
+        android:centerY="0.5"
+        android:startColor="#806750A4"
+        android:centerColor="#336750A4"
+        android:endColor="#006750A4" />
+</shape>

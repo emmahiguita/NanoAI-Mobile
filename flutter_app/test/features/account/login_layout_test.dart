@@ -91,7 +91,7 @@ void main() {
       await tester.runAsync(
         () => precacheImage(
           const ResizeImage(
-            AssetImage('assets/nano/login_frost_owl.png'),
+            AssetImage('assets/nano/login_frost_owl.webp'),
             width: 1000,
           ),
           tester.element(find.byType(LoginPageLayout)),

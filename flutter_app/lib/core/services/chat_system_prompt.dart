@@ -1,6 +1,7 @@
 import '../../features/automation/engine/execution/agent_tool_prompt.dart';
 import '../../features/automation/engine/execution/tool_registry.dart';
 import '../models/chat_models.dart';
+import '../projects/project_registry.dart';
 import 'device_info.dart';
 import 'nano_identity_context.dart';
 import 'personal_language_policy.dart';
@@ -14,29 +15,32 @@ import 'personal_language_policy.dart';
 abstract final class ChatSystemPrompt {
   static const int maxChars = 8500;
 
-  /// Construye el contexto efímero del turno (<CONTEXTO DEL TURNO>) con fecha,
-  /// dispositivo, ambiente, memoria y contexto MCP para aislarlo del KV Cache en GPU.
+  /// Construye el contexto efímero del turno (`[META]`) con fecha, ambiente,
+  /// memoria y contexto MCP/hardware solo cuando el turno lo requiere.
   static String buildTurnContext({
     required DateTime now,
     required DeviceInfo device,
+    bool includeDeviceInfo = false,
     String ambientContext = '',
     String memoryContext = '',
     String mcpContext = '',
     String skillContext = '',
   }) {
     final lines = <String>[
-      'Fecha y hora local: ${_formatFriendlyDate(now)} (${now.toIso8601String()}).',
+      'Hora local: ${_formatFriendlyDate(now)}.',
       if (ambientContext.trim().isNotEmpty) ambientContext.trim(),
-      _deviceLine(device),
+      if (includeDeviceInfo) _deviceLine(device),
+      if (ProjectRegistry.instance.promptBlock.isNotEmpty)
+        ProjectRegistry.instance.promptBlock,
       if (memoryContext.trim().isNotEmpty)
-        'Memoria relevante de turnos anteriores:\n${memoryContext.trim()}',
+        'Memoria previa:\n${memoryContext.trim()}',
       if (mcpContext.trim().isNotEmpty)
-        'Herramientas externas relevantes:\n${mcpContext.trim()}',
+        'Herramientas externas:\n${mcpContext.trim()}',
       if (skillContext.trim().isNotEmpty)
         'Skill de contexto:\n${skillContext.trim()}',
     ].where((line) => line.isNotEmpty).toList();
     if (lines.isEmpty) return '';
-    return '<CONTEXTO DEL TURNO>\n${lines.join('\n')}\n</CONTEXTO DEL TURNO>';
+    return '[META]\n${lines.join('\n')}\n[/META]';
   }
 
   /// Construye el System Prompt estable e inmutable del modelo.
@@ -63,6 +67,7 @@ abstract final class ChatSystemPrompt {
           'Evita respuestas robóticas, clichés predecibles o fórmulas fijas.',
       'En español usa ortografía completa: tildes, «ñ», signos de apertura (¿ ¡) y puntuación correctos. '
           'Sé claro y directo. No inventes datos ni afirmes una acción sin evidencia de herramienta. '
+          'Los bloques [META] son referencia interna silenciosa: úsalos solo si la pregunta los requiere y jamás los repitas ni digas que el usuario los proporcionó. '
           'Para MCP usa únicamente el catálogo real adjunto; si no hay herramientas listadas, dilo y no inventes nombres.',
       'Modelo: $modelName.',
       if (now != null)

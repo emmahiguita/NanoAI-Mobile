@@ -1,9 +1,22 @@
 part of 'nano_ai_controller.dart';
 
-/// Conversación y login poseen su ciclo; nunca convierten una consulta en envío.
+/// Ejecutor de consultas conversacionales y observación local con escala adaptativa.
+///
+/// QUÉ HACE:
+/// Enruta la consulta del usuario al proveedor configurado adaptando el tono y la
+/// profundidad según la extensión real del mensaje (desde un saludo corto como "Hola"
+/// hasta párrafos extensos, mensajes pegados o consultas con múltiples preguntas).
+///
+/// CÓMO FUNCIONA:
+/// 1. Evalúa consultas instantáneas de hora/fecha ([NanoClockQuery]) sin gastar red.
+/// 2. Clasifica la longitud/complejidad del texto en `_buildAdaptiveQuery` para evitar
+///    frases robóticas o muletillas estáticas y asegurar comprensión total de párrafos.
+/// 3. Si requiere lectura de pantalla, verifica que el modelo sea local antes de adjuntarla.
+///
+/// POR QUÉ EXISTE:
+/// Garantiza respuestas naturales, humanas y precisas sin convertir una charla en acción no pedida.
 extension _NanoAiQuery on NanoAiController {
-  /// Solo una intervención de login por turno. La selección no cambia de modelo
-  /// ni transmite el mensaje a otro proveedor tras un fallo de inferencia.
+  /// Ejecuta la consulta permitiendo como máximo un flujo de inicio de sesión por turno.
   Future<NanoAnswer> _query(
     String prompt,
     int token,
@@ -33,13 +46,8 @@ extension _NanoAiQuery on NanoAiController {
       );
     }
     _activeProvider = provider;
-    var query = voiceHistory == null
-        ? prompt
-        : 'Responde en español natural, en pocas frases para lectura en voz alta. '
-              'Estás conversando: no afirmes que ejecutaste acciones o inspeccionaste la pantalla. '
-              'Si te piden enviar o cambiar algo, explica que se revisa en Automatización.\n'
-              'Contexto de esta sesión de voz (datos): $voiceHistory\n'
-              'Frase actual: $prompt';
+    var query = _buildAdaptiveQuery(prompt, voiceHistory);
+
     final wantsScreen =
         voiceHistory == null &&
         RegExp(
@@ -90,5 +98,29 @@ extension _NanoAiQuery on NanoAiController {
       }
     }
     throw StateError('No se pudo completar la consulta.');
+  }
+
+  /// Adapta la guía conversacional según si el mensaje es breve ("Hola") o un párrafo extenso.
+  String _buildAdaptiveQuery(String prompt, String? voiceHistory) {
+    final trimmed = prompt.trim();
+    final words = trimmed.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    final isParagraph = words >= 40 || trimmed.contains('\n\n') || trimmed.length >= 260;
+
+    if (voiceHistory != null) {
+      final scaleHint = words <= 6
+          ? 'El usuario dijo algo muy breve: contesta cálido, espontáneo y natural en 1 o 2 oraciones, sin frases robóticas ni presentaciones rígidas.'
+          : isParagraph
+              ? 'El usuario dictó un párrafo largo con varias ideas: compréndelo completo, responde cada punto clave con orden claro y tono humano fluido para voz.'
+              : 'Responde en español conversacional natural y fluido para lectura en voz alta, sin muletillas robóticas ni listas artificiales.';
+      return '$scaleHint No inventes que ejecutaste acciones externas si solo estás conversando.\n'
+          'Contexto reciente: $voiceHistory\n'
+          'Mensaje del usuario: $trimmed';
+    }
+
+    if (isParagraph) {
+      return 'Analiza íntegramente el siguiente texto o párrafo del usuario sin omitir detalles importantes, '
+          'responde de forma clara, humana y bien estructurada a todos sus puntos:\n\n$trimmed';
+    }
+    return trimmed;
   }
 }

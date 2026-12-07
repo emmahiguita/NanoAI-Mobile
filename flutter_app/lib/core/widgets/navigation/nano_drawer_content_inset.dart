@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../router/app_router.dart';
+import '../../router/nano_route_policy.dart';
 import '../../theme/nano_motion.dart';
 import '../nano_glass_window_tracker.dart';
 import 'nano_nav_mode_provider.dart';
@@ -12,20 +13,10 @@ part 'nano_drawer_motion.part.dart';
 part 'nano_drawer_viewport.part.dart';
 
 /// Lee la coincidencia superior, incluso cuando la ruta se abrió con push.
-String nanoDrawerActivePath() {
-  final configuration = AppRouter.router.routerDelegate.currentConfiguration;
-  return configuration.lastOrNull?.matchedLocation ?? configuration.uri.path;
-}
+String nanoDrawerActivePath() => NanoRoutePolicy.activePath(AppRouter.router);
 
 /// Política compartida: las rutas de autenticación no alojan navegación de Nano.
-bool isNanoDrawerAuthRoute(String path) => const [
-  '/session-gate',
-  '/auth/',
-  '/login',
-  '/register',
-  '/forgot-password',
-  '/verify-email',
-].any(path.startsWith);
+bool isNanoDrawerAuthRoute(String path) => NanoRoutePolicy.isAuthRoute(path);
 
 /// Reserva universal para el control del drawer sin superponerlo a las cabeceras.
 class NanoDrawerContentInset extends ConsumerStatefulWidget {
@@ -82,18 +73,23 @@ class _NanoDrawerContentInsetState
         final path = nanoDrawerActivePath();
         final hasInlineHeader = _headers.hasVisibleHeader;
         final allowsDrawer =
-            !isNanoDrawerAuthRoute(path) &&
-            !path.startsWith('/chat') &&
+            !NanoRoutePolicy.hidesGlobalNavigationOverlay(path) &&
             !NanoGlassWindowTracker.hasActiveModal;
         final hasRail = drawerMode && allowsDrawer;
         final menuOpen = hasRail && drawerOpen;
         return LayoutBuilder(
           builder: (context, constraints) {
-            final media = MediaQuery.of(context);
+            // Lee solo padding (y viewInsets únicamente con rail activo) para
+            // no reconstruir todo el árbol raíz en cada cuadro del teclado.
+            final padding = MediaQuery.paddingOf(context);
+            final viewInsetsBottom = hasRail
+                ? MediaQuery.viewInsetsOf(context).bottom
+                : 0.0;
             final viewport = constraints.biggest;
             final layout = NanoDrawerLayout(
               viewport: viewport,
-              media: media,
+              padding: padding,
+              viewInsetsBottom: viewInsetsBottom,
               onRight: onRight,
             );
             final canShowMenu = allowsDrawer && layout.canShowMenu;
@@ -103,7 +99,7 @@ class _NanoDrawerContentInsetState
               onRight: onRight,
               builder: (progress, side, showMenu) => _buildDrawerViewport(
                 layout: layout,
-                media: media,
+                viewInsetsBottom: viewInsetsBottom,
                 progress: progress,
                 side: side,
                 isDrawerOpen: menuOpen && canShowMenu,

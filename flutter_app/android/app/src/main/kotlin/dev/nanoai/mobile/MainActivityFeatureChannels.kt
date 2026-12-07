@@ -2,6 +2,7 @@ package dev.nanoai.mobile
 
 import android.os.Handler
 import dev.nanoai.mobile.appfunctions.AppFunctionChannelHandler
+import dev.nanoai.mobile.audio.NanoAudioCoreChannel
 import dev.nanoai.mobile.backup.WhatsAppBackupChannelHandler
 import dev.nanoai.mobile.channels.ChannelNames
 import dev.nanoai.mobile.channels.DataStudioChannelHandler
@@ -13,8 +14,11 @@ import dev.nanoai.mobile.channels.MnnChannelHandler
 import dev.nanoai.mobile.channels.ModelStorageChannelHandler
 import dev.nanoai.mobile.channels.NanoFloatingChannel
 import dev.nanoai.mobile.channels.NanoNativeAiChannel
+import dev.nanoai.mobile.channels.NsdDiscoveryChannelHandler
+import dev.nanoai.mobile.channels.PcapdroidChannelHandler
 import dev.nanoai.mobile.channels.PdfTextExtractionChannelHandler
 import dev.nanoai.mobile.channels.PerformanceChannelHandler
+import dev.nanoai.mobile.channels.RootShellChannelHandler
 import dev.nanoai.mobile.channels.ShareChannelHandler
 import dev.nanoai.mobile.channels.LiveAudioChannelHandler
 import dev.nanoai.mobile.channels.SpeechChannelHandler
@@ -44,11 +48,16 @@ internal object MainActivityFeatureChannels {
         var liteRt: LiteRtChannelHandler? = null,
         var mnn: MnnChannelHandler? = null,
         var pdfDocs: PdfTextExtractionChannelHandler? = null,
+        var pcapdroid: PcapdroidChannelHandler? = null,
+        var nsd: NsdDiscoveryChannelHandler? = null,
+        var root: RootShellChannelHandler? = null,
         var modelStorage: ModelStorageChannelHandler? = null,
         var languageAssist: LanguageAssistChannelHandler? = null,
         var floating: NanoFloatingChannel? = null,
         var nativeAi: NanoNativeAiChannel? = null,
         var whatsAppBackup: WhatsAppBackupChannelHandler? = null,
+        var audioCore: NanoAudioCoreChannel? = null,
+        var systemInventory: SystemInventoryChannelHandler? = null,
     ) {
         fun disposeAll() {
             languageAssist?.close(); languageAssist = null
@@ -59,9 +68,16 @@ internal object MainActivityFeatureChannels {
             nativeAi?.detach(); nativeAi = null
             liteRt?.close(); liteRt = null
             mnn?.close(); mnn = null
+            pdfDocs?.close(); pdfDocs = null
+            pcapdroid?.close(); pcapdroid = null
+            nsd?.close(); nsd = null
+            root?.close(); root = null
+            modelStorage?.close(); modelStorage = null
             performance?.close(); performance = null
             NanoOverlayBridge.detach()
             whatsAppBackup?.unregister(); whatsAppBackup = null
+            audioCore?.close(); audioCore = null
+            systemInventory?.close(); systemInventory = null
         }
     }
 
@@ -117,7 +133,10 @@ internal object MainActivityFeatureChannels {
                 messenger, ChannelNames.PDF_TEXT, StandardMethodCodec.INSTANCE, messenger.makeBackgroundTaskQueue(),
             ).setMethodCallHandler(docs)
         }
-        MethodChannel(messenger, ChannelNames.SYSTEM).setMethodCallHandler(SystemInventoryChannelHandler(activity))
+        handles.systemInventory?.close()
+        handles.systemInventory = SystemInventoryChannelHandler(activity).also {
+            MethodChannel(messenger, ChannelNames.SYSTEM).setMethodCallHandler(it)
+        }
         MethodChannel(
             messenger, ChannelNames.DATA_STUDIO, StandardMethodCodec.INSTANCE, messenger.makeBackgroundTaskQueue(),
         ).setMethodCallHandler(DataStudioChannelHandler(activity))
@@ -135,6 +154,18 @@ internal object MainActivityFeatureChannels {
             LanguageAssistChannelHandler(activity).also { handles.languageAssist = it },
         )
 
+        handles.pcapdroid?.close()
+        handles.pcapdroid = PcapdroidChannelHandler(activity).also {
+            MethodChannel(messenger, PcapdroidChannelHandler.CHANNEL_NAME).setMethodCallHandler(it)
+        }
+        handles.nsd?.close()
+        handles.nsd = NsdDiscoveryChannelHandler(activity.applicationContext).also {
+            MethodChannel(messenger, NsdDiscoveryChannelHandler.CHANNEL_NAME).setMethodCallHandler(it)
+        }
+        handles.root?.close()
+        handles.root = RootShellChannelHandler().also {
+            MethodChannel(messenger, RootShellChannelHandler.CHANNEL_NAME).setMethodCallHandler(it)
+        }
         handles.floating = NanoFloatingChannel(activity, messenger)
         handles.nativeAi = NanoNativeAiChannel(activity, messenger)
         NanoOverlayBridge.attach(messenger)
@@ -142,5 +173,8 @@ internal object MainActivityFeatureChannels {
         handles.whatsAppBackup = WhatsAppBackupChannelHandler(
             activity, NanoApplication.from(activity).automationStoreDb,
         ).also { it.register(messenger) }
+        handles.audioCore?.close()
+        handles.audioCore = NanoAudioCoreChannel(activity.applicationContext, mainHandler)
+            .also { it.register(messenger) }
     }
 }

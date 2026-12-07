@@ -140,10 +140,13 @@ class _WhatsAppWebHistoryViewState extends State<WhatsAppWebHistoryView> {
       fit: StackFit.expand,
       children: [
         WhatsAppWebViewContainer(
-          keepAlive: WhatsAppWebSessionOwnership.keepAlive,
-          hasCreatedPersistentWebView: WhatsAppWebSessionOwnership.created,
+          keepAlive: WhatsAppWebSessionOwnership.effectiveKeepAlive,
+          hasCreatedPersistentWebView:
+              WhatsAppWebSessionOwnership.effectiveCreated,
           onWebViewCreated: (controller) {
-            WhatsAppWebSessionOwnership.created = true;
+            if (WhatsAppWebSessionOwnership.supportsKeepAlive) {
+              WhatsAppWebSessionOwnership.created = true;
+            }
             _controller = controller;
             _adapter.attachController(controller);
             whatsAppWebBridgeController.attachController(controller);

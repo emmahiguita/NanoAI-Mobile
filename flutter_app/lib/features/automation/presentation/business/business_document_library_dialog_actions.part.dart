@@ -25,14 +25,19 @@ extension _BusinessDocumentLibraryDialogActions
         context,
         pathOrUrl: document.file.path,
         title: document.name,
+        onRenamed: _refresh,
       );
       return;
     }
-    await BusinessDocumentPreviewViewer.show(context, document: document);
+    await BusinessDocumentPreviewViewer.show(
+      context,
+      document: document,
+      onSaved: _refresh,
+    );
   }
 
   Future<void> _saveCatalog() async {
-    if (_facts.products.isEmpty) return;
+    if (_busy || _facts.products.isEmpty) return;
     setState(() => _busy = true);
     try {
       final bytes = await CatalogPdfGenerator.generatePdfBytes(
@@ -46,6 +51,7 @@ extension _BusinessDocumentLibraryDialogActions
         'catalogo_comercial',
       );
       await _refresh();
+      if (mounted) _msg('Catálogo PDF guardado en la biblioteca');
     } on Object {
       if (mounted) _msg('No se pudo guardar el catálogo');
     } finally {
@@ -54,7 +60,10 @@ extension _BusinessDocumentLibraryDialogActions
   }
 
   Future<void> _importFile() async {
+    if (_busy) return;
     final importedPdfs = <File>[];
+    var importedCount = 0;
+    var skippedCount = 0;
     setState(() => _busy = true);
     try {
       final picked = await FilePicker.pickFiles(
@@ -69,12 +78,22 @@ extension _BusinessDocumentLibraryDialogActions
             _storageBusiness,
             _library.destinationCategory(_category),
           );
+          importedCount++;
           if (imported.path.toLowerCase().endsWith('.pdf')) {
             importedPdfs.add(imported);
           }
+        } else {
+          skippedCount++;
         }
       }
       await _refresh();
+      if (mounted && importedCount == 0 && skippedCount > 0) {
+        _msg('No se pudo acceder a la ruta local de los archivos elegidos');
+      } else if (mounted && skippedCount > 0) {
+        _msg(
+          'Se importaron $importedCount archivo(s); $skippedCount no tenían ruta local',
+        );
+      }
     } on Object {
       if (mounted) _msg('No se pudo importar el archivo');
     } finally {
@@ -135,7 +154,7 @@ extension _BusinessDocumentLibraryDialogActions
   });
 
   Future<void> _sendSelected() async {
-    final targets = _documents
+    final targets = _allDocuments
         .where((doc) => _selectedPaths.contains(doc.file.path))
         .toList();
     if (targets.isEmpty) {
@@ -144,7 +163,7 @@ extension _BusinessDocumentLibraryDialogActions
     }
     if (widget.onSendToChat != null) {
       widget.onSendToChat!(targets);
-      Navigator.pop(context);
+      if (mounted) Navigator.pop(context);
       return;
     }
     await BusinessDocumentActions.share(context: context, documents: targets);

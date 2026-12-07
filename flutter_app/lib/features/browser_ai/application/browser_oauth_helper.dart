@@ -24,13 +24,16 @@ class BrowserOAuthHelper {
   static String get safeMobileUserAgent =>
       !kIsWeb && Platform.isIOS ? safeMobileIosUserAgent : safeMobileChromeUserAgent;
 
+  static bool _matchesHost(String host, String domain) =>
+      host == domain || host.endsWith('.$domain');
+
   /// Determina si una URL corresponde a un proveedor de autenticación federada (OAuth).
   static bool isOAuthUrl(Uri url) {
     final host = url.host.toLowerCase();
-    return host.contains('accounts.google.com') ||
-        host.contains('appleid.apple.com') ||
-        host.contains('github.com/login/oauth') ||
-        host.contains('login.microsoftonline.com');
+    return _matchesHost(host, 'accounts.google.com') ||
+        _matchesHost(host, 'appleid.apple.com') ||
+        (_matchesHost(host, 'github.com') && url.path.startsWith('/login/oauth')) ||
+        _matchesHost(host, 'login.microsoftonline.com');
   }
 
   /// Abre la URL en el navegador externo del sistema (Chrome, Firefox, etc.) de manera 100% segura.

@@ -135,7 +135,7 @@ void main() {
         expect(
           sanitized,
           contains(
-            '<untrusted_web_content source_url="https://example.com" page_title="Ejemplo">',
+            '<untrusted_web_content source_url="https:&#47;&#47;example.com" page_title="Ejemplo">',
           ),
         );
         expect(
@@ -168,10 +168,14 @@ void main() {
       expect(settings.allowFileAccessFromFileURLs, isFalse);
       expect(settings.allowUniversalAccessFromFileURLs, isFalse);
 
-      // SafeBrowsing y cookies de sesión/SSO habilitadas
+      // SafeBrowsing activo; cookies de terceros deshabilitadas por defecto.
       expect(settings.safeBrowsingEnabled, isTrue);
-      expect(settings.thirdPartyCookiesEnabled, isTrue);
+      expect(settings.thirdPartyCookiesEnabled, isFalse);
       expect(settings.saveFormData, isTrue);
+      final sso = BrowserSecurityFirewall.createWebViewSettings(
+        allowThirdPartyCookies: true,
+      );
+      expect(sso.thirdPartyCookiesEnabled, isTrue);
     });
 
     test('evaluatePopupUri solo permite hosts OAuth federados', () {
@@ -283,7 +287,7 @@ void main() {
         forceMobileLayout: true,
       );
 
-      expect(mobileSettings.useWideViewPort, isTrue);
+      expect(mobileSettings.useWideViewPort, isFalse);
       expect(mobileSettings.loadWithOverviewMode, isFalse);
       expect(mobileSettings.supportZoom, isTrue);
     });

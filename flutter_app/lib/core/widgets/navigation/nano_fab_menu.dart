@@ -1,3 +1,8 @@
+// nano_fab_menu.dart — Contenedor animado del menú flotante contextual del Nano FAB.
+// QUÉ HACE: Ancla y anima los 7 accesos del búho sobre el dock sin bloquear la interfaz.
+// CÓMO FUNCIONA: Usa un único AnimationController + CurvedAnimation liberados en dispose()
+// y aísla la capa con RepaintBoundary para compositar en GPU sin tirones ni doble escala.
+// POR QUÉ EXISTE: Separa el ciclo de vida de la transición del listado de destinos (SRP).
 library;
 
 import 'package:flutter/material.dart';
@@ -11,8 +16,16 @@ import 'nano_nav_mode_provider.dart';
 import 'nano_library_navigation.dart';
 
 /// Menú expandible vertical flotante al aire sobre el Nano FAB, sin tarjeta envolvente.
-/// Se mantiene montado cuando el padre controla [isOpen] para animar cualquier cierre
-/// (toque en el búho, barrera, botón Atrás o selección de destino).
+///
+/// 1. Qué hace: Presenta y retira suavemente los 7 accesos del búho sobre el dock.
+/// 2. Para qué sirve: Ofrece navegación secundaria sin añadir pestañas ni tarjetas pesadas.
+/// 3. Cómo funciona: Mantiene el widget montado mientras [isOpen] cambia para ejecutar
+///    la animación inversa completa con física Material 3 Expressive (`glassSpring`).
+/// 4. Entradas y salidas: Recibe [brightness], [isOpen] y [bottomGap]; despacha rutas y drawer.
+/// 5. Dependencias: [nanoNavModeProvider], [NanoFabMenuItemsList], [NanoLibraryNavigation].
+/// 6. Estado modificado: Controla su propio [AnimationController] y cierra el menú en el provider.
+/// 7. Errores controlados: Libera [_curve] y [_controller] en [dispose] y respeta movimiento reducido.
+/// 8. Responsabilidad arquitectónica: Core/Presentation (orquestador visual del menú FAB).
 class NanoFabMenu extends ConsumerStatefulWidget {
   const NanoFabMenu({
     super.key,
@@ -32,6 +45,7 @@ class NanoFabMenu extends ConsumerStatefulWidget {
 class _NanoFabMenuState extends ConsumerState<NanoFabMenu>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final CurvedAnimation _curve;
   late final Animation<double> _scaleAnimation;
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
@@ -41,23 +55,24 @@ class _NanoFabMenuState extends ConsumerState<NanoFabMenu>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: NanoMotionDurations.hero,
-      reverseDuration: NanoMotionDurations.standard,
+      duration: NanoMotionDurations.emphasized,
+      reverseDuration: NanoMotionDurations.quick,
     );
-    final curve = CurvedAnimation(
+    _curve = CurvedAnimation(
       parent: _controller,
       curve: NanoMotionCurves.glassSpring,
       reverseCurve: NanoMotionCurves.standardAccel,
     );
-    _scaleAnimation = Tween<double>(begin: 0.88, end: 1.0).animate(curve);
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(curve);
+    _scaleAnimation = Tween<double>(begin: 0.92, end: 1.0).animate(_curve);
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(_curve);
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(0.0, 0.08),
+      begin: const Offset(0.0, 0.05),
       end: Offset.zero,
-    ).animate(curve);
+    ).animate(_curve);
     if (widget.isOpen) _controller.forward();
   }
 
+  /// Sincroniza el estado de apertura/cierre respetando movimiento reducido.
   @override
   void didUpdateWidget(covariant NanoFabMenu oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -73,19 +88,30 @@ class _NanoFabMenuState extends ConsumerState<NanoFabMenu>
     }
   }
 
+  /// Aplica el estado final inmediato si el usuario activa movimiento reducido.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (NanoMotion.reduceMotion(context)) {
+      _controller.value = widget.isOpen ? 1.0 : 0.0;
+    }
+  }
+
+  /// Libera explícitamente la curva y el controlador para evitar fugas de memoria.
   @override
   void dispose() {
+    _curve.dispose();
     _controller.dispose();
     super.dispose();
   }
 
-  /// Notifica el cierre al proveedor; el padre controla el estado [isOpen] para revertir.
+  /// Notifica el cierre al proveedor; el padre mantiene [isOpen] para animar la salida.
   void _closeMenu() {
     if (!widget.isOpen) return;
     ref.read(nanoNavModeProvider.notifier).closeFabMenu();
   }
 
-  /// Cierra el menú antes de abrir la ruta sin esperar la carga de datos.
+  /// Cierra el menú antes de abrir la sección de Negocio sin bloquear la transición.
   void _openSection(BusinessLibrarySection section) {
     if (!widget.isOpen) return;
     HapticFeedback.selectionClick();
@@ -96,16 +122,7 @@ class _NanoFabMenuState extends ConsumerState<NanoFabMenu>
     );
   }
 
-  /// El movimiento reducido aplica directamente el estado final de apertura o cierre.
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (NanoMotion.reduceMotion(context)) {
-      _controller.value = widget.isOpen ? 1.0 : 0.0;
-    }
-  }
-
-  /// Ancla los accesos sobre el búho y los retira del árbol visual al terminar el cierre.
+  /// Ancla los accesos en su propia capa GPU y los retira al completar el cierre.
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -114,28 +131,27 @@ class _NanoFabMenuState extends ConsumerState<NanoFabMenu>
         if (!widget.isOpen && _controller.isDismissed) {
           return const SizedBox.shrink();
         }
-        return IgnorePointer(
-          ignoring: !widget.isOpen,
-          child: child,
-        );
+        return IgnorePointer(ignoring: !widget.isOpen, child: child);
       },
-      child: Padding(
-        padding: EdgeInsets.only(bottom: widget.bottomGap),
-        child: FadeTransition(
-          opacity: _fadeAnimation,
-          child: SlideTransition(
-            position: _slideAnimation,
-            child: ScaleTransition(
-              scale: _scaleAnimation,
-              alignment: Alignment.bottomRight,
-              child: Material(
-                type: MaterialType.transparency,
-                child: NanoFabMenuItemsList(
-                  progress: _controller,
-                  onCloseMenu: _closeMenu,
-                  onOpenSection: _openSection,
-                  onOpenNavigation: () =>
-                      ref.read(nanoNavModeProvider.notifier).openDrawer(),
+      child: RepaintBoundary(
+        child: Padding(
+          padding: EdgeInsets.only(bottom: widget.bottomGap),
+          child: FadeTransition(
+            opacity: _fadeAnimation,
+            child: SlideTransition(
+              position: _slideAnimation,
+              child: ScaleTransition(
+                scale: _scaleAnimation,
+                alignment: Alignment.bottomRight,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: NanoFabMenuItemsList(
+                    progress: _controller,
+                    onCloseMenu: _closeMenu,
+                    onOpenSection: _openSection,
+                    onOpenNavigation: () =>
+                        ref.read(nanoNavModeProvider.notifier).openDrawer(),
+                  ),
                 ),
               ),
             ),

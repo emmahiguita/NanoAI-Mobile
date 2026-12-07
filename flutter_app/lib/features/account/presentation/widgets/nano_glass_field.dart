@@ -51,6 +51,7 @@ class _NanoGlassFieldState extends State<NanoGlassField> {
     onFieldSubmitted: widget.onFieldSubmitted,
     minLines: widget.isPassword ? 1 : widget.minLines,
     maxLines: widget.isPassword ? 1 : widget.maxLines,
+    style: const TextStyle(fontFamily: 'Inter', fontSize: 14),
     decoration: InputDecoration(
       labelText: widget.label,
       hintText: widget.hint,
@@ -59,7 +60,9 @@ class _NanoGlassFieldState extends State<NanoGlassField> {
       errorMaxLines: 3,
       filled: true,
       alignLabelWithHint: widget.maxLines > 1,
-      prefixIcon: widget.prefixIcon == null ? null : Icon(widget.prefixIcon),
+      prefixIcon: widget.prefixIcon == null
+          ? null
+          : Icon(widget.prefixIcon, size: 19),
       suffixIcon: widget.isPassword
           ? IconButton(
               tooltip: _obscured ? 'Mostrar contraseña' : 'Ocultar contraseña',
@@ -67,6 +70,7 @@ class _NanoGlassFieldState extends State<NanoGlassField> {
                 _obscured
                     ? Icons.visibility_outlined
                     : Icons.visibility_off_outlined,
+                size: 20,
               ),
               onPressed: () => setState(() => _obscured = !_obscured),
             )

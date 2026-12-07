@@ -63,7 +63,10 @@ extension _MessageBubbleAssistantActions on MessageBubble {
               tooltip: 'Escuchar respuesta (TTS)',
               onPressed: () async {
                 HapticFeedback.selectionClick();
-                await NanoRuntimeApi.instance.speak(text);
+                await ProviderScope.containerOf(
+                  context,
+                  listen: false,
+                ).read(chatProvider.notifier).speakMessage(text);
               },
             ),
             if (onRetry != null)

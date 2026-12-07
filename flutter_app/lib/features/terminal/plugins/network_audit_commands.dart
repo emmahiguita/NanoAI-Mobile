@@ -4,6 +4,8 @@
 // POR QUÉ: Mantiene NetworkPlugin limpio (< 199 líneas) y ofrece diagnóstico determinista en terminal.
 library;
 
+import 'dart:io';
+
 import '../../../core/services/network_capability_manager.dart';
 import '../../../core/services/pcap_capture_bridge.dart';
 import '../terminal_types.dart';
@@ -66,6 +68,32 @@ class NetworkAuditCommands {
     }
   }
 
+  /// True solo para destinos de LAN privada (RFC1918, CGNAT, link-local, loopback, .local/.lan).
+  /// Impide que la terminal se use como escáner contra hosts públicos sin autorización.
+  static bool _isPrivateTarget(String host) {
+    final h = host.toLowerCase();
+    if (h == 'localhost' || h.endsWith('.local') || h.endsWith('.lan')) return true;
+    final addr = InternetAddress.tryParse(h);
+    if (addr == null) return false;
+    final b = addr.rawAddress;
+    if (b.length == 4) {
+      final a = b[0];
+      if (a == 10 || a == 127) return true;
+      if (a == 172 && b[1] >= 16 && b[1] <= 31) return true;
+      if (a == 192 && b[1] == 168) return true;
+      if (a == 169 && b[1] == 254) return true;
+      if (a == 100 && b[1] >= 64 && b[1] <= 127) return true;
+      return false;
+    }
+    if (b.length == 16) {
+      final linkLocal = b[0] == 0xfe && (b[1] & 0xc0) == 0x80;
+      final uniqueLocal = (b[0] & 0xfe) == 0xfc;
+      final loopback = b.take(15).every((x) => x == 0) && b[15] == 1;
+      return linkLocal || uniqueLocal || loopback;
+    }
+    return false;
+  }
+
   /// Ejecuta un escaneo TCP connect (`Socket.connect`) sobre los puertos comunes de [host].
   static Future<void> runTcpScan(
     String host,
@@ -74,6 +102,14 @@ class NetworkAuditCommands {
     final target = host.trim();
     if (target.isEmpty) {
       o('Uso: net scan <ip-o-host>', Ln.stderr);
+      return;
+    }
+    if (!_isPrivateTarget(target)) {
+      o(
+        'net scan: "$target" está fuera de tu LAN privada. '
+        'Los hosts públicos se autorizan solo desde el Scope del bot Auditor.',
+        Ln.warn,
+      );
       return;
     }
     o('=== Escaneo TCP Connect (Sin Root): $target ===', Ln.header);

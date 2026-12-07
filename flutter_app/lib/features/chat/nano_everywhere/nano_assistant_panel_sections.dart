@@ -1,16 +1,26 @@
-// nano_assistant_panel_sections.dart — Secciones y acciones en cristal líquido iOS transparente.
-// QUÉ HACE: Tarjetas de descarga directa y chips de sugerencias en cristal líquido Apple.
-// CÓMO FUNCIONA: Micro-superficies transparentes que conservan la visión del contenido posterior.
-// POR QUÉ: Diseño 100% homogéneo y sin elementos que obstruyan el fondo de pantalla.
+// nano_assistant_panel_sections.dart — Secciones multimedia y control de parada Material 3.
+//
+// QUÉ HACE:
+// Renderiza filas de descarga multimedia, enlace al gestor de archivos detectados y el
+// botón compacto de detención segura; re-exporta [NanoAssistantSuggestionChips].
+//
+// CÓMO FUNCIONA:
+// Usa colores semánticos Material 3 (`colorScheme`), tipografía móvil `Inter` y
+// `Semantics` accesible en lugar de `Tooltip` para cero riesgo `"No Overlay"`.
+//
+// POR QUÉ EXISTE:
+// Mantiene cada componente visual del asistente desacoplado y por debajo de 140 líneas (SRP).
 library;
 
 import 'package:flutter/material.dart';
-import 'nano_ai_models.dart' show NanoMediaResource, NanoMediaType;
-import 'nano_ai_controller.dart';
-import 'nano_media_sheet.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
+import 'nano_ai_controller.dart';
+import 'nano_ai_models.dart' show NanoMediaResource, NanoMediaType;
+import 'nano_media_sheet.dart';
 
-/// Fila de descarga rápida en cristal líquido transparente.
+export 'nano_assistant_suggestion_chips.dart';
+
+/// Fila compacta de descarga directa de un recurso multimedia detectado.
 class NanoMediaDownloadRow extends StatelessWidget {
   const NanoMediaDownloadRow({
     super.key,
@@ -21,11 +31,11 @@ class NanoMediaDownloadRow extends StatelessWidget {
   final NanoMediaResource resource;
   final VoidCallback? onDownload;
 
-  /// La fila muestra el formato detectado y bloquea toques durante la descarga.
+  /// Muestra miniatura, dominio y botón accesible con `Semantics` (sin `Tooltip`).
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final domain = Uri.tryParse(resource.url)?.host ?? 'Multimedia';
-
     final thumb = resource.thumbnailUrl;
     final showThumb = thumb != null || resource.type == NanoMediaType.image;
 
@@ -34,37 +44,47 @@ class NanoMediaDownloadRow extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: showThumb
           ? ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(8),
               child: SizedBox(
-                width: 38,
-                height: 38,
+                width: 36,
+                height: 36,
                 child: Image.network(
                   thumb ?? resource.url,
                   fit: BoxFit.cover,
-                  errorBuilder: (ctx, _, _) => Icon(
+                  errorBuilder: (_, _, _) => Icon(
                     Icons.play_circle_fill_rounded,
-                    color: Theme.of(ctx).colorScheme.primary,
+                    color: scheme.primary,
                   ),
                 ),
               ),
             )
           : null,
-      title: Text(resource.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(
+        resource.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontFamily: 'Inter', fontSize: 12.5, fontWeight: FontWeight.w600),
+      ),
       subtitle: Text(
         '${resource.typeLabel} · $domain',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontFamily: 'Inter', fontSize: 11, color: scheme.onSurfaceVariant),
       ),
-      trailing: IconButton(
-        tooltip: 'Descargar archivo original',
-        onPressed: onDownload,
-        icon: const Icon(Icons.download_rounded),
+      trailing: Semantics(
+        button: true,
+        label: 'Descargar archivo original',
+        child: IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: onDownload,
+          icon: const Icon(Icons.download_rounded, size: 20),
+        ),
       ),
     );
   }
 }
 
-/// Enlace discreto para abrir archivos detectados.
+/// Acceso compacto a la hoja de recursos multimedia detectados en la sesión.
 class NanoMediaManagerLink extends StatelessWidget {
   const NanoMediaManagerLink({super.key, required this.controller});
   final NanoAiController controller;
@@ -82,6 +102,7 @@ class NanoMediaManagerLink extends StatelessWidget {
       child: Text(
         'Ver archivos detectados',
         style: TextStyle(
+          fontFamily: 'Inter',
           color: Theme.of(context).colorScheme.onSurfaceVariant,
           fontSize: 11.5,
           fontWeight: FontWeight.w500,
@@ -91,42 +112,7 @@ class NanoMediaManagerLink extends StatelessWidget {
   }
 }
 
-/// Sugerencias sobrias en píldoras de cristal translúcido.
-class NanoAssistantSuggestionChips extends StatelessWidget {
-  const NanoAssistantSuggestionChips({
-    super.key,
-    required this.suggestions,
-    required this.onSelected,
-    this.enabled = true,
-  });
-  final List<String> suggestions;
-  final ValueChanged<String> onSelected;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 6,
-    runSpacing: 4,
-    children: suggestions
-        .map(
-          (suggestion) => ActionChip(
-            label: Text(suggestion, style: const TextStyle(fontSize: 11)),
-            backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-            side: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            onPressed: enabled ? () => onSelected(suggestion) : null,
-          ),
-        )
-        .toList(),
-  );
-}
-
-/// Botón discreto para cancelar consultas en curso.
+/// Acción compacta para detener de forma segura una consulta o locución en progreso.
 class NanoAssistantPrimaryAction extends StatelessWidget {
   const NanoAssistantPrimaryAction({
     super.key,
@@ -135,6 +121,7 @@ class NanoAssistantPrimaryAction extends StatelessWidget {
     required this.onPressed,
     required this.onCancel,
   });
+
   final bool busy, isMedia;
   final VoidCallback onPressed, onCancel;
 
@@ -144,12 +131,57 @@ class NanoAssistantPrimaryAction extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Center(
-        child: TextButton.icon(
+        child: FilledButton.tonalIcon(
           onPressed: onCancel,
-          icon: const Icon(Icons.stop_circle_outlined, size: 18),
-          label: const Text('Detener'),
+          style: FilledButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            shape: const StadiumBorder(),
+          ),
+          icon: const Icon(Icons.stop_circle_outlined, size: 17),
+          label: const Text(
+            'Detener',
+            style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.w600),
+          ),
         ),
       ),
     );
   }
+}
+
+/// Fila compacta Material 3 para conceder Accesibilidad o activar teclado Nano Input.
+class NanoAssistantAccessRow extends StatelessWidget {
+  const NanoAssistantAccessRow({
+    super.key,
+    required this.showNanoKeyboard,
+    required this.onConfigureAccess,
+    required this.onOpenKeyboard,
+  });
+
+  final bool showNanoKeyboard;
+  final VoidCallback onConfigureAccess;
+  final VoidCallback onOpenKeyboard;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        FilledButton.tonalIcon(
+          onPressed: onConfigureAccess,
+          style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+          icon: const Icon(Icons.accessibility_new_rounded, size: 16),
+          label: const Text('Accesibilidad'),
+        ),
+        if (showNanoKeyboard)
+          FilledButton.tonalIcon(
+            onPressed: onOpenKeyboard,
+            style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+            icon: const Icon(Icons.keyboard_alt_outlined, size: 16),
+            label: const Text('Nano Input'),
+          ),
+      ],
+    ),
+  );
 }

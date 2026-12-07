@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../../../core/platform/browser_web_compatibility_bridge.dart';
@@ -12,13 +14,25 @@ import 'browser_google_sign_in_bars.dart';
 
 /// Modal de inicio de sesión de Google respaldado por el navegador integrado de Nano.
 class BrowserGoogleSignInDialog extends StatefulWidget {
-  const BrowserGoogleSignInDialog({super.key});
+  const BrowserGoogleSignInDialog({super.key, this.forceAccountChooser = false});
 
-  /// Inicia o reutiliza la sesión activa en el navegador integrado.
-  static Future<GoogleAccountProfile> authenticate() async {
-    final existing = await BrowserGoogleWebSession.detectAuthenticatedProfile();
-    if (existing != null && existing.isConnected && existing.email.isNotEmpty) {
-      return existing;
+  final bool forceAccountChooser;
+
+  /// Inicia, reutiliza o cambia la sesión activa en el navegador integrado.
+  ///
+  /// Cuando [forceAccountChooser] es `true`, abre directamente el selector oficial
+  /// de cuentas de Google para permitir elegir o agregar otro correo real.
+  static Future<GoogleAccountProfile> authenticate({
+    bool forceAccountChooser = false,
+  }) async {
+    if (!forceAccountChooser) {
+      final existing =
+          await BrowserGoogleWebSession.detectAuthenticatedProfile();
+      if (existing != null &&
+          existing.isConnected &&
+          existing.email.isNotEmpty) {
+        return existing;
+      }
     }
     final navContext =
         AppRouter.rootNavigatorKey.currentState?.overlay?.context ??
@@ -29,7 +43,8 @@ class BrowserGoogleSignInDialog extends StatefulWidget {
     final result = await showDialog<GoogleAccountProfile>(
       context: navContext,
       barrierDismissible: true,
-      builder: (_) => const BrowserGoogleSignInDialog(),
+      builder: (_) =>
+          BrowserGoogleSignInDialog(forceAccountChooser: forceAccountChooser),
     );
     if (result == null) throw const GoogleSignInCancelledException();
     return result;
@@ -43,7 +58,13 @@ class BrowserGoogleSignInDialog extends StatefulWidget {
 class _BrowserGoogleSignInDialogState extends State<BrowserGoogleSignInDialog> {
   static const _googleLoginUrl =
       'https://accounts.google.com/v3/signin/identifier?hl=es&continue=https%3A%2F%2Fmyaccount.google.com%2F&flowName=GlifWebSignIn&flowEntry=ServiceLogin';
-  final InAppWebViewKeepAlive _keepAlive = InAppWebViewKeepAlive();
+  static const _googleAccountChooserUrl =
+      'https://accounts.google.com/AccountChooser?hl=es&continue=https%3A%2F%2Fmyaccount.google.com%2F';
+  // KeepAlive falla en WebView2/escritorio (TypeError/HWND); solo móvil usa keepAlive.
+  static bool get _supportsKeepAlive =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+  final InAppWebViewKeepAlive? _keepAlive =
+      _supportsKeepAlive ? InAppWebViewKeepAlive() : null;
   bool _loading = true;
   bool _completed = false;
   InAppWebViewController? _controller;
@@ -64,15 +85,14 @@ class _BrowserGoogleSignInDialogState extends State<BrowserGoogleSignInDialog> {
   @override
   void dispose() {
     _sessionPollTimer?.cancel();
-    unawaited(InAppWebViewController.disposeKeepAlive(_keepAlive));
+    if (_keepAlive != null && _supportsKeepAlive) {
+      unawaited(InAppWebViewController.disposeKeepAlive(_keepAlive).catchError((_) {}));
+    }
     super.dispose();
   }
 
   Future<void> _manualConfirm() async {
-    if (_controller != null) {
-      final u = await _controller!.getUrl();
-      await _checkSession(_controller!, u);
-    }
+    if (_controller != null) await _checkSession(_controller!, await _controller!.getUrl());
     if (!_completed && mounted) {
       final p = await BrowserGoogleWebSession.detectAuthenticatedProfile();
       if (p != null && p.isConnected && p.email.isNotEmpty && mounted) {
@@ -85,10 +105,7 @@ class _BrowserGoogleSignInDialogState extends State<BrowserGoogleSignInDialog> {
 
   Future<void> _checkSession(InAppWebViewController ctrl, WebUri? url) async {
     if (_completed || !mounted) return;
-    final profile = await BrowserGoogleWebSession.syncFromController(
-      ctrl,
-      url: url,
-    );
+    final profile = await BrowserGoogleWebSession.syncFromController(ctrl, url: url);
     if (!mounted || _completed) return;
     if (profile != null && profile.isConnected && profile.email.isNotEmpty) {
       final host = url?.uriValue.host.toLowerCase() ?? '';
@@ -96,7 +113,9 @@ class _BrowserGoogleSignInDialogState extends State<BrowserGoogleSignInDialog> {
       final stillTyping = host == 'accounts.google.com' &&
           (path.contains('/signin') ||
               path.contains('/servicelogin') ||
-              path.contains('/v3/signin'));
+              path.contains('/v3/signin') ||
+              path.contains('/accountchooser') ||
+              path.contains('/addsession'));
       if (!stillTyping) {
         _completed = true;
         _sessionPollTimer?.cancel();
@@ -122,7 +141,13 @@ class _BrowserGoogleSignInDialogState extends State<BrowserGoogleSignInDialog> {
                 color: Colors.white,
                 child: InAppWebView(
                   keepAlive: _keepAlive,
-                  initialUrlRequest: URLRequest(url: WebUri(_googleLoginUrl)),
+                  initialUrlRequest: URLRequest(
+                    url: WebUri(
+                      widget.forceAccountChooser
+                          ? _googleAccountChooserUrl
+                          : _googleLoginUrl,
+                    ),
+                  ),
                   initialSettings: BrowserSecurityFirewall.createWebViewSettings(
                     userAgent: BrowserOAuthHelper.safeMobileUserAgent,
                     allowThirdPartyCookies: true,
@@ -131,12 +156,7 @@ class _BrowserGoogleSignInDialogState extends State<BrowserGoogleSignInDialog> {
                   ),
                   onWebViewCreated: (ctrl) {
                     _controller = ctrl;
-                    unawaited(
-                      const BrowserWebCompatibilityBridge().setDesktopIdentity(
-                        ctrl,
-                        enabled: false,
-                      ),
-                    );
+                    unawaited(const BrowserWebCompatibilityBridge().setDesktopIdentity(ctrl, enabled: false));
                   },
                   onCreateWindow: (ctrl, action) async {
                     final target = action.request.url;

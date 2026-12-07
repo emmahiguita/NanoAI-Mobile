@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/features/browser/application/browser_credential_notifier.dart';
+import 'browser_dialog_helper.dart';
 
 /// Diálogo modal para agregar manualmente credenciales a la bóveda cifrada.
 ///
@@ -60,13 +61,8 @@ class _BrowserAddCredentialDialogState
           password: pass,
         );
 
+    BrowserDialogHelper.showFeedback(context, 'Credencial guardada en la bóveda cifrada');
     Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Credencial guardada en la bóveda cifrada'),
-        duration: Duration(seconds: 2),
-      ),
-    );
   }
 
   @override

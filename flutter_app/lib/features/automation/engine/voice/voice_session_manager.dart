@@ -10,7 +10,7 @@ class VoiceSessionManager {
     WakeWordDetector? wakeWord,
     required Future<String?> Function(String transcript) resolveGoal,
     this.followUpWindow = const Duration(seconds: 8),
-    this.listenTimeout = const Duration(seconds: 15),
+    this.listenTimeout = const Duration(seconds: 75),
   }) : _recognition = recognition,
        _synthesis = synthesis,
        _wakeWord = wakeWord,

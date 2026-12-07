@@ -99,8 +99,8 @@ List<Map<String, String>>? _personalTurnHistory(
         .toList();
     entries = replies.isEmpty ? [] : [replies.last];
   }
-  if (!nativeWindow && entries.length > 4) {
-    entries = entries.sublist(entries.length - 4);
+  if (!nativeWindow && entries.length > 8) {
+    entries = entries.sublist(entries.length - 8);
   }
   if (nativeWindow) {
     final turns = nativeConversationHistory(entries);
@@ -113,7 +113,7 @@ List<Map<String, String>>? _personalTurnHistory(
           'role': entry.kind == ConversationMemoryEntryKind.inbound
               ? 'user'
               : 'assistant',
-          'content': text.length <= 280 ? text : '${text.substring(0, 277)}...',
+          'content': text.length <= 360 ? text : '${text.substring(0, 357)}...',
         };
       })
       .where((turn) => turn['content']!.isNotEmpty)
@@ -130,4 +130,6 @@ List<Map<String, String>>? _personalTurnHistory(
 /// - **POR QUÉ:** Reemplaza el bloque técnico que hacía que el modelo generara
 ///   respuestas llenas de preguntas repetidas.
 String _nativePersonalSystem() =>
-    '${PersonalPromptPolicy.base}\n${PersonalPromptPolicy.plainOutput}';
+    '${PersonalPromptPolicy.base}\n'
+    '${PersonalLanguagePolicy.instructions}\n'
+    '${PersonalPromptPolicy.plainOutput}';

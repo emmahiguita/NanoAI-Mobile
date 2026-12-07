@@ -30,7 +30,7 @@ class BrowserHttpsFirstGuard {
   BrowserHttpsFirstGuard._();
 
   static final BrowserHttpsFirstGuard instance = BrowserHttpsFirstGuard._();
-  static const _probeTimeout = Duration(milliseconds: 2200);
+  static const _probeTimeout = Duration(milliseconds: 900);
 
   final BrowserHttpsCapabilityCache _cache = BrowserHttpsCapabilityCache();
 

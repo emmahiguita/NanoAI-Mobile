@@ -70,6 +70,17 @@ extension _ApiProviderActions on _McpApiProviderSettingsCardState {
           );
     await _store.save(config, apiKey: keys.isEmpty ? null : keys.join('\n'));
     if (!mounted) return null;
+    if (config.provider != ApiProviderKind.local) {
+      final remote = ref.read(remoteInferenceConfigProvider);
+      if (remote.isRemote) {
+        await ref.read(remoteInferenceConfigProvider.notifier).updateConfig(
+          target: InferenceExecutionTarget.onDevice,
+          serverUrl: remote.serverUrl,
+          apiKey: remote.apiKey,
+          apiModel: remote.apiModel,
+        );
+      }
+    }
     ref.invalidate(apiChatConnectionProvider);
     final activated = config.copyWith(hasApiKey: keys.isNotEmpty);
     _savedKeys = ApiCredentialBadge.describe(keys);

@@ -34,9 +34,11 @@ class MistralProvider implements BrowserAiProvider {
   Future<bool> isLoggedIn(InAppWebViewController controller) async {
     const js = """
       (function() {
+        var hasSignInBtn = Array.from(document.querySelectorAll('button'))
+          .some(function(b) { return /sign in/i.test(b.textContent || ''); });
         return !!document.querySelector('textarea') &&
                !document.querySelector('a[href*="login"]') &&
-               !document.querySelector('button:has-text("Sign in")');
+               !hasSignInBtn;
       })();
     """;
     final res = await controller.evaluateJavascript(source: js);

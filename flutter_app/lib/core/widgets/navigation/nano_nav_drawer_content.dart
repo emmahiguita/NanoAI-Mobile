@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../features/automation/presentation/business/business_library_section_tabs.dart';
 import '../../router/app_router.dart';
+import '../../router/nano_route_policy.dart';
 import 'nano_drawer_search_field.dart';
 import 'nano_destination.dart';
 import 'nano_drawer_menu_tile.dart';
@@ -34,10 +35,10 @@ class NanoNavDrawerContent extends ConsumerStatefulWidget {
 class _NanoNavDrawerContentState extends ConsumerState<NanoNavDrawerContent> {
   String _query = '';
 
-  /// Cierra el menú y deja la navegación en el enrutador ya usado por el shell.
+  /// Cierra el menú y evita apilar una copia si ya estamos en [route].
   void _pushRoute(String route) {
     widget.onCloseMenu();
-    AppRouter.router.push(route);
+    NanoRoutePolicy.pushIfNotCurrent(AppRouter.router, route);
   }
 
   /// Cierra el drawer y abre el catálogo en el historial de navegación.
@@ -54,60 +55,84 @@ class _NanoNavDrawerContentState extends ConsumerState<NanoNavDrawerContent> {
   /// Construye destinos filtrables con secciones visibles solo al explorar.
   @override
   Widget build(BuildContext context) {
+    final onHome =
+        widget.location == '/dashboard' || widget.location == '/automation';
+    final onChat = _isOn('/chat');
+    final onModels = widget.selected == NanoDestination.models;
+    final onTerminal = widget.selected == NanoDestination.terminal;
+    final onMessages = _isOn('/automation/messages');
+    final onBusiness = _isOn('/business');
+    final onStore = _isOn('/store');
+    final onMcp = _isOn('/automation/skills-mcp');
+    final onBrowser = _isOn('/browser');
+    final onSettings = widget.selected == NanoDestination.settings;
+
     final entries = <(String, IconData, VoidCallback, bool)>[
       (
         'Inicio',
-        CupertinoIcons.house_fill,
+        onHome ? CupertinoIcons.house_fill : CupertinoIcons.house,
         () => widget.onDestinationSelected(NanoDestination.automation),
-        widget.location == '/dashboard' || widget.location == '/automation',
+        onHome,
+      ),
+      (
+        'Chat IA',
+        onChat ? CupertinoIcons.chat_bubble_text_fill : CupertinoIcons.chat_bubble_text,
+        () {
+          widget.onCloseMenu();
+          AppRouter.router.go('/chat');
+        },
+        onChat,
       ),
       (
         'Modelos',
-        CupertinoIcons.cube_box,
+        onModels ? CupertinoIcons.cube_box_fill : CupertinoIcons.cube_box,
         () => widget.onDestinationSelected(NanoDestination.models),
-        widget.selected == NanoDestination.models,
+        onModels,
       ),
       (
         'Terminal',
-        Icons.terminal_rounded,
+        CupertinoIcons.chevron_left_slash_chevron_right,
         () => widget.onDestinationSelected(NanoDestination.terminal),
-        widget.selected == NanoDestination.terminal,
+        onTerminal,
       ),
       (
         'Mensajería',
-        CupertinoIcons.chat_bubble,
+        onMessages ? CupertinoIcons.chat_bubble_2_fill : CupertinoIcons.chat_bubble_2,
         () => _pushRoute('/automation/messages'),
-        _isOn('/automation/messages'),
+        onMessages,
       ),
       (
         'Nano Negocio',
-        CupertinoIcons.briefcase,
+        onBusiness ? CupertinoIcons.briefcase_fill : CupertinoIcons.briefcase,
         () => _pushRoute('/business'),
-        _isOn('/business'),
+        onBusiness,
       ),
       (
         'Tienda y Biblioteca',
-        CupertinoIcons.bag,
+        onStore ? CupertinoIcons.bag_fill : CupertinoIcons.bag,
         () => _openLibrary(BusinessLibrarySection.store),
-        false,
+        onStore,
       ),
       (
         'Skills y MCP',
-        CupertinoIcons.layers,
+        onMcp ? CupertinoIcons.layers_fill : CupertinoIcons.layers,
         () => _pushRoute('/automation/skills-mcp'),
-        _isOn('/automation/skills-mcp'),
+        onMcp,
       ),
       (
         'Navegador Web',
-        CupertinoIcons.compass,
-        () => _pushRoute('/browser'),
-        _isOn('/browser'),
+        onBrowser ? CupertinoIcons.compass_fill : CupertinoIcons.compass,
+        () {
+          widget.onCloseMenu();
+          AppRouter.router.go('/browser');
+        },
+        onBrowser,
       ),
       (
         'Configuración',
-        CupertinoIcons.gear,
+        onSettings ? CupertinoIcons.gear_solid : CupertinoIcons.gear,
         () => widget.onDestinationSelected(NanoDestination.settings),
-        widget.selected == NanoDestination.settings,
+        onSettings,
       ),
     ];
     final visible = entries

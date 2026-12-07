@@ -4,25 +4,43 @@ import 'package:flutter/foundation.dart';
 
 import 'gemini_live_client.dart';
 import 'live_audio_channel.dart';
+import 'live_screen_vision_streamer.dart';
+import 'live_voice_mic_gate.dart';
+import 'live_voice_reconnector.dart';
+import 'voice_agent_system_tools.dart';
 import 'voice_agent_tools.dart';
+import 'voice_keyword_router.dart';
 
-enum LiveVoiceState { idle, connecting, listening, speaking, error }
+part 'live_voice_event_handler.part.dart';
 
-/// Orquestador full-duplex de conversación hiper-natural por voz.
+enum LiveVoiceState { idle, connecting, listening, speaking, reconnecting, error }
+
+/// Orquestador full-duplex de voz + visión en vivo con limpieza neuronal y `sessionResumption`.
 ///
-/// QUÉ HACE: conecta captura/reproducción PCM nativa con Gemini Live WebSocket.
-/// CÓMO FUNCIONA: transmite el micrófono continuo, reproduce audio al vuelo y
-/// limpia el buffer de salida en <20ms cuando el servidor detecta barge-in.
-/// POR QUÉ: elimina la latencia por turnos y expone RMS real para la UI.
+/// QUÉ HACE:
+/// Coordina el ciclo de vida de audio full-duplex ([LiveAudioChannel]), front-end neuronal
+/// GTCRN + Silero VAD ([LiveVoiceMicGate]), visión en vivo ([LiveScreenVisionStreamer])
+/// y conexión WebSocket ([GeminiLiveClient]).
+///
+/// CÓMO FUNCIONA:
+/// Arranca el stream multimodal, calienta los modelos neuronales en segundo plano, filtra
+/// ruido/barge-in falso por cada frame PCM y libera todo determinísticamente en `dispose()`.
+///
+/// POR QUÉ EXISTE:
+/// Unifica voz natural, anti-ruido y reconexión sin cortes en un dueño claro (< 150 líneas).
 class LiveVoiceSession extends ChangeNotifier {
   LiveVoiceSession({
     required LiveAudioChannel audio,
     required GeminiLiveClient client,
   }) : _audio = audio,
-       _client = client;
+       _client = client,
+       _vision = LiveScreenVisionStreamer(client: client);
 
   final LiveAudioChannel _audio;
   final GeminiLiveClient _client;
+  final LiveScreenVisionStreamer _vision;
+  final LiveVoiceReconnector _reconnector = LiveVoiceReconnector();
+  final LiveVoiceMicGate _micGate = LiveVoiceMicGate();
 
   final ValueNotifier<double> micRms = ValueNotifier<double>(0.0);
   final ValueNotifier<double> speakerRms = ValueNotifier<double>(0.0);
@@ -30,132 +48,118 @@ class LiveVoiceSession extends ChangeNotifier {
 
   StreamSubscription<LiveMicFrame>? _micSub;
   StreamSubscription<GeminiLiveEvent>? _wsSub;
+  Completer<bool>? _setupCompleter;
   LiveVoiceState _state = LiveVoiceState.idle;
   String? _lastError;
   bool _disposed = false;
-  bool _stopping = false;
+  Future<void>? _stopFuture;
+  bool get _stopping => _stopFuture != null;
+
+  /// V04: mientras sea `true`, el audio del servidor se descarta (interrupción manual
+  /// pendiente) hasta recibir `interrupted` o `turnComplete`.
+  bool _discardAudio = false;
+
+  /// V14: callback de visión previo para restaurarlo al detener, sin pisar otra sesión.
+  Future<bool> Function(bool enabled)? _previousVisionToggle;
 
   LiveVoiceState get state => _state;
   String? get lastError => _lastError;
+  ValueNotifier<bool> get visionActive => _vision.active;
+  ValueNotifier<bool> get wakeWordStandby => _micGate.standby;
   bool get isActive =>
       _state == LiveVoiceState.connecting ||
       _state == LiveVoiceState.listening ||
-      _state == LiveVoiceState.speaking;
+      _state == LiveVoiceState.speaking ||
+      _state == LiveVoiceState.reconnecting;
   Stream<GeminiLiveTranscript> get transcripts => _transcripts.stream;
+
+  Future<bool> setScreenVision(bool enabled) async {
+    if (_disposed || !isActive) return false;
+    if (enabled) return _vision.start();
+    _vision.stop();
+    return true;
+  }
+
+  Future<bool> setWakeWordStandby(bool enabled) async {
+    if (_disposed) return false;
+    return _micGate.setStandby(enabled);
+  }
 
   Future<bool> start() async {
     if (_disposed || isActive) return false;
     _lastError = null;
+    _reconnector.cancel();
     _setState(LiveVoiceState.connecting);
 
     final setupReady = Completer<bool>();
-    _wsSub = _client.events.listen((event) {
-      if (_disposed) return;
-      switch (event) {
-        case GeminiLiveSetupComplete():
-          if (!setupReady.isCompleted) setupReady.complete(true);
-          _setState(LiveVoiceState.listening);
-        case GeminiLiveAudioChunk(:final pcm24k):
-          _setState(LiveVoiceState.speaking);
-          speakerRms.value = LiveAudioChannel.normalizedPcmRms(pcm24k);
-          unawaited(_audio.writePcm(pcm24k));
-        case GeminiLiveTranscript():
-          if (!_transcripts.isClosed) _transcripts.add(event);
-        case GeminiLiveInterrupted():
-          speakerRms.value = 0.0;
-          unawaited(_audio.flushOutput());
-          _setState(LiveVoiceState.listening);
-        case GeminiLiveTurnComplete():
-          speakerRms.value = 0.0;
-          _setState(LiveVoiceState.listening);
-        case GeminiLiveToolCall(:final functionCalls):
-          unawaited(_handleToolCalls(functionCalls));
-        case GeminiLiveError(:final message):
-          _lastError = message;
-          if (!setupReady.isCompleted) setupReady.complete(false);
-          _setState(LiveVoiceState.error);
-          unawaited(stop());
-      }
-    });
+    _setupCompleter = setupReady;
+    _wsSub = _client.events.listen(_onWsEvent);
 
-    final connected = await _client.connect();
-    if (!connected) {
+    if (!await _client.connect(resumptionHandle: _reconnector.handle)) {
       await stop();
       return false;
     }
-
     final ok = await setupReady.future.timeout(
       const Duration(seconds: 10),
       onTimeout: () => false,
     );
-    if (!ok || _disposed) {
+    if (!ok || _disposed || !await _audio.startDuplex() || _disposed) {
+      if (ok && !_disposed) {
+        _lastError ??= 'No se pudo iniciar el audio full-duplex del micrófono.';
+      }
       await stop();
       return false;
     }
 
-    final audioStarted = await _audio.startDuplex();
-    if (!audioStarted || _disposed) {
-      _lastError ??= 'No se pudo iniciar el audio full-duplex del micrófono.';
-      await stop();
-      return false;
-    }
-
+    _previousVisionToggle = VoiceAgentSystemTools.onToggleScreenVision;
+    VoiceAgentSystemTools.onToggleScreenVision = setScreenVision;
+    _micGate.warmUpFrontend();
     _micSub = _audio.micFrames.listen((frame) {
-      if (_disposed || !isActive) return;
+      if (_disposed || !isActive || _state == LiveVoiceState.reconnecting) return;
       micRms.value = frame.rms;
-      _client.sendPcmChunk(frame.pcm);
+      final cleanPcm = _micGate.processForTransmit(
+        frame,
+        assistantSpeaking: _state == LiveVoiceState.speaking,
+      );
+      if (cleanPcm != null) _client.sendPcmChunk(cleanPcm);
     });
     return true;
   }
 
-  /// Interrupción manual opcional (el barge-in por voz también es automático).
+  /// Corta la locución en curso: silencia salida y descarta el audio residual del turno.
   Future<void> interrupt() async {
     if (!isActive) return;
     speakerRms.value = 0.0;
+    _discardAudio = true; // V04: el servidor sigue generando; ignorar hasta su corte
     await _audio.flushOutput();
     _setState(LiveVoiceState.listening);
   }
 
-  Future<void> stop() async {
-    if (_stopping) return;
-    _stopping = true;
+  Future<void> stop() => _stopFuture ??= _runStop();
+
+  Future<void> _runStop() async {
     try {
+      _reconnector.cancel();
+      if (VoiceAgentSystemTools.onToggleScreenVision == setScreenVision) {
+        // V14: restaurar el callback de la sesión anterior en vez de dejarlo nulo.
+        VoiceAgentSystemTools.onToggleScreenVision = _previousVisionToggle;
+      }
+      _previousVisionToggle = null;
+      _vision.stop();
+      _micGate.reset();
       await _micSub?.cancel();
       _micSub = null;
       await _wsSub?.cancel();
       _wsSub = null;
       await _audio.stopDuplex();
       await _client.close();
-      micRms.value = 0.0;
-      speakerRms.value = 0.0;
-      if (!_disposed && _state != LiveVoiceState.error) {
-        _setState(LiveVoiceState.idle);
+      if (!_disposed) {
+        micRms.value = 0.0;
+        speakerRms.value = 0.0;
+        if (_state != LiveVoiceState.error) _setState(LiveVoiceState.idle);
       }
     } finally {
-      _stopping = false;
-    }
-  }
-
-  Future<void> _handleToolCalls(List<Map<String, dynamic>> calls) async {
-    final responses = <Map<String, dynamic>>[];
-    for (final call in calls) {
-      final id = call['id']?.toString() ?? '';
-      final name = call['name']?.toString() ?? '';
-      final rawArgs = call['args'];
-      final args = rawArgs is Map<String, dynamic>
-          ? rawArgs
-          : rawArgs is Map
-          ? Map<String, dynamic>.from(rawArgs)
-          : <String, dynamic>{};
-      final result = await VoiceAgentTools.execute(name, args);
-      responses.add({
-        if (id.isNotEmpty) 'id': id,
-        'name': name,
-        'response': result,
-      });
-    }
-    if (!_disposed && isActive && responses.isNotEmpty) {
-      _client.sendToolResponse(responses);
+      _stopFuture = null;
     }
   }
 
@@ -171,6 +175,8 @@ class LiveVoiceSession extends ChangeNotifier {
     _disposed = true;
     unawaited(
       stop().whenComplete(() async {
+        _vision.dispose();
+        _micGate.dispose();
         micRms.dispose();
         speakerRms.dispose();
         await _transcripts.close();

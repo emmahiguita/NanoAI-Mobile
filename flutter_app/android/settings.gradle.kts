@@ -22,6 +22,8 @@ plugins {
     id("com.android.application") version "8.11.1" apply false
     // LiteRT 0.17.1 requiere metadatos Kotlin 2.4; no cambia datos ni AGP/Gradle.
     id("org.jetbrains.kotlin.android") version "2.4.0" apply false
+    id("com.google.gms.google-services") version "4.4.2" apply false
+    id("com.google.firebase.crashlytics") version "3.0.3" apply false
 }
 
 include(":app")

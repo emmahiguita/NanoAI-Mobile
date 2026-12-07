@@ -68,4 +68,31 @@ abstract final class BrowserAdblockScripts {
     dataSaver: dataSaver,
     rewritePlayerData: rewritePlayerData,
   );
+
+  /// Inyecta reglas cosméticas (`display:none`) y scriptlets de EasyList para el sitio actual.
+  static String buildDomainCosmeticScript(
+    List<String> selectors,
+    String scriptlet,
+  ) {
+    final chunks = <String>[];
+    for (var i = 0; i < selectors.length; i += 80) {
+      final end = i + 80 > selectors.length ? selectors.length : i + 80;
+      chunks.add('${selectors.sublist(i, end).join(',')}{display:none!important}');
+    }
+    return '''
+(function(){
+  if(window.__nanoDomainCosmeticUrl===location.href)return;
+  window.__nanoDomainCosmeticUrl=location.href;
+  try{
+    var chunks=${jsonEncode(chunks)};
+    var sheets=[];
+    for(var i=0;i<chunks.length;i++){
+      try{var s=new CSSStyleSheet();s.replaceSync(chunks[i]);sheets.push(s);}catch(_){}
+    }
+    if(sheets.length){document.adoptedStyleSheets=[...(document.adoptedStyleSheets||[]),...sheets];}
+  }catch(_){}
+  ${scriptlet.isNotEmpty ? 'try{\n$scriptlet\n}catch(_){}' : ''}
+})();
+''';
+  }
 }

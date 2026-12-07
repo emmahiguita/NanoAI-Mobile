@@ -11,10 +11,13 @@
 // POR QUÉ:
 // Mantiene el código desacoplado y respeta la regla de < 200 líneas por archivo.
 
+import 'dart:async';
+import 'dart:collection';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:nanoai/core/router/app_router.dart';
+import 'package:nanoai/features/browser/infrastructure/browser_universal_shield_adapter.dart';
 
 class WebBrowserSheet extends StatefulWidget {
   final String url;
@@ -169,25 +172,25 @@ class _WebBrowserSheetState extends State<WebBrowserSheet> {
               child: InAppWebView(
                 initialUrlRequest: URLRequest(url: WebUri(validUrl)),
                 initialSettings: InAppWebViewSettings(
-                  javaScriptEnabled: true,
-                  domStorageEnabled: true,
-                  supportZoom: true,
-                  builtInZoomControls: true,
-                  displayZoomControls: false,
+                  javaScriptEnabled: true, domStorageEnabled: true,
+                  supportZoom: true, builtInZoomControls: true,
+                  displayZoomControls: false, useShouldInterceptRequest: true,
                 ),
-                onWebViewCreated: (c) => _controller = c,
+                initialUserScripts: UnmodifiableListView([BrowserUniversalShieldAdapter.shieldUserScript()]),
+                shouldInterceptRequest: (_, req) async =>
+                    BrowserUniversalShieldAdapter.interceptRequest(req, pageUrl: validUrl),
+                onWebViewCreated: (c) {
+                  _controller = c;
+                  unawaited(BrowserUniversalShieldAdapter.ensureEngineReady());
+                },
                 onTitleChanged: (_, t) {
-                  if (t != null && t.isNotEmpty && mounted) {
-                    setState(() => _pageTitle = t);
-                  }
+                  if (t != null && t.isNotEmpty && mounted) setState(() => _pageTitle = t);
                 },
-                onProgressChanged: (_, p) {
-                  setState(() {
-                    _progress = p / 100.0;
-                    _isLoading = p < 100;
-                  });
+                onProgressChanged: (_, p) => setState(() { _progress = p / 100.0; _isLoading = p < 100; }),
+                onLoadStop: (c, u) {
+                  setState(() => _isLoading = false);
+                  unawaited(BrowserUniversalShieldAdapter.injectCosmetics(c, u?.toString() ?? validUrl));
                 },
-                onLoadStop: (_, __) => setState(() => _isLoading = false),
               ),
             ),
           ),

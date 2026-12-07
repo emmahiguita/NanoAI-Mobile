@@ -9,6 +9,18 @@ class VncGestureActions {
 
   void resetScroll() => _scrollAccum = 0;
 
+  /// Emite clic derecho (máscara 4) o clic izquierdo simple (máscara 1) en las coordenadas FB.
+  void sendButtonPulse(VncClient client, Offset fb, int buttonMask, {bool mediumHaptic = false}) {
+    final px = fb.dx.round(), py = fb.dy.round();
+    client.sendPointerEvent(px, py, buttonMask);
+    Future.delayed(const Duration(milliseconds: 40), () => client.sendPointerEvent(px, py, 0));
+    if (mediumHaptic) {
+      HapticFeedback.mediumImpact();
+    } else {
+      HapticFeedback.selectionClick();
+    }
+  }
+
   void emitScroll(double dy, Offset? fb, VncClient? client) {
     _scrollAccum += dy;
     const notch = 40.0;

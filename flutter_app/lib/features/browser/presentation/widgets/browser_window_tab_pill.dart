@@ -87,55 +87,57 @@ class BrowserWindowTabPill extends StatelessWidget {
     );
   }
 
-  /// Conserva favicon, título y estado de audio dentro del área de selección.
-  Widget _label(String title) => Padding(
-    padding: const EdgeInsetsDirectional.only(start: 6, end: 3),
-    child: Row(
-      children: [
-        BrowserSiteTheme.buildFavicon(tab.url, size: isLandscape ? 12 : 15),
-        const SizedBox(width: 5),
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: isLandscape ? 11 : 12.5,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-              color: isSelected
-                  ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                  : (isDark ? Colors.white70 : const Color(0xFF475569)),
+  /// Conserva favicon, título y estado de audio dentro del área de selección sin saturar la pastilla.
+  Widget _label(String title) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 6, end: 3),
+      child: Row(
+        children: [
+          BrowserSiteTheme.buildFavicon(tab.url, size: isLandscape ? 12 : 15),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: isLandscape ? 11 : 12.5,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                color: isSelected
+                    ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                    : (isDark ? Colors.white70 : const Color(0xFF475569)),
+              ),
             ),
           ),
-        ),
-        // Indicador de audio activo con pausa rápida al tocar (estilo laptop):
-        ValueListenableBuilder<String?>(
-          valueListenable: audioHandler.playingTabIdNotifier,
-          builder: (context, playingId, _) {
-            if (playingId != tab.id) return const SizedBox.shrink();
-            return Tooltip(
-              message: 'Pausar audio de la pestaña',
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  audioHandler.pause();
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Icon(
-                    CupertinoIcons.speaker_2_fill,
-                    size: isLandscape ? 12 : 14,
-                    color: Theme.of(context).colorScheme.onSurface,
+          // Indicador de audio activo con pausa rápida al tocar (estilo laptop):
+          ValueListenableBuilder<String?>(
+            valueListenable: audioHandler.playingTabIdNotifier,
+            builder: (context, playingId, _) {
+              if (playingId != tab.id) return const SizedBox.shrink();
+              return Tooltip(
+                message: 'Pausar audio de la pestaña',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    audioHandler.pause();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    child: Icon(
+                      CupertinoIcons.speaker_2_fill,
+                      size: isLandscape ? 12 : 14,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
-        ),
-      ],
-    ),
-  );
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 
   /// Da al cierre su propia área táctil y un nombre para el lector de pantalla.
   Widget _closeButton(String title, BorderRadius radius) => Tooltip(

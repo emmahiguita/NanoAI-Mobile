@@ -9,10 +9,10 @@ import 'dart:convert';
 
 import '../../../../core/services/device_metrics.dart';
 import '../../../../core/services/nano_runtime_api.dart';
-import '../../../browser/domain/browser_service_inspector_script.dart';
 import '../execution/agent_executor.dart';
 import '../execution/agent_result.dart';
 import '../execution/handlers/browser_dom_tool_handler.dart';
+import '../execution/tool_call.dart';
 import '../perception/nano_selector.dart';
 import '../perception/nano_snapshot.dart';
 import '../system/installed_app_catalog.dart';

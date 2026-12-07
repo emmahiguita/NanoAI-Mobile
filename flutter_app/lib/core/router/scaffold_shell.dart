@@ -1,18 +1,33 @@
+// scaffold_shell.dart — Contenedor raíz de ramas de navegación de Nano Mobile.
+//
+// QUÉ HACE:
+// Conserva las ramas de navegación (`StatefulNavigationShell`), sincroniza visibilidad de `/browser`
+// con `browserThermalGuardProvider` y aloja el dock flotante y el orbe del asistente.
+//
+// POR QUÉ EXISTE:
+// Mantiene intacto el estado de las pestañas y el audio en segundo plano sin desmontar el árbol.
+library;
+
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../theme/design_tokens.dart';
+import '../platform/nano_desktop_interaction_layer.dart';
 import '../providers/chat_provider.dart';
 import '../router/app_router.dart';
+import '../theme/design_tokens.dart';
 import '../theme/nano_breakpoint.dart';
+import '../widgets/navigation/desktop/nano_desktop_workspace_provider.dart';
+import '../widgets/navigation/desktop/nano_universal_desktop_navigation.dart'
+    show NanoDesktopNavigationScope;
 import '../widgets/navigation/nano_navigation_panel.dart';
-import '../../features/home/buho_wallpaper.dart';
 import '../../features/automation/engine/mcp/nano_phone_mcp_controller.dart';
 import '../../features/browser/application/browser_surface_notifier.dart';
 import '../../features/browser/application/browser_thermal_guard.dart';
 import '../../features/chat/nano_everywhere/nano_floating_wrapper.dart';
 import '../../features/chat/nano_everywhere/nano_providers.dart';
+import '../../features/home/buho_wallpaper.dart';
 
 /// Conserva las ramas de navegación y da a cada pantalla el espacio de su dock.
 class ScaffoldShell extends ConsumerWidget {
@@ -20,7 +35,6 @@ class ScaffoldShell extends ConsumerWidget {
 
   final StatefulNavigationShell shell;
 
-  /// Ajusta el espacio del dock a las pantallas de listas que necesitan un borde libre.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.read(nanoPhoneMcpControllerProvider);
@@ -30,37 +44,40 @@ class ScaffoldShell extends ConsumerWidget {
     final shellColors = Theme.of(
       context,
     ).extension<NanoThemeExtension>()!.colors;
-    final isDark = shellColors is NanoDarkColors;
+    final isDark = NanoPaletteBrightness.isDark(shellColors);
 
     final route = GoRouterState.of(context);
     final location = route.matchedLocation;
     final isDashboardHome =
         location == '/dashboard' || location == '/automation';
     final isBrowser = location.startsWith('/browser');
-    // La consola tiene un editor PTY propio y necesita que el dock reserve su altura real.
     final usesTerminalEditor = route.uri.path == '/terminal/shell';
-    // Sincroniza el host del navegador: fullscreen en /browser, embebido en Inicio.
     final desiredHost = isBrowser
         ? BrowserSurfaceHost.fullscreen
         : BrowserSurfaceHost.embedded;
-    final browserVisible = isBrowser;
     final guardNotifier = ref.read(browserThermalGuardProvider.notifier);
+
     if (ref.read(browserSurfaceProvider) != desiredHost ||
-        guardNotifier.isBrowserVisible != browserVisible) {
+        guardNotifier.isBrowserVisible != isBrowser) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        // Evita leer Riverpod si el shell se desmontó antes del siguiente frame.
+        if (!context.mounted) return;
         final notifier = ref.read(browserSurfaceProvider.notifier);
         if (ref.read(browserSurfaceProvider) != desiredHost) {
           isBrowser ? notifier.showFullscreen() : notifier.showEmbedded();
         }
-        // Pausa pestañas WebView sin audio al salir del navegador hacia otras ramas.
-        guardNotifier.enforcePolicy(browserVisible: browserVisible);
+        guardNotifier.enforcePolicy(browserVisible: isBrowser);
       });
     }
 
     final webProviders = ref.watch(nanoWebProvidersProvider);
     final actionPort = ref.watch(nanoActionPortProvider);
     final audioLevel = ref.watch(nanoAudioLevelProvider);
-    final navState = ref.watch(nanoNavModeProvider);
+    final (isDrawerMode, isDrawerOpen, isFabMenuOpen) = ref.watch(
+      nanoNavModeProvider.select(
+        (s) => (s.isDrawerMode, s.isDrawerOpen, s.isFabMenuOpen),
+      ),
+    );
 
     final shellContent = Builder(
       builder: (viewportContext) => MediaQuery.removePadding(
@@ -72,30 +89,84 @@ class ScaffoldShell extends ConsumerWidget {
         child: shell,
       ),
     );
-    final boundedContent = Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: NanoBreakpoints.contentMaxWidth,
-        ),
-        child: shellContent,
-      ),
-    );
 
     final returnsHome = !branchCanPop && currentIndex != 0;
 
+    final boundedContent = (isBrowser || usesTerminalEditor)
+        ? shellContent
+        : Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: NanoBreakpoints.contentMaxWidth,
+              ),
+              child: shellContent,
+            ),
+          );
+
+    final scaffoldBody = Scaffold(
+      backgroundColor: shellColors.backgroundPrimary,
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (!isDashboardHome && isDark)
+            const Positioned.fill(
+              child: RepaintBoundary(
+                child: BuhoWallpaper(scrimOpacity: 0.45),
+              ),
+            ),
+          NanoFloatingNavigationFrame(
+            selectedIndex: currentIndex,
+            slotId: isBrowser
+                ? 'browser'
+                : (branchCanPop ? 'branch_subroute_$currentIndex' : null),
+            transparentDock: true,
+            reserveDockSpace: usesTerminalEditor,
+            writingVisible: !usesTerminalEditor,
+            protectTop: !isDashboardHome,
+            onDestinationSelected: (index) {
+              if (index == 0 && isBrowser) {
+                context.go('/dashboard');
+                return;
+              }
+              shell.goBranch(
+                index,
+                initialLocation: index == 0 || index == currentIndex,
+              );
+            },
+            child: NanoFloatingWrapper(
+              enabled: !isBrowser,
+              // Oculta el orbe cuando el rail desktop ya cubre la navegación.
+              showCollapsedOrb:
+                  !NanoBreakpoints.usesDesktopChrome(
+                    width: MediaQuery.sizeOf(context).width,
+                    isWeb: kIsWeb,
+                    platform: defaultTargetPlatform,
+                  ) &&
+                  !isDrawerMode &&
+                  !isDrawerOpen &&
+                  !isFabMenuOpen &&
+                  (currentIndex != 0 || branchCanPop),
+              webProviders: webProviders,
+              actions: actionPort,
+              audioLevel: audioLevel,
+              voiceSession: ref.read(chatProvider.notifier).voiceSession,
+              child: boundedContent,
+            ),
+          ),
+        ],
+      ),
+    );
+
     return PopScope(
-      canPop:
-          !branchCanPop &&
-          !returnsHome &&
-          !navState.isDrawerOpen &&
-          !navState.isFabMenuOpen,
-      onPopInvokedWithResult: (didPop, result) {
+      canPop: !branchCanPop && !returnsHome && !isDrawerOpen && !isFabMenuOpen,
+      onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (navState.isFabMenuOpen) {
+        if (isFabMenuOpen) {
           ref.read(nanoNavModeProvider.notifier).closeFabMenu();
           return;
         }
-        if (navState.isDrawerOpen) {
+        if (isDrawerOpen) {
           ref.read(nanoNavModeProvider.notifier).closeDrawer();
           return;
         }
@@ -105,58 +176,21 @@ class ScaffoldShell extends ConsumerWidget {
           shell.goBranch(0);
         }
       },
-      child: Scaffold(
-        backgroundColor: shellColors.backgroundPrimary,
-        resizeToAvoidBottomInset: false,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (!isDashboardHome && isDark)
-              const Positioned.fill(
-                child: RepaintBoundary(
-                  child: BuhoWallpaper(scrimOpacity: 0.45),
-                ),
-              ),
-            NanoFloatingNavigationFrame(
-              allowSideDock: true,
-              selectedIndex: currentIndex,
-              slotId: isBrowser
-                  ? 'browser'
-                  : (branchCanPop ? 'branch_subroute_$currentIndex' : null),
-              fullBleed: false,
-              transparentDock: true,
-              reserveDockSpace: usesTerminalEditor,
-              writingVisible: !usesTerminalEditor,
-              protectTop: !isDashboardHome,
-              onDestinationSelected: (index) {
-                // Al tocar Inicio desde el navegador u otra rama, siempre vuelve a la raíz de Inicio.
-                if (index == 0 && isBrowser) {
-                  context.go('/dashboard');
-                  return;
-                }
-                shell.goBranch(
-                  index,
-                  initialLocation: index == 0 || index == currentIndex,
-                );
-              },
-              child: NanoFloatingWrapper(
-                enabled: !isBrowser,
-                // En modo drawer el botón del búho reside exclusivamente en la cabecera (NanoDrawerHeader).
-                // Tampoco mostramos el orbe flotante en la pantalla principal (tab 0) ni con drawer abierto.
-                showCollapsedOrb:
-                    !navState.isDrawerMode &&
-                    !navState.isDrawerOpen &&
-                    (currentIndex != 0 || branchCanPop),
-                webProviders: webProviders,
-                actions: actionPort,
-                audioLevel: audioLevel,
-                voiceSession: ref.read(chatProvider.notifier).voiceSession,
-                child: boundedContent,
-              ),
+      child: NanoDesktopNavigationScope.isActive(context)
+          ? scaffoldBody
+          : NanoDesktopKeyboardShortcuts(
+              onGoHome: () => shell.goBranch(0, initialLocation: currentIndex == 0),
+              onOpenChat: () => context.go('/chat'),
+              onGoModels: () => shell.goBranch(1, initialLocation: currentIndex == 1),
+              onGoSettings: () =>
+                  shell.goBranch(3, initialLocation: currentIndex == 3),
+              onOpenBrowser: () => context.go('/browser'),
+              onGoTerminal: () =>
+                  shell.goBranch(2, initialLocation: currentIndex == 2),
+              onToggleSplitPane: () =>
+                  ref.read(nanoDesktopWorkspaceProvider.notifier).togglePane(),
+              child: scaffoldBody,
             ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -1,9 +1,16 @@
+import java.util.Properties
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val nanoPackagingProps = Properties().apply {
+    file("nano_packaging.properties").inputStream().use(::load)
+}
+fun packagingList(key: String): List<String> =
+    nanoPackagingProps.getProperty(key, "").split(",").map(String::trim).filter(String::isNotEmpty)
 
 android {
     namespace = "dev.nanoai.mobile"
@@ -32,11 +39,14 @@ android {
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Solo recursos de idiomas usados en la app; recorta ~80 traducciones de AndroidX/Material/MLKit.
+        resourceConfigurations += listOf("es", "en")
 
         ndk {
-            // Solo arm64-v8a: todos los binarios nativos (Xvnc, openbox,
-            // libnanoshell.so, libnanoroot.so) son aarch64.
-            abiFilters.add("arm64-v8a")
+            // APK universal: 64 bits (arm64-v8a) + 32 bits (armeabi-v7a).
+            // Flutter, CMake (nanoshell/nanoroot) y Rust (nano_adblock) compilan ambas ABIs;
+            // los binarios exclusivos de proot/LLM local permanecen en arm64-v8a.
+            abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a"))
         }
     }
 
@@ -71,35 +81,41 @@ android {
 
     signingConfigs {
         create("release") {
-            // Signing config lee credenciales de variables de entorno.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+            enableV4Signing = false
+
             val keystorePath = System.getenv("NANOAI_KEYSTORE")
             val allowDebugFallback = System.getenv("NANOAI_ALLOW_DEBUG_KEYSTORE_FOR_RELEASE") == "true"
-            if (keystorePath != null) {
+            val keyPropsFile = rootProject.file("key.properties")
+            val keyProps = Properties()
+            if (keyPropsFile.exists()) {
+                keyPropsFile.inputStream().use { keyProps.load(it) }
+            }
+
+            if (keystorePath != null && file(keystorePath).exists()) {
                 storeFile = file(keystorePath)
                 storePassword = System.getenv("NANOAI_KEYSTORE_PASS")
                 keyAlias = System.getenv("NANOAI_KEY_ALIAS")
                 keyPassword = System.getenv("NANOAI_KEY_PASS")
                 println("NanoAI: release signing con keystore externo.")
+            } else if (keyProps.containsKey("storeFile") && rootProject.file(keyProps.getProperty("storeFile")).exists()) {
+                storeFile = rootProject.file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+                println("NanoAI: release signing con key.properties.")
             } else if (allowDebugFallback) {
                 storeFile = signingConfigs.getByName("debug").storeFile
                 storePassword = signingConfigs.getByName("debug").storePassword
                 keyAlias = signingConfigs.getByName("debug").keyAlias
                 keyPassword = signingConfigs.getByName("debug").keyPassword
-                println("NanoAI: release signing con debug keystore explícitamente autorizado (SOLO DESARROLLO)")
+                println("NanoAI: release signing con debug keystore (SOLO DESARROLLO)")
             } else {
-                // AUT-P1-14: Evitar publicar o generar artefactos release firmados con debug por error.
-                val isBuildingRelease = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
-                if (isBuildingRelease) {
-                    throw org.gradle.api.InvalidUserDataException(
-                        "NanoAI [AUT-P1-14]: No se puede construir 'release' sin NANOAI_KEYSTORE configurado. " +
-                        "Para pruebas internas locales, defina la variable NANOAI_ALLOW_DEBUG_KEYSTORE_FOR_RELEASE=true."
-                    )
-                } else {
-                    storeFile = signingConfigs.getByName("debug").storeFile
-                    storePassword = signingConfigs.getByName("debug").storePassword
-                    keyAlias = signingConfigs.getByName("debug").keyAlias
-                    keyPassword = signingConfigs.getByName("debug").keyPassword
-                }
+                // Sin credenciales en código fuente: exige key.properties (gitignored),
+                // variables NANOAI_KEYSTORE_* o opt-in explícito para desarrollo.
+                println("NanoAI: sin keystore release configurado (usa key.properties o NANOAI_KEYSTORE).")
             }
         }
     }
@@ -108,14 +124,12 @@ android {
         jniLibs {
             // El runtime abre .so por ruta: deben ir comprimidas y extraerse.
             useLegacyPackaging = true
-            // Excluye libnanortime_ffi.so (60.75 MB huérfana sin consumidor) para reducir el APK
-            excludes += "**/libnanortime_ffi.so"
-            // Capa de diagnóstico Vulkan: ningún motor la necesita para inferir.
-            // No empaquetarla conserva los motores y evita 4.44 MiB comprimidos.
-            excludes += "**/libVkLayer_khronos_validation.so"
+            // Bibliotecas de terceros ya vienen stripped; omitir llvm-strip acelera el build.
+            keepDebugSymbols += listOf("**/liblitertlm_jni.so", "**/libmlkit*.so", "**/libbarhopper_v3.so")
+            excludes += packagingList("jniLibs")
         }
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += packagingList("resources")
             pickFirsts += "assets/mlkit-google-ocr-models/**"
             pickFirsts += "assets/mlkit_label_default_model/**"
         }
@@ -123,9 +137,12 @@ android {
 
     buildTypes {
         configureEach {
-            // Flutter agrega tres ABI por buildType y oculta el filtro global.
-            // Limpiarlas hace heredar arm64-v8a de defaultConfig en toda variante.
-            ndk.abiFilters.clear()
+            // Fuerza 32 y 64 bits en toda variante, incluso en el run de Android Studio,
+            // donde Flutter puede reducir abiFilters al ABI detectado del dispositivo.
+            ndk {
+                abiFilters.clear()
+                abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a"))
+            }
         }
         release {
             signingConfig = signingConfigs.getByName("release")
@@ -151,6 +168,8 @@ kotlin {
 }
 
 dependencies {
+    // Proporciona el tema Material 3 de la pantalla nativa del búho.
+    implementation("com.google.android.material:material:1.12.0")
     // Client Hints de WebView: sincroniza identidad desktop para WhatsApp Web.
     implementation("androidx.webkit:webkit:1.12.0")
     // Motor real, fijado a una versión reproducible de Google Maven.
@@ -162,9 +181,27 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     implementation("com.google.mlkit:image-labeling:17.0.8")
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
     // Extracción local de texto para convertir catálogos PDF en propuestas
     // revisables; el documento nunca modifica la tienda automáticamente.
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Nano Audio Core: Media3 (ExoPlayer + SimpleCache + DownloadManager + WorkManager).
+    val media3 = "1.5.1"
+    implementation("androidx.media3:media3-exoplayer:$media3")
+    implementation("androidx.media3:media3-exoplayer-dash:$media3")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3")
+    implementation("androidx.media3:media3-database:$media3")
+    implementation("androidx.media3:media3-exoplayer-workmanager:$media3")
+}
+
+// Excluye WebAssembly solo-Web de sherpa_onnx (-4.25 MB) y el duplicado assets/bin/cactus (-0.71 MB; se usa libcactus.so).
+tasks.matching { it.name.startsWith("copyFlutterAssets") }.configureEach {
+    doLast {
+        outputs.files.forEach {
+            file("$it/flutter_assets/packages/sherpa_onnx_web").deleteRecursively()
+            file("$it/flutter_assets/assets/bin/cactus").delete()
+        }
+    }
 }

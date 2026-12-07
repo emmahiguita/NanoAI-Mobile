@@ -26,12 +26,12 @@
 
 // â”€â”€ Registro de sesiones â”€â”€
 
-// AND-005 FIX: Validación PTY más flexible con límites razonables
-// Límites aumentados y basados en capacidades típicas de framebuffer
+// Qué hace: valida dimensiones PTY antes de abrir o redimensionar la ventana.
+// Cómo: acepta filas en [2, 512] y columnas en [10, 512], alineado con Dart.
+// Por qué: en modo horizontal con teclado abierto la terminal puede tener 4-9 filas;
+// exigir >= 10 rechazaba SIGWINCH y desincronizaba el buffer ANSI del kernel PTY.
 static int _valid_pty_size(jint rows, jint cols) {
-    // Límites relajados: mínimo 10x10, máximo 512x512
-    // Esto permite terminales grandes sin riesgo de DoS
-    return rows >= 10 && rows <= 512 && cols >= 10 && cols <= 512;
+    return rows >= 2 && rows <= 512 && cols >= 10 && cols <= 512;
 }
 
 JNIEXPORT jlong JNICALL
@@ -39,6 +39,7 @@ Java_dev_nanoai_mobile_NanoshellBridge_ptySpawn(
     JNIEnv* env, jclass cls,
     jobjectArray argv, jobjectArray envp,
     jstring ldPreload, jint rows, jint cols) {
+    (void)cls;
 
     jsize nArgv = 0, nEnvp = 0;
     char** cargv = jni_cstr_array_from_object_array(env, argv, &nArgv);
@@ -65,7 +66,8 @@ Java_dev_nanoai_mobile_NanoshellBridge_ptySpawn(
     if (nArgv > 0) {
         PtySessionRecord* rec = pty_registry_alloc();
         if (rec) {
-            int rc = pty_spawn(&rec->pty, cargv, cenvp, ld,
+            int rc = pty_spawn(&rec->pty, (const char* const*)cargv,
+                               (const char* const*)cenvp, ld,
                                (unsigned short)cols, (unsigned short)rows);
             if (rc == 0) {
                 id = rec->id;
@@ -85,6 +87,7 @@ Java_dev_nanoai_mobile_NanoshellBridge_ptySpawn(
 JNIEXPORT jint JNICALL
 Java_dev_nanoai_mobile_NanoshellBridge_ptyWrite(
     JNIEnv* env, jclass cls, jlong id, jbyteArray data) {
+    (void)cls;
 
     int fd = pty_registry_dup_fd(id);
     if (fd < 0) return -1;
@@ -100,27 +103,34 @@ Java_dev_nanoai_mobile_NanoshellBridge_ptyWrite(
     return n;
 }
 
-// â”€â”€ ptyRead: lectura no bloqueante, devuelve byte[] (null si sin datos) â”€â”€
-
+// Qué hace: lectura no bloqueante del master PTY hacia Kotlin/Dart.
+// Cómo: usa un buffer en stack de 4096 bytes para el caso habitual y solo reserva heap si cap > 4096.
+// Por qué: el polling corre hasta 20 veces/s; evitar malloc/free en cada lectura vacía elimina churn de heap.
 JNIEXPORT jbyteArray JNICALL
 Java_dev_nanoai_mobile_NanoshellBridge_ptyRead(
     JNIEnv* env, jclass cls, jlong id, jint maxBytes) {
+    (void)cls;
 
     int fd = pty_registry_dup_fd(id);
     if (fd < 0) return NULL;
 
     int cap = maxBytes > 0 ? maxBytes : 4096;
     if (cap > 65536) cap = 65536;
-    char* buf = malloc(cap);
+
+    char stack_buf[4096];
+    char* buf = cap <= (int)sizeof(stack_buf) ? stack_buf : malloc((size_t)cap);
     if (!buf) { close(fd); return NULL; }
 
     int n = pty_read(fd, buf, (size_t)cap);
     close(fd);
-    if (n <= 0) { free(buf); return NULL; }
+    if (n <= 0) {
+        if (buf != stack_buf) free(buf);
+        return NULL;
+    }
 
     jbyteArray out = (*env)->NewByteArray(env, n);
     if (out) (*env)->SetByteArrayRegion(env, out, 0, n, (const jbyte*)buf);
-    free(buf);
+    if (buf != stack_buf) free(buf);
     return out;
 }
 
@@ -129,6 +139,7 @@ Java_dev_nanoai_mobile_NanoshellBridge_ptyRead(
 JNIEXPORT jint JNICALL
 Java_dev_nanoai_mobile_NanoshellBridge_ptyResize(
     JNIEnv* env, jclass cls, jlong id, jint rows, jint cols) {
+    (void)env; (void)cls;
 
     if (!_valid_pty_size(rows, cols)) return -1;
     int fd = pty_registry_dup_fd(id);
@@ -143,6 +154,7 @@ Java_dev_nanoai_mobile_NanoshellBridge_ptyResize(
 JNIEXPORT jint JNICALL
 Java_dev_nanoai_mobile_NanoshellBridge_ptyKill(
     JNIEnv* env, jclass cls, jlong id, jint signal) {
+    (void)env; (void)cls;
 
     pid_t pid = pty_registry_pid(id);
     if (pid <= 0) return -1;
@@ -154,6 +166,7 @@ Java_dev_nanoai_mobile_NanoshellBridge_ptyKill(
 JNIEXPORT void JNICALL
 Java_dev_nanoai_mobile_NanoshellBridge_ptyClose(
     JNIEnv* env, jclass cls, jlong id) {
+    (void)env; (void)cls;
 
     pty_registry_close(id);
 }
@@ -163,19 +176,18 @@ Java_dev_nanoai_mobile_NanoshellBridge_ptyClose(
 JNIEXPORT jint JNICALL
 Java_dev_nanoai_mobile_NanoshellBridge_ptyGetPid(
     JNIEnv* env, jclass cls, jlong id) {
+    (void)env; (void)cls;
 
     pid_t pid = pty_registry_pid(id);
     return pid > 0 ? (jint)pid : -1;
 }
 
-// â”€â”€ ptyIsAlive: 1 vivo, 0 terminado (out_rc = exit code) â”€â”€
-
+// Qué hace: informa si el proceso hijo PTY sigue vivo (1) o ya terminó (0).
+// Por qué: delega en pty_registry_is_alive para limpiar child_pid bajo mutex al recolectar.
 JNIEXPORT jint JNICALL
 Java_dev_nanoai_mobile_NanoshellBridge_ptyIsAlive(
     JNIEnv* env, jclass cls, jlong id) {
-
-    pid_t pid = pty_registry_pid(id);
-    if (pid <= 0) return 0;
-    return pty_is_alive(pid, NULL);
+    (void)env; (void)cls;
+    return pty_registry_is_alive(id);
 }
 

@@ -9,6 +9,7 @@ abstract final class LiveVoiceFactory {
     required String geminiApiKey,
     String voiceName = 'Aoede',
     String? systemInstruction,
+    String? model,
   }) {
     final audio = LiveAudioChannel(
       requestPermissions: NanoRuntimeApi.instance.requestRuntimePermissions,
@@ -17,6 +18,7 @@ abstract final class LiveVoiceFactory {
       apiKey: geminiApiKey,
       voiceName: voiceName,
       systemInstruction: systemInstruction,
+      model: model ?? 'models/gemini-2.5-flash-native-audio-latest',
     );
     return LiveVoiceSession(audio: audio, client: client);
   }

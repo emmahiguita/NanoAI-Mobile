@@ -20,7 +20,7 @@ extension _LocalAuthSession on LocalAuthAdapter {
         displayName: _currentUser!.displayName,
       );
     }
-    _authStateController.add(_currentUser);
+    _emitAuthState(_currentUser);
   }
 
   /// Una cuenta activa conserva su identidad aunque otra web inicie sesión.
@@ -55,7 +55,7 @@ extension _LocalAuthSession on LocalAuthAdapter {
           email: user.email,
           displayName: user.displayName,
         );
-        _authStateController.add(user);
+        _emitAuthState(user);
       }
     } finally {
       _browserAdoption = null;

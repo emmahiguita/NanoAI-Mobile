@@ -142,16 +142,15 @@ class _NanoFloatingWrapperState extends State<NanoFloatingWrapper>
     });
   }
 
-  /// Cambiar configuración libera únicamente los recursos de la sesión vieja.
+  /// Cambiar configuración libera solo la sesión vieja y republica únicamente si cambió.
   @override
   void didUpdateWidget(covariant NanoFloatingWrapper oldWidget) {
     super.didUpdateWidget(oldWidget);
+    var publish = oldWidget.audioLevel != widget.audioLevel;
     if (oldWidget.voiceSession != widget.voiceSession) {
       voice.dispose();
-      voice = NanoAssistantVoice(
-        () => controller,
-        session: widget.voiceSession,
-      );
+      voice = NanoAssistantVoice(() => controller, session: widget.voiceSession);
+      publish = true;
     }
     if (oldWidget.webProviders != widget.webProviders ||
         oldWidget.actions != widget.actions) {
@@ -161,8 +160,9 @@ class _NanoFloatingWrapperState extends State<NanoFloatingWrapper>
       controller = _makeController();
       NanoFloatingWrapper.activeController = controller;
       overlay = NanoOverlayRuntime(controller, voice: () => voice)..attach();
+      publish = true;
     }
-    _publishExternal();
+    if (publish) _publishExternal();
   }
 
   /// Una salida no vuelve a abrir la interfaz por callbacks pendientes.

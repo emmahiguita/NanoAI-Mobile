@@ -25,15 +25,13 @@ class NanoDomainRouter {
       return NanoIntentDomain.messaging;
     }
 
-    // 2. Navegador web
+    // 2. Navegador web (radar/clima se atienden en el visor nativo del chat, no en /browser)
     if (lower.startsWith('http') ||
         lower.contains('.com') ||
         lower.contains('.org') ||
         lower.contains('navega') ||
         lower.contains('browser') ||
-        lower.contains('página') ||
-        lower.contains('radar') ||
-        lower.contains('siata')) {
+        lower.contains('página')) {
       return NanoIntentDomain.browser;
     }
 

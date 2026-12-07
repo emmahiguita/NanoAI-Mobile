@@ -1,9 +1,12 @@
+// agent_tool_execution_router.dart — Enrutador general de herramientas gobernadas.
+// QUÉ HACE: Despacha acciones de sistema Android, Linux, Shizuku, documentos y MCP,
+//   delegando el subdominio de Nano Browser y PC7 a `agent_tool_browser_router.dart`.
+// CÓMO FUNCIONA: Propaga el token de cancelación hasta los adaptadores físicos.
+// POR QUÉ EXISTE: Mantiene el enrutador limpio, modular y bajo 199 líneas (SRP).
+
 part of 'agent_tool_dispatcher.dart';
 
-/// [AgentToolExecutionRouter] — Despacho y ejecución de llamadas de herramientas (< 199 líneas).
 extension AgentToolExecutionRouter on AgentToolDispatcher {
-  /// Propaga el token propietario hasta mensajería; cerrar la UI no basta
-  /// para cancelar un intento de envío ya preparado por el mismo run.
   Future<String> _executeTool(
     ToolCall call, {
     ExecutionCancellationToken? cancellation,
@@ -11,10 +14,17 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
     if (_dynamicRegistry != null && _dynamicRegistry.supportsTool(call.tool)) {
       return await _dynamicRegistry.dispatchCall(call);
     }
-
+    if (call.tool.startsWith('nano.project.') ||
+        call.tool.startsWith('nano.git.') ||
+        call.tool == 'nano.repo.audit') {
+      return _projectHandler.execute(call);
+    }
     if (_agentMessagingAliases.contains(call.tool)) {
       return _executeMessagingTool(call, cancellation: cancellation);
     }
+    final browserOut = await _tryExecuteBrowserTool(call);
+    if (browserOut != null) return browserOut;
+
     switch (call.tool) {
       case 'screen':
         return (call.args?['readText'] == true || call.args?['mode'] == 'text')
@@ -52,70 +62,6 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
         return _uiHandler.doLongPress(call);
       case 'open_system':
         return _uiHandler.openSystem(call);
-      case 'open_url' || 'browser.open' || 'browser.navigate':
-        final urlArg = (call.textArg ?? call.selectorArg ?? '').trim();
-        if (urlArg.isEmpty) return '[tool] open_url requiere <url>.';
-        return _webHandler.openUrl(
-          urlArg,
-          packageName: (call.args?['packageName'] as String?)?.trim(),
-          agentProfile: (call.args?['agentProfile'] ?? call.args?['profile'])?.toString().trim(),
-        );
-      case 'fetch_web' || 'web_fetch' || 'http_get' || 'browser.extract' || 'browser.read_page':
-        final urlArg =
-            (call.textArg ??
-                    call.selectorArg ??
-                    (call.args?['url'] as String?) ??
-                    '')
-                .trim();
-        if (urlArg.isEmpty) return '[tool] fetch_web requiere <url>.';
-        return _webHandler.fetchWeb(urlArg);
-      case 'search_knowledge' || 'search_web' || 'browser.search':
-        final q =
-            (call.textArg ??
-                    call.selectorArg ??
-                    (call.args?['query'] as String?) ??
-                    '')
-                .trim();
-        if (q.isEmpty) {
-          return '[tool] search_knowledge requiere "query" o texto.';
-        }
-        return _webHandler.searchKnowledge(q);
-      case 'browser.inspect_dom' || 'inspect_dom' || 'dom':
-        return _browserDomHandler.inspectDom();
-      case 'browser.wait_for' || 'wait_for':
-        return _browserDomHandler.waitFor(call);
-      case 'browser.fill_form' || 'fill_form':
-        return _browserDomHandler.fillForm(call);
-      case 'browser.click' || 'browser_click':
-        return _browserDomHandler.clickElement(call);
-      case 'browser.download':
-        return _browserDomHandler.downloadUrl(call);
-      case 'browser.list_tabs' || 'tabs':
-        return _browserDomHandler.listTabs();
-      case 'browser_ai_query' || 'reverse_agent_query':
-        final provider =
-            (call.args?['provider'] as String?)?.trim() ?? 'gemini';
-        final prompt =
-            (call.args?['prompt'] as String?) ??
-            call.textArg ??
-            call.selectorArg ??
-            '';
-        return _browserAgentHandler.executeQuery(
-          provider: provider,
-          prompt: prompt,
-          headless: call.args?['headless'] != false,
-        );
-      case 'browser.ai.ask' ||
-          'browser.ai.providers' ||
-          'browser.ai.open' ||
-          'browser.ai.get_response' ||
-          'browser.ai.list':
-        final adapter = _browserAiAdapter;
-        if (adapter != null) {
-          final outcome = await adapter.execute(call);
-          return outcome.feedback;
-        }
-        return '[error] BrowserAiAdapter no está disponible.';
       case 'launch_app':
         return _handleLaunchApp(call);
       case 'notifications':
@@ -124,27 +70,25 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
         return _deviceHandler.deviceState();
       case 'shizuku_query_package':
         final pkgArg = (call.textArg ?? call.selectorArg ?? '').trim();
-        if (pkgArg.isEmpty) {
-          return '[tool] shizuku_query_package requiere <packageName>.';
-        }
-        return _shizukuHandler.queryPackage(pkgArg);
+        return pkgArg.isEmpty
+            ? '[tool] shizuku_query_package requiere <packageName>.'
+            : _shizukuHandler.queryPackage(pkgArg);
       case 'force_stop_package':
         final pkgArg2 = (call.textArg ?? call.selectorArg ?? '').trim();
-        if (pkgArg2.isEmpty) {
-          return '[tool] force_stop_package requiere <packageName>.';
-        }
-        return _shizukuHandler.forceStop(
-          pkgArg2,
-          platformStateReader: _platformStateReader,
-        );
+        return pkgArg2.isEmpty
+            ? '[tool] force_stop_package requiere <packageName>.'
+            : _shizukuHandler.forceStop(pkgArg2, platformStateReader: _platformStateReader);
       case 'install_package':
         final apkArg = (call.textArg ?? call.selectorArg ?? '').trim();
-        if (apkArg.isEmpty) return '[tool] install_package requiere <apkPath>.';
-        return _shizukuHandler.install(apkArg);
+        return apkArg.isEmpty
+            ? '[tool] install_package requiere <apkPath>.'
+            : _shizukuHandler.install(apkArg);
       case 'grant_specific_permission':
         final pkgArg3 = (call.textArg ?? call.selectorArg ?? '').trim();
         final permArg = ((call.args?['permission'] as String?) ?? '').trim();
-        if (pkgArg3.isEmpty || permArg.isEmpty) return '[tool] grant_specific_permission requiere <packageName> y permission.';
+        if (pkgArg3.isEmpty || permArg.isEmpty) {
+          return '[tool] grant_specific_permission requiere <packageName> y permission.';
+        }
         return _shizukuHandler.grantPermission(pkgArg3, permArg);
       case 'reply_notification':
         return _handleReplyNotification(call);
@@ -156,7 +100,14 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
         return _adbHandler.execute(call);
       case 'dev.run_benchmark' || 'run_benchmark' || 'benchmark':
         return _benchmarkHandler.execute(call);
-      case 'doc.analyze' || 'doc.summarize' || 'doc.draft' || 'doc.query' || 'doc.library_query' || 'doc.compare' || 'math.evaluate' || 'logic.evaluate':
+      case 'doc.analyze' ||
+          'doc.summarize' ||
+          'doc.draft' ||
+          'doc.query' ||
+          'doc.library_query' ||
+          'doc.compare' ||
+          'math.evaluate' ||
+          'logic.evaluate':
         return _documentIntelligenceHandler.execute(call);
       case 'linux.list' ||
           'linux.readFile' ||
@@ -172,20 +123,14 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
           'agy' ||
           'agy.run':
         return _linuxHandler.executeLinuxTool(call, registry);
-      case 'mcp.read' ||
-          'mcp.device' ||
-          'mcp.externalWrite' ||
-          'mcp.privileged':
+      case 'mcp.read' || 'mcp.device' || 'mcp.externalWrite' || 'mcp.privileged':
         return _mcpHandler.executeMcpTool(call);
       case 'personal.getStyle' ||
           'personal.findExamples' ||
           'conversation.classify' ||
           'conversation.composePersonal':
         final bridge = _formalToolBridge;
-        if (bridge == null) {
-          return '[tool] Puente formalToolRouter no configurado.';
-        }
-        return bridge(call);
+        return bridge == null ? '[tool] Puente formalToolRouter no configurado.' : bridge(call);
       default:
         if (call.tool.toLowerCase().startsWith('nano.linux.')) {
           return _semanticLinuxHandler.handleToolCall(call);

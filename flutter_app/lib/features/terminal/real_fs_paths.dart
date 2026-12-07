@@ -25,11 +25,14 @@ class RealFsPathResolver {
 
   /// Convierte un path virtual [p] al path real en disco sin escapar del raíz.
   String resolve(String p) {
+    // Normaliza separadores Windows (`\`) y descarta prefijos de unidad (`C:\`) para impedir escapes.
+    var normalized = p.replaceAll('\\', '/').trim();
+    normalized = normalized.replaceFirst(RegExp(r'^[a-zA-Z]:'), '');
     var parts = cwd == '/'
         ? <String>[]
         : cwd.split('/').where((s) => s.isNotEmpty).toList();
-    if (p.startsWith('/')) parts = [];
-    for (final seg in p.split('/')) {
+    if (normalized.startsWith('/')) parts = [];
+    for (final seg in normalized.split('/')) {
       if (seg.isEmpty || seg == '.') continue;
       if (seg == '..') {
         if (parts.isNotEmpty) parts.removeLast();
@@ -38,6 +41,11 @@ class RealFsPathResolver {
       parts.add(seg);
     }
     final rel = parts.join('/');
+    final rootNorm = _root.path.replaceAll('\\', '/');
+    final candidate = rel.isEmpty ? rootNorm : '$rootNorm/$rel';
+    if (candidate != rootNorm && !candidate.startsWith('$rootNorm/')) {
+      return _root.path;
+    }
     return rel.isEmpty ? _root.path : '${_root.path}/$rel';
   }
 

@@ -34,6 +34,7 @@ class OmniVoiceSynthesisBackend
 
   @override
   Future<bool> speakAndWait(String text, {bool onlineVoice = false}) async {
+    if (LiveAudioChannel.audioOutputMuted.value) return false;
     final cleanText = SpokenTextCleaner.clean(text);
     if (cleanText.isEmpty) return false;
     final profileId = profileIdProvider();
@@ -79,13 +80,14 @@ class OmniVoiceSynthesisBackend
       if (openedAudio) await _audio.stopDuplex();
     }
     if (_cancelled) return false;
-    return _speakFallback(text, onlineVoice: onlineVoice);
+    // V26: el fallback debe recibir el texto ya limpiado, no el crudo.
+    return _speakFallback(cleanText, onlineVoice: onlineVoice);
   }
 
   Future<bool> _speakFallback(String text, {required bool onlineVoice}) async {
     final fb = _fallback;
     if (fb is CompletedSpeechSynthesisBackend) {
-      return (fb as CompletedSpeechSynthesisBackend).speakAndWait(
+      return fb.speakAndWait(
         text,
         onlineVoice: onlineVoice,
       );

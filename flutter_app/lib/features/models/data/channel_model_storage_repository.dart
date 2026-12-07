@@ -1,19 +1,24 @@
+import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:nanoai/core/services/nano_runtime_api.dart';
+import 'package:nanoai/features/models/data/desktop_model_storage_scanner.dart';
 import 'package:nanoai/features/models/domain/detected_model.dart';
 import 'package:nanoai/features/models/domain/model_storage_repository.dart';
 
-/// Implementación real sobre el canal `com.nanoai/model_storage` (Kotlin).
+/// Implementación real sobre el canal `com.nanoai/model_storage` (Kotlin) o scanner nativo en PC.
 ///
-/// El escaneo (walk del árbol SAF) corre en Kotlin: cruzar la frontera solo
-/// con metadatos evita serializar miles de nodos en Dart.
+/// El escaneo (walk del árbol SAF en Android o directorios `models/` en PC)
+/// verifica cabeceras binarias sin cargar los pesos completos en memoria.
 class ChannelModelStorageRepository implements ModelStorageRepository {
   const ChannelModelStorageRepository();
 
   static const _channel = MethodChannel(NanoRuntimeChannels.modelStorage);
+  static bool get _isDesktop =>
+      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
   @override
   Future<String?> pickTree() async {
+    if (_isDesktop) return DesktopModelStorageScanner.defaultModelsDir();
     try {
       return await _channel.invokeMethod<String>('pickTree');
     } on PlatformException {
@@ -24,11 +29,13 @@ class ChannelModelStorageRepository implements ModelStorageRepository {
 
   @override
   Future<String?> persistedTree() async {
+    if (_isDesktop) return DesktopModelStorageScanner.defaultModelsDir();
     return await _channel.invokeMethod<String>('persistedTree');
   }
 
   @override
   Future<List<DetectedModel>> scan() async {
+    if (_isDesktop) return DesktopModelStorageScanner.scanDesktopModels();
     final raw = await _channel.invokeMethod<List<dynamic>>('scan');
     if (raw == null) {
       throw StateError('storage tree no concedido');
@@ -40,11 +47,18 @@ class ChannelModelStorageRepository implements ModelStorageRepository {
 
   @override
   Future<String?> openFd(String uri) async {
+    if (_isDesktop) {
+      final parsed = Uri.tryParse(uri);
+      return (parsed != null && parsed.scheme == 'file')
+          ? parsed.toFilePath()
+          : uri;
+    }
     return await _channel.invokeMethod<String>('openFd', {'uri': uri});
   }
 
   @override
   Future<List<DetectedModel>> scanAll() async {
+    if (_isDesktop) return DesktopModelStorageScanner.scanDesktopModels();
     final raw = await _channel.invokeMethod<List<dynamic>>('scanAll');
     if (raw == null) {
       throw StateError('acceso a todos los archivos no concedido');
@@ -56,11 +70,13 @@ class ChannelModelStorageRepository implements ModelStorageRepository {
 
   @override
   Future<bool> hasAllFilesAccess() async {
+    if (_isDesktop) return true;
     return await _channel.invokeMethod<bool>('hasAllFilesAccess') ?? false;
   }
 
   @override
   Future<bool> requestAllFilesAccess() async {
+    if (_isDesktop) return true;
     try {
       return await _channel.invokeMethod<bool>('requestAllFilesAccess') ??
           false;

@@ -1,7 +1,7 @@
 // nano_plugin_manager.dart — Registro de plugins de capacidades de Nano.
-// QUÉ HACE: Define los plugins (Web, Linux, MCP, Skills, Mensajería) y persiste si están activos.
-// CÓMO FUNCIONA: Cada plugin cubre prefijos de herramientas; NanoSecureActionGateway consulta
-//   `isToolEnabled` antes de despachar. El estado vive en SharedPreferences.
+// QUÉ HACE: Define los plugins (Web, DevTools, PC7 Context7, Linux, MCP, Mensajería) y persiste estado.
+// CÓMO FUNCIONA: Cada plugin cubre prefijos de herramientas; `isToolEnabled` evalúa el prefijo
+//   más específico primero para que `browser.inspect_services` o `mcp.context7` nunca queden eclipsados.
 // POR QUÉ: Desactivar un plugin revoca sus herramientas para el navegador y los Skills sin
 //   tocar permisos Android; activarlo NO concede permisos que el código nativo no otorgue.
 library;
@@ -25,13 +25,41 @@ class NanoPlugin {
     this.enabledByDefault = true,
   });
 
+  /// Devuelve la longitud del prefijo más específico que cubre [tool], o 0 si no aplica.
+  int bestMatchLength(String tool) {
+    var best = 0;
+    for (final p in toolPrefixes) {
+      if (tool.startsWith(p) && p.length > best) best = p.length;
+    }
+    return best;
+  }
+
   /// Indica si [tool] pertenece a este plugin por prefijo exacto de familia.
-  bool covers(String tool) => toolPrefixes.any((p) => tool.startsWith(p));
+  bool covers(String tool) => bestMatchLength(tool) > 0;
 }
 
-/// Catálogo fijo: solo capacidades que existen en el repositorio.
+/// Catálogo fijo: solo capacidades reales conectadas en el repositorio.
 abstract final class NanoPluginCatalog {
   static const all = <NanoPlugin>[
+    NanoPlugin(
+      id: 'devtools_inspector',
+      title: 'DevTools & Análisis de Red',
+      description:
+          'Inspector web en tiempo real: cascada HTTP/WS, cabeceras, DOM/CSS vivo, Cookies HttpOnly, Consola JS y Auditoría Web/TLS.',
+      toolPrefixes: [
+        'browser_inspect_services',
+        'browser.inspect_services',
+        'browser_audit_security',
+        'browser.audit_security',
+      ],
+    ),
+    NanoPlugin(
+      id: 'pc7_context7',
+      title: 'Plugin PC7 (Context7 Docs)',
+      description:
+          'Consulta en vivo documentación oficial y código actualizado vía MCP Context7 en el navegador y agentes.',
+      toolPrefixes: ['pc7.', 'context7.', 'mcp.context7'],
+    ),
     NanoPlugin(
       id: 'web_automation',
       title: 'Automatización web',
@@ -56,12 +84,6 @@ abstract final class NanoPluginCatalog {
       title: 'Asistente de mensajería',
       description: 'Preparar respuestas de WhatsApp; el envío exige confirmación.',
       toolPrefixes: ['whatsapp.'],
-    ),
-    NanoPlugin(
-      id: 'devtools_inspector',
-      title: 'DevTools & Microservicios',
-      description: 'Inspección en vivo de fetch/XHR (status HTTP), consola JS y Service Workers.',
-      toolPrefixes: ['browser_inspect_services', 'browser.inspect_services'],
     ),
   ];
 }
@@ -91,12 +113,19 @@ class NanoPluginManager extends StateNotifier<Map<String, bool>> {
     await prefs.setBool('$_prefix$id', enabled);
   }
 
-  /// Falla cerrado: una herramienta sin plugin propietario no se considera habilitada.
+  /// Evalúa el plugin con el prefijo más específico; falla cerrado si ninguno aplica.
   bool isToolEnabled(String tool) {
+    NanoPlugin? matched;
+    var matchedLen = 0;
     for (final plugin in NanoPluginCatalog.all) {
-      if (plugin.covers(tool)) return state[plugin.id] ?? false;
+      final len = plugin.bestMatchLength(tool);
+      if (len > matchedLen) {
+        matched = plugin;
+        matchedLen = len;
+      }
     }
-    return false;
+    if (matched == null) return false;
+    return state[matched.id] ?? false;
   }
 }
 

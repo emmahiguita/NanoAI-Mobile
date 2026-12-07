@@ -48,7 +48,8 @@ abstract interface class SpeechSynthesisBackend {
 }
 
 /// Los motores con eventos distinguen audio finalizado de una solicitud aceptada.
-abstract interface class CompletedSpeechSynthesisBackend {
+abstract interface class CompletedSpeechSynthesisBackend
+    implements SpeechSynthesisBackend {
   Future<bool> speakAndWait(String text, {bool onlineVoice = false});
 }
 

@@ -8,12 +8,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/performance/nano_device_performance_tier.dart';
 import '../../domain/browser_tab_model.dart';
+import 'browser_tab_drag_reorder.dart';
 import 'browser_window_tab_pill.dart';
+
+part 'browser_window_tabs_strip_add_button.part.dart';
 
 class BrowserWindowTabsStrip extends StatefulWidget {
   final List<BrowserTabModel> tabs;
   final String activeTabId;
   final ValueChanged<String> onSelectTab, onCloseTab;
+  final void Function(int oldIndex, int newIndex) onReorderTabs;
   final VoidCallback onAddTab;
 
   const BrowserWindowTabsStrip({
@@ -22,6 +26,7 @@ class BrowserWindowTabsStrip extends StatefulWidget {
     required this.activeTabId,
     required this.onSelectTab,
     required this.onCloseTab,
+    required this.onReorderTabs,
     required this.onAddTab,
   });
 
@@ -79,16 +84,20 @@ class _BrowserWindowTabsStripState extends State<BrowserWindowTabsStrip> {
     }
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
+    final size = MediaQuery.sizeOf(context);
+    final isCompactLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape &&
+        size.height < 540;
     final touchSize = theme.platform == TargetPlatform.iOS ? 38.0 : 40.0;
-    final visualHeight = isLandscape ? 26.0 : 32.0;
+    final visualHeight = isCompactLandscape ? 26.0 : 32.0;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final useBlur = NanoDevicePerformanceTier.instance.allowDockBackdropBlur;
     final bg = isDark
         ? theme.colorScheme.surface.withValues(alpha: useBlur ? 0.62 : 0.96)
-        : theme.colorScheme.surfaceContainerHigh.withValues(alpha: useBlur ? 0.72 : 0.96);
+        : theme.colorScheme.surfaceContainerHigh.withValues(
+            alpha: useBlur ? 0.72 : 0.96,
+          );
     final border = isDark
         ? Colors.white.withValues(alpha: 0.10)
         : theme.colorScheme.outlineVariant.withValues(alpha: 0.22);
@@ -106,10 +115,17 @@ class _BrowserWindowTabsStripState extends State<BrowserWindowTabsStrip> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final width = constraints.maxWidth;
-                final maxCap = isLandscape ? 140.0 : 170.0;
-                final minCap = isLandscape ? 104.0 : 116.0;
-                final ideal = widget.tabs.isEmpty ? maxCap : (width / widget.tabs.length) - 6.0;
-                final pillWidth = ideal.clamp(minCap, maxCap).clamp(0.0, width).toDouble();
+                final maxCap = isCompactLandscape
+                    ? 140.0
+                    : (width >= 760 ? 210.0 : 170.0);
+                final minCap = isCompactLandscape ? 104.0 : 116.0;
+                final ideal = widget.tabs.isEmpty
+                    ? maxCap
+                    : (width / widget.tabs.length) - 6.0;
+                final pillWidth = ideal
+                    .clamp(minCap, maxCap)
+                    .clamp(0.0, width)
+                    .toDouble();
                 final extent = pillWidth + 6;
                 _revealActive(width, extent, reduceMotion);
                 return ListView.builder(
@@ -120,19 +136,23 @@ class _BrowserWindowTabsStripState extends State<BrowserWindowTabsStrip> {
                   itemExtent: extent,
                   itemBuilder: (context, index) {
                     final tab = widget.tabs[index];
-                    return Padding(
+                    return BrowserTabDragReorder(
                       key: ValueKey(tab.id),
-                      padding: const EdgeInsetsDirectional.only(end: 6),
-                      child: BrowserWindowTabPill(
-                        tab: tab,
-                        isSelected: tab.id == widget.activeTabId,
-                        isDark: isDark,
-                        isLandscape: isLandscape,
-                        visualHeight: visualHeight,
-                        touchSize: touchSize,
-                        canClose: widget.tabs.length > 1,
-                        onSelectTab: widget.onSelectTab,
-                        onCloseTab: widget.onCloseTab,
+                      index: index,
+                      onReorder: widget.onReorderTabs,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 6),
+                        child: BrowserWindowTabPill(
+                          tab: tab,
+                          isSelected: tab.id == widget.activeTabId,
+                          isDark: isDark,
+                          isLandscape: isCompactLandscape,
+                          visualHeight: visualHeight,
+                          touchSize: touchSize,
+                          canClose: widget.tabs.length > 1,
+                          onSelectTab: widget.onSelectTab,
+                          onCloseTab: widget.onCloseTab,
+                        ),
                       ),
                     );
                   },
@@ -141,54 +161,24 @@ class _BrowserWindowTabsStripState extends State<BrowserWindowTabsStrip> {
             ),
           ),
           const SizedBox(width: 4),
-          _buildAddButton(context, isDark, isLandscape, touchSize),
+          _buildBrowserAddButton(
+            context: context,
+            isDark: isDark,
+            isLandscape: isCompactLandscape,
+            touchSize: touchSize,
+            onAddTab: widget.onAddTab,
+          ),
         ],
       ),
     );
 
     return ClipRect(
       child: useBlur
-          ? BackdropFilter(filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24), child: stripBody)
+          ? BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+              child: stripBody,
+            )
           : stripBody,
-    );
-  }
-
-  /// Mantiene el círculo compacto y amplía el área del botón hacia su margen.
-  Widget _buildAddButton(BuildContext context, bool isDark, bool isLandscape, double touchSize) {
-    final size = isLandscape ? 26.0 : 32.0;
-    final fillAlpha = isDark ? 0.08 : 0.05;
-    final borderAlpha = isDark ? 0.10 : 0.06;
-    final baseColor = isDark ? Colors.white : Colors.black;
-    final icon = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: baseColor.withValues(alpha: fillAlpha),
-        shape: BoxShape.circle,
-        border: Border.all(color: baseColor.withValues(alpha: borderAlpha), width: 0.8),
-      ),
-      child: Icon(
-        CupertinoIcons.plus,
-        size: isLandscape ? 13 : 16,
-        color: Theme.of(context).colorScheme.onSurface,
-      ),
-    );
-    return Tooltip(
-      message: 'Nueva pestaña',
-      child: SizedBox.square(
-        dimension: touchSize,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () {
-              HapticFeedback.lightImpact();
-              widget.onAddTab();
-            },
-            child: Center(child: icon),
-          ),
-        ),
-      ),
     );
   }
 }

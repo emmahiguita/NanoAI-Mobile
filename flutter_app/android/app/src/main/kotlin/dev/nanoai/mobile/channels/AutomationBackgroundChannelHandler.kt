@@ -11,17 +11,16 @@ import androidx.core.app.NotificationManagerCompat
 import dev.nanoai.mobile.NanoApplication
 import dev.nanoai.mobile.automation.AutomationRuntimeService
 import dev.nanoai.mobile.notifications.NanoOwnNotificationChannels
-import dev.nanoai.mobile.notifications.NanoOwnNotificationsPresenter
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 /**
  * QUÉ HACE: Gestiona el estado y configuración del runtime de automatización en segundo plano
- * y la opción de mostrar siempre las notificaciones propias de Nano en el panel del sistema.
- * CÓMO FUNCIONA: Expone `status`, `setEnabled`, `setAlwaysShowInPanel`, `requestBatteryExemption`
+ * y expone el estado del interruptor opt-in de borradores IA en notificaciones.
+ * CÓMO FUNCIONA: Expone `status`, `setEnabled`, `requestBatteryExemption`
  * y `openAppNotificationSettings` sobre el canal `com.nanoai/automation_background`.
- * POR QUÉ: Permite controlar desde la UI que las notificaciones completas de Nano con su icono
- * se publiquen y muestren siempre en el panel de notificaciones de Android (< 150 líneas).
+ * POR QUÉ: Permite controlar desde la UI el procesamiento en segundo plano y los permisos
+ * reales de notificaciones sin disparar borradores pregrabados de demostración (< 150 líneas).
  */
 class AutomationBackgroundChannelHandler(
     private val activity: Activity,
@@ -35,8 +34,8 @@ class AutomationBackgroundChannelHandler(
                 result.success(
                     mapOf(
                         "backgroundEnabled" to isBackgroundEnabled(activity),
-                        "alwaysShowInPanel" to NanoOwnNotificationChannels
-                            .isAlwaysShowInPanelEnabled(activity),
+                        "draftNotificationsEnabled" to NanoOwnNotificationChannels
+                            .isDraftNotificationsEnabled(activity),
                         "listenerGranted" to NotificationManagerCompat
                             .getEnabledListenerPackages(activity)
                             .contains(activity.packageName),
@@ -58,23 +57,6 @@ class AutomationBackgroundChannelHandler(
                     .edit()
                     .putBoolean(KEY_ENABLED, enabled)
                     .apply()
-                result.success(true)
-            }
-
-            "setAlwaysShowInPanel" -> {
-                val enabled = call.argument<Boolean>("enabled") != false
-                NanoOwnNotificationChannels.setAlwaysShowInPanelEnabled(activity, enabled)
-                if (enabled) {
-                    NanoOwnNotificationsPresenter.notifyDraftReady(
-                        activity,
-                        mapOf(
-                            "draftId" to "panel_preview_active",
-                            "sender" to "Carlos (Cliente WhatsApp)",
-                            "originalMessage" to "Hola, ¿tienen disponibilidad para automatizar mi WhatsApp hoy?",
-                            "draftText" to "Hola Carlos, sí tenemos disponibilidad hoy. Te comparto el catálogo con IA.",
-                        ),
-                    )
-                }
                 result.success(true)
             }
 

@@ -155,7 +155,7 @@ class _RuleExpandedDetails extends StatelessWidget {
         const SizedBox(height: 10),
         Divider(color: visual.inputFill, height: 1),
         const SizedBox(height: 10),
-        _DetailRow(label: 'Disparo', value: _RuleCard._triggerLabel(rule.trigger)),
+        _DetailRow(label: 'Disparo', value: _RuleCardFormatters.triggerLabel(rule.trigger)),
         _DetailRow(label: 'Acción', value: rule.action.label),
         if (rule.action == RuleAction.sendMessage)
           _DetailRow(label: 'Contactos', value: rule.recipients.map((recipient) => recipient.name).join(', ')),
@@ -163,9 +163,9 @@ class _RuleExpandedDetails extends StatelessWidget {
           _DetailRow(label: rule.action == RuleAction.sendMedia ? 'Archivo' : 'Texto', value: mediaText),
         _DetailRow(
           label: 'Estado',
-          value: '$outcomeLabel · ${lastFired == null ? "nunca disparó" : _RuleCard._ddmmy(lastFired!)}',
+          value: '$outcomeLabel · ${lastFired == null ? "nunca disparó" : _RuleCardFormatters.ddmmy(lastFired!)}',
         ),
-        _DetailRow(label: 'Creada', value: _RuleCard._ddmmy(rule.createdAt)),
+        _DetailRow(label: 'Creada', value: _RuleCardFormatters.ddmmy(rule.createdAt)),
         _DetailRow(label: 'ID', value: rule.id),
         const SizedBox(height: 4),
         Align(

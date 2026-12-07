@@ -6,9 +6,12 @@
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:nanoai/features/browser/infrastructure/browser_universal_shield_adapter.dart';
 
 import 'tiktok_web_adapter.dart';
 import 'tiktok_web_control_deck.dart';
@@ -17,7 +20,10 @@ import 'tiktok_web_scripts.dart';
 class TikTokWebScreen extends StatefulWidget {
   const TikTokWebScreen({super.key});
 
-  static final InAppWebViewKeepAlive _keepAlive = InAppWebViewKeepAlive();
+  static bool get _supportsKeepAlive =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+  static final InAppWebViewKeepAlive? _keepAlive =
+      _supportsKeepAlive ? InAppWebViewKeepAlive() : null;
   static final TikTokWebAdapter _persistentAdapter = TikTokWebAdapter();
   static bool _hasCreatedPersistentWebView = false;
 
@@ -141,7 +147,10 @@ class _TikTokWebScreenState extends State<TikTokWebScreen> {
               child: InAppWebView(
                 keepAlive: TikTokWebScreen._keepAlive,
                 initialUrlRequest: null,
-                initialSettings: TikTokWebAdapter.buildWebViewSettings(),
+                initialSettings: TikTokWebAdapter.buildWebViewSettings()
+                  ..useShouldInterceptRequest = true,
+                shouldInterceptRequest: (_, req) async =>
+                    BrowserUniversalShieldAdapter.interceptRequest(req, pageUrl: 'https://www.tiktok.com'),
                 initialUserScripts: UnmodifiableListView<UserScript>([
                   UserScript(
                     groupName: 'tiktok_web_viewport',
@@ -156,7 +165,8 @@ class _TikTokWebScreenState extends State<TikTokWebScreen> {
                 ]),
                 onWebViewCreated: (controller) {
                   _adapter.attachController(controller);
-                  if (!TikTokWebScreen._hasCreatedPersistentWebView) {
+                  if (!TikTokWebScreen._supportsKeepAlive ||
+                      !TikTokWebScreen._hasCreatedPersistentWebView) {
                     TikTokWebScreen._hasCreatedPersistentWebView = true;
                     unawaited(_bootFirstLoad(controller));
                   }

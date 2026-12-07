@@ -99,10 +99,16 @@ internal class NanoRendererCrashMonitor(
         }.getOrDefault(false)
     }
 
-    /** Libera las referencias de seguimiento al cerrar o recrear una pestaña. */
-    fun detach(tabId: String) {
+    /** Devuelve el viewId actualmente asociado a la pestaña indicada, si existe. */
+    fun boundViewId(tabId: String): String? = attachedTabs[tabId]
+
+    /** Libera las referencias de seguimiento y desacopla el cliente nativo al cerrar una pestaña. */
+    fun detach(tabId: String, webView: WebView? = null) {
         trackedProcesses.remove(tabId)
         attachedTabs.remove(tabId)
+        if (webView != null && isSupported()) {
+            runCatching { WebViewCompat.setWebViewRenderProcessClient(webView, null) }
+        }
     }
 
     /** Limpia todo el estado al cerrar el motor Flutter. */

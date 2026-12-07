@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../application/browser_readability_extractor.dart';
+import 'browser_dialog_helper.dart';
 import 'browser_floating_panel.dart';
 
 class BrowserReaderModeSheet extends StatefulWidget {
@@ -73,12 +74,7 @@ class _BrowserReaderModeSheetState extends State<BrowserReaderModeSheet> {
                     ClipboardData(text: widget.article.textContent),
                   );
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('📋 Texto del artículo copiado'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
+                    BrowserDialogHelper.showFeedback(context, 'Texto del artículo copiado');
                   }
                 },
               ),

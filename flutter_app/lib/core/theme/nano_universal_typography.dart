@@ -18,27 +18,38 @@ class NanoUniversalTextScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
     final colors = NanoThemeExtension.of(context).colors;
     final baseStyle = Theme.of(context).textTheme.bodyMedium;
-    final clampedScaler = media.textScaler.clamp(
+
+    return DefaultTextStyle.merge(
+      style: (baseStyle ?? const TextStyle()).copyWith(
+        fontFamily: 'Inter',
+        color: colors.onSurface,
+        decoration: TextDecoration.none,
+      ),
+      child: IconTheme.merge(
+        data: IconThemeData(color: colors.onSurface),
+        child: _ClampedTextScaleScope(child: child),
+      ),
+    );
+  }
+}
+
+/// Acota la escala tipográfica sin suscribir la raíz a cambios de `viewInsets` del teclado.
+class _ClampedTextScaleScope extends StatelessWidget {
+  const _ClampedTextScaleScope({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final clamped = scaler.clamp(minScaleFactor: 0.85, maxScaleFactor: 1.25);
+    if (clamped == scaler) return child;
+    return MediaQuery.withClampedTextScaling(
       minScaleFactor: 0.85,
       maxScaleFactor: 1.25,
-    );
-
-    return MediaQuery(
-      data: media.copyWith(textScaler: clampedScaler),
-      child: DefaultTextStyle.merge(
-        style: (baseStyle ?? const TextStyle()).copyWith(
-          fontFamily: 'Inter',
-          color: colors.onSurface,
-          decoration: TextDecoration.none,
-        ),
-        child: IconTheme.merge(
-          data: IconThemeData(color: colors.onSurface),
-          child: child,
-        ),
-      ),
+      child: child,
     );
   }
 }

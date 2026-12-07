@@ -9,23 +9,28 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import org.json.JSONArray
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Sniffer WebView headless multimodo (Video MP4, Audio M4A/MP3 y Galería de Fotos).
+ * QUÉ HACE: Ejecuta un `WebView` headless multimodo para detectar flujos descargables
+ * de video MP4, audio M4A/MP3 e imágenes HD a partir de una URL web.
  *
- * QUÉ HACE:
- * Carga la URL objetivo en un WebView oculto con User-Agent móvil, intercepta
- * flujos CDN reales en `shouldInterceptRequest` y ejecuta un extractor JS sobre
- * `ytInitialPlayerResponse`, `hd_src`/`sd_src`, `<video>`, `<audio>` e imágenes HD.
+ * CÓMO FUNCIONA: Intercepta peticiones de red en `shouldInterceptRequest`, lanza un
+ * escaneo DOM en `onPageFinished` delegando el parseo a [NanoSnaptubeDomParser] y
+ * garantiza timeout acotado ([TIMEOUT_MS]) más destrucción del `WebView` en [cleanup].
+ *
+ * POR QUÉ EXISTE: Aísla el ciclo de vida del `WebView` temporal y sus timers para
+ * evitar fugas de memoria nativa, manteniéndose por debajo de 200 líneas.
  */
 class NanoSnaptubeSniffer(private val context: Context) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var activeWebView: WebView? = null
+    private var activeTimeout: Runnable? = null
+    private var activeRetry: Runnable? = null
 
+    /** Resuelve una única URL preferida (audio o video) para descargas rápidas. */
     fun sniff(url: String, audioOnly: Boolean = false, onResult: (String?, String?) -> Unit) {
         sniffFormats(url, "Web", audioOnly) { formats, err ->
             val preferred = if (audioOnly) {
@@ -37,6 +42,7 @@ class NanoSnaptubeSniffer(private val context: Context) {
         }
     }
 
+    /** Descubre todos los formatos multimedia disponibles en [url] con timeout acotado. */
     @SuppressLint("SetJavaScriptEnabled")
     fun sniffFormats(
         url: String,
@@ -45,7 +51,8 @@ class NanoSnaptubeSniffer(private val context: Context) {
         onResult: (formats: List<ResolvedFormatItem>, error: String?) -> Unit,
     ) {
         mainHandler.post {
-            cleanup()
+            // Destruir síncronamente en el hilo principal evita destruir el WebView recién creado.
+            destroyActiveNow()
             val resolved = AtomicBoolean(false)
             val collected = Collections.synchronizedList(mutableListOf<ResolvedFormatItem>())
             val ts = System.currentTimeMillis().toString().takeLast(6)
@@ -55,13 +62,14 @@ class NanoSnaptubeSniffer(private val context: Context) {
                 val snapshot = synchronized(collected) { collected.distinctBy { "${it.kind}:${it.url}" } }
                 if (!force && snapshot.isEmpty()) return
                 if (resolved.compareAndSet(false, true)) {
-                    cleanup()
+                    destroyActiveNow()
                     if (snapshot.isNotEmpty()) onResult(snapshot, null)
                     else onResult(emptyList(), "No se detectó flujo multimedia en $serviceName")
                 }
             }
 
             val timeoutRunnable = Runnable { finishIfReady(force = true) }
+            activeTimeout = timeoutRunnable
             mainHandler.postDelayed(timeoutRunnable, TIMEOUT_MS)
 
             val wv = WebView(context.applicationContext).apply {
@@ -72,129 +80,90 @@ class NanoSnaptubeSniffer(private val context: Context) {
                 settings.userAgentString = MOBILE_UA
 
                 webViewClient = object : WebViewClient() {
-                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                    override fun shouldInterceptRequest(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                    ): WebResourceResponse? {
                         val reqUrl = request?.url?.toString() ?: return null
-                        classifyStreamUrl(reqUrl, slug, ts, serviceName)?.let { item ->
-                            collected.add(item)
-                        }
+                        NanoSnaptubeDomParser.classifyStreamUrl(reqUrl, slug, ts, serviceName)
+                            ?.let { collected.add(it) }
                         return super.shouldInterceptRequest(view, request)
                     }
 
                     override fun onPageFinished(view: WebView?, pageUrl: String?) {
                         super.onPageFinished(view, pageUrl)
+                        if (resolved.get() || activeWebView !== view) return
                         runDomScan(view, slug, ts, serviceName, collected) {
-                            if (collected.any { it.kind == "video" || it.kind == "audio" }) {
-                                mainHandler.removeCallbacks(timeoutRunnable)
+                            if (resolved.get() || activeWebView !== view) return@runDomScan
+                            val hasAv = synchronized(collected) {
+                                collected.any { it.kind == "video" || it.kind == "audio" }
+                            }
+                            if (hasAv) {
                                 finishIfReady(force = true)
                             } else {
-                                mainHandler.postDelayed({
+                                activeRetry?.let { mainHandler.removeCallbacks(it) }
+                                val retry = Runnable {
+                                    if (resolved.get() || activeWebView !== view) return@Runnable
                                     runDomScan(view, slug, ts, serviceName, collected) {
-                                        if (collected.isNotEmpty()) {
-                                            mainHandler.removeCallbacks(timeoutRunnable)
-                                            finishIfReady(force = true)
-                                        }
+                                        val hasAny = synchronized(collected) { collected.isNotEmpty() }
+                                        if (hasAny) finishIfReady(force = true)
                                     }
-                                }, 1400L)
+                                }
+                                activeRetry = retry
+                                mainHandler.postDelayed(retry, 1400L)
                             }
                         }
                     }
                 }
             }
             activeWebView = wv
-            wv.loadUrl(normalizeTargetUrl(url))
+            wv.loadUrl(NanoSnaptubeDomParser.normalizeTargetUrl(url))
         }
     }
 
     private fun runDomScan(
-        view: WebView?, slug: String, ts: String, service: String,
-        sink: MutableList<ResolvedFormatItem>, afterScan: () -> Unit,
+        view: WebView?,
+        slug: String,
+        ts: String,
+        service: String,
+        sink: MutableList<ResolvedFormatItem>,
+        afterScan: () -> Unit,
     ) {
-        if (view == null) { afterScan(); return }
-        view.evaluateJavascript(DOM_EXTRACTOR_JS) { raw ->
-            parseDomJson(raw, slug, ts, service, sink)
+        if (view == null || activeWebView !== view) {
+            afterScan()
+            return
+        }
+        view.evaluateJavascript(NanoSnaptubeDomParser.DOM_EXTRACTOR_JS) { raw ->
+            NanoSnaptubeDomParser.parseDomJson(raw, slug, ts, service, sink)
             afterScan()
         }
     }
 
-    private fun parseDomJson(raw: String?, slug: String, ts: String, service: String, sink: MutableList<ResolvedFormatItem>) {
-        val cleaned = raw?.trim()?.removeSurrounding("\"")?.replace("\\\"", "\"")?.replace("\\\\", "\\") ?: return
-        if (!cleaned.startsWith("[")) return
-        try {
-            val arr = JSONArray(cleaned)
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                val u = obj.optString("url", "")
-                if (!u.startsWith("http") || u.startsWith("blob:")) continue
-                val kind = obj.optString("kind", "video")
-                val q = obj.optString("quality", if (kind == "audio") "Audio M4A/MP3" else "Video MP4")
-                val thumb = obj.optString("thumbnail", "").trim().takeIf { it.startsWith("http") }
-                val title = obj.optString("title", "").trim().takeIf { it.isNotEmpty() }
-                val ext = when (kind) { "audio" -> "m4a"; "image" -> "jpg"; else -> "mp4" }
-                val mime = when (kind) { "audio" -> "audio/mp4"; "image" -> "image/jpeg"; else -> "video/mp4" }
-                sink.add(ResolvedFormatItem(u, "nano_${slug}_${i + 1}_$ts.$ext", mime, kind, q, null, service, thumb, title))
-            }
-        } catch (_: Exception) {}
+    /** Detiene la carga y destruye el `WebView` headless en el hilo principal. */
+    fun cleanup() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            destroyActiveNow()
+        } else {
+            mainHandler.post { destroyActiveNow() }
+        }
     }
 
-    fun cleanup() {
-        mainHandler.post {
-            activeWebView?.apply { stopLoading(); loadUrl("about:blank"); destroy() }
-            activeWebView = null
+    private fun destroyActiveNow() {
+        activeTimeout?.let { mainHandler.removeCallbacks(it) }
+        activeTimeout = null
+        activeRetry?.let { mainHandler.removeCallbacks(it) }
+        activeRetry = null
+        activeWebView?.apply {
+            stopLoading()
+            loadUrl("about:blank")
+            destroy()
         }
+        activeWebView = null
     }
 
     companion object {
         private const val TIMEOUT_MS = 12_000L
         private const val MOBILE_UA =
             "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
-
-        private fun normalizeTargetUrl(url: String): String =
-            url.replace("://www.youtube.com/", "://m.youtube.com/").replace("://youtube.com/", "://m.youtube.com/")
-
-        private fun classifyStreamUrl(url: String, slug: String, ts: String, service: String): ResolvedFormatItem? {
-            val l = url.lowercase()
-            if (l.startsWith("blob:") || l.startsWith("data:") || l.contains(".m3u8") || l.contains(".mpd")) return null
-            val isAudio = l.contains("mime=audio") || l.contains(".m4a") || l.contains(".mp3")
-            val isVideo = l.contains("googlevideo.com/videoplayback") || l.contains(".mp4?") ||
-                l.endsWith(".mp4") || l.contains("video.twimg.com") || l.contains("v.redd.it") ||
-                (l.contains("fbcdn.net") && l.contains(".mp4")) || (l.contains("cdninstagram.com") && l.contains(".mp4")) ||
-                l.contains("tiktokcdn.com") || l.contains("tiktokv.com")
-            if (!isAudio && !isVideo) return null
-            return ResolvedFormatItem(
-                url, "nano_${slug}_$ts.${if (isAudio) "m4a" else "mp4"}",
-                if (isAudio) "audio/mp4" else "video/mp4", if (isAudio) "audio" else "video",
-                if (isAudio) "Audio Original M4A" else "Video Directo MP4", null, service,
-            )
-        }
-
-        private const val DOM_EXTRACTOR_JS = """
-            (function() {
-                var out = [];
-                try {
-                    var ogI = document.querySelector('meta[property="og:image"], meta[name="twitter:image"]');
-                    var thumb = (ogI && ogI.content) ? ogI.content : '';
-                    var ogT = document.querySelector('meta[property="og:title"]');
-                    var title = (ogT && ogT.content) ? ogT.content : (document.title || '');
-                    function add(url, kind, quality) {
-                        if (url && url.indexOf('http') === 0) out.push({url: url, kind: kind, quality: quality, thumbnail: thumb, title: title});
-                    }
-                    if (window.ytInitialPlayerResponse && window.ytInitialPlayerResponse.streamingData) {
-                        var vd = window.ytInitialPlayerResponse.videoDetails || {};
-                        if (vd.title) title = vd.title;
-                        var sd = window.ytInitialPlayerResponse.streamingData;
-                        (sd.formats || []).forEach(function(f) { if (f.url) add(f.url, 'video', (f.qualityLabel || 'HD') + ' MP4'); });
-                        (sd.adaptiveFormats || []).forEach(function(f) {
-                            if (f.url && f.mimeType && f.mimeType.indexOf('audio/') === 0) add(f.url, 'audio', 'Audio YouTube M4A');
-                        });
-                    }
-                    document.querySelectorAll('video, video source').forEach(function(v) { add(v.currentSrc || v.src, 'video', 'Video MP4'); });
-                    document.querySelectorAll('audio, audio source').forEach(function(a) { add(a.currentSrc || a.src, 'audio', 'Audio MP3/M4A'); });
-                    var ogV = document.querySelector('meta[property="og:video:secure_url"], meta[property="og:video"]');
-                    if (ogV && ogV.content) add(ogV.content, 'video', 'Video Principal MP4');
-                    if (thumb) add(thumb, 'image', 'Foto / Portada HD');
-                } catch(e) {}
-                return JSON.stringify(out.slice(0, 10));
-            })();
-        """
     }
 }

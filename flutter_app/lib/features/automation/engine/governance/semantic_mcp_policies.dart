@@ -1,6 +1,14 @@
+// semantic_mcp_policies.dart — Políticas semánticas para MCP, Browser DOM/DevTools y PC7.
+// QUÉ HACE: Define el riesgo canónico, confirmación y política de replay de cada herramienta
+//   del navegador integrado, conectores MCP y diagnóstico de sistema.
+// CÓMO FUNCIONA: Alimenta `kAutomationSemanticPolicies` para que herramientas de solo lectura
+//   (`browser.list_tabs`, `browser.wait_for`, `browser.read_page`, `browser.inspect_services`,
+//   `pc7.query_docs`) nunca caigan por error en `irreversibleCommit`.
+// POR QUÉ EXISTE: Garantiza automatización web fluida y segura bajo PolicyEngine (< 199 líneas).
+
 part of 'semantic_policy.dart';
 
-/// Contratos MCP, Browser DOM y CLI agy: el transporte no define consentimiento.
+/// Contratos MCP, Browser DOM, DevTools, PC7 y CLI agy: el transporte no define consentimiento.
 const _semanticMcpPolicies = <String, SemanticActionDefinition>{
   'mcp.read': SemanticActionDefinition(
     requiredInputs: ['mcpTool'],
@@ -23,7 +31,6 @@ const _semanticMcpPolicies = <String, SemanticActionDefinition>{
     irreversible: true,
     requiresConfirmation: true,
   ),
-  // Los servicios de lectura siguen disponibles sin dar shell libre al modelo.
   'dev.inspect_app': SemanticActionDefinition(
     risk: SemanticActionRisk.observation,
   ),
@@ -44,6 +51,48 @@ const _semanticMcpPolicies = <String, SemanticActionDefinition>{
   ),
   'browser.inspect_dom': SemanticActionDefinition(
     risk: SemanticActionRisk.observation,
+  ),
+  'browser.wait_for': SemanticActionDefinition(
+    risk: SemanticActionRisk.observation,
+  ),
+  'browser.list_tabs': SemanticActionDefinition(
+    risk: SemanticActionRisk.observation,
+  ),
+  'browser.read_page': SemanticActionDefinition(
+    risk: SemanticActionRisk.observation,
+  ),
+  'browser.inspect_services': SemanticActionDefinition(
+    risk: SemanticActionRisk.observation,
+  ),
+  'browser.scroll': SemanticActionDefinition(
+    risk: SemanticActionRisk.navigation,
+  ),
+  'browser.nav': SemanticActionDefinition(
+    risk: SemanticActionRisk.navigation,
+  ),
+  'pc7.query_docs': SemanticActionDefinition(
+    risk: SemanticActionRisk.observation,
+  ),
+  'browser.audit_security': SemanticActionDefinition(
+    risk: SemanticActionRisk.observation,
+  ),
+  'browser.extract_structured': SemanticActionDefinition(
+    risk: SemanticActionRisk.observation,
+  ),
+  'browser.hover': SemanticActionDefinition(
+    risk: SemanticActionRisk.navigation,
+  ),
+  'browser.press_key': SemanticActionDefinition(
+    risk: SemanticActionRisk.reversibleWrite,
+    requiresConfirmation: true,
+  ),
+  'browser.eval_js': SemanticActionDefinition(
+    risk: SemanticActionRisk.reversibleWrite,
+    requiresConfirmation: true,
+  ),
+  'browser.run_flow': SemanticActionDefinition(
+    risk: SemanticActionRisk.reversibleWrite,
+    requiresConfirmation: true,
   ),
   'browser.fill_form': SemanticActionDefinition(
     risk: SemanticActionRisk.reversibleWrite,

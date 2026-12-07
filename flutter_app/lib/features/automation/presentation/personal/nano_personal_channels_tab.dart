@@ -7,14 +7,12 @@ import 'package:flutter/material.dart';
 import 'nano_personal_tab_padding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/settings_provider.dart';
-import '../../application/automation_coordinator_provider.dart'
-    show ruleRegistryProvider;
 import '../../domain/automation_policy.dart' show AgentAutomationMode;
-import '../../engine/messaging/messaging_package.dart';
 import '../../personal_agent/domain/conversation_autonomy_mode.dart';
 import '../automation_visual_theme.dart';
 import '../widgets/settings_tile_components.dart';
 import '../whatsapp_web/whatsapp_web_screen.dart';
+import 'nano_personal_channels_card.dart';
 import 'nano_personal_cloud_api_card.dart';
 
 part 'nano_personal_ios_channels.part.dart';
@@ -31,10 +29,6 @@ class NanoPersonalChannelsTab extends ConsumerWidget {
 
     final theme = Theme.of(context);
     final visual = AutomationVisual.of(context);
-    final ruleRegistry = ref.watch(ruleRegistryProvider);
-    final isWppActive = ruleRegistry.isWhatsAppRuleActive(
-      MessagingPackage.whatsapp,
-    );
 
     final settings = ref.watch(settingsProvider);
     final settingsNotifier = ref.read(settingsProvider.notifier);
@@ -135,44 +129,7 @@ class NanoPersonalChannelsTab extends ConsumerWidget {
         const Divider(height: 1),
         const SizedBox(height: 12),
         const AutomationSectionLabel('Canales de Mensajería'),
-        SettingsCard(
-          children: [
-            SettingsRow(
-              icon: CupertinoIcons.chat_bubble_2,
-              title: 'WhatsApp Personal',
-              subtitle: isWppActive
-                  ? 'Regla habilitada · Requiere acceso a notificaciones y un motor listo'
-                  : 'Inactivo · Toca para activar atención',
-              trailing: Switch.adaptive(
-                value: isWppActive,
-                onChanged: (v) {
-                  if (v) {
-                    ref
-                        .read(ruleRegistryProvider)
-                        .seedWhatsAppRule(MessagingPackage.whatsapp);
-                  } else {
-                    ref
-                        .read(ruleRegistryProvider)
-                        .removeWhatsAppRule(MessagingPackage.whatsapp);
-                  }
-                },
-              ),
-              showChevron: false,
-            ),
-            const SettingsRow(
-              icon: CupertinoIcons.paperplane,
-              title: 'Telegram',
-              subtitle: 'Sin conexión configurada desde esta pantalla',
-              trailing: ValueBadge(label: 'Sin conexión'),
-            ),
-            const SettingsRow(
-              icon: CupertinoIcons.mail,
-              title: 'Gmail / Correo',
-              subtitle: 'Sin conexión configurada desde esta pantalla',
-              trailing: ValueBadge(label: 'Sin conexión'),
-            ),
-          ],
-        ),
+        const NanoPersonalChannelsCard(),
       ],
     );
   }

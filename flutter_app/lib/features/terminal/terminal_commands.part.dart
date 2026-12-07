@@ -63,23 +63,58 @@ mixin _TerminalCommands on _TerminalStateBase {
       await CommandExecutor.execute(trimmed, _execCtx());
       return;
     }
+    // Al cambiar desde un CLI interactivo hacia opencode/codex, cierra primero
+    // la sesión CLI activa para evitar enviar "opencode" como prompt al LLM.
+    final cliSwitch = RegExp(
+      r'^(opencode|codex)(?:\s|$)',
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    if (cliSwitch != null && (_ptyManager?.isAntigravitySession ?? false)) {
+      await _ptyClose();
+      await CommandExecutor.execute(trimmed, _execCtx());
+      return;
+    }
     await CommandExecutor.execute(cmd, _execCtx());
   }
 
   /// Despacha los comandos propios de Nano antes de escribir en el PTY.
-  /// Conserva el proceso interactivo y captura el resultado en su consola.
+  ///
+  /// Conserva el proceso interactivo y refleja también la salida en el buffer
+  /// ANSI visible cuando hay un PTY abierto; sin este espejo, `tool` y `bot`
+  /// escribían solo en `_lines` (oculto detrás de `AnsiTerminalView`).
   Future<void> _runNanoCommand(String command, String name) async {
     final handler = _cmds[name];
     if (handler == null) return;
+    void emit(String text, Ln type) {
+      _out(text, type);
+      final ansi = _ansi;
+      if (_ptyActive && ansi != null && _alive && mounted) {
+        final color = switch (type) {
+          Ln.stderr => '\x1b[1;31m',
+          Ln.warn => '\x1b[1;33m',
+          Ln.success => '\x1b[1;32m',
+          Ln.header || Ln.prompt => '\x1b[1;36m',
+          Ln.system || Ln.info => '\x1b[90m',
+          Ln.stdout => '',
+        };
+        final reset = color.isEmpty ? '' : '\x1b[0m';
+        final safe = text.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n');
+        ansi.feedBytes(utf8.encode('\r\n$color$safe$reset'));
+      }
+    }
+
     try {
       final arguments = LinuxCommandLine.words(command).sublist(1);
-      _out('Nano › $command', Ln.prompt);
-      final result = handler(arguments, _ctx, _out, _after);
+      emit('Nano › $command', Ln.prompt);
+      final result = handler(arguments, _ctx, emit, _after);
       if (result is Future) await result;
+      if (_ptyActive && _ansi != null && _alive && mounted) {
+        _ansi!.feedBytes(Uint8List.fromList(const [0x0d, 0x0a]));
+      }
     } on FormatException catch (error) {
-      _out(error.message, Ln.stderr);
+      emit(error.message, Ln.stderr);
     } catch (error) {
-      _out('$name: $error', Ln.stderr);
+      emit('$name: $error', Ln.stderr);
     }
   }
 

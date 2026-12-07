@@ -12,6 +12,7 @@ Future<NotificationDraftResult?> _enqueueNotificationDraft(
   // Sin padre, las llamadas sucesivas antes creaban presupuestos nuevos.
   final budget =
       ExecutionBudget.current ?? ExecutionBudget(const Duration(seconds: 180));
+  await CloudGenerativeInferenceAdapter.ensureLoaded();
   if (!writer._llmAllowed()) return null;
   final conversationId = resolveConversationIdentity(notification).key.id;
   final flightKey =
@@ -42,13 +43,18 @@ Future<NotificationDraftResult?> _enqueueNotificationDraft(
   RuntimeNotificationDraftWriter._latestFlightKeyByConv[conversationId] =
       flightKey;
   final arrivedAt = DateTime.now();
+  // En modo nube, serializa solo por `conversationId` y permite hasta 4 chats
+  // distintos en paralelo; en modo local mantiene cola global 1 a 1 por RAM/GPU.
+  final cloudPort = writer._cloudInferencePort;
+  final useCloudPool = cloudPort != null && cloudPort.isConfigured;
+  final prevTail = useCloudPool
+      ? (RuntimeNotificationDraftWriter._convTails[conversationId] ??
+            Future<void>.value())
+      : RuntimeNotificationDraftWriter._draftTail;
 
-  final future = RuntimeNotificationDraftWriter._draftTail.then(
+  final future = prevTail.then(
     (_) => budget.run(() async {
-      // La espera consume el plazo original; no inicia inferencia tras un timeout exterior.
       ExecutionBudget.current?.check();
-      // AUT-P1-08: Coalescing por conversación — si llegó un mensaje nuevo
-      // mientras este esperaba en cola, se descarta el borrador obsoleto.
       if (RuntimeNotificationDraftWriter
               ._latestFlightKeyByConv[conversationId] !=
           flightKey) {
@@ -59,15 +65,15 @@ Future<NotificationDraftResult?> _enqueueNotificationDraft(
         InferenceTelemetry.markSuperseded('');
         return null;
       }
-      // AUT-P1-08: Deadline de frescura — si pasaron más de 45s esperando en cola,
-      // la notificación está desactualizada y se descarta limpiamente.
-      if (DateTime.now().difference(arrivedAt).inSeconds > 45) {
+      if (DateTime.now().difference(arrivedAt).inSeconds > 90) {
         debugPrint(
-          '[draft:deadline] expired (>45s in queue) conv=${_shortId(conversationId)}',
+          '[draft:deadline] expired (>90s in queue) conv=${_shortId(conversationId)}',
         );
         return null;
       }
+      if (useCloudPool) await _acquireCloudSlot();
       try {
+        ExecutionBudget.current?.check();
         return await _buildNotificationDraft(
           writer,
           notification,
@@ -75,16 +81,17 @@ Future<NotificationDraftResult?> _enqueueNotificationDraft(
           queuedAtMs: arrivedAt.millisecondsSinceEpoch,
         );
       } finally {
-        // Después de todos los retries y antes de devolver texto al transporte:
-        // libera RAM ociosa sin cancelar otra inferencia ni repetir envíos inciertos.
+        if (useCloudPool) _releaseCloudSlot();
         await writer._afterDraft?.call();
       }
     }),
   );
-  RuntimeNotificationDraftWriter._draftTail = future.then<void>(
-    (_) {},
-    onError: (Object _) {},
-  );
+  final nextTail = future.then<void>((_) {}, onError: (Object _) {});
+  if (useCloudPool) {
+    RuntimeNotificationDraftWriter._convTails[conversationId] = nextTail;
+  } else {
+    RuntimeNotificationDraftWriter._draftTail = nextTail;
+  }
 
   RuntimeNotificationDraftWriter._inFlight[flightKey] = future;
   try {
@@ -103,5 +110,33 @@ Future<NotificationDraftResult?> _enqueueNotificationDraft(
         conversationId,
       );
     }
+    if (useCloudPool &&
+        identical(
+          RuntimeNotificationDraftWriter._convTails[conversationId],
+          nextTail,
+        )) {
+      RuntimeNotificationDraftWriter._convTails.remove(conversationId);
+    }
+  }
+}
+
+/// Adquiere un cupo del semáforo de concurrencia Cloud (máx. 4 chats en paralelo).
+Future<void> _acquireCloudSlot() async {
+  while (RuntimeNotificationDraftWriter._cloudInFlight >=
+      RuntimeNotificationDraftWriter._maxCloudConcurrency) {
+    final waiter = Completer<void>();
+    RuntimeNotificationDraftWriter._cloudWaiters.add(waiter);
+    await waiter.future;
+  }
+  RuntimeNotificationDraftWriter._cloudInFlight++;
+}
+
+/// Libera un cupo del semáforo Cloud y despierta al siguiente chat en espera.
+void _releaseCloudSlot() {
+  if (RuntimeNotificationDraftWriter._cloudInFlight > 0) {
+    RuntimeNotificationDraftWriter._cloudInFlight--;
+  }
+  if (RuntimeNotificationDraftWriter._cloudWaiters.isNotEmpty) {
+    RuntimeNotificationDraftWriter._cloudWaiters.removeAt(0).complete();
   }
 }

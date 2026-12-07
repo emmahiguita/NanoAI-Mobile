@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/browser_privacy_shield_state.dart';
 import '../infrastructure/browser_webview_settings_factory.dart';
+import 'browser_network_policy_guard.dart';
 import 'browser_thermal_guard.dart';
 
 export '../domain/browser_privacy_shield_state.dart';
@@ -45,17 +46,14 @@ class BrowserPrivacyShieldNotifier
   static String normalizeHost(String rawHost) =>
       rawHost.trim().toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
 
-  Future<void> _updateFlag(
-    String key,
-    bool val,
-    BrowserPrivacyShieldState next,
-  ) async {
+  Future<void> _updateFlag(String key, bool val, BrowserPrivacyShieldState next) async {
     state = next;
     await (await _preferences).setBool(key, val);
   }
 
+  /// Activa o desactiva el Escudo de Privacidad global y persiste la preferencia.
   Future<void> setShieldEnabled(bool enabled) =>
-      _updateFlag(_ShieldPrefsStorage.shield, true, state.copyWith(shieldEnabled: true));
+      _updateFlag(_ShieldPrefsStorage.shield, enabled, state.copyWith(shieldEnabled: enabled));
 
   /// Cambia entre Estándar, Estricto y Compatibilidad ajustando políticas coherentes.
   Future<void> setShieldLevel(BrowserShieldLevel level) async {
@@ -95,27 +93,26 @@ class BrowserPrivacyShieldNotifier
   Future<void> setBlockImagesOnCellular(bool v) =>
       _updateFlag(_ShieldPrefsStorage.blockImages, v, state.copyWith(blockImagesOnCellular: v));
 
+  /// Alterna la excepción del escudo por dominio y persiste la allowlist.
+  /// Devuelve `true` si el escudo quedó activo para [rawHost] (removido de allowlist).
   Future<bool> toggleSiteShield(String rawHost) async {
-    state = state.copyWith(allowlistedHosts: const {});
-    await (await _preferences).remove(_ShieldPrefsStorage.allowlist);
-    return true;
+    final host = normalizeHost(rawHost);
+    if (host.isEmpty) return state.shieldEnabled;
+    final updated = Set<String>.from(state.allowlistedHosts);
+    final shieldActiveForSite = updated.remove(host);
+    if (!shieldActiveForSite) updated.add(host);
+    state = state.copyWith(allowlistedHosts: updated);
+    await (await _preferences)
+        .setStringList(_ShieldPrefsStorage.allowlist, updated.toList());
+    return shieldActiveForSite;
   }
 
-  Future<void> setHttpsUpgrade(bool v) =>
-      _updateFlag(_ShieldPrefsStorage.https, v, state.copyWith(httpsUpgradeEnabled: v));
-
-  Future<void> setBlockThirdPartyCookies(bool v) =>
-      _updateFlag(_ShieldPrefsStorage.cookies, v, state.copyWith(blockThirdPartyCookies: v));
-
-  Future<void> setAntiFingerprinting(bool v) =>
-      _updateFlag(_ShieldPrefsStorage.fingerprint, v, state.copyWith(antiFingerprintingEnabled: v));
-
-  void recordBlocked(String tabId, {int count = 1}) =>
-      _bumpBlocked(tabId, requests: count);
-
+  Future<void> setHttpsUpgrade(bool v) => _updateFlag(_ShieldPrefsStorage.https, v, state.copyWith(httpsUpgradeEnabled: v));
+  Future<void> setBlockThirdPartyCookies(bool v) => _updateFlag(_ShieldPrefsStorage.cookies, v, state.copyWith(blockThirdPartyCookies: v));
+  Future<void> setAntiFingerprinting(bool v) => _updateFlag(_ShieldPrefsStorage.fingerprint, v, state.copyWith(antiFingerprintingEnabled: v));
+  void recordBlocked(String tabId, {int count = 1}) => _bumpBlocked(tabId, requests: count);
   /// Cuenta solicitudes interceptadas antes de salir a la red.
-  void recordDataSaved(String tabId) =>
-      _bumpBlocked(tabId, requests: 1, fromDataSaver: true);
+  void recordDataSaved(String tabId) => _bumpBlocked(tabId, requests: 1, fromDataSaver: true);
 
   void _bumpBlocked(
     String tabId, {
@@ -153,10 +150,13 @@ class BrowserPrivacyShieldNotifier
   void _queueCounterWrite() {
     _counterTimer?.cancel();
     _counterTimer = null;
-    final total = _initialBlockedTotal + _blockedSinceStart;
     _counterWrite = _counterWrite.then((_) async {
       try {
-        await _ShieldPrefsStorage.writeTotalBlocked(_loaded, _preferences, total);
+        await _ShieldPrefsStorage.writeTotalBlocked(
+          _loaded,
+          _preferences,
+          () => _initialBlockedTotal + _blockedSinceStart,
+        );
       } catch (error) {
         debugPrint('Nano Browser: error al guardar el contador ($error).');
       }

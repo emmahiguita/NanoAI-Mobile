@@ -1,9 +1,19 @@
+// agy_bridge_handlers.part.dart — Manejadores HTTP reales del bridge `agy`.
+//
+// QUÉ HACE: Atiende inferencia real (`/agy`), estado (`/agy/status`), catálogo
+// real de modelos (`/agy/models`) y gestión de cuentas Google (`/agy/account*`).
+// CÓMO FUNCIONA: Prioriza `@<proveedor>`, luego [_engine] (local/API Cloud) y, si
+// no hay modelo cargado pero existe cuenta Google real, delega bajo demanda en
+// tu sesión real de Gemini (`@gemini`). Si ninguno responde, devuelve HTTP 503.
+// POR QUÉ: Cero simulaciones y aprovechamiento real de tu suscripción (< 200 líneas).
 part of 'agy_bridge_server.dart';
 
-/// Manejadores HTTP del bridge `agy` (/agy, /v1/chat/completions, /agy/status, /agy/models)
-/// y ejecución directa multiplataforma (Android + iOS) (< 200 líneas).
 extension AgyBridgeHandlers on AgyBridgeServer {
-  /// Ejecuta un prompt directamente en Dart (usado por iOS CLI y endpoints HTTP).
+  static const String _unavailableMsg =
+      'Motor Nano no disponible. Carga un modelo en Modelos, configura una API Cloud, '
+      'inicia sesión con /login o usa @gemini / @chatgpt / @deepseek.';
+
+  /// Ejecuta un prompt real en Dart (usado por iOS CLI y endpoints HTTP).
   Future<String> generateDirect(
     String prompt, {
     String? context,
@@ -12,9 +22,17 @@ extension AgyBridgeHandlers on AgyBridgeServer {
     final clean = prompt.trim();
     if (clean.isEmpty) return '';
     final stripped = clean.replaceFirst(RegExp(r'^\[[^\]]+\]\s*'), '');
-    if (stripped.startsWith('@') && _webAiFallback != null) {
+    if (stripped.startsWith('@')) {
+      if (_webAiFallback == null) {
+        throw const AgyEngineUnavailableException(
+          'Pasarela Web AI no disponible en esta sesión.',
+        );
+      }
       final webAns = await _webAiFallback!(stripped);
       if (webAns != null && webAns.isNotEmpty) return webAns;
+      throw const AgyEngineUnavailableException(
+        'No se obtuvo respuesta del proveedor web. Verifica tu sesión en Navegador.',
+      );
     }
     if (await _prepareEngine()) {
       try {
@@ -28,12 +46,15 @@ extension AgyBridgeHandlers on AgyBridgeServer {
         if (text.isNotEmpty) return text;
       } catch (_) {}
     }
-    if (_webAiFallback != null) {
-      final webAns = await _webAiFallback!(stripped);
-      if (webAns != null && webAns.isNotEmpty) return webAns;
+    // Si no hay modelo local/API activo pero hay cuenta Google real, usa Gemini Web.
+    final email = _resolvedEmail();
+    if (_webAiFallback != null && email != null && email.isNotEmpty) {
+      final geminiAns = await _webAiFallback!('@gemini $stripped');
+      if (geminiAns != null && geminiAns.isNotEmpty) return geminiAns;
     }
-    return const AgyAgentLogic().analyze(prompt: clean, model: _activeModel);
+    throw const AgyEngineUnavailableException(_unavailableMsg);
   }
+
   Future<bool> _prepareEngine() async {
     final engine = _engine;
     if (engine == null) return false;
@@ -57,50 +78,99 @@ extension AgyBridgeHandlers on AgyBridgeServer {
   }
 
   String? _resolvedEmail() =>
-      _accountEmail ?? AgySessionHelper.readActiveAccountEmail('');
+      _accountEmail ?? AgySessionHelper.readActiveAccountEmail(_baseDir);
 
   Future<void> _handleStatus(HttpRequest req) async {
     final online = await _prepareEngine();
     final email = _resolvedEmail();
-    final account = email ?? 'Sin cuenta de correo activa';
+    final hasGoogle = email != null && email.isNotEmpty;
+    final plan = _subscriptionPlan ?? 'Sin verificar (ejecuta /cuenta)';
     final modeLabel = online
         ? 'Motor neuronal activo ($_activeModel)'
-        : 'Asistente Agéntico Nano (AgyAgentLogic · sin modelo en RAM)';
+        : hasGoogle && _webAiFallback != null
+            ? 'Cuenta Google real (Gemini Web · $plan)'
+            : 'Sin modelo local/API activo (usa Modelos o /login)';
     final detail =
-        'Modelo: $_activeModel\nModo: $modeLabel\nCuenta Google: $account\n'
-        'Bridge local 127.0.0.1:${AgyBridgeServer._port} operativo.';
+        'Modelo: $_activeModel\nModo: $modeLabel\n'
+        'Cuenta Google: ${email ?? 'Sin cuenta de correo activa'}\n'
+        'Plan Gemini: $plan${_geminiModel != null ? ' ($_geminiModel)' : ''}\n'
+        'Bridge local 127.0.0.1:${AgyBridgeServer._port} autenticado.';
     if (req.uri.queryParameters['format'] == 'text') {
-      await _respondText(req.response, 200, 'Estado: conectado\n$detail');
+      final hdr = (online || (hasGoogle && _webAiFallback != null))
+          ? 'Estado: conectado'
+          : 'Estado: sin motor activo';
+      await _respondText(req.response, 200, '$hdr\n$detail');
       return;
     }
     await _respondJson(req.response, 200, {
-      'status': 'conectado',
+      'status': online ? 'conectado' : (hasGoogle ? 'gemini_web' : 'sin_motor'),
       'model': _activeModel,
       'engineAttached': _engine != null,
       'neuralOnline': online,
-      'online': true,
+      'online': online,
+      'webAiAvailable': _webAiFallback != null,
       'accountEmail': email,
+      'subscriptionPlan': _subscriptionPlan,
+      'geminiModel': _geminiModel,
       'port': AgyBridgeServer._port,
     });
   }
 
-  /// Expone el estado de la cuenta sincronizada entre la app y el CLI.
+  /// Expone la cuenta real y sonda bajo demanda el plan de suscripción en Gemini Web.
   Future<void> _handleAccount(HttpRequest req) async {
     final email = _resolvedEmail();
     final hasAccount = email != null && email.isNotEmpty;
+    if (hasAccount && _subscriptionPlan == null && _probeSubscription != null) {
+      await _probeSubscription!();
+    }
     if (req.uri.queryParameters['format'] == 'text') {
+      final planLine = _subscriptionPlan != null
+          ? 'Suscripción Gemini observada: $_subscriptionPlan'
+            '${_geminiModel != null ? ' · $_geminiModel' : ''}\n'
+          : 'Suscripción Gemini: sin verificar (abre gemini.google.com en Navegador).\n';
       final text = hasAccount
-          ? 'Cuenta de Google activa: $email\n'
-            'Sesión OAuth CLI: ~/.gemini/antigravity-cli/antigravity-oauth-token\n'
-            'Para cambiar de cuenta: ejecuta "agy logout" o ve a Perfil → Elegir otra cuenta de Google.'
+          ? 'Cuenta de Google activa: $email\n$planLine'
+            'Sesión CLI: ~/.gemini/antigravity-cli/antigravity-oauth-token\n'
+            'Comandos: /cambiar-cuenta · /logout'
           : 'Sin cuenta de Google vinculada.\n'
-            'Inicia sesión con Google en Perfil o en el navegador integrado de Nano.';
+            'Ejecuta /login (o "agy login") para iniciar sesión con tu cuenta real de Google.';
       await _respondText(req.response, 200, text);
       return;
     }
     await _respondJson(req.response, 200, {
       'authenticated': hasAccount,
       'email': email,
+      'subscriptionPlan': _subscriptionPlan,
+      'geminiModel': _geminiModel,
+    });
+  }
+
+  /// Ejecuta `login`, `switch` o `logout` real y devuelve el resultado al PTY.
+  Future<void> _handleAccountAction(HttpRequest req, String action) async {
+    final wantsText = req.uri.queryParameters['format'] == 'text';
+    final result = _accountAction != null
+        ? await _accountAction!(action)
+        : action == 'logout'
+            ? () {
+                AgySessionHelper.logoutAndClearSession(_baseDir);
+                return const AgyAccountActionResult(
+                  ok: true,
+                  message: 'Sesión CLI de Google limpiada.',
+                );
+              }()
+            : const AgyAccountActionResult(
+                ok: false,
+                message: 'Abre Terminal para completar el acceso con Google.',
+              );
+    final status = result.ok ? 200 : 400;
+    if (wantsText) {
+      await _respondText(req.response, status, result.message);
+      return;
+    }
+    await _respondJson(req.response, status, {
+      'ok': result.ok,
+      'email': result.email,
+      'message': result.message,
     });
   }
 
@@ -108,11 +178,16 @@ extension AgyBridgeHandlers on AgyBridgeServer {
     final online = await _prepareEngine();
     final endpoint = _engine?.baseUrl ?? 'http://127.0.0.1:7788';
     if (req.uri.queryParameters['format'] == 'text') {
-      final text = online
-          ? 'nano-runtime-active\t$_activeModel (En RAM)\t$endpoint\n'
-            'agy-agent-logic\tAsistente Agéntico Nano (Fallback local)\t127.0.0.1:7788'
-          : 'agy-agent-logic\tAsistente Agéntico Nano ($_activeModel)\t127.0.0.1:7788';
-      await _respondText(req.response, 200, text);
+      final state = online ? 'Activo' : 'Sin cargar';
+      final geminiTag = _subscriptionPlan ?? 'Sesión Google Web';
+      final lines = <String>[
+        'nano-runtime-active\t$_activeModel ($state)\t$endpoint',
+        if (_webAiFallback != null)
+          'google-gemini-web\t$geminiTag${_geminiModel != null ? ' · $_geminiModel' : ''}\tgemini.google.com',
+        if (_webAiFallback != null)
+          'web-ai-accounts\t@gemini · @chatgpt · @deepseek · @claude\tNavegador Nano',
+      ];
+      await _respondText(req.response, 200, lines.join('\n'));
       return;
     }
     await _respondJson(req.response, 200, {
@@ -123,84 +198,52 @@ extension AgyBridgeHandlers on AgyBridgeServer {
           'endpoint': endpoint,
           'online': online,
         },
-        {
-          'id': 'agy-agent-logic',
-          'label': 'Asistente Agéntico Nano',
-          'endpoint': 'http://127.0.0.1:7788',
-          'online': true,
-        },
       ],
     });
   }
 
   static const int _maxRequestBytes = 65536;
 
+  /// Procesa `POST /agy` con cuerpo acotado (64 KB) y error 503 explícito sin motor.
   Future<void> _handleAgy(HttpRequest req) async {
-    if (req.contentLength > _maxRequestBytes) {
-      await _respondJson(req.response, 413, {'error': 'Payload excede 64 KB'});
-      return;
-    }
-    final chunks = <int>[];
-    await for (final chunk in req) {
-      chunks.addAll(chunk);
-      if (chunks.length > _maxRequestBytes) {
-        await _respondJson(req.response, 413, {'error': 'Payload excede 64 KB'});
-        return;
-      }
-    }
-    final body = utf8.decode(chunks, allowMalformed: true);
-    final decoded = jsonDecode(body);
-    if (decoded is! Map<String, dynamic>) {
-      await _respondJson(req.response, 400, {'error': 'JSON inválido'});
-      return;
-    }
+    final decoded = await _readJsonObject(req);
+    if (decoded == null) return;
     final prompt = (decoded['prompt'] as String? ?? '').trim();
     final context = (decoded['context'] as String?)?.trim();
     final maxTokens =
-        (decoded['maxTokens'] as num?)?.toInt().clamp(64, 4096) ?? 512;
+        (decoded['maxTokens'] as num?)?.toInt().clamp(64, 8192) ?? 512;
     final wantsText = decoded['format'] == 'text';
     if (prompt.isEmpty) {
       await _respondJson(req.response, 400, {'error': 'prompt requerido'});
       return;
     }
-
-    final answer = await generateDirect(
-      prompt,
-      context: context,
-      maxTokens: maxTokens,
-    );
-    if (wantsText) {
-      await _respondText(req.response, 200, answer);
-    } else {
-      await _respondJson(req.response, 200, {
-        'status': 'SUCCESS',
-        'result': answer,
-        'model': _activeModel,
-        'accountEmail': _resolvedEmail(),
-      });
+    try {
+      final answer = await generateDirect(
+        prompt,
+        context: context,
+        maxTokens: maxTokens,
+      );
+      if (wantsText) {
+        await _respondText(req.response, 200, answer);
+      } else {
+        await _respondJson(req.response, 200, {
+          'status': 'SUCCESS',
+          'result': answer,
+          'model': _activeModel,
+          'accountEmail': _resolvedEmail(),
+          'subscriptionPlan': _subscriptionPlan,
+        });
+      }
+    } on AgyEngineUnavailableException catch (e) {
+      if (wantsText) {
+        await _respondText(req.response, 503, e.message);
+      } else {
+        await _respondJson(req.response, 503, {
+          'status': 'ERROR',
+          'error': e.message,
+        });
+      }
     }
-  }
-
-  Future<void> _handleOpenAiChat(HttpRequest req) async {
-    final body = await utf8.decoder.bind(req).join();
-    final decoded = jsonDecode(body);
-    final msgs = (decoded is Map ? decoded['messages'] : null);
-    final last = (msgs is List && msgs.isNotEmpty && msgs.last is Map)
-        ? '${(msgs.last as Map)['content'] ?? ''}'
-        : '';
-    final answer = await generateDirect(last);
-    await _respondJson(req.response, 200, {
-      'id': 'chatcmpl-nano',
-      'object': 'chat.completion',
-      'model': _activeModel,
-      'choices': [
-        {
-          'index': 0,
-          'message': {'role': 'assistant', 'content': answer},
-          'finish_reason': 'stop',
-        },
-      ],
-    });
   }
 
   Future<void> _respondJson(HttpResponse response, int status, Object body) =>

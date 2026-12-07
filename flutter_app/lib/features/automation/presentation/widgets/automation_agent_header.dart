@@ -76,6 +76,7 @@ class AgentHeaderWidget extends StatelessWidget {
             final scale = MediaQuery.textScalerOf(context).scale(22) / 22;
             // Mantiene título y acciones en una sola fila en teléfonos estándar (>= 280dp).
             final isNarrow = constraints.maxWidth < 280 * scale.clamp(1.0, 1.8);
+            final isWide = constraints.maxWidth >= 600;
             if (isNarrow) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -83,13 +84,21 @@ class AgentHeaderWidget extends StatelessWidget {
               );
             }
 
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(child: identity),
-                const SizedBox(width: 12),
-                Flexible(child: toolbar),
-              ],
+            // Sin Flexible alrededor de toolbar: evita que RenderFlex reparta 50/50
+            // con Expanded y deje los iconos flotando a mitad de la pantalla en PC/tablet.
+            return Padding(
+              padding: EdgeInsets.only(
+                top: isWide ? 10 : 0,
+                bottom: isWide ? 8 : 0,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: identity),
+                  const SizedBox(width: 12),
+                  toolbar,
+                ],
+              ),
             );
           },
         ),

@@ -75,6 +75,34 @@ final class BotPermissions {
     blockedTools: ['linux.raw_exec', 'payment.charge'],
   );
 
+  /// Deriva permisos RBAC coherentes con el rol y las skills habilitadas por el usuario.
+  ///
+  /// Garantiza que activar `skill_linux`, `skill_browser`, `skill_browser_ai` o
+  /// `skill_android_ui` en Bot Studio habilite exactamente su compuerta correspondiente
+  /// sin abrir subsistemas no solicitados (principio de menor privilegio).
+  factory BotPermissions.forSkills({
+    required List<String> skillIds,
+    bool allowPaymentCreation = false,
+  }) {
+    final skills = skillIds.toSet();
+    final hasLinux = skills.contains('skill_linux');
+    final hasBrowser =
+        skills.contains('skill_browser') || skills.contains('skill_browser_ai');
+    final hasAndroid = skills.contains('skill_android_ui');
+    final hasMessaging =
+        skills.contains('skill_whatsapp') || skills.contains('skill_telegram');
+    return BotPermissions(
+      allowLinuxExec: hasLinux,
+      allowAndroidUiAutomation: hasAndroid,
+      allowBrowserAutomation: hasBrowser,
+      allowMessagingSend: hasMessaging,
+      allowPaymentCreation: allowPaymentCreation,
+      allowFileSystemRead: true,
+      allowFileSystemWrite: hasLinux,
+      blockedTools: hasLinux ? const [] : const ['linux.raw_exec', 'shizuku.exec'],
+    );
+  }
+
   /// Evalúa si la herramienta solicitada tiene permiso de ejecución.
   bool canExecute(String toolName) {
     if (blockedTools.contains(toolName)) return false;
@@ -90,6 +118,11 @@ final class BotPermissions {
     }
 
     if (toolName.startsWith('browser.') && !allowBrowserAutomation) {
+      return false;
+    }
+
+    if ((toolName.startsWith('whatsapp.') || toolName.startsWith('telegram.')) &&
+        !allowMessagingSend) {
       return false;
     }
 

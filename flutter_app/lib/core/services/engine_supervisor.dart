@@ -6,6 +6,8 @@
 // convertirse en cascada. `deliberateStop` (memoria/térmica) NO provoca
 // auto-restart inmediato.
 
+import '../performance/nano_device_performance_tier.dart';
+
 enum EngineHealthState { healthy, suspect, unhealthy, loading, safeMode }
 
 enum RecoveryIntent {
@@ -37,6 +39,34 @@ class MemoryGuardState {
     this.enterEmergencyMb = 400,
     this.hysteresisMb = 200,
   });
+
+  /// Calibra los umbrales de presión de memoria según la RAM real del teléfono
+  /// para evitar falsos positivos en equipos de 1–4 GB sin perder protección en 6–12+ GB.
+  factory MemoryGuardState.forDeviceTier([NanoDeviceTier? tier]) {
+    if (tier == null && NanoDevicePerformanceTier.instance.isExtremeLowRam) {
+      return MemoryGuardState(
+        enterPressureMb: 180,
+        enterCriticalMb: 120,
+        enterEmergencyMb: 80,
+        hysteresisMb: 30,
+      );
+    }
+    return switch (tier ?? NanoDevicePerformanceTier.instance.tier) {
+      NanoDeviceTier.ultraLow => MemoryGuardState(
+        enterPressureMb: 450,
+        enterCriticalMb: 260,
+        enterEmergencyMb: 150,
+        hysteresisMb: 80,
+      ),
+      NanoDeviceTier.low => MemoryGuardState(
+        enterPressureMb: 650,
+        enterCriticalMb: 380,
+        enterEmergencyMb: 220,
+        hysteresisMb: 100,
+      ),
+      NanoDeviceTier.mid || NanoDeviceTier.high => MemoryGuardState(),
+    };
+  }
 
   /// Actualiza el estado según MemAvailable. Subir es inmediato; bajar exige
   /// margen extra (histéresis) para evitar oscilación.

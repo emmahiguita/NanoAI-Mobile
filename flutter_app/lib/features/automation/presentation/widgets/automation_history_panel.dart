@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../../core/widgets/nano_glass_window.dart';
+import '../../engine/testing/nano_qa_step_runner.dart';
 import '../../ledger/automation_activity_event.dart';
 import '../../ledger/automation_activity_store.dart';
 import 'automation_history_run_tile.dart';
+import 'nano_qa_report_sheet.dart';
 
 /// Ventana de lectura sobre el registro SQLite existente. No reproduce acciones.
 Future<void> showAutomationHistory(BuildContext context) =>
@@ -66,9 +68,20 @@ class _AutomationHistoryPanelState extends State<AutomationHistoryPanel> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               sliver: SliverList.list(
                 children: [
-                  Text(
-                    'Historial de acciones',
-                    style: theme.textTheme.titleLarge,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Historial de acciones',
+                          style: theme.textTheme.titleLarge,
+                        ),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: () => _openQaReport(context, runs),
+                        icon: const Icon(Icons.assignment_outlined, size: 18),
+                        label: const Text('Informe QA'),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -126,6 +139,34 @@ class _AutomationHistoryPanelState extends State<AutomationHistoryPanel> {
           ],
         );
       },
+    );
+  }
+
+  /// Convierte la ejecución más reciente en informe QA auditable o abre visor vacío para importar.
+  void _openQaReport(
+    BuildContext context,
+    List<List<AutomationActivityEvent>> runs,
+  ) {
+    final latest = runs.isEmpty ? const <AutomationActivityEvent>[] : runs.first;
+    final results = [
+      for (var i = 0; i < latest.length; i++)
+        NanoQaStepResult(
+          index: i + 1,
+          step: NanoQaStep(
+            action: NanoQaAction.snapshot,
+            target: latest[i].target.isNotEmpty ? latest[i].target : latest[i].route,
+          ),
+          passed: latest[i].state != 'failed' && latest[i].state != 'error',
+          elapsedMs: 0,
+          detail: latest[i].detail.isNotEmpty ? latest[i].detail : '${latest[i].route} (${latest[i].state})',
+        ),
+    ];
+    final allPassed = results.every((r) => r.passed);
+    NanoQaReportSheet.show(
+      context,
+      suiteName: latest.isEmpty ? 'Auditoría Nano' : 'Última ejecución',
+      allPassed: allPassed,
+      results: results,
     );
   }
 }

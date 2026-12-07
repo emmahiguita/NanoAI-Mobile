@@ -88,6 +88,20 @@ class PackageActionService : Service() {
             }
         }
 
+        override fun networkNeighbors(): String =
+            exec("/system/bin/ip", "neigh", "show")
+
+        override fun wifiScanResults(): String =
+            exec("/system/bin/cmd", "wifi", "list-scan-results")
+
+        override fun packageUids(): String =
+            exec("/system/bin/pm", "list", "packages", "-U")
+
+        override fun networkStats(uid: Int): String {
+            if (uid < 0 || uid > 99999) return ""
+            return exec("/system/bin/dumpsys", "netstats", "--uid", uid.toString())
+        }
+
         override fun grantPermission(packageName: String, permission: String): Boolean {
             val pkg = packageName.trim()
             val perm = permission.trim()
@@ -110,6 +124,16 @@ class PackageActionService : Service() {
     }
 
     override fun onBind(intent: Intent?): IPackageAction.Stub = binder
+
+    /** Ejecuta un comando FIJO (sin entrada del usuario) y devuelve su salida acotada. */
+    private fun exec(vararg command: String): String = try {
+        val process = ProcessBuilder(*command).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().use { it.readText() }
+        process.waitFor()
+        output.take(64 * 1024)
+    } catch (_: Throwable) {
+        ""
+    }
 
     private fun isValidPackage(pkg: String): Boolean =
         pkg.isNotEmpty() &&

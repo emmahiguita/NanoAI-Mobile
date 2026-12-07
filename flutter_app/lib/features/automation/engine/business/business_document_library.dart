@@ -82,13 +82,20 @@ final class BusinessDocumentLibrary {
     return File(source).copy(await checkedBusinessChild(directory, targetName));
   }
 
-  /// Comprueba pertenencia y colisión antes de renombrar un archivo.
+  /// Comprueba pertenencia y colisión antes de renombrar un archivo,
+  /// preservando la extensión original cuando el usuario no especifica una nueva.
   Future<BusinessDocument> renameDocument(
     BusinessDocument document,
     String newName,
   ) async {
     await requireBusinessFile(document.file);
-    final target = await checkedBusinessChild(document.file.parent, newName);
+    final trimmed = newName.trim();
+    final originalExt = document.extension;
+    final hasExtension =
+        trimmed.contains('.') && trimmed.split('.').last.trim().isNotEmpty;
+    final effectiveName =
+        (originalExt.isNotEmpty && !hasExtension) ? '$trimmed.$originalExt' : trimmed;
+    final target = await checkedBusinessChild(document.file.parent, effectiveName);
     if (target == document.file.path) return document;
     if (await FileSystemEntity.type(target) != FileSystemEntityType.notFound) {
       throw ArgumentError('Ya existe un archivo con ese nombre.');
@@ -119,7 +126,9 @@ final class BusinessDocumentLibrary {
     String business,
     String category,
   ) async {
-    final directory = await folder(business, category);
+    final base = await _folders.root(business);
+    final directory = Directory(await checkedBusinessChild(base, category));
+    if (!await directory.exists()) return const [];
     final paths = await directory
         .list(followLinks: false)
         .where((entry) => entry is File && !entry.path.endsWith('.DS_Store'))

@@ -68,7 +68,7 @@ class NanoPhoneMcpCard extends ConsumerWidget {
             const SizedBox(height: 6),
             Text(
               ctrl.lastError!,
-              style: const TextStyle(color: Colors.redAccent, fontSize: 11.5),
+              style: TextStyle(color: visual.resolvedColors.error, fontSize: 11.5),
             ),
           ],
           const SizedBox(height: 10),

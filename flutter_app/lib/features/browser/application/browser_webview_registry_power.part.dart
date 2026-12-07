@@ -9,17 +9,40 @@ const _liveMessagingHosts = {
   'meet.google.com',
 };
 
-/// Dominios multimedia que en iOS no deben pausarse vía WKWebView.pause() al salir
-/// del navegador para no interrumpir la reproducción en segundo plano.
-const _iosMediaHosts = {
-  'youtube.com',
-  'youtu.be',
-  'spotify.com',
-  'soundcloud.com',
-};
+/// Script JS seguro para pausar todo `<video>`/`<audio>` activo en WebView2 (escritorio),
+/// donde `controller.pause()` es solo Android y lanzaría `UnimplementedError`.
+const _desktopPauseMediaJs =
+    "try{document.querySelectorAll('video,audio').forEach(function(m){if(!m.paused){m.pause();}});}catch(_){}";
 
 /// Política de energía, expulsión LRU y pausa real de WebViews inactivos.
 extension BrowserWebViewRegistryPower on BrowserWebViewRegistry {
+  bool get _isDesktopWebView =>
+      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
+  /// En escritorio pausa `<video>`/`<audio>` en todas las pestañas distintas a [activeTabId]
+  /// para evitar reproducción doble o desincronizada entre pestañas en `IndexedStack`.
+  Future<void> pauseOtherTabsMedia(String activeTabId) async {
+    if (!_isDesktopWebView) return;
+    final entries = _controllers.entries.toList(growable: false);
+    for (final entry in entries) {
+      if (entry.key == activeTabId) continue;
+      try {
+        await entry.value.evaluateJavascript(source: _desktopPauseMediaJs);
+      } catch (_) {}
+    }
+  }
+  /// Escucha el progreso de carga [0.0..1.0] de [tabId] sin reconstruir la ventana completa.
+  ValueListenable<double> progressListenableFor(String tabId) =>
+      _tabProgress.putIfAbsent(tabId, () => ValueNotifier<double>(0.0));
+
+  /// Publica avances de carga finos en memoria O(1) para las barras de progreso hojas.
+  void setTabProgress(String tabId, double value) {
+    if (_disposed) return;
+    _tabProgress
+        .putIfAbsent(tabId, () => ValueNotifier<double>(0.0))
+        .value = value.clamp(0.0, 1.0);
+  }
+
   /// Expone una copia inmutable de los controladores vivos para sincronizar
   /// escudos, Ahorro de Datos y eco térmico en todas las pestañas abiertas.
   Map<String, InAppWebViewController> get activeControllers =>
@@ -60,23 +83,17 @@ extension BrowserWebViewRegistryPower on BrowserWebViewRegistry {
     return false;
   }
 
-  bool _isIosProtectedMediaTab(String tabId) {
-    if (defaultTargetPlatform != TargetPlatform.iOS) return false;
-    final rawUrl = tabUrlFor?.call(tabId);
-    if (rawUrl == null || rawUrl.isEmpty) return false;
-    final host = Uri.tryParse(rawUrl)?.host.toLowerCase() ?? '';
-    return _iosMediaHosts.any((d) => host == d || host.endsWith('.$d'));
-  }
-
-  /// Pausa el motor WebView de [tabId] respetando música activa y mensajería en vivo.
+  /// Pausa el motor WebView de [tabId] respetando únicamente audio/búfer activo y mensajería.
+  ///
+  /// Las pestañas de YouTube/Spotify en pausa o en feed inactivo SÍ se pausan para
+  /// liberar decodificadores nativos, CPU y superficies GL mtrack (~180 MB).
   Future<bool> _pauseTabInternal(
     String tabId, {
     required bool allowPauseLiveMessaging,
   }) async {
     final ctrl = _controllers[tabId];
     if (ctrl == null) return false;
-    if ((isTabMediaActive?.call(tabId) ?? false) ||
-        _isIosProtectedMediaTab(tabId)) {
+    if (isTabMediaActive?.call(tabId) ?? false) {
       return false;
     }
     if (!allowPauseLiveMessaging && _isLiveMessagingTab(tabId)) return false;
@@ -85,7 +102,11 @@ extension BrowserWebViewRegistryPower on BrowserWebViewRegistry {
     final request = Object();
     _pauseRequests[tabId] = request;
     try {
-      await ctrl.pause();
+      if (_isDesktopWebView) {
+        await ctrl.evaluateJavascript(source: _desktopPauseMediaJs);
+      } else {
+        await ctrl.pause();
+      }
       if (!identical(_pauseRequests[tabId], request) ||
           !identical(_controllers[tabId], ctrl)) {
         return false;

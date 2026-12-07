@@ -6,20 +6,25 @@ import 'package:flutter/foundation.dart';
 import '../../../core/services/api_provider_models.dart';
 import '../../../core/services/api_provider_settings_store.dart';
 import '../../../core/services/nano_runtime_api.dart';
+import '../../../core/services/voice/live_audio_channel.dart';
 import '../../../core/services/voice/live_voice_factory.dart';
 import '../../../core/services/voice/live_voice_session.dart';
+import '../../../core/services/voice/nano_pcm_wav_encoder.dart';
 import '../../../core/services/voice/omnivoice_client.dart';
 import '../../automation/engine/voice/omnivoice_synthesis_backend.dart';
 import '../../automation/engine/voice/openai_speech_synthesis_backend.dart';
+import '../../automation/engine/voice/sherpa_tts_synthesis_backend.dart';
 import '../../automation/engine/voice/voice_backends.dart';
 import '../../automation/engine/voice/voice_runtime.dart';
 import 'nano_ai_controller.dart';
 import 'nano_ai_models.dart';
 import 'nano_turn_receipt.dart';
+import 'nano_voice_command_classifier.dart';
 import 'nano_voice_preference.dart';
 import 'omnivoice_preference.dart';
 
 part 'nano_assistant_live.part.dart';
+part 'nano_assistant_tts.part.dart';
 
 enum NanoVoiceConversationPhase { idle, listening, thinking, speaking }
 
@@ -54,6 +59,7 @@ class NanoAssistantConversation extends ChangeNotifier {
   String? _omniClientUrl;
   OmniVoiceSynthesisBackend? _omniSynthesis;
   OpenAiSpeechSynthesisBackend? _openAiSpeech;
+  SherpaTtsSynthesisBackend? _sherpaTts;
   final ValueNotifier<double> liveAudioLevel = ValueNotifier<double>(0.0);
   NanoVoiceConversationPhase phase = NanoVoiceConversationPhase.idle;
 
@@ -133,6 +139,7 @@ class NanoAssistantConversation extends ChangeNotifier {
     await _liveSession?.stop();
     await _omniSynthesis?.stop();
     await _openAiSpeech?.stop();
+    await _sherpaTts?.stop();
     await _session.stop(owner: _owner);
   }
 
@@ -154,6 +161,8 @@ class NanoAssistantConversation extends ChangeNotifier {
     omniVoice.dispose();
     _omniClient?.dispose();
     _omniClient = null;
+    _sherpaTts?.dispose();
+    _sherpaTts = null;
     unawaited(stop().whenComplete(() async => _ownsSession ? _session.dispose() : null));
     super.dispose();
   }

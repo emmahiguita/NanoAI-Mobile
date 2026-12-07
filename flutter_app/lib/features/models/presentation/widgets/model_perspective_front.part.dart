@@ -4,6 +4,7 @@
 part of 'model_perspective_card.dart';
 
 extension _ModelPerspectiveFront on ModelPerspectiveCard {
+  /// Expone una ficha compacta con pistas visibles para abrir detalles y foco de teclado.
   Widget _buildFront(BuildContext context, NanoColors colors) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
@@ -12,6 +13,7 @@ extension _ModelPerspectiveFront on ModelPerspectiveCard {
         ? Colors.white.withValues(alpha: 0.08)
         : Colors.black.withValues(alpha: 0.06);
     final isNeedle = item.name.toLowerCase().contains('needle');
+    final ramFit = NanoDevicePerformanceTier.instance.ramFitLabel(item.ramGb);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -20,6 +22,9 @@ extension _ModelPerspectiveFront on ModelPerspectiveCard {
           color: Colors.transparent,
           child: InkWell(
             onTap: onTapDetails,
+            mouseCursor: SystemMouseCursors.click,
+            hoverColor: colors.primary.withValues(alpha: 0.06),
+            focusColor: colors.primary.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(12),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
@@ -60,7 +65,9 @@ extension _ModelPerspectiveFront on ModelPerspectiveCard {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${item.company} · ${item.sizeGb.toStringAsFixed(1)} GB${item.ramGb > 0 ? ' · ${item.ramGb.toStringAsFixed(1)} GB RAM' : ''}',
+                              '${item.company} · ${item.sizeGb.toStringAsFixed(1)} GB'
+                              '${item.ramGb > 0 ? ' · ${item.ramGb.toStringAsFixed(1)} GB RAM' : ''}'
+                              '${ramFit != null ? ' · $ramFit' : ''}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -114,6 +121,15 @@ extension _ModelPerspectiveFront on ModelPerspectiveCard {
                                   ),
                                 ],
                                 const Spacer(),
+                                IconButton(
+                                  icon: const Icon(
+                                    CupertinoIcons.chevron_right,
+                                    size: 16,
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: 'Detalles de ${item.name}',
+                                  onPressed: onTapDetails,
+                                ),
                                 if (item.installed && onDelete != null)
                                   IconButton(
                                     icon: const Icon(

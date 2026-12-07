@@ -17,6 +17,7 @@ class BrowserTabModel {
   final bool canGoForward;
   final bool isSecure;
   final double zoomLevel;
+  final bool isGridView;
   final bool hasError;
   final String? errorMessage;
   final int? errorCode;
@@ -34,6 +35,7 @@ class BrowserTabModel {
     this.canGoForward = false,
     this.isSecure = true,
     this.zoomLevel = 1.0,
+    this.isGridView = false,
     this.hasError = false,
     this.errorMessage,
     this.errorCode,
@@ -63,6 +65,7 @@ class BrowserTabModel {
     bool? canGoForward,
     bool? isSecure,
     double? zoomLevel,
+    bool? isGridView,
     bool? hasError,
     String? errorMessage,
     int? errorCode,
@@ -81,6 +84,7 @@ class BrowserTabModel {
       canGoForward: canGoForward ?? this.canGoForward,
       isSecure: isSecure ?? this.isSecure,
       zoomLevel: zoomLevel ?? this.zoomLevel,
+      isGridView: isGridView ?? this.isGridView,
       hasError: clearError ? false : (hasError ?? this.hasError),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       errorCode: clearError ? null : (errorCode ?? this.errorCode),
@@ -89,4 +93,23 @@ class BrowserTabModel {
           isRendererUnresponsive ?? this.isRendererUnresponsive,
     );
   }
+
+  /// Compara valor a valor los 15 campos para omitir emisiones redundantes.
+  bool hasSameFields(BrowserTabModel other) =>
+      id == other.id &&
+      url == other.url &&
+      title == other.title &&
+      faviconUrl == other.faviconUrl &&
+      isLoading == other.isLoading &&
+      progress == other.progress &&
+      canGoBack == other.canGoBack &&
+      canGoForward == other.canGoForward &&
+      isSecure == other.isSecure &&
+      zoomLevel == other.zoomLevel &&
+      isGridView == other.isGridView &&
+      hasError == other.hasError &&
+      errorMessage == other.errorMessage &&
+      errorCode == other.errorCode &&
+      profileId == other.profileId &&
+      isRendererUnresponsive == other.isRendererUnresponsive;
 }

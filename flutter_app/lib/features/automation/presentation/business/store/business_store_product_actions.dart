@@ -31,7 +31,10 @@ final class BusinessStoreProductActions {
     bool includeTitle = true,
   }) {
     final buffer = StringBuffer();
-    if (includeTitle) buffer.writeln('🛍️ *${product.name.trim()}*');
+    if (includeTitle) {
+      final icon = product.treatsAsService ? '🛠️' : '🛍️';
+      buffer.writeln('$icon *${product.name.trim()}*');
+    }
     if (product.isBaseQuotePrice) {
       buffer.writeln(
         '💰 *Valor Base Inicial:* ${product.displayPriceLabel} COP '
@@ -56,8 +59,8 @@ final class BusinessStoreProductActions {
     }
     if (product.variants.isNotEmpty) {
       buffer.writeln(
-        product.isBaseQuotePrice
-            ? '\n📊 *Niveles de cotización:*'
+        product.isBaseQuotePrice || product.treatsAsService
+            ? '\n📊 *Planes / niveles de servicio:*'
             : '\n🎨 *Variantes disponibles:*',
       );
       buffer.writeln(product.variants.join(' · '));
@@ -74,13 +77,17 @@ final class BusinessStoreProductActions {
     final messenger = ScaffoldMessenger.of(context);
     try {
       XFile? mediaFile;
-      final path = product.imagePath?.trim() ?? '';
-      if (path.isNotEmpty) {
+      final candidates = <String>[
+        if ((product.imagePath ?? '').trim().isNotEmpty) product.imagePath!.trim(),
+        ...product.mediaPaths.map((p) => p.trim()).where((p) => p.isNotEmpty),
+      ];
+      for (final path in candidates) {
         if (path.startsWith('assets/')) {
           mediaFile = await extractAssetToTemp(path, product.id);
-        } else if (File(path).existsSync()) {
+        } else if (await File(path).exists()) {
           mediaFile = XFile(path);
         }
+        if (mediaFile != null) break;
       }
 
       final payload = NanoSharePayload(
@@ -88,7 +95,7 @@ final class BusinessStoreProductActions {
         text: caption,
         type: NanoShareContentType.product,
         mediaFile: mediaFile,
-        subtitle: product.priceLabel,
+        subtitle: product.displayPriceLabel,
       );
 
       if (context.mounted) {
@@ -97,10 +104,11 @@ final class BusinessStoreProductActions {
           payload: payload,
         );
       }
-    } catch (e) {
+    } on Object catch (error) {
+      debugPrint('BusinessStoreProductActions.shareProduct error: $error');
       messenger.showSnackBar(
-        SnackBar(
-          content: Text('No se pudo preparar el producto para compartir: $e'),
+        const SnackBar(
+          content: Text('No se pudo preparar el producto para compartir.'),
           behavior: SnackBarBehavior.floating,
         ),
       );

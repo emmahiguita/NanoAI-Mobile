@@ -92,7 +92,7 @@ extension NanoAiControllerSubmission on NanoAiController {
       if (!answer.ok) throw StateError(answer.error ?? 'Respuesta vacía.');
       activity = NanoActivity.success;
       status = 'Listo.';
-      suggestions = ChatSuggestionEngine.derive(answer.text);
+      suggestions = ChatSuggestionEngine.derive(answer.text, userPrompt: prompt);
       return NanoTurnReceipt(token, NanoTurnOutcome.answered, answer.text);
     } catch (error) {
       if (!_current(token)) return _cancelled(token);

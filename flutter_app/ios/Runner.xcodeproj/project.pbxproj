@@ -7,12 +7,29 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A4DB10C12026111100000001 /* NanoSpeechRecognition.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C12026111100000011 /* NanoSpeechRecognition.swift */; };
+		A4DB10C12026111100000002 /* NanoSpeechAudioFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C12026111100000012 /* NanoSpeechAudioFiles.swift */; };
+		A4DB10C12026111100000003 /* NanoCanonicalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C12026111100000013 /* NanoCanonicalStore.swift */; };
+		A4DB10C12026111100000004 /* NanoStoreDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C12026111100000014 /* NanoStoreDatabase.swift */; };
+		A6CD2BE02026111300000001 /* NanoPersonalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CD2BE02026111300000011 /* NanoPersonalStore.swift */; };
+		A6CD2BE02026111300000002 /* NanoPersonalExamples.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CD2BE02026111300000012 /* NanoPersonalExamples.swift */; };
+		A6CD2BE02026111300000003 /* NanoPersonalMemories.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CD2BE02026111300000013 /* NanoPersonalMemories.swift */; };
+		A6CD2BE02026111300000004 /* NanoPersonalImports.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CD2BE02026111300000014 /* NanoPersonalImports.swift */; };
+		A4DB10C12026111200000001 /* NanoMessageDocumentHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C12026111200000011 /* NanoMessageDocumentHandler.swift */; };
+		A4DB10C12026111100000005 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = A4DB10C12026111100000015 /* libsqlite3.tbd */; };
+		A4DB10C22026111600000001 /* NanoLiveAudioHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C22026111600000011 /* NanoLiveAudioHandler.swift */; };
+		A4DB10C22026111600000003 /* NanoLanguageHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C22026111600000013 /* NanoLanguageHandler.swift */; };
+		A4DB10C22026111600000002 /* NanoLiveAudioSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C22026111600000012 /* NanoLiveAudioSupport.swift */; };
+		A4DB10C02026111000000001 /* NanoBrowserAdblockHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C02026111000000002 /* NanoBrowserAdblockHandler.swift */; };
 		74858F202026102700000008 /* NanoNotificationsHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000008 /* NanoNotificationsHandler.swift */; };
 		74858F202026102700000000 /* NanoChannelRegistrar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000000 /* NanoChannelRegistrar.swift */; };
+		A4DB10C32026112100000001 /* NanoDeepLinkBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C32026112100000011 /* NanoDeepLinkBridge.swift */; };
+		A4DB10C32026112100000002 /* NanoAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C32026112100000012 /* NanoAppIntents.swift */; };
 		74858F202026102700000001 /* NanoRuntimeHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000001 /* NanoRuntimeHandler.swift */; };
 		74858F202026102700000002 /* NanoMetricsHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000002 /* NanoMetricsHandler.swift */; };
 		74858F202026102700000003 /* NanoEngineHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000003 /* NanoEngineHandler.swift */; };
 		74858F202026102700000004 /* NanoPermissionsHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000004 /* NanoPermissionsHandler.swift */; };
+		A6CD2BE02026111200000001 /* NanoContactsHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CD2BE02026111200000002 /* NanoContactsHandler.swift */; };
 		74858F202026102700000005 /* NanoAgentHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000005 /* NanoAgentHandler.swift */; };
 		74858F202026102700000006 /* NanoSpeechHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000006 /* NanoSpeechHandler.swift */; };
 		74858F202026102700000007 /* NanoDataStudioHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000007 /* NanoDataStudioHandler.swift */; };
@@ -49,12 +66,30 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A4DB10C12026111100000011 /* NanoSpeechRecognition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoSpeechRecognition.swift; sourceTree = "<group>"; };
+		A4DB10C12026111100000012 /* NanoSpeechAudioFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoSpeechAudioFiles.swift; sourceTree = "<group>"; };
+		A4DB10C12026111100000013 /* NanoCanonicalStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoCanonicalStore.swift; sourceTree = "<group>"; };
+		A4DB10C12026111100000014 /* NanoStoreDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoStoreDatabase.swift; sourceTree = "<group>"; };
+		A6CD2BE02026111300000011 /* NanoPersonalStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoPersonalStore.swift; sourceTree = "<group>"; };
+		A6CD2BE02026111300000012 /* NanoPersonalExamples.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoPersonalExamples.swift; sourceTree = "<group>"; };
+		A6CD2BE02026111300000013 /* NanoPersonalMemories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoPersonalMemories.swift; sourceTree = "<group>"; };
+		A6CD2BE02026111300000014 /* NanoPersonalImports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoPersonalImports.swift; sourceTree = "<group>"; };
+		A4DB10C12026111200000011 /* NanoMessageDocumentHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoMessageDocumentHandler.swift; sourceTree = "<group>"; };
+		A4DB10C12026111100000015 /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
+		A4DB10C12026111100000016 /* Profile.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Profile.xcconfig; path = Flutter/Profile.xcconfig; sourceTree = "<group>"; };
+		A4DB10C22026111600000011 /* NanoLiveAudioHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoLiveAudioHandler.swift; sourceTree = "<group>"; };
+		A4DB10C22026111600000013 /* NanoLanguageHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoLanguageHandler.swift; sourceTree = "<group>"; };
+		A4DB10C22026111600000012 /* NanoLiveAudioSupport.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoLiveAudioSupport.swift; sourceTree = "<group>"; };
+		A4DB10C02026111000000002 /* NanoBrowserAdblockHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoBrowserAdblockHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000008 /* NanoNotificationsHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoNotificationsHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000000 /* NanoChannelRegistrar.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoChannelRegistrar.swift; sourceTree = "<group>"; };
+		A4DB10C32026112100000011 /* NanoDeepLinkBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoDeepLinkBridge.swift; sourceTree = "<group>"; };
+		A4DB10C32026112100000012 /* NanoAppIntents.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoAppIntents.swift; sourceTree = "<group>"; };
 		74858F102026102700000001 /* NanoRuntimeHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoRuntimeHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000002 /* NanoMetricsHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoMetricsHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000003 /* NanoEngineHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoEngineHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000004 /* NanoPermissionsHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoPermissionsHandler.swift; sourceTree = "<group>"; };
+		A6CD2BE02026111200000002 /* NanoContactsHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoContactsHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000005 /* NanoAgentHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoAgentHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000006 /* NanoSpeechHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoSpeechHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000007 /* NanoDataStudioHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoDataStudioHandler.swift; sourceTree = "<group>"; };
@@ -80,6 +115,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A4DB10C12026111100000005 /* libsqlite3.tbd in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -100,6 +136,7 @@
 				3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */,
 				9740EEB21CF90195004384FC /* Debug.xcconfig */,
 				7AFA3C8E1D35360C0083082E /* Release.xcconfig */,
+				A4DB10C12026111100000016 /* Profile.xcconfig */,
 				9740EEB31CF90195004384FC /* Generated.xcconfig */,
 			);
 			name = Flutter;
@@ -112,6 +149,7 @@
 				97C146F01CF9000F007C117D /* Runner */,
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
+				A4DB10C12026111100000015 /* libsqlite3.tbd */,
 			);
 			sourceTree = "<group>";
 		};
@@ -134,15 +172,31 @@
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
+				A4DB10C22026111600000011 /* NanoLiveAudioHandler.swift */,
+				A4DB10C22026111600000013 /* NanoLanguageHandler.swift */,
+				A4DB10C22026111600000012 /* NanoLiveAudioSupport.swift */,
+				A4DB10C02026111000000002 /* NanoBrowserAdblockHandler.swift */,
 				74858F102026102700000008 /* NanoNotificationsHandler.swift */,
 				74858F102026102700000000 /* NanoChannelRegistrar.swift */,
+				A4DB10C32026112100000011 /* NanoDeepLinkBridge.swift */,
+				A4DB10C32026112100000012 /* NanoAppIntents.swift */,
 				74858F102026102700000001 /* NanoRuntimeHandler.swift */,
 				74858F102026102700000002 /* NanoMetricsHandler.swift */,
 				74858F102026102700000003 /* NanoEngineHandler.swift */,
 				74858F102026102700000004 /* NanoPermissionsHandler.swift */,
+				A6CD2BE02026111200000002 /* NanoContactsHandler.swift */,
 				74858F102026102700000005 /* NanoAgentHandler.swift */,
 				74858F102026102700000006 /* NanoSpeechHandler.swift */,
 				74858F102026102700000007 /* NanoDataStudioHandler.swift */,
+				A4DB10C12026111100000011 /* NanoSpeechRecognition.swift */,
+				A4DB10C12026111100000012 /* NanoSpeechAudioFiles.swift */,
+				A4DB10C12026111100000013 /* NanoCanonicalStore.swift */,
+				A4DB10C12026111100000014 /* NanoStoreDatabase.swift */,
+				A6CD2BE02026111300000011 /* NanoPersonalStore.swift */,
+				A6CD2BE02026111300000012 /* NanoPersonalExamples.swift */,
+				A6CD2BE02026111300000013 /* NanoPersonalMemories.swift */,
+				A6CD2BE02026111300000014 /* NanoPersonalImports.swift */,
+				A4DB10C12026111200000011 /* NanoMessageDocumentHandler.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -296,15 +350,31 @@
 			buildActionMask = 2147483647;
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
+				A4DB10C22026111600000001 /* NanoLiveAudioHandler.swift in Sources */,
+				A4DB10C22026111600000003 /* NanoLanguageHandler.swift in Sources */,
+				A4DB10C22026111600000002 /* NanoLiveAudioSupport.swift in Sources */,
+				A4DB10C02026111000000001 /* NanoBrowserAdblockHandler.swift in Sources */,
 				74858F202026102700000008 /* NanoNotificationsHandler.swift in Sources */,
 				74858F202026102700000000 /* NanoChannelRegistrar.swift in Sources */,
+				A4DB10C32026112100000001 /* NanoDeepLinkBridge.swift in Sources */,
+				A4DB10C32026112100000002 /* NanoAppIntents.swift in Sources */,
 				74858F202026102700000001 /* NanoRuntimeHandler.swift in Sources */,
 				74858F202026102700000002 /* NanoMetricsHandler.swift in Sources */,
 				74858F202026102700000003 /* NanoEngineHandler.swift in Sources */,
 				74858F202026102700000004 /* NanoPermissionsHandler.swift in Sources */,
+				A6CD2BE02026111200000001 /* NanoContactsHandler.swift in Sources */,
 				74858F202026102700000005 /* NanoAgentHandler.swift in Sources */,
 				74858F202026102700000006 /* NanoSpeechHandler.swift in Sources */,
 				74858F202026102700000007 /* NanoDataStudioHandler.swift in Sources */,
+				A4DB10C12026111100000001 /* NanoSpeechRecognition.swift in Sources */,
+				A4DB10C12026111100000002 /* NanoSpeechAudioFiles.swift in Sources */,
+				A4DB10C12026111100000003 /* NanoCanonicalStore.swift in Sources */,
+				A4DB10C12026111100000004 /* NanoStoreDatabase.swift in Sources */,
+				A6CD2BE02026111300000001 /* NanoPersonalStore.swift in Sources */,
+				A6CD2BE02026111300000002 /* NanoPersonalExamples.swift in Sources */,
+				A6CD2BE02026111300000003 /* NanoPersonalMemories.swift in Sources */,
+				A6CD2BE02026111300000004 /* NanoPersonalImports.swift in Sources */,
+				A4DB10C12026111200000001 /* NanoMessageDocumentHandler.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -393,7 +463,7 @@
 		};
 		249021D4217E4FDB00AE95B9 /* Profile */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			baseConfigurationReference = A4DB10C12026111100000016 /* Profile.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -404,6 +474,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = dev.nanoai.nanoai;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -417,9 +488,9 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = dev.nanoai.nanoai.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -434,9 +505,9 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = dev.nanoai.nanoai.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -449,9 +520,9 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = dev.nanoai.nanoai.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -583,6 +654,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = dev.nanoai.nanoai;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -605,6 +677,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = dev.nanoai.nanoai;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";

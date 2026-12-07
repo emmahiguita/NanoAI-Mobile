@@ -13,34 +13,37 @@ import dev.nanoai.mobile.channels.AutomationConfirmationActionReceiver
 import dev.nanoai.mobile.services.NanoOwlNotificationBadge
 
 /**
- * QUÉ HACE: Construye y publica la notificación interactiva completa de Nano AI en el panel
- * de notificaciones para mensajes entrantes y borradores de IA.
+ * QUÉ HACE: Construye y publica la notificación interactiva de Nano AI con el borrador
+ * contextual real redactado por el compositor (modelo local o API) para un mensaje entrante.
  * CÓMO FUNCIONA: Presenta el mensaje original del remitente y la respuesta de Nano AI en
  * `MessagingStyle` con el avatar circular de alto contraste del Búho, icono vectorial
  * `ic_stat_nano_owl`, `RemoteInput` inline (`Enviar / Editar`) y deep-link (`Adjuntar en Nano`).
- * POR QUÉ: Unifica el `notifId` por remitente para que la aparición instantánea al llegar un
- * mensaje y el enriquecimiento posterior del LLM actualicen la misma tarjeta sin duplicados.
+ * POR QUÉ: Unifica el `notifId` por remitente para que un borrador nuevo del mismo chat
+ * actualice la misma tarjeta sin duplicados; no publica nada si el usuario lo desactivó.
  */
 object NanoDraftNotificationPresenter {
     private const val NANO_ACCENT_COLOR = 0xFF6D28D9.toInt()
 
+    /**
+     * Publica la tarjeta solo con un borrador real del compositor y con el
+     * interruptor opt-in activo. Sin texto no hay tarjeta: nunca se rellena con
+     * una frase pregrabada que luego podría enviarse con «Enviar / Editar».
+     */
     fun notifyDraftReady(
         context: Context,
         nanoPerson: Person,
         payload: Map<String, Any?>,
     ): Boolean {
+        if (!NanoOwnNotificationChannels.isDraftNotificationsEnabled(context)) return false
         if (!NanoOwnNotificationChannels.canPostNotifications(context)) return false
-        NanoOwnNotificationChannels.ensureChannels(context)
 
         val draftId = payload["draftId"]?.toString().orEmpty()
         val sender = payload["sender"]?.toString().orEmpty().trim().ifBlank { "Contacto" }
         val original = payload["originalMessage"]?.toString().orEmpty().trim()
-        val draftText = payload["draftText"]?.toString().orEmpty().trim()
-        if (draftText.isBlank() && original.isBlank()) return false
+        val effectiveDraft = payload["draftText"]?.toString().orEmpty().trim()
+        if (effectiveDraft.isBlank()) return false
+        NanoOwnNotificationChannels.ensureChannels(context)
 
-        val effectiveDraft = draftText.ifBlank {
-            "Hola $sender, recibí tu mensaje. Te respondo enseguida desde Nano AI."
-        }
         val senderKey = sender.lowercase()
         val notifId = (senderKey.ifEmpty { draftId }.hashCode() and 0x0FFF) + 0x4F00
         val shortcutId = "nano_chat_${senderKey.hashCode() and 0x7FFFFFFF}"

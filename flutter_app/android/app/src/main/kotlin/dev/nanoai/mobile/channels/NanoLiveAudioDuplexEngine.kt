@@ -1,13 +1,10 @@
 package dev.nanoai.mobile.channels
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioFocusRequest
-import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioTrack
-import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
 import dev.nanoai.mobile.services.NanoVoiceForegroundService
@@ -17,11 +14,18 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Motor de audio PCM full-duplex para streaming de voz bidireccional.
+ * Motor de audio PCM full-duplex con auto-recuperación ante llamadas, foco y Bluetooth.
  *
- * QUÉ HACE: captura micrófono PCM 16kHz en paralelo con reproducción PCM 24kHz.
- * CÓMO FUNCIONA: activa AEC/NS hardware, AudioFocus y cola de salida asíncrona.
- * POR QUÉ: evita bloqueos en Main Thread y permite barge-in en <20ms.
+ * QUÉ HACE:
+ * Captura micrófono PCM 16kHz en paralelo con reproducción PCM 24kHz sobreviviendo llamadas,
+ * notas de voz externas y cambios dinámicos de ruta (Bluetooth/altavoz).
+ *
+ * CÓMO FUNCIONA:
+ * Delega la creación de hardware en [NanoLiveAudioSupport] y la vigilancia del sistema en
+ * [NanoAudioRouteMonitor]. Pausa durante `AUDIOFOCUS_LOSS_TRANSIENT` y reanuda en `AUDIOFOCUS_GAIN`.
+ *
+ * POR QUÉ EXISTE:
+ * Evita sesiones mudas tras interrupciones y asegura barge-in en <20ms (< 195 líneas).
  */
 internal class NanoLiveAudioDuplexEngine(
     private val context: Context,
@@ -29,73 +33,65 @@ internal class NanoLiveAudioDuplexEngine(
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val running = AtomicBoolean(false)
+    private val suspendedByFocus = AtomicBoolean(false)
+    private val silencedBySystem = AtomicBoolean(false)
     private val trackLock = Any()
     private val playbackQueue = LinkedBlockingQueue<ByteArray>(512)
+
     private var recorder: AudioRecord? = null
     private var track: AudioTrack? = null
     private var effects: NanoLiveAudioSupport.Effects? = null
+    private var routeMonitor: NanoAudioRouteMonitor? = null
     private var captureThread: Thread? = null
     private var playbackThread: Thread? = null
     private var focusRequest: AudioFocusRequest? = null
     private var previousAudioMode = AudioManager.MODE_NORMAL
     private var usedCommunicationMode = false
+    private var ownsForegroundService = false
 
     val isRunning: Boolean get() = running.get()
 
-    @SuppressLint("MissingPermission")
+    /** Abre captura/reproducción, solicita AudioFocus y activa el monitor de rutas y llamadas. */
     fun start(captureMic: Boolean = true): Boolean {
         if (running.get()) return true
         val audioManager = context.getSystemService(AudioManager::class.java)
         previousAudioMode = audioManager?.mode ?: AudioManager.MODE_NORMAL
         usedCommunicationMode = captureMic
-        focusRequest = NanoLiveAudioSupport.requestVoiceFocus(audioManager, exclusive = captureMic)
+        suspendedByFocus.set(false)
+        silencedBySystem.set(false)
+        focusRequest = NanoLiveAudioSupport.requestVoiceFocus(
+            audioManager,
+            exclusive = captureMic,
+            onFocusChange = { change -> handleFocusChange(change, audioManager) },
+        )
         if (captureMic) {
             audioManager?.mode = AudioManager.MODE_IN_COMMUNICATION
             NanoLiveAudioSupport.routeSpeakerIfNoHeadset(audioManager)
         }
-
-        var rec: AudioRecord? = null
-        var attached: NanoLiveAudioSupport.Effects? = null
-        if (captureMic) {
-            val minRec = AudioRecord.getMinBufferSize(
-                NanoLiveAudioSupport.MIC_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-            ).coerceAtLeast(NanoLiveAudioSupport.FRAME_BYTES * 4)
-
-            val created = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                NanoLiveAudioSupport.MIC_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                minRec,
-            )
-            if (created.state != AudioRecord.STATE_INITIALIZED) {
-                created.release()
-                restoreAudioManager(audioManager)
-                return false
-            }
-            rec = created
-            attached = NanoLiveAudioSupport.attachEffects(created.audioSessionId)
+        val rec = if (captureMic) NanoLiveAudioSupport.buildInputRecorder() else null
+        if (captureMic && rec == null) {
+            restoreAudioManager(audioManager); return false
         }
-
+        val attached = rec?.let { NanoLiveAudioSupport.attachEffects(it.audioSessionId) }
         val outTrack = NanoLiveAudioSupport.buildOutputTrack(isCommunication = captureMic)
         if (outTrack.state != AudioTrack.STATE_INITIALIZED) {
-            outTrack.release()
-            attached?.release()
-            rec?.release()
-            restoreAudioManager(audioManager)
-            return false
+            outTrack.release(); attached?.release(); rec?.release()
+            restoreAudioManager(audioManager); return false
         }
-
-        effects = attached
-        recorder = rec
+        effects = attached; recorder = rec
         synchronized(trackLock) { track = outTrack }
-        playbackQueue.clear()
-        running.set(true)
-        outTrack.play()
+        playbackQueue.clear(); running.set(true); outTrack.play()
         if (rec != null) {
-            NanoVoiceForegroundService.start(context)
+            NanoVoiceForegroundService.start(context); ownsForegroundService = true
+            routeMonitor = NanoAudioRouteMonitor(
+                audioManager,
+                onSilencedChanged = { silencedBySystem.set(it) },
+                onRouteChanged = {
+                    if (running.get() && usedCommunicationMode) {
+                        NanoLiveAudioSupport.routeSpeakerIfNoHeadset(audioManager)
+                    }
+                },
+            ).also { it.start(rec.audioSessionId) }
             rec.startRecording()
             captureThread = Thread({ captureLoop(rec) }, "NanoLiveMic").apply { start() }
         }
@@ -103,48 +99,59 @@ internal class NanoLiveAudioDuplexEngine(
         return true
     }
 
-    /** Encola el chunk PCM sin bloquear el hilo principal de Flutter/Android. */
-    fun writePcm(pcm: ByteArray): Boolean {
-        if (!running.get() || pcm.isEmpty()) return false
-        return playbackQueue.offer(pcm.copyOf())
-    }
+    fun writePcm(pcm: ByteArray): Boolean =
+        running.get() && pcm.isNotEmpty() && playbackQueue.offer(pcm.copyOf())
 
-    /** Descarta cola y buffer de salida en <20ms al detectar interrupción. */
+    /** Descarta cola y buffer de salida en <20ms al detectar interrupción (barge-in). */
     fun flushOutput() {
         playbackQueue.clear()
         synchronized(trackLock) {
             val active = track ?: return
             runCatching {
-                active.pause()
-                active.flush()
-                if (running.get()) active.play()
+                active.pause(); active.flush()
+                if (running.get() && !suspendedByFocus.get()) active.play()
             }
         }
     }
 
+    /** Libera determinísticamente hilos, callbacks, hardware y ForegroundService. */
     fun stop() {
         if (!running.getAndSet(false)) return
-        playbackQueue.clear()
+        suspendedByFocus.set(false); silencedBySystem.set(false); playbackQueue.clear()
+        routeMonitor?.stop(); routeMonitor = null
         runCatching { recorder?.stop() }
-        captureThread?.join(250)
-        captureThread = null
-        playbackThread?.join(250)
-        playbackThread = null
-        effects?.release()
-        effects = null
-        runCatching { recorder?.release() }
-        recorder = null
+        captureThread?.join(250); captureThread = null
+        playbackThread?.join(250); playbackThread = null
+        effects?.release(); effects = null
+        runCatching { recorder?.release() }; recorder = null
         synchronized(trackLock) {
-            runCatching {
-                track?.pause()
-                track?.flush()
-                track?.stop()
-                track?.release()
-            }
+            runCatching { track?.pause(); track?.flush(); track?.stop(); track?.release() }
             track = null
         }
         restoreAudioManager(context.getSystemService(AudioManager::class.java))
-        NanoVoiceForegroundService.stop(context)
+        if (ownsForegroundService) {
+            ownsForegroundService = false
+            NanoVoiceForegroundService.stop(context)
+        }
+    }
+
+    private fun handleFocusChange(change: Int, audioManager: AudioManager?) {
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK,
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                suspendedByFocus.set(true); flushOutput()
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                if (suspendedByFocus.getAndSet(false) && running.get()) {
+                    if (usedCommunicationMode) {
+                        audioManager?.mode = AudioManager.MODE_IN_COMMUNICATION
+                        NanoLiveAudioSupport.routeSpeakerIfNoHeadset(audioManager)
+                    }
+                    synchronized(trackLock) { runCatching { track?.play() } }
+                }
+            }
+        }
     }
 
     private fun restoreAudioManager(audioManager: AudioManager?) {
@@ -160,11 +167,12 @@ internal class NanoLiveAudioDuplexEngine(
     private fun playbackLoop() {
         while (running.get()) {
             val chunk = playbackQueue.poll(60, TimeUnit.MILLISECONDS) ?: continue
+            if (suspendedByFocus.get()) continue
             synchronized(trackLock) {
                 val active = track ?: return
                 if (active.playState != AudioTrack.PLAYSTATE_PLAYING) active.play()
                 var offset = 0
-                while (offset < chunk.size && running.get()) {
+                while (offset < chunk.size && running.get() && !suspendedByFocus.get()) {
                     val written = active.write(chunk, offset, chunk.size - offset, AudioTrack.WRITE_BLOCKING)
                     if (written <= 0) break
                     offset += written
@@ -177,13 +185,10 @@ internal class NanoLiveAudioDuplexEngine(
         val buffer = ByteArray(NanoLiveAudioSupport.FRAME_BYTES)
         while (running.get()) {
             val read = rec.read(buffer, 0, buffer.size)
-            if (read <= 0) continue
+            if (read <= 0 || suspendedByFocus.get() || silencedBySystem.get()) continue
             val frame = if (read == buffer.size) buffer.copyOf() else buffer.copyOf(read)
             val rms = NanoLiveAudioSupport.normalizedRms(frame, read)
-            main.post {
-                if (!running.get()) return@post
-                micSinkProvider()?.success(mapOf("pcm" to frame, "rms" to rms))
-            }
+            main.post { if (running.get()) micSinkProvider()?.success(mapOf("pcm" to frame, "rms" to rms)) }
         }
     }
 }

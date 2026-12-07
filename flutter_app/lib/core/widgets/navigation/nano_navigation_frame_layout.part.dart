@@ -40,9 +40,14 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
       _panelMode = _NanoPanelMode.search;
     }
 
+    final isDesktopRail = NanoBreakpoints.usesDesktopNavigation(
+      width: media.size.width,
+      isWeb: kIsWeb,
+      platform: defaultTargetPlatform,
+    );
     final hasSearchBar =
         _panelMode == _NanoPanelMode.search || inputConfig.toolControls != null;
-    final isBottomBar = navState.isBottomBarMode;
+    final isBottomBar = navState.isBottomBarMode && !isDesktopRail;
     final baseReserve = !isBottomBar
         ? 0.0
         : (hasSearchBar
@@ -77,11 +82,13 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
         currentSnap.isSearchExpanded != searchExpanded) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        ref.read(nanoOwlLivingProvider.notifier).syncAppContext(
-          isListening: inputConfig.isListening,
-          isProcessing: inputConfig.isGenerating,
-          searchExpanded: searchExpanded,
-        );
+        ref
+            .read(nanoOwlLivingProvider.notifier)
+            .syncAppContext(
+              isListening: inputConfig.isListening,
+              isProcessing: inputConfig.isGenerating,
+              searchExpanded: searchExpanded,
+            );
       });
     }
     // El menú lateral y el dock son presentaciones excluyentes.
@@ -117,35 +124,45 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
                 widget.onDestinationSelected(next.index),
           )
         : null;
-    final barrier = navState.isFabMenuOpen && !keyboardVisible && !hasModal
-        ? TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.0, end: 1.0),
-            duration: NanoMotion.adapt(context, NanoMotionDurations.emphasized),
-            curve: NanoMotionCurves.standardDecel,
-            builder: (_, value, child) => Opacity(opacity: value, child: child),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => ref.read(nanoNavModeProvider.notifier).closeFabMenu(),
-              // Evita BackdropFilter a pantalla completa sobre WebViews en Android ≤ 8.5 GB.
-              child: NanoDevicePerformanceTier.instance.allowDockBackdropBlur
-                  ? ClipRect(
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 5.5, sigmaY: 5.5),
-                        child: ColoredBox(
-                          color: Colors.black.withValues(alpha: 0.22),
-                        ),
-                      ),
-                    )
-                  : ColoredBox(color: Colors.black.withValues(alpha: 0.30)),
+    final showFabMenu = navState.isFabMenuOpen && !keyboardVisible && !hasModal;
+    // Barrera canónica montada de forma estable para animar apertura y cierre sin saveLayer.
+    final barrier = dockVisible
+        ? NanoFabBackdropBarrier(
+            isOpen: showFabMenu,
+            onDismiss: () =>
+                ref.read(nanoNavModeProvider.notifier).closeFabMenu(),
+          )
+        : null;
+    // Menú FAB desacoplado de NanoDockSizeReporter con heightFactor 1.0:
+    // mide solo su altura intrínseca y se ancla exactamente sobre el FAB del dock.
+    final fabMenu = dockVisible
+        ? Align(
+            alignment: Alignment.bottomCenter,
+            heightFactor: 1.0,
+            child: SizedBox(
+              width: nanoNavigationWidthFor(
+                media.size.width,
+                searchExpanded: searchExpanded,
+              ),
+              child: Align(
+                alignment: Alignment.bottomRight,
+                heightFactor: 1.0,
+                child: NanoFabMenu(
+                  brightness: Theme.of(context).brightness,
+                  isOpen: showFabMenu,
+                  bottomGap: 8,
+                ),
+              ),
             ),
           )
         : null;
-    return NanoDockViewport(
+    final viewport = NanoDockViewport(
       protectTop: widget.protectTop,
       fullBleed: widget.fullBleed,
       reserveDockSpace: reserveDockSpace,
       scrollReserve: reserve,
       barrier: barrier,
+      fabMenu: fabMenu,
       dock: dock,
       child: NotificationListener<ScrollUpdateNotification>(
         onNotification: (n) {
@@ -156,15 +173,30 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
               !MediaQuery.disableAnimationsOf(context)) {
             final delta = n.scrollDelta ?? 0.0;
             final vertical = n.metrics.axis == Axis.vertical;
-            ref.read(nanoOwlLivingProvider.notifier).reportScrollDelta(
-              vertical ? delta : 0.0,
-              vertical ? 0.0 : delta,
-            );
+            ref
+                .read(nanoOwlLivingProvider.notifier)
+                .reportScrollDelta(
+                  vertical ? delta : 0.0,
+                  vertical ? 0.0 : delta,
+                );
           }
           return false;
         },
         child: widget.child,
       ),
+    );
+    if (!isDesktopRail || NanoDesktopNavigationScope.isActive(context)) {
+      return viewport;
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NanoDesktopNavRail(
+          selected: destination,
+          onSelectDestination: widget.onDestinationSelected,
+        ),
+        Expanded(child: viewport),
+      ],
     );
   }
 }

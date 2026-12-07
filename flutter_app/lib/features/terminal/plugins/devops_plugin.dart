@@ -5,8 +5,9 @@ import '../../../core/services/kali_manager.dart';
 
 part 'devops_docker_commands.part.dart';
 part 'devops_distro_commands.part.dart';
+part 'devops_alpine_command.part.dart';
 
-/// Plugin DevOps de la terminal (`docker`, `kali`, `ubuntu`, `pty`, TUIs y `script`).
+/// Plugin DevOps de la terminal (`docker`, `kali`, `ubuntu`, `alpine`, `pty`, TUIs y `script`).
 ///
 /// QUÉ HACE: coordina el registro de comandos DevOps reales sin stubs simulados.
 /// CÓMO FUNCIONA: delega contenedores en `_registerDockerCommand` y distribuciones
@@ -30,6 +31,7 @@ class DevOpsPlugin {
   void register(void Function(String, CmdFn) r, TerminalServices s) {
     _registerDockerCommand(r, s);
     _registerDistroCommands(r, s);
+    _registerAlpineCommand(r, s);
 
     r('pty', (a, c, o, af) {
       if (s.rootfs?.usrDir == null) {

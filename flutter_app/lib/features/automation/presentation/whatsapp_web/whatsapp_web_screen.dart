@@ -1,28 +1,21 @@
-// whatsapp_web_screen.dart
-//
-// QUÉ HACE:
-// Pantalla de ejecución para WhatsApp Web dentro de Nano Mobile con
-// ciclo de vida persistente (KeepAlive), navegación nativa y teclado adaptativo.
-//
-// CÓMO FUNCIONA:
-// - Mantiene viva la sesión de WhatsApp entre cambios de pantalla sin recargar la página.
-// - Coordina PopScope para interceptar el botón atrás físico y retornar a la lista de chats.
-// - Emplea WhatsAppWebAppBar y WhatsAppWebViewContainer como componentes desacoplados.
-// - Adapta los insets del teclado virtual para prevenir solapamiento con la barra de redacción.
-//
-// POR QUÉ:
-// Aplica Clean Architecture y principios SOLID dividiendo responsabilidades en widgets
-// independientes, cada uno estrictamente menor a 200 líneas de código y altamente mantenible.
+// whatsapp_web_screen.dart — Pantalla persistente de WhatsApp Web (< 199 líneas).
+// QUÉ HACE: Coordina KeepAlive, navegación nativa atrás, zoom escritorio y teclado adaptativo.
+// CÓMO FUNCIONA: Delega el layout en `whatsapp_web_screen_layout.dart` y CSS/JS en `WhatsAppWebAdapter`.
+// POR QUÉ EXISTE: Separa el ciclo de vida de sesión de la presentación por SRP.
 
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nanoai/core/platform/nano_desktop_interaction_layer.dart';
 
 import '../../domain/whatsapp_media_payload.dart';
 import '../../engine/web_bridge/whatsapp_web_bridge_controller.dart';
 import 'whatsapp_web_adapter.dart';
+import 'scripts/whatsapp_web_navigation_scripts.dart';
 import 'whatsapp_web_session_ownership.dart';
 import 'whatsapp_web_chat_request.dart';
 
@@ -70,7 +63,13 @@ class _WhatsAppWebScreenState extends ConsumerState<WhatsAppWebScreen> {
   InAppWebViewController? _webViewController;
   // Solo la barra observa el progreso para evitar reconstruir el WebView.
   final _progress = ValueNotifier<double>(0);
-  bool _isOriginalMode = false;
+  // En escritorio real WhatsApp Web alterna dinámicamente entre 2-col nativo (>=760px) y 1-col (<760px).
+  bool get _isDesktopHost =>
+      Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+  late bool _isOriginalMode = _isDesktopHost;
+  bool _manualModeOverride = false;
+  Timer? _resizeDebounce;
+  double _lastAppliedDesktopZoom = 1.0;
   bool _openingRequestedChat = false, _requestedChatReady = false;
   bool _pendingAttachMenuOpen = false, _lastKeyboardOpen = false;
   String? _requestedChatError;
@@ -91,6 +90,7 @@ class _WhatsAppWebScreenState extends ConsumerState<WhatsAppWebScreen> {
   @override
   /// Libera las observaciones de la pantalla al salir de la sesión visible.
   void dispose() {
+    _resizeDebounce?.cancel();
     _progress.dispose();
     _sessionSubscription?.cancel();
     unawaited(_adapter.suspendDomObserver());
@@ -98,6 +98,7 @@ class _WhatsAppWebScreenState extends ConsumerState<WhatsAppWebScreen> {
     super.dispose();
   }
 
+  /// Vuelve en WhatsApp y navega a Inicio si el acceso actual reemplazó la ruta.
   Future<void> _handlePop() async {
     // Un chat abierto desde el panel retorna al panel, no a otra conversación Web.
     if (widget.chatTitle != null) {
@@ -106,7 +107,11 @@ class _WhatsAppWebScreenState extends ConsumerState<WhatsAppWebScreen> {
     }
     final handledByWeb = await _adapter.handleBackPress();
     if (!handledByWeb && mounted) {
-      Navigator.of(context).pop();
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/dashboard');
+      }
     } else if (mounted) {
       setState(() {});
     }
@@ -114,6 +119,7 @@ class _WhatsAppWebScreenState extends ConsumerState<WhatsAppWebScreen> {
 
   Future<void> _toggleDisplayMode({required bool useTabletLayout}) async {
     HapticFeedback.selectionClick();
+    _manualModeOverride = true;
     if (_isOriginalMode) {
       await _adapter.applyResponsiveCss(useTabletLayout: useTabletLayout);
       if (!mounted) return;
@@ -124,15 +130,25 @@ class _WhatsAppWebScreenState extends ConsumerState<WhatsAppWebScreen> {
         },
       );
     } else {
-      await _adapter.restoreOriginalMode();
+      await _adapter.restoreOriginalMode(isNativeDesktop: _isDesktopHost);
       if (!mounted) return;
       setState(() => _isOriginalMode = true);
     }
   }
 
   Future<void> _synchronizeAttachedView({required bool useTabletLayout}) async {
+    // Un refresh o cambio de modo borra el `zoom` inline: reinyectarlo siempre.
+    _lastAppliedDesktopZoom = -1;
     if (_isOriginalMode) {
-      await _adapter.restoreOriginalMode();
+      await _adapter.restoreOriginalMode(isNativeDesktop: _isDesktopHost);
+      if (_isDesktopHost && _webViewController != null) {
+        final dz = (ref.read(nanoDesktopZoomProvider) / 0.90).clamp(0.65, 1.50);
+        _lastAppliedDesktopZoom = dz;
+        await _webViewController!.evaluateJavascript(
+          source: WhatsAppWebNavigationScripts.buildDesktopZoomScript(dz),
+        );
+      }
+      await _openRequestedChat();
       return;
     }
     await _adapter.applyResponsiveCss(useTabletLayout: useTabletLayout);

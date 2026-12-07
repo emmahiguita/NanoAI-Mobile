@@ -145,7 +145,21 @@ class BrowserPrivacyShieldSheet extends ConsumerWidget {
                   ),
                 ),
                 if (host.isNotEmpty)
-                  Switch.adaptive(value: siteActive, onChanged: null),
+                  Switch.adaptive(
+                    value: siteActive,
+                    onChanged: state.shieldEnabled
+                        ? (_) async {
+                            final notifier = ref.read(browserPrivacyShieldProvider.notifier);
+                            await notifier.toggleSiteShield(host);
+                            await notifier.syncController(
+                              controller,
+                              tab.url,
+                              profileId: tab.profileId,
+                            );
+                            await controller?.reload();
+                          }
+                        : null,
+                  ),
               ],
             ),
           ),
@@ -165,8 +179,10 @@ class BrowserPrivacyShieldSheet extends ConsumerWidget {
             ),
             trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
             onTap: () {
+              // Captura el contexto raíz antes de cerrar la hoja actual para evitar usar un BuildContext desactivado.
+              final rootContext = Navigator.of(context, rootNavigator: true).context;
               Navigator.of(context).pop();
-              NanoPluginCenterSheet.show(context);
+              NanoPluginCenterSheet.show(rootContext);
             },
           ),
         ],

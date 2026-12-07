@@ -34,12 +34,13 @@ class ModelsListSection extends StatelessWidget {
     required this.onShowDetails,
   });
 
-  /// Construye un Sliver perezoso para incrustar directamente en CustomScrollView.
+  /// Construye un Sliver perezoso; oculta el conteo cuando la navegación ya lo muestra.
   static Widget buildSliver({
     required List<UnifiedModelItem> items,
     required String chatModel,
     required String activeFilter,
     String? loadingDetectedUri,
+    bool showGroupCounts = true,
     required ModelsNotifier notifier,
     required ValueChanged<UnifiedModelItem> onShowDetails,
   }) {
@@ -62,6 +63,7 @@ class ModelsListSection extends StatelessWidget {
         row: rows[index],
         chatModel: chatModel,
         loadingDetectedUri: loadingDetectedUri,
+        showGroupCounts: showGroupCounts,
         notifier: notifier,
         onShowDetails: onShowDetails,
       ),
@@ -86,11 +88,13 @@ class ModelsListSection extends StatelessWidget {
     );
   }
 
+  /// Presenta cada separador o tarjeta y evita duplicar badges de conteo.
   static Widget _buildRow({
     required BuildContext context,
     required _ListRow row,
     required String chatModel,
     String? loadingDetectedUri,
+    required bool showGroupCounts,
     required ModelsNotifier notifier,
     required ValueChanged<UnifiedModelItem> onShowDetails,
   }) => switch (row) {
@@ -99,7 +103,10 @@ class ModelsListSection extends StatelessWidget {
       child: ModelsSectionDivider(label: label),
     ),
     _SectionHeaderRow(:final title, :final count) =>
-      IosSectionHeader(title: title, count: count),
+      IosSectionHeader(
+        title: title,
+        count: showGroupCounts ? count : null,
+      ),
     _ModelRow(:final item) => _buildCard(
       context: context,
       item: item,
@@ -157,12 +164,14 @@ class ModelsListSection extends StatelessWidget {
       onCancel: item.isCatalog ? () => notifier.cancelDownload() : null,
       onUnload: () =>
           isVoice ? notifier.unloadVoiceModel() : notifier.unloadModel(),
-      onDelete: item.isCatalog
+      onDelete: item.isCatalog || item.detected != null
           ? () => confirmModelDeletion(
               context: context,
               modelName: item.name,
               fileName: item.fileName,
-              delete: () => notifier.deleteModel(item.catalog!.id),
+              delete: () => item.isCatalog
+                  ? notifier.deleteModel(item.catalog!.id)
+                  : notifier.deleteDetectedModel(item.detected!),
             )
           : null,
     );

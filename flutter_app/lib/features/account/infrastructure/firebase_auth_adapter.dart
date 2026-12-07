@@ -63,38 +63,31 @@ class LocalAuthAdapter implements AuthRepository {
   }
 
   @override
-  Future<AuthUser> signInWithEmailAndPassword({
-    required String email,
-    required String password,
-  }) async {
+  Future<AuthUser> signInWithEmailAndPassword({required String email, required String password}) async {
     await _ready;
     final clean = email.trim().toLowerCase();
-    if (!clean.contains('@')) {
-      throw const InvalidCredentialsException('invalid-email');
-    }
-    if (password.length < 6) {
-      throw const InvalidCredentialsException('wrong-password');
-    }
-
+    if (!clean.contains('@')) throw const InvalidCredentialsException('invalid-email');
+    if (password.length < 6) throw const InvalidCredentialsException('wrong-password');
     final storedHash = await _secureStorage.read('pwd_$clean');
-    final incomingHash = AuthCredentialsHelper.hashPassword(password);
-    if (storedHash != null && storedHash != incomingHash) {
+    // Fail-closed: nunca autenticar ni registrar silenciosamente cuentas inexistentes.
+    if (storedHash == null || storedHash.isEmpty) throw const UserNotFoundException('user-not-found');
+    if (!AuthCredentialsHelper.verifyPassword(password, storedHash)) {
       throw const InvalidCredentialsException('wrong-password');
     }
-
     final user = AuthUser(
       uid: AuthCredentialsHelper.deriveUserUid(clean),
       email: clean,
       displayName: clean.split('@').first,
       isEmailVerified: false,
     );
-
-    await _secureStorage.write('pwd_$clean', incomingHash);
+    if (AuthCredentialsHelper.isLegacyHash(storedHash)) {
+      await _secureStorage.write('pwd_$clean', AuthCredentialsHelper.hashPassword(password));
+    }
     await _browserAdoption;
     await _localStorage.saveUser(user);
     _explicitSignOut = false;
     _currentUser = user;
-    _authStateController.add(user);
+    _emitAuthState(user);
     return user;
   }
 
@@ -184,8 +177,15 @@ class LocalAuthAdapter implements AuthRepository {
     await signOut();
   }
 
+  void _emitAuthState(AuthUser? user) {
+    if (!_authStateController.isClosed) {
+      _authStateController.add(user);
+    }
+  }
+
   void dispose() {
     _browserGoogleSub?.cancel();
+    unawaited(_authStateController.close());
   }
 }
 

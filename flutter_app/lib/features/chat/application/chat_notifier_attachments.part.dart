@@ -6,12 +6,20 @@ part of '../../../core/providers/chat_provider.dart';
 
 extension ChatNotifierAttachments on ChatNotifier {
   /// Añade un adjunto ya construido a la lista activa del compositor.
-  void addAttachment(ChatAttachment attachment) => state = state.copyWith(
-    attachments: _msgManager.addAttachment(
-      currentAttachments: state.attachments,
+  /// Limpia archivos temporales desplazados por límite de adjuntos o reemplazo.
+  void addAttachment(ChatAttachment attachment) {
+    final previous = state.attachments;
+    final updated = _msgManager.addAttachment(
+      currentAttachments: previous,
       attachment: attachment,
-    ),
-  );
+    );
+    state = state.copyWith(attachments: updated);
+    final keptPaths = {for (final a in updated) a.mediaPath};
+    final evicted = previous.where(
+      (a) => a.mediaPath != null && !keptPaths.contains(a.mediaPath),
+    );
+    if (evicted.isNotEmpty) unawaited(_deleteAttachmentMedia(evicted));
+  }
 
   /// Extrae OCR y etiquetas locales antes de adjuntar una foto.
   /// `false` indica que no se obtuvo evidencia utilizable.
@@ -55,17 +63,24 @@ extension ChatNotifierAttachments on ChatNotifier {
     }
   }
 
-  /// Preserva un archivo de audio adjuntado hasta que finalice el turno actual.
+  /// Transcribe el archivo de audio adjuntado con el motor híbrido (Cloud ASR / Whisper FFI).
   Future<void> addAudioAttachment({
     required String name,
     required String path,
     required int sizeBytes,
   }) async {
-    final mediaPath = await _copyAttachmentForMnn(path, extension: 'wav');
+    final ext = path.contains('.') ? path.split('.').last.toLowerCase() : 'm4a';
+    final mediaPath = await _copyAttachmentForMnn(path, extension: ext);
+    final transcript = await NanoHybridSttService.instance.transcribeFile(
+      File(mediaPath ?? path),
+    );
+    final clean = transcript?.trim() ?? '';
     addAttachment(
       ChatAttachment(
         name: name,
-        content: '[Audio adjuntado: $name]',
+        content: clean.isNotEmpty
+            ? '[Transcripción de audio ($name)]:\n$clean'
+            : '[Audio adjuntado: $name]',
         kind: ChatAttachmentKind.audio,
         sizeBytes: sizeBytes,
         mediaPath: mediaPath,

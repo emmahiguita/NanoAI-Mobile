@@ -17,7 +17,9 @@ List<GoRoute> nanoAccountRoutes() => [
     path: '/session-gate',
     pageBuilder: (_, state) => NoTransitionPage<void>(
       key: state.pageKey,
-      child: const SessionGateScreen(),
+      child: SessionGateScreen(
+        nextRoute: state.uri.queryParameters['next'],
+      ),
     ),
   ),
   GoRoute(

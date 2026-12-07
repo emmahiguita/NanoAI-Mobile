@@ -5,6 +5,9 @@ import 'api_provider_http_client.dart';
 import 'api_provider_models.dart';
 import 'api_provider_vision_payload.dart';
 
+export 'api_provider_openai_compat_adapter.dart'
+    show generateWithOpenAiCompatible;
+
 const String _nanoSystemInstruction =
     'Eres Nano AI, un asistente útil y claro. Responde en el idioma del usuario.';
 
@@ -166,66 +169,4 @@ Future<String> generateWithGemini({
       .whereType<Map>()
       .map((part) => part['text'] is String ? part['text'] as String : '')
       .join();
-}
-
-/// Adaptador Chat Completions para DeepSeek, Groq, OpenRouter y endpoints compatibles.
-Future<String> generateWithOpenAiCompatible({
-  required ApiProviderHttpClient httpClient,
-  required ApiProviderConfig config,
-  required String apiKey,
-  required String prompt,
-  required List<Map<String, dynamic>> history,
-  required double temperature,
-  required int maxTokens,
-  List<EncodedVisionImage> images = const [],
-}) async {
-  final baseUrl = ApiProviderHttpClient.trimTrailingSlash(config.baseUrl);
-  if (config.provider == ApiProviderKind.openAiCompatible) {
-    ApiProviderHttpClient.validateCustomHttpsEndpoint(baseUrl);
-  }
-  final userContent = images.isEmpty
-      ? prompt
-      : [
-          {'type': 'text', 'text': prompt},
-          for (final img in images)
-            {
-              'type': 'image_url',
-              'image_url': {'url': 'data:${img.mimeType};base64,${img.base64Data}'},
-            },
-        ];
-  final messages = <Map<String, dynamic>>[
-    {'role': 'system', 'content': _nanoSystemInstruction},
-    ...history,
-    {'role': 'user', 'content': userContent},
-  ];
-  final body = <String, dynamic>{
-    'model': config.model.trim(),
-    'messages': messages,
-    'temperature': temperature.clamp(0, 2),
-    if (config.provider == ApiProviderKind.groq)
-      'max_completion_tokens': maxTokens.clamp(32, 8192)
-    else
-      'max_tokens': maxTokens.clamp(32, 8192),
-  };
-  final response = await httpClient.postJson(
-    uri: Uri.parse('$baseUrl/chat/completions'),
-    headers: {
-      'Authorization': 'Bearer ${apiKey.trim()}',
-      'Content-Type': 'application/json',
-    },
-    body: body,
-    provider: config.provider,
-  );
-  final choices = response['choices'];
-  if (choices is! List || choices.isEmpty || choices.first is! Map) return '';
-  final message = (choices.first as Map)['message'];
-  final content = message is Map ? message['content'] : null;
-  if (content is String) return content;
-  if (content is List) {
-    return content
-        .whereType<Map>()
-        .map((part) => part['text'] is String ? part['text'] as String : '')
-        .join();
-  }
-  return '';
 }

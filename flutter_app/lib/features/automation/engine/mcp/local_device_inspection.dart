@@ -102,53 +102,33 @@ extension _LocalDeviceInspection on LocalDeviceMcpClient {
     }
 
     // Reutiliza BrowserDomToolHandler sin duplicar lógica ni Firewall.
-    if (tool == 'browser_inspect_dom' || tool == 'browser.inspect_dom') {
-      final handler = _browserDomHandler;
-      if (handler == null) return null;
-      final out = await handler.inspectDom();
-      return McpToolCallResult(
-        status: McpOperationStatus.success,
-        content: [McpContentItem(type: 'text', text: out)],
-      );
-    }
-    if (tool == 'browser_list_tabs' || tool == 'browser.list_tabs') {
-      final handler = _browserDomHandler;
-      if (handler == null) return null;
-      final out = await handler.listTabs();
-      return McpToolCallResult(
-        status: McpOperationStatus.success,
-        content: [McpContentItem(type: 'text', text: out)],
-      );
-    }
-    if (tool == 'browser_inspect_services' ||
-        tool == 'browser.inspect_services') {
-      final ctrl = await _browserDomHandler?.activeController();
-      if (ctrl == null) {
-        return const McpToolCallResult(
+    final handler = _browserDomHandler;
+    if (handler != null) {
+      final Future<String> Function()? runner = switch (tool) {
+        'browser_inspect_dom' || 'browser.inspect_dom' => handler.inspectDom,
+        'browser_list_tabs' || 'browser.list_tabs' => handler.listTabs,
+        'browser_read_page' || 'browser.read_page' => () => handler.readPage(
+          ToolCall(tool: 'browser.read_page', args: call.arguments),
+        ),
+        'browser_extract_structured' || 'browser.extract_structured' =>
+          () => handler.extractStructured(
+            ToolCall(tool: 'browser.extract_structured', args: call.arguments),
+          ),
+        'browser_inspect_services' ||
+        'browser.inspect_services' => handler.inspectServices,
+        'browser_audit_security' || 'browser.audit_security' =>
+          () => handler.auditSecurity(
+            ToolCall(tool: 'browser.audit_security', args: call.arguments),
+          ),
+        _ => null,
+      };
+      if (runner != null) {
+        final out = await runner();
+        return McpToolCallResult(
           status: McpOperationStatus.success,
-          content: [
-            McpContentItem(
-              type: 'text',
-              text: '[browser.inspect_services] No hay pestaña activa.',
-            ),
-          ],
+          content: [McpContentItem(type: 'text', text: out)],
         );
       }
-      final snap = await BrowserServiceInspector.capture(ctrl);
-      final apis = (snap?.resources ?? const [])
-          .where((r) => r.isApi)
-          .take(25)
-          .map((r) => '${r.method.isEmpty ? r.initiator : r.method} '
-              '${r.status > 0 ? '[${r.status}] ' : ''}${r.host}${r.path} (${r.durationMs}ms)')
-          .toList();
-      final report = 'Host: ${snap?.pageHost ?? ''}\n'
-          'APIs/Microservicios (${apis.length}):\n${apis.join('\n')}\n'
-          'Consola JS (${snap?.consoleLogs.length ?? 0}):\n${(snap?.consoleLogs ?? const []).join('\n')}\n'
-          'Workers (${snap?.serviceWorkers.length ?? 0}):\n${(snap?.serviceWorkers ?? const []).join('\n')}';
-      return McpToolCallResult(
-        status: McpOperationStatus.success,
-        content: [McpContentItem(type: 'text', text: report)],
-      );
     }
 
     return null;

@@ -108,4 +108,54 @@ class GeminiProvider implements BrowserAiProvider {
       requestId: requestId,
     );
   }
+
+  /// Lee bajo demanda el plan y modelo visibles en el DOM real de gemini.google.com.
+  ///
+  /// Solo realiza lectura pasiva del documento actual; si no encuentra indicadores
+  /// observables devuelve valores `null` sin inventar suscripción ni modelo.
+  Future<({String? plan, String? model})> detectAccountTier(
+    InAppWebViewController controller,
+  ) async {
+    const js = r'''
+      (function() {
+        var host = (location && location.hostname) ? location.hostname : '';
+        if (host.indexOf('gemini.google.com') === -1) return null;
+        var plan = null;
+        var model = null;
+        var header = document.querySelector('header, [role="banner"], bard-sidenav-container') || document.body;
+        var text = (header && header.innerText) ? header.innerText : '';
+        if (/\bGoogle AI Ultra\b|\bGemini Ultra\b|\bUltra\b/i.test(text)) {
+          plan = 'Google AI Ultra';
+        } else if (/\bGemini Advanced\b/i.test(text)) {
+          plan = 'Gemini Advanced';
+        } else if (/\bGoogle AI Pro\b|\bGemini Pro\b/i.test(text)) {
+          plan = 'Google AI Pro';
+        } else if (/\bPro\b/.test(text) && !/Upgrade to|Actualizar a|Prueba/i.test(text)) {
+          plan = 'Google AI Pro';
+        } else if (/Upgrade to|Actualizar a|Obtener Gemini|Try Gemini/i.test(text)) {
+          plan = 'Plan estándar (Gratis)';
+        }
+        var picker = document.querySelector(
+          'bard-mode-switcher button, [data-test-id*="model"] button, button[aria-label*="model" i], button[aria-label*="modelo" i]'
+        );
+        if (picker && picker.innerText) {
+          var clean = picker.innerText.replace(/\s+/g, ' ').trim();
+          if (clean.length > 0 && clean.length <= 48) model = clean;
+        }
+        return { plan: plan, model: model };
+      })();
+    ''';
+    try {
+      final raw = await controller.evaluateJavascript(source: js);
+      if (raw is Map) {
+        final plan = raw['plan']?.toString().trim();
+        final model = raw['model']?.toString().trim();
+        return (
+          plan: (plan != null && plan.isNotEmpty) ? plan : null,
+          model: (model != null && model.isNotEmpty) ? model : null,
+        );
+      }
+    } catch (_) {}
+    return (plan: null, model: null);
+  }
 }

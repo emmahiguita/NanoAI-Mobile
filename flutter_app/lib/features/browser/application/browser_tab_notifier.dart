@@ -1,62 +1,93 @@
+// browser_tab_notifier.dart — Estado reactivo y persistencia de pestañas de Nano Browser.
+//
+// QUÉ HACE:
+// Administra las pestañas abiertas (estándar, privadas efímeras y aisladas de agente),
+// persistiendo las pestañas durables y limpiando perfiles privados huérfanos al iniciar.
+//
+// CÓMO FUNCIONA:
+// Cuando se construye sin `initialState` (producción), hidrata desde `SharedPreferences`
+// mediante [_BrowserTabStorage], aplica escritura diferida (250 ms) solo ante cambios
+// durables y ejecuta `BrowserProfileManager.instance.sweepOrphanPrivateProfiles`.
+//
+// POR QUÉ EXISTE:
+// Evita perder las pestañas abiertas al cerrar la app sin comprometer pestañas privadas (< 195 líneas).
+library;
+
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../domain/browser_tab_model.dart';
 import '../domain/browser_url_resolver.dart';
 import '../infrastructure/browser_profile_manager.dart';
 
-/// Estado y notificador reactivo de pestañas de Nano Browser (incluye perfiles aislados).
-class BrowserTabState {
-  final List<BrowserTabModel> tabs;
-  final String activeTabId;
-
-  const BrowserTabState({required this.tabs, required this.activeTabId});
-
-  BrowserTabModel get activeTab => tabs.firstWhere(
-    (t) => t.id == activeTabId,
-    orElse: () => tabs.isNotEmpty
-        ? tabs.first
-        : const BrowserTabModel(id: 'default', url: BrowserUrlResolver.homePageUrl),
-  );
-
-  BrowserTabState copyWith({List<BrowserTabModel>? tabs, String? activeTabId}) =>
-      BrowserTabState(tabs: tabs ?? this.tabs, activeTabId: activeTabId ?? this.activeTabId);
-}
+part 'browser_tab_state.part.dart';
+part 'browser_tab_storage.dart';
 
 class BrowserTabNotifier extends StateNotifier<BrowserTabState> {
   static int _counter = 1;
   static String _generateId() => 'tab_${DateTime.now().microsecondsSinceEpoch}_${_counter++}';
 
   BrowserTabNotifier([BrowserTabState? initialState])
-      : super(
-          initialState ??
-              const BrowserTabState(
-                tabs: [
-                  BrowserTabModel(id: 'tab_google', url: 'https://www.google.com', title: 'Google'),
-                  BrowserTabModel(id: 'tab_youtube', url: 'https://m.youtube.com', title: 'YouTube'),
-                  BrowserTabModel(id: 'tab_deepseek', url: 'https://chat.deepseek.com', title: 'DeepSeek'),
-                  BrowserTabModel(id: 'tab_chatgpt', url: 'https://chat.openai.com', title: 'ChatGPT'),
-                  BrowserTabModel(id: 'tab_wikipedia', url: 'https://es.wikipedia.org', title: 'Wikipedia'),
-                ],
-                activeTabId: 'tab_google',
-              ),
-        );
+      : _persistEnabled = initialState == null,
+        super(initialState ?? _BrowserTabStorage.defaultInitialState) {
+    if (_persistEnabled) {
+      _prefs = SharedPreferences.getInstance();
+      unawaited(_hydrateAndSweep());
+    }
+  }
+
+  final bool _persistEnabled;
+  Future<SharedPreferences>? _prefs;
+  Timer? _persistTimer;
+  final List<BrowserTabModel> _closedTabs = [];
+
+  bool get canReopenClosedTab => _closedTabs.isNotEmpty;
+
+  /// Lectura segura del estado actual desde callbacks asíncronos sin depender de un Ref efímero.
+  BrowserTabState get currentState => state;
+
+  Future<void> _hydrateAndSweep() async {
+    try {
+      final prefs = await _prefs!;
+      if (!mounted) return;
+      final restored = _BrowserTabStorage.restore(prefs, state);
+      if (restored != null) state = restored;
+    } catch (_) {
+      // Mantiene las pestañas iniciales si el almacenamiento falla.
+    }
+    if (mounted) unawaited(_BrowserTabStorage.sweepOrphanProfiles(state));
+  }
+
+  void _schedulePersist() {
+    if (!_persistEnabled || _prefs == null) return;
+    _persistTimer?.cancel();
+    _persistTimer = Timer(const Duration(milliseconds: 250), () {
+      if (mounted && _prefs != null) {
+        unawaited(_BrowserTabStorage.write(_prefs!, state));
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _persistTimer?.cancel();
+    super.dispose();
+  }
 
   /// Crea una pestaña estándar o vinculada al perfil aislado indicado.
   String addTab({
     String? initialUrl,
     String profileId = BrowserProfileManager.defaultProfile,
   }) {
-    final newId = _generateId();
-    final url = BrowserUrlResolver.resolveUrl(initialUrl ?? BrowserUrlResolver.homePageUrl);
-    final newTab = BrowserTabModel(
-      id: newId,
-      url: url,
-      title: BrowserUrlResolver.extractHost(url),
-      profileId: profileId,
+    final res = _BrowserTabTransitions.appendNewTab(
+      state, newId: _generateId(), initialUrl: initialUrl, profileId: profileId,
     );
-    state = state.copyWith(tabs: [...state.tabs, newTab], activeTabId: newId);
-    return newId;
+    state = res.state;
+    if (!res.tab.isPrivate) _schedulePersist();
+    return res.tab.id;
   }
 
   /// Crea una pestaña con perfil privado efímero que se destruye al cerrarla.
@@ -75,77 +106,65 @@ class BrowserTabNotifier extends StateNotifier<BrowserTabState> {
 
   /// Reordena una pestaña en la lista mediante drag-and-drop.
   void reorderTab(int oldIndex, int newIndex) {
-    if (oldIndex < 0 || oldIndex >= state.tabs.length) return;
-    if (newIndex < 0 || newIndex > state.tabs.length) return;
-    if (oldIndex < newIndex) newIndex -= 1;
-    final updatedTabs = List<BrowserTabModel>.from(state.tabs);
-    final item = updatedTabs.removeAt(oldIndex);
-    updatedTabs.insert(newIndex, item);
-    state = state.copyWith(tabs: updatedTabs);
+    final reordered = _BrowserTabTransitions.reorder(state, oldIndex, newIndex);
+    if (reordered == null) return;
+    state = reordered;
+    _schedulePersist();
   }
 
   /// Cierra la pestaña y, si usaba un perfil privado efímero, destruye sus datos aislados.
   void closeTab(String tabId) {
-    final closing = state.tabs.where((t) => t.id == tabId).firstOrNull;
-    if (state.tabs.length <= 1) {
-      final current = state.activeTab;
-      if (current.hasIsolatedProfile) {
-        final home = BrowserTabModel(
-          id: _generateId(),
-          url: BrowserUrlResolver.homePageUrl,
-          title: 'Inicio - Google',
-        );
-        state = BrowserTabState(tabs: [home], activeTabId: home.id);
-        if (current.isPrivate) {
-          unawaited(BrowserProfileManager.instance.destroyProfile(current.profileId));
-        }
-        return;
-      }
+    final outcome = _BrowserTabTransitions.computeClose(state, tabId, _generateId);
+    if (outcome.resetSingleTabId != null) {
       updateTabById(
-        current.id,
-        url: BrowserUrlResolver.homePageUrl,
-        title: 'Inicio - Google',
-        progress: 0.0,
-        isLoading: false,
-        canGoBack: false,
-        canGoForward: false,
-        isRendererUnresponsive: false,
-        profileId: BrowserProfileManager.defaultProfile,
+        outcome.resetSingleTabId!,
+        url: BrowserUrlResolver.homePageUrl, title: 'Inicio - Google',
+        progress: 0.0, isLoading: false, canGoBack: false, canGoForward: false,
+        isRendererUnresponsive: false, profileId: BrowserProfileManager.defaultProfile,
         clearError: true,
       );
       return;
     }
-    final newTabs = state.tabs.where((t) => t.id != tabId).toList();
-    String newActiveId = state.activeTabId;
-    if (state.activeTabId == tabId) {
-      final closedIndex = state.tabs.indexWhere((t) => t.id == tabId);
-      final nextIndex = (closedIndex >= newTabs.length) ? newTabs.length - 1 : closedIndex;
-      newActiveId = newTabs[nextIndex].id;
+    if (outcome.closedSnapshot != null) {
+      _closedTabs.insert(0, outcome.closedSnapshot!);
+      if (_closedTabs.length > 10) _closedTabs.removeLast();
     }
-    state = state.copyWith(tabs: newTabs, activeTabId: newActiveId);
-    if (closing != null &&
-        closing.isPrivate &&
-        !newTabs.any((t) => t.profileId == closing.profileId)) {
-      unawaited(BrowserProfileManager.instance.destroyProfile(closing.profileId));
+    if (outcome.nextState != null) {
+      state = outcome.nextState!;
+      _schedulePersist();
+    }
+    if (outcome.orphanPrivateProfileId != null) {
+      unawaited(BrowserProfileManager.instance.destroyProfile(outcome.orphanPrivateProfileId!));
     }
   }
 
+  /// Restaura la última pestaña estándar cerrada con un nuevo identificador limpio.
+  String? reopenLastClosedTab() {
+    if (_closedTabs.isEmpty) return null;
+    final newId = _generateId();
+    final restored = _closedTabs.removeAt(0).copyWith(id: newId);
+    state = state.copyWith(tabs: [...state.tabs, restored], activeTabId: newId);
+    _schedulePersist();
+    return newId;
+  }
+
   void selectTab(String tabId) {
-    if (state.tabs.any((t) => t.id == tabId)) {
+    if (state.tabs.any((t) => t.id == tabId) && state.activeTabId != tabId) {
       state = state.copyWith(activeTabId: tabId);
+      _schedulePersist();
     }
   }
 
   void updateActiveTab({
     String? url, String? title, String? faviconUrl, bool? isLoading,
-    double? progress, bool? canGoBack, bool? canGoForward, bool? isSecure, double? zoomLevel,
-    bool? hasError, String? errorMessage, int? errorCode,
-    String? profileId, bool? isRendererUnresponsive, bool clearError = false,
+    double? progress, bool? canGoBack, bool? canGoForward, bool? isSecure,
+    double? zoomLevel, bool? isGridView, bool? hasError, String? errorMessage,
+    int? errorCode, String? profileId, bool? isRendererUnresponsive, bool clearError = false,
   }) => updateTabById(
     state.activeTabId,
     url: url, title: title, faviconUrl: faviconUrl, isLoading: isLoading,
     progress: progress, canGoBack: canGoBack, canGoForward: canGoForward,
-    isSecure: isSecure, zoomLevel: zoomLevel, hasError: hasError,
+    isSecure: isSecure, zoomLevel: zoomLevel, isGridView: isGridView, hasError: hasError,
     errorMessage: errorMessage, errorCode: errorCode, profileId: profileId,
     isRendererUnresponsive: isRendererUnresponsive, clearError: clearError,
   );
@@ -153,32 +172,24 @@ class BrowserTabNotifier extends StateNotifier<BrowserTabState> {
   void updateTabById(
     String tabId, {
     String? url, String? title, String? faviconUrl, bool? isLoading,
-    double? progress, bool? canGoBack, bool? canGoForward, bool? isSecure, double? zoomLevel,
-    bool? hasError, String? errorMessage, int? errorCode,
-    String? profileId, bool? isRendererUnresponsive, bool clearError = false,
+    double? progress, bool? canGoBack, bool? canGoForward, bool? isSecure,
+    double? zoomLevel, bool? isGridView, bool? hasError, String? errorMessage,
+    int? errorCode, String? profileId, bool? isRendererUnresponsive, bool clearError = false,
   }) {
-    final updatedTabs = state.tabs.map((t) {
-      if (t.id != tabId) return t;
-      final newUrl = url ?? t.url;
-      return t.copyWith(
-        url: newUrl,
-        title: title ?? (url != null ? BrowserUrlResolver.extractHost(url) : t.title),
-        faviconUrl: faviconUrl ?? t.faviconUrl,
-        isLoading: isLoading ?? t.isLoading,
-        progress: progress ?? t.progress,
-        canGoBack: canGoBack ?? t.canGoBack,
-        canGoForward: canGoForward ?? t.canGoForward,
-        isSecure: isSecure ?? BrowserUrlResolver.isSecure(newUrl),
-        zoomLevel: zoomLevel ?? t.zoomLevel,
-        hasError: hasError,
-        errorMessage: errorMessage,
-        errorCode: errorCode,
-        profileId: profileId ?? t.profileId,
-        isRendererUnresponsive: isRendererUnresponsive ?? t.isRendererUnresponsive,
-        clearError: clearError,
-      );
-    }).toList();
-    state = state.copyWith(tabs: updatedTabs);
+    final diff = _BrowserTabTransitions.applyUpdate(
+      state,
+      tabId,
+      url: url, title: title, faviconUrl: faviconUrl, isLoading: isLoading,
+      progress: progress, canGoBack: canGoBack, canGoForward: canGoForward,
+      isSecure: isSecure, zoomLevel: zoomLevel, isGridView: isGridView, hasError: hasError,
+      errorMessage: errorMessage, errorCode: errorCode, profileId: profileId,
+      isRendererUnresponsive: isRendererUnresponsive, clearError: clearError,
+    );
+    if (diff == null) return;
+    state = diff.state;
+    if (!diff.next.isPrivate && _BrowserTabStorage.hasDurableChange(diff.prev, diff.next)) {
+      _schedulePersist();
+    }
   }
 }
 

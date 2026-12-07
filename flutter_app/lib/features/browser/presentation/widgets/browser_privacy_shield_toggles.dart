@@ -47,21 +47,25 @@ class BrowserPrivacyShieldToggles extends ConsumerWidget {
         ),
         _tile(
           title: 'Bloquear anuncios y rastreadores',
-          subtitle: 'Integrado, gratuito y siempre activo',
+          subtitle: 'Motor nativo Brave adblock-rust e interceptores de red',
           icon: CupertinoIcons.nosign,
           value: state.shieldEnabled,
-          onChanged: null,
+          onChanged: (val) async {
+            await notifier.setShieldEnabled(val);
+            await syncAllAndReload();
+          },
         ),
         _tile(
           title: 'Modo música en YouTube',
           subtitle:
-              'Solicita 144p para escuchar con menos datos cuando el reproductor lo admite',
+              'Prioriza audio Opus (240p) y limpia Shorts sin recargar la canción',
           icon: CupertinoIcons.music_note_2,
           value: state.audioOnlyMusicEnabled,
-          onChanged: (val) async {
-            await notifier.setAudioOnlyMusicEnabled(val);
-            await syncAllAndReload();
-          },
+          onChanged: (val) => BrowserDataModeActions.toggleYouTubeMusicMode(
+            context: context,
+            ref: ref,
+            enabled: val,
+          ),
         ),
         _tile(
           title: 'Ahorro de datos',

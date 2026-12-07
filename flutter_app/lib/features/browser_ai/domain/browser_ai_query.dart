@@ -16,6 +16,7 @@ class BrowserAiQuery {
   final String providerId;
   final Duration timeout;
   final bool startNewChat;
+  final bool openLoginOnAuthRequired;
   final Map<String, dynamic> metadata;
 
   BrowserAiQuery({
@@ -24,6 +25,7 @@ class BrowserAiQuery {
     this.providerId = 'auto',
     this.timeout = const Duration(seconds: 45),
     this.startNewChat = false,
+    this.openLoginOnAuthRequired = true,
     this.metadata = const {},
   }) : requestId = requestId ?? 'req_${DateTime.now().millisecondsSinceEpoch}';
 
@@ -33,6 +35,7 @@ class BrowserAiQuery {
     String? providerId,
     Duration? timeout,
     bool? startNewChat,
+    bool? openLoginOnAuthRequired,
     Map<String, dynamic>? metadata,
   }) {
     return BrowserAiQuery(
@@ -41,6 +44,8 @@ class BrowserAiQuery {
       providerId: providerId ?? this.providerId,
       timeout: timeout ?? this.timeout,
       startNewChat: startNewChat ?? this.startNewChat,
+      openLoginOnAuthRequired:
+          openLoginOnAuthRequired ?? this.openLoginOnAuthRequired,
       metadata: metadata ?? this.metadata,
     );
   }

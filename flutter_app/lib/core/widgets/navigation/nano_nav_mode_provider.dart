@@ -4,54 +4,15 @@
 // POR QUÉ: Satisface DIP/SRP y preserva el estado global de navegación en todas las rutas (< 175 líneas).
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
 
-/// Modo de presentación visual de la navegación principal de Nano AI.
-enum NanoNavPresentationMode {
-  /// Barra de navegación inferior cósmica (dock flotante estilo Liquid Glass).
-  bottomBar,
+import 'nano_nav_mode_persistence.dart';
+import 'nano_nav_mode_state.dart';
 
-  /// Navigation Drawer lateral o menú compacto de cabecera.
-  drawer,
-}
-
-/// Estado inmutable de la presentación de navegación de Nano AI.
-class NanoNavPresentationState {
-  const NanoNavPresentationState({
-    this.mode = NanoNavPresentationMode.bottomBar,
-    this.isDrawerOpen = false,
-    this.drawerOnRight = false,
-    this.isFabMenuOpen = false,
-    this.isMinimizedPill = false,
-  });
-
-  final NanoNavPresentationMode mode;
-  final bool isDrawerOpen;
-  final bool drawerOnRight;
-  final bool isFabMenuOpen;
-  final bool isMinimizedPill;
-
-  /// El modo persiste aunque el panel esté cerrado, como un menú hamburguesa.
-  bool get isDrawerMode => mode == NanoNavPresentationMode.drawer;
-  bool get isBottomBarMode => mode == NanoNavPresentationMode.bottomBar;
-
-  NanoNavPresentationState copyWith({
-    NanoNavPresentationMode? mode,
-    bool? isDrawerOpen,
-    bool? drawerOnRight,
-    bool? isFabMenuOpen,
-    bool? isMinimizedPill,
-  }) {
-    return NanoNavPresentationState(
-      mode: mode ?? this.mode,
-      isDrawerOpen: isDrawerOpen ?? this.isDrawerOpen,
-      drawerOnRight: drawerOnRight ?? this.drawerOnRight,
-      isFabMenuOpen: isFabMenuOpen ?? this.isFabMenuOpen,
-      isMinimizedPill: isMinimizedPill ?? this.isMinimizedPill,
-    );
-  }
-}
+export 'nano_nav_mode_state.dart';
 
 /// Notificador de estado inyectado para la navegación adaptativa.
 ///
@@ -64,11 +25,46 @@ class NanoNavPresentationState {
 /// 7. Errores controlados: Evita estados nulos y garantiza consistencia en hot reload.
 /// 8. Responsabilidad arquitectónica: Core/Navigation (fuente de verdad de presentación).
 class NanoNavModeNotifier extends StateNotifier<NanoNavPresentationState> {
-  NanoNavModeNotifier() : super(const NanoNavPresentationState());
+  NanoNavModeNotifier() : super(const NanoNavPresentationState()) {
+    unawaited(_hydratePreferences());
+  }
+
+  bool _userMutated = false;
+
+  /// Restaura el modo y lado elegidos previamente sin sobrescribir cambios manuales recientes.
+  Future<void> _hydratePreferences() async {
+    final saved = await NanoNavModePersistence.load();
+    if (saved == null || _userMutated || !mounted) return;
+    state = state.copyWith(
+      mode: saved.isDrawerMode
+          ? NanoNavPresentationMode.drawer
+          : NanoNavPresentationMode.bottomBar,
+      drawerOnRight: saved.drawerOnRight,
+    );
+  }
+
+  void _persist() {
+    _userMutated = true;
+    unawaited(
+      NanoNavModePersistence.save(
+        isDrawerMode: state.isDrawerMode,
+        drawerOnRight: state.drawerOnRight,
+      ),
+    );
+  }
+
+  void _unfocusIfEditable() {
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus != null && focus.context != null) {
+      final hasEditable =
+          focus.context!.findAncestorWidgetOfExactType<EditableText>() != null;
+      if (hasEditable) focus.unfocus();
+    }
+  }
 
   /// Convierte la navegación al modo Navigation Drawer en el lado indicado.
   void convertToDrawer({bool? onRight, bool openPanel = true}) {
-    FocusManager.instance.primaryFocus?.unfocus();
+    _unfocusIfEditable();
     state = state.copyWith(
       mode: NanoNavPresentationMode.drawer,
       isDrawerOpen: openPanel,
@@ -76,23 +72,26 @@ class NanoNavModeNotifier extends StateNotifier<NanoNavPresentationState> {
       isFabMenuOpen: false,
       isMinimizedPill: false,
     );
+    _persist();
   }
 
   /// Actualiza el lado (izquierdo o derecho) del acceso superior y del panel Drawer.
   void setDrawerSide({required bool onRight}) {
     if (state.drawerOnRight == onRight) return;
     state = state.copyWith(drawerOnRight: onRight);
+    _persist();
   }
 
   /// Convierte la navegación al modo Barra Inferior expandida y oculta el drawer lateral.
   void convertToBottomBar() {
-    if (state.isDrawerOpen) FocusManager.instance.primaryFocus?.unfocus();
+    if (state.isDrawerOpen) _unfocusIfEditable();
     state = state.copyWith(
       mode: NanoNavPresentationMode.bottomBar,
       isDrawerOpen: false,
       isFabMenuOpen: false,
       isMinimizedPill: false,
     );
+    _persist();
   }
 
   /// Compatibilidad: la navegación conserva destinos y FAB incluso al pedir minimizar.
@@ -120,7 +119,7 @@ class NanoNavModeNotifier extends StateNotifier<NanoNavPresentationState> {
   /// Cierra el menú desplegable conservando el modo drawer activo.
   void closeDrawerMenu() {
     if (!state.isDrawerOpen) return;
-    FocusManager.instance.primaryFocus?.unfocus();
+    _unfocusIfEditable();
     state = state.copyWith(isDrawerOpen: false);
   }
 

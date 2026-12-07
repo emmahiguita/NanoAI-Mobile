@@ -1,15 +1,22 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter_inappwebview/flutter_inappwebview.dart'
+    show InAppWebViewController;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/model_path_support.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/linux/linux_distribution_registry.dart';
+import '../../../core/services/generative_inference_port.dart'
+    show CloudGenerativeInferenceAdapter;
 import '../../../core/services/nano_runtime_api.dart';
 import '../../../core/services/runtime_engine.dart';
 import '../../../core/services/remote_inference_config.dart';
 import '../../../core/services/rootfs_manager.dart';
 import '../../../core/services/shell_executor.dart';
 import '../../../core/services/shell_executor_linux_backend.dart';
+import '../../../core/services/desktop_linux_execution_backend.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/chat_provider.dart';
 import '../../../core/tools/domain/tool_definition.dart' show AgentCallerRole;
@@ -41,10 +48,15 @@ import 'execution/action_verifier.dart';
 import 'execution/platform_verification_router.dart';
 import 'execution/agent_executor.dart';
 import 'execution/agent_tool_dispatcher.dart';
+import 'execution/handlers/desktop_linux_tool_handler.dart';
 import 'execution/capability_router_provider.dart';
 import '../../browser_ai/application/browser_ai_gateway.dart';
+import '../../browser/application/browser_devtools_telemetry.dart';
+import '../../browser/application/browser_pc7_service.dart';
+import '../../browser/application/nano_youtube_voice_bridge.dart';
 import '../../browser/application/browser_tab_notifier.dart';
 import '../../browser/application/browser_webview_registry.dart';
+import '../../browser/domain/browser_service_inspector_script.dart';
 import 'memory/experience_cache.dart';
 import 'memory/object_memory.dart';
 import 'memory/verified_transition_memory.dart';
@@ -92,7 +104,8 @@ import 'planning/koog_shadow.dart' show KoogShadowObserver;
 import 'planning/koog_supervisor.dart' show KoogSupervisor, LlmKoogSupervisor;
 import 'planning/candidates/candidate_generator.dart';
 import 'planning/candidates/candidate_providers.dart';
-import 'model/automation_model.dart' show AutomationModelRole;
+import 'model/automation_model.dart'
+    show AutomationModelMode, AutomationModelRole;
 import 'notifications/notification_draft_writer.dart';
 import '../personal_agent/application/persona_context.dart'
     show personaContextProvider;
@@ -117,6 +130,8 @@ import 'skills/skill_extractor.dart';
 import 'skills/skill_store.dart';
 import 'system/system_intent_catalog.dart';
 import 'dart:async' show unawaited;
+import 'dart:io' show Platform;
+import 'platform/desktop_system_inventory.dart';
 import 'mcp/local_device_mcp_client.dart';
 import 'mcp/mcp_client_port.dart' show McpTransportKind;
 import 'mcp/mobile_automation_mcp_client.dart';
@@ -134,6 +149,7 @@ import 'mcp/mcp_tool_adapter.dart';
 import 'mcp/mcp_tool_projection.dart';
 import 'mcp/mcp_tool_registry.dart';
 
+part 'agent_browser_dom_provider.part.dart';
 part 'agent_dispatcher_provider.part.dart';
 part 'agent_core_runtime_providers.part.dart';
 part 'agent_mcp_tools_providers.part.dart';

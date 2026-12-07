@@ -28,7 +28,7 @@ final class MessageDocumentReader {
             {'path': path, 'requestId': id},
           )
           .timeout(
-            const Duration(seconds: 22),
+            const Duration(seconds: 50),
             onTimeout: () {
               cancel();
               throw TimeoutException('Lectura multimedia agotada');

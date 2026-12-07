@@ -158,7 +158,10 @@ mixin _TerminalConsole on _TerminalStateBase {
                         ),
                 ),
               ),
-              if (_ptyActive && area.maxHeight >= 96)
+              // En escritorio (teclado físico) oculta la tira táctil de teclas para evitar chrome móvil.
+              if (!_isDesktopPlatform(Theme.of(context).platform) &&
+                  _ptyActive &&
+                  area.maxHeight >= 96)
                 TerminalKeysRow(
                   compact: area.maxHeight < 260,
                   onWriteBytes: (bytes) => _pty?.writeBytes(bytes),
@@ -170,4 +173,10 @@ mixin _TerminalConsole on _TerminalStateBase {
       ),
     );
   }
+
+  /// Determina si la terminal corre en un host de escritorio con teclado físico.
+  bool _isDesktopPlatform(TargetPlatform platform) =>
+      platform == TargetPlatform.windows ||
+      platform == TargetPlatform.linux ||
+      platform == TargetPlatform.macOS;
 }

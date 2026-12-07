@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'browser_adblock_catalog.dart';
 import 'browser_adblock_network_interceptor.dart';
@@ -36,13 +38,16 @@ abstract final class BrowserPrivacyShieldRules {
   static String get cosmeticSelectors =>
       BrowserAdblockCatalog.cosmeticSelectors;
 
-  /// Determina si un host coincide con un dominio bloqueado o subdominio suyo.
+  /// Determina si un host coincide con un dominio bloqueado o subdominio suyo
+  /// caminando sus etiquetas por puntos en O(etiquetas) sin crear cadenas.
   static bool isBlockedHost(String rawHost) {
     final host = rawHost.trim().toLowerCase();
     if (host.isEmpty) return false;
     if (blockedDomains.contains(host)) return true;
-    for (final domain in blockedDomains) {
-      if (host.endsWith('.$domain')) return true;
+    var dot = host.indexOf('.');
+    while (dot != -1 && dot + 1 < host.length) {
+      if (blockedDomains.contains(host.substring(dot + 1))) return true;
+      dot = host.indexOf('.', dot + 1);
     }
     return false;
   }
@@ -106,14 +111,27 @@ abstract final class BrowserPrivacyShieldRules {
     }
   }
 
+  /// Indica si la plataforma soporta `ContentBlocker` nativos de WebView sin excepción.
+  /// En Windows/Linux `ContentBlockerActionType.BLOCK` devuelve `null` y falla en runtime.
+  static bool get supportsNativeContentBlockers =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
   /// Construye la lista nativa de `ContentBlocker` para `InAppWebViewSettings`.
-  static final List<ContentBlocker> _fallbackBlockers = _buildBlockers();
+  static final List<ContentBlocker> _fallbackBlockers =
+      supportsNativeContentBlockers
+          ? _buildBlockers()
+          : const <ContentBlocker>[];
 
   /// WebKit recibe la traducción Brave completa, con sus excepciones ordenadas.
   static List<ContentBlocker> get nativeContentBlockers =>
-      BrowserWebkitFilterRules.current.isEmpty
-      ? _fallbackBlockers
-      : BrowserWebkitFilterRules.current;
+      !supportsNativeContentBlockers
+          ? const <ContentBlocker>[]
+          : (BrowserWebkitFilterRules.current.isEmpty
+                ? _fallbackBlockers
+                : BrowserWebkitFilterRules.current);
 
   /// Arma la lista de reglas de bloqueo (rutas de anuncios de YouTube + dominios).
   /// En Android el plugin evalúa cada regla con `Matcher.matches()` en

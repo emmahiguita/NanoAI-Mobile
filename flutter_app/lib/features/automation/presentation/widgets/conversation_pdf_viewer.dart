@@ -12,6 +12,8 @@
 // POR QUÉ:
 // Elimina las restricciones de escala fijas ofreciendo una experiencia QuickLook nativa de Apple (< 200 líneas).
 
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,16 +22,19 @@ import 'package:nanoai/core/widgets/nano_glass_window.dart';
 import 'package:printing/printing.dart';
 import 'conversation_media_source.dart';
 import 'conversation_pdf_analysis_sheet.dart';
-import 'nano_glass_dialog.dart';
 import 'nano_metallic_button.dart';
+import '../business/business_library_dialog_helpers.dart';
 
 part 'conversation_pdf_viewer_actions.part.dart';
+part 'conversation_pdf_viewer_header.part.dart';
 
+/// Visor modal interactivo de documentos PDF con soporte local y remoto.
 abstract final class ConversationPdfViewer {
   static Future<void> show(
     BuildContext context, {
     required String pathOrUrl,
     String? title,
+    VoidCallback? onRenamed,
   }) {
     return showNanoGlassWindow<void>(
       context: context,
@@ -37,6 +42,7 @@ abstract final class ConversationPdfViewer {
       builder: (_) => _ConversationPdfPreview(
         source: ConversationMediaSource(pathOrUrl),
         title: title,
+        onRenamed: onRenamed,
       ),
     );
   }
@@ -45,7 +51,12 @@ abstract final class ConversationPdfViewer {
 class _ConversationPdfPreview extends StatefulWidget {
   final ConversationMediaSource source;
   final String? title;
-  const _ConversationPdfPreview({required this.source, this.title});
+  final VoidCallback? onRenamed;
+  const _ConversationPdfPreview({
+    required this.source,
+    this.title,
+    this.onRenamed,
+  });
 
   @override
   State<_ConversationPdfPreview> createState() =>
@@ -57,6 +68,7 @@ class _ConversationPdfPreviewState extends State<_ConversationPdfPreview> {
   final TransformationController _transformController =
       TransformationController();
   late String _currentName;
+  File? _localFile;
 
   @override
   void initState() {
@@ -64,6 +76,7 @@ class _ConversationPdfPreviewState extends State<_ConversationPdfPreview> {
     _currentName = widget.title?.trim().isNotEmpty == true
         ? widget.title!.trim()
         : widget.source.displayName;
+    _localFile = widget.source.localFile;
     _document = _loadDocument();
   }
 
@@ -76,7 +89,7 @@ class _ConversationPdfPreviewState extends State<_ConversationPdfPreview> {
   Future<Uint8List> _loadDocument() async {
     final source = widget.source;
     if (source.isLocal) {
-      final file = source.localFile;
+      final file = _localFile;
       if (file == null || !await file.exists()) {
         throw StateError('El archivo ya no está disponible');
       }

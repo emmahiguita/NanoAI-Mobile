@@ -1,179 +1,197 @@
+// browser_devtools_tabs.part.dart — Cabecera compacta y Consola JS/Nativa en vivo.
+// QUÉ HACE: Construye la barra superior estilo DevTools web (selector táctil, pestañas M3
+//   Expressive, plugins, refresco y cierre) y la Consola interactiva en tiempo real.
+// CÓMO FUNCIONA: Extiende [_BrowserServiceInspectorSheetState] consumiendo los flujos
+//   reactivos de [BrowserDevToolsTelemetry] y ejecutando REPL asíncrono (`await`).
+// POR QUÉ EXISTE: Desacopla la barra superior y consola manteniendo `< 199` líneas (SRP).
+
 part of 'browser_service_inspector_sheet.dart';
 
-// browser_devtools_tabs.part.dart — Pestañas DOM/HTML, Storage y Consola JS del Inspector.
-//
-// QUÉ HACE:
-// Renderiza las pestañas de filtros, código fuente HTML/DOM con buscador, Storage
-// (`document.cookie`, `localStorage`, `sessionStorage`) y consola JS interactiva.
-//
-// CÓMO FUNCIONA:
-// Extiende [_BrowserServiceInspectorSheetState] consumiendo [BrowserServiceSnapshot].
-//
-// POR QUÉ:
-// Mantiene `browser_service_inspector_sheet.dart` por debajo de 200 líneas (SRP).
-
 extension _BrowserDevToolsTabs on _BrowserServiceInspectorSheetState {
-  Widget _buildFilterChips(BrowserServiceSnapshot? snap) {
-    final chips = [
-      ('all', 'Red (${snap?.resources.length ?? 0})'),
-      ('api', 'APIs'),
-      ('dom', 'DOM / HTML'),
-      ('storage', 'Storage'),
-      ('console', 'Consola (${snap?.consoleLogs.length ?? 0})'),
-      ('sw', 'Workers (${snap?.serviceWorkers.length ?? 0})'),
-      ('alerts', 'Trackers'),
+  /// Construye la cabecera compacta adaptada a modo vertical y horizontal móvil.
+  Widget _buildHeaderBar({
+    required ColorScheme scheme,
+    required BrowserDevToolsTelemetry telemetry,
+    required List<BrowserInspectedResource> net,
+    required List<BrowserConsoleEntry> logs,
+    required bool pickerOn,
+    required String activeSection,
+  }) {
+    final errCount = logs.where((e) => e.isError).length;
+    final sections = [
+      ('network', 'Red (${net.length})'),
+      ('elements', 'Elementos'),
+      ('console', 'Consola (${logs.length}${errCount > 0 ? " · $errCount⚠" : ""})'),
+      ('automation', 'Automatizar'),
+      ('storage', 'Aplicación'),
+      ('security', 'Seguridad'),
+      ('pc7', 'PC7 Docs'),
     ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final c in chips) ...[
-            ChoiceChip(
-              label: Text(c.$2),
-              selected: _filter == c.$1,
-              onSelected: (_) => setState(() => _filter = c.$1),
+    final isDesktop = defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.linux;
+    return Row(
+      children: [
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          color: pickerOn ? scheme.primary : scheme.onSurface,
+          onPressed: _effectiveController == null ? null : _toggleElementPicker,
+          icon: const Icon(Icons.ads_click_rounded, size: 18),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final s in sections)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: ChoiceChip(
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      shape: const StadiumBorder(),
+                      side: BorderSide(
+                        color: (activeSection == s.$1 ? scheme.primary : scheme.outlineVariant).withValues(alpha: activeSection == s.$1 ? 0.65 : 0.5),
+                      ),
+                      label: Text(s.$2, style: TextStyle(fontFamily: 'Inter', fontSize: 11, fontWeight: activeSection == s.$1 ? FontWeight.w700 : FontWeight.w500)),
+                      selected: activeSection == s.$1,
+                      onSelected: (_) => _selectSection(s.$1),
+                    ),
+                  ),
+              ],
             ),
-            const SizedBox(width: 6),
-          ],
-        ],
-      ),
+          ),
+        ),
+        if (isDesktop && _effectiveController != null)
+          IconButton(
+            tooltip: 'WebView2 DevTools nativo (Ctrl+Shift+I)',
+            visualDensity: VisualDensity.compact,
+            onPressed: _openNativeDesktopDevTools,
+            icon: const Icon(Icons.developer_board_rounded, size: 17),
+          ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: () => NanoPluginCenterSheet.show(context),
+          icon: const Icon(Icons.extension_outlined, size: 17),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: _loadingSnap ? null : _refreshSnapshot,
+          icon: const Icon(Icons.refresh_rounded, size: 17),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: () => widget.isDocked ? telemetry.closeDocked() : Navigator.of(context).pop(),
+          icon: const Icon(Icons.close_rounded, size: 18),
+        ),
+      ],
     );
   }
 
-  Widget _buildDomTab(BrowserServiceSnapshot? snap) {
-    final rawHtml = snap?.htmlSource ?? '';
-    final displayed = _domQuery.isEmpty
-        ? rawHtml
-        : rawHtml
-            .split('\n')
-            .where((l) => l.toLowerCase().contains(_domQuery.toLowerCase()))
-            .join('\n');
+  /// Construye la Consola en vivo (JS + motor Chromium/WebKit) con filtros y REPL asíncrono.
+  Widget _buildConsoleTab(List<BrowserConsoleEntry> entries) {
+    final scheme = Theme.of(context).colorScheme;
+    final filtered = entries.where((e) => switch (_consoleFilter) {
+          'err' => e.isError,
+          'warn' => e.isWarn,
+          _ => true,
+        }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _domSearchCtrl,
-                decoration: const InputDecoration(
-                  hintText: 'Filtrar etiquetas o texto en DOM...',
-                  isDense: true,
-                  prefixIcon: Icon(Icons.search_rounded, size: 18),
-                ),
-                onChanged: (v) => setState(() => _domQuery = v.trim()),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () =>
+                    ref.read(browserDevToolsTelemetryProvider).clearConsole(_effectiveTabId),
+                icon: const Icon(Icons.block_rounded, size: 16),
               ),
-            ),
-            const SizedBox(width: 8),
-            IconButton(
-              tooltip: 'Copiar HTML',
-              icon: const Icon(Icons.copy_rounded, size: 18),
-              onPressed: rawHtml.isEmpty
-                  ? null
-                  : () {
-                      Clipboard.setData(ClipboardData(text: rawHtml));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('HTML copiado al portapapeles')),
-                      );
-                    },
-            ),
-          ],
+              for (final f in [('all', 'Todo'), ('err', 'Errores'), ('warn', 'Avisos')])
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: ChoiceChip(
+                    showCheckmark: false, visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                    shape: const StadiumBorder(),
+                    label: Text(f.$2, style: const TextStyle(fontFamily: 'Inter', fontSize: 10.5)),
+                    selected: _consoleFilter == f.$1,
+                    onSelected: (_) => _setConsoleFilter(f.$1),
+                  ),
+                ),
+              for (final expr in ['document.title', 'navigator.connection?.saveData', 'location.href'])
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                    shape: const StadiumBorder(),
+                    label: Text(expr, style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 10)),
+                    onPressed: () { _jsCtrl.text = expr; _evalConsoleJs(); },
+                  ),
+                ),
+            ],
+          ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          'Nodos DOM: ${snap?.domElementsCount ?? 0} · ${rawHtml.length} chars',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 6),
         Expanded(
-          child: SingleChildScrollView(
-            child: SelectableText(
-              displayed.isEmpty ? '(Sin coincidencias en DOM)' : displayed,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, height: 1.35),
+          child: filtered.isEmpty
+              ? Center(
+                  child: Text(
+                    'Consola en tiempo real · Sin registros para este filtro.',
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: scheme.onSurfaceVariant),
+                  ),
+                )
+              : ListView.builder(
+                  itemCount: filtered.length,
+                  itemBuilder: (_, i) {
+                    final e = filtered[filtered.length - 1 - i];
+                    final c = e.isError
+                        ? scheme.error
+                        : (e.isWarn ? const Color(0xFFF59E0B) : scheme.onSurface);
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+                        ),
+                      ),
+                      child: SelectableText(
+                        e.formattedLine,
+                        style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 11, color: c),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(bottom: widget.isDocked ? MediaQuery.paddingOf(context).bottom + 4 : 2),
+          child: SizedBox(
+            height: 36,
+            child: TextField(
+              controller: _jsCtrl,
+              style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 11.5),
+              decoration: InputDecoration(
+                hintText: '> Evaluar JS / await fetch(...) en vivo',
+                isDense: true, filled: true,
+                fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45))),
+                suffixIcon: IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.play_arrow_rounded, size: 18), onPressed: _evalConsoleJs),
+              ),
+              onSubmitted: (_) => _evalConsoleJs(),
             ),
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildStorageTab(BrowserServiceSnapshot? snap) {
-    final cookies = snap?.cookies ?? '';
-    final ls = snap?.localStorage ?? const {};
-    final ss = snap?.sessionStorage ?? const {};
-    return ListView(
-      children: [
-        ListTile(
-          dense: true,
-          title: const Text('document.cookie', style: TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: SelectableText(cookies.isEmpty ? '(Sin cookies accesibles por JS)' : cookies),
-        ),
-        const Divider(),
-        ListTile(
-          dense: true,
-          title: Text('localStorage (${ls.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
-        ),
-        for (final e in ls.entries)
-          ListTile(
-            dense: true,
-            title: Text(e.key, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-            subtitle: SelectableText(e.value, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
-          ),
-        const Divider(),
-        ListTile(
-          dense: true,
-          title: Text('sessionStorage (${ss.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
-        ),
-        for (final e in ss.entries)
-          ListTile(
-            dense: true,
-            title: Text(e.key, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-            subtitle: SelectableText(e.value, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildConsoleTab(BrowserServiceSnapshot? snap) {
-    final logs = snap?.consoleLogs ?? const [];
-    return Column(
-      children: [
-        Expanded(
-          child: _buildTextList(
-            logs,
-            'Sin registros en consola todavía. Ejecuta JS abajo o recarga la página.',
-            Icons.terminal_rounded,
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _jsCtrl,
-          decoration: InputDecoration(
-            hintText: 'Ejecutar JS en vivo (ej. document.title)',
-            isDense: true,
-            suffixIcon: IconButton(
-              icon: const Icon(Icons.play_arrow_rounded),
-              onPressed: _evalJs,
-            ),
-          ),
-          onSubmitted: (_) => _evalJs(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTextList(List<String> items, String emptyText, IconData icon) {
-    if (items.isEmpty) return Center(child: Text(emptyText, textAlign: TextAlign.center));
-    return ListView.builder(
-      itemCount: items.length,
-      itemBuilder: (_, i) => ListTile(
-        dense: true,
-        leading: Icon(icon, size: 17),
-        title: SelectableText(
-          items[i],
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
-        ),
-      ),
     );
   }
 }

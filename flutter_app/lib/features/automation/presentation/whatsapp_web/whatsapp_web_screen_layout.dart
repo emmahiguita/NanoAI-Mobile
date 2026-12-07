@@ -2,6 +2,22 @@ part of 'whatsapp_web_screen.dart';
 
 /// Presentación visible: conserva controles y delega la propiedad de la sesión.
 extension WhatsAppWebScreenLayout on _WhatsAppWebScreenState {
+  /// Adapta automáticamente WhatsApp Web al ancho real del panel en escritorio sin recargar.
+  void _scheduleDesktopWidthSync(double panelWidth) {
+    if (!_isDesktopHost || _manualModeOverride) return;
+    final wantNativeTwoCol = panelWidth >= 760;
+    if (wantNativeTwoCol == _isOriginalMode) return;
+    _resizeDebounce?.cancel();
+    _resizeDebounce = Timer(const Duration(milliseconds: 140), () {
+      if (!mounted || _manualModeOverride) return;
+      // ignore: invalid_use_of_protected_member
+      setState(() => _isOriginalMode = wantNativeTwoCol);
+      if (_webViewController != null) {
+        unawaited(_synchronizeAttachedView(useTabletLayout: false));
+      }
+    });
+  }
+
   /// Registra el puente nativo para ocultar el teclado antes de abrir el menú `+`.
   void _registerAttachKeyboardHandler(InAppWebViewController controller) {
     controller.removeJavaScriptHandler(
@@ -50,33 +66,50 @@ extension WhatsAppWebScreenLayout on _WhatsAppWebScreenState {
     final useTabletLayout = _usesTablet(context);
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     _syncKeyboardInset(keyboardInset > 0);
-    final reusingPersistentWebView = WhatsAppWebSessionOwnership.created;
+    final reusingPersistentWebView =
+        WhatsAppWebSessionOwnership.effectiveCreated;
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _handlePop();
-      },
-      child: Scaffold(
-        resizeToAvoidBottomInset: false,
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        appBar: WhatsAppWebAppBar(
-          isDark: isDark,
-          isConversationActive: _adapter.isConversationActive,
-          isOriginalMode: _isOriginalMode,
-          sessionStatus: _session.status,
-          onBack: _handlePop,
-          onToggleMode: () =>
-              _toggleDisplayMode(useTabletLayout: useTabletLayout),
-          onReload: () {
-            // Una recarga invalida la selección; debe verificarse otra vez antes de mostrarla.
-            setState(() {
-              _requestedChatReady = false;
-              _requestedChatError = null;
-            });
-            _webViewController?.reload();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _scheduleDesktopWidthSync(constraints.maxWidth);
+        if (_isDesktopHost) {
+          final dz = (ref.watch(nanoDesktopZoomProvider) / 0.90).clamp(0.65, 1.50);
+          final ctrl = _webViewController;
+          if (ctrl != null && (dz - _lastAppliedDesktopZoom).abs() > 0.005) {
+            _lastAppliedDesktopZoom = dz;
+            unawaited(ctrl.evaluateJavascript(
+              source: WhatsAppWebNavigationScripts.buildDesktopZoomScript(dz),
+            ));
+          }
+        }
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _handlePop();
           },
-        ),
+          child: Scaffold(
+            resizeToAvoidBottomInset: false,
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            appBar: WhatsAppWebAppBar(
+              isDark: isDark,
+              isConversationActive: _adapter.isConversationActive,
+              isOriginalMode: _isOriginalMode,
+              isCompactDesktop: _isDesktopHost,
+              sessionStatus: _session.status,
+              onBack: _handlePop,
+              onOpenDevTools: _isDesktopHost
+                  ? () => unawaited(_webViewController?.openDevTools())
+                  : null,
+              onToggleMode: () =>
+                  _toggleDisplayMode(useTabletLayout: useTabletLayout),
+              onReload: () {
+                setState(() {
+                  _requestedChatReady = false;
+                  _requestedChatError = null;
+                });
+                _webViewController?.reload();
+              },
+            ),
         body: SafeArea(
           top: false,
           bottom: keyboardInset == 0,
@@ -101,11 +134,13 @@ extension WhatsAppWebScreenLayout on _WhatsAppWebScreenState {
               Expanded(
                 child: _requestedChatSurface(
                   WhatsAppWebViewContainer(
-                    keepAlive: WhatsAppWebSessionOwnership.keepAlive,
+                    keepAlive: WhatsAppWebSessionOwnership.effectiveKeepAlive,
                     hasCreatedPersistentWebView:
-                        WhatsAppWebSessionOwnership.created,
+                        WhatsAppWebSessionOwnership.effectiveCreated,
                     onWebViewCreated: (controller) {
-                      WhatsAppWebSessionOwnership.created = true;
+                      if (WhatsAppWebSessionOwnership.supportsKeepAlive) {
+                        WhatsAppWebSessionOwnership.created = true;
+                      }
                       _webViewController = controller;
                       _registerAttachKeyboardHandler(controller);
                       _adapter.attachController(controller);
@@ -156,6 +191,8 @@ extension WhatsAppWebScreenLayout on _WhatsAppWebScreenState {
           ),
         ),
       ),
+    );
+      },
     );
   }
 }

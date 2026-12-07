@@ -13,8 +13,11 @@ abstract final class ChatAttachmentEvidence {
     for (final attachment in attachments) {
       switch (attachment.kind) {
         case ChatAttachmentKind.audio:
-          return 'Este motor de chat todavía no recibe audio. '
-              'Usa el dictado para enviar una transcripción o adjunta texto.';
+          if (attachment.content.startsWith('[Transcripción de audio')) {
+            break;
+          }
+          return 'No se pudo transcribir este archivo de audio localmente ni en la nube. '
+              'Verifica que contenga voz audible o usa el dictado directo.';
         case ChatAttachmentKind.video:
           return 'Este motor de chat todavía no analiza video. '
               'Adjunta texto o una imagen con observaciones locales disponibles.';

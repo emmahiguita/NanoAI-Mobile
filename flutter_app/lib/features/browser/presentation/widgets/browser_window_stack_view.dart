@@ -78,7 +78,7 @@ class BrowserWindowStackView extends StatelessWidget {
   Widget _buildStack(BuildContext context, double width) {
     final reg = ref.read(browserWebViewRegistryProvider);
     final activeTab = tabState.activeTab;
-    final isLand = MediaQuery.of(context).orientation == Orientation.landscape;
+    final isLand = MediaQuery.orientationOf(context) == Orientation.landscape;
     final tabs = tabState.tabs;
     final pages = BrowserStackPageFactory(
       tabState: tabState,

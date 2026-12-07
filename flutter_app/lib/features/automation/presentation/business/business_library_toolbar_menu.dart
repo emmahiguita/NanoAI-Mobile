@@ -16,7 +16,10 @@ class BusinessLibraryToolbarMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final filtering = kind == BusinessLibraryMenuKind.filter;
-    final active = filtering && value != 'all';
+    final active = filtering ? value != 'all' : value != 'date';
+    final label = filtering
+        ? (_filterChips[value] ?? 'Filtrar')
+        : (_sortChips[value] ?? 'Ordenar');
     return CupertinoButton(
       onPressed: () => _showOptions(context),
       minimumSize: const Size.square(36),
@@ -25,25 +28,26 @@ class BusinessLibraryToolbarMenu extends StatelessWidget {
         height: 36,
         padding: const EdgeInsets.symmetric(horizontal: 9),
         decoration: BoxDecoration(
-          color: active ? colors.primaryContainer.withValues(alpha: .5) : colors.surface.withValues(alpha: .30),
+          color: active
+              ? colors.primaryContainer.withValues(alpha: .5)
+              : colors.surface.withValues(alpha: .30),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              filtering ? CupertinoIcons.slider_horizontal_3 : CupertinoIcons.arrow_up_arrow_down,
+              filtering
+                  ? CupertinoIcons.slider_horizontal_3
+                  : CupertinoIcons.arrow_up_arrow_down,
               size: 15,
               color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Flexible(
               child: Text(
-                active
-                    ? 'Filtro activo'
-                    : filtering
-                    ? 'Filtrar'
-                    : 'Ordenar',
+                label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -54,7 +58,11 @@ class BusinessLibraryToolbarMenu extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 3),
-            Icon(CupertinoIcons.chevron_down, size: 10, color: colors.onSurfaceVariant),
+            Icon(
+              CupertinoIcons.chevron_down,
+              size: 10,
+              color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+            ),
           ],
         ),
       ),
@@ -69,17 +77,32 @@ class BusinessLibraryToolbarMenu extends StatelessWidget {
       context,
       title: filtering ? 'Filtrar por formato' : 'Ordenar archivos',
       selectedValue: value,
-      options: [for (final option in options.entries) BusinessLibraryOption(option.key, option.value)],
+      options: [
+        for (final option in options.entries)
+          BusinessLibraryOption(option.key, option.value),
+      ],
     );
     if (!context.mounted) return;
     if (selected != null && selected != value) onChanged(selected);
   }
 
-  static const _sortOptions = {'date': 'Más recientes', 'name': 'Nombre (A-Z)', 'size': 'Mayor tamaño'};
+  static const _sortOptions = {
+    'date': 'Más recientes',
+    'name': 'Nombre (A-Z)',
+    'size': 'Mayor tamaño',
+  };
+  static const _sortChips = {'date': 'Ordenar', 'name': 'A-Z', 'size': 'Tamaño'};
   static const _filterOptions = {
     'all': 'Todos los formatos',
     'pdf': 'PDF',
     'sheet': 'Hojas de cálculo',
+    'image': 'Imágenes',
+    'video': 'Videos',
+  };
+  static const _filterChips = {
+    'all': 'Filtrar',
+    'pdf': 'PDF',
+    'sheet': 'Hojas',
     'image': 'Imágenes',
     'video': 'Videos',
   };

@@ -2,17 +2,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'glass_surface.dart';
 
-/// QUÉ HACE:
-/// Despliega un menú o panel flotante anclado al botón origen (superior o inferior).
-///
-/// CÓMO FUNCIONA:
-/// Calcula el `RenderBox` real del botón ancla. Si `preferBelow` es `true` (menús
-/// de barra superior) y el contexto pasado corresponde a toda la pantalla, ancla
-/// automáticamente a la esquina superior derecha para evitar caer al borde inferior.
-///
-/// POR QUÉ:
-/// Elimina el uso de sábanas inferiores (`BottomSheet`) en menús de opciones,
-/// manteniendo las acciones en un popover limpio, rápido y contextual (< 200 líneas).
+/// QUÉ HACE: Despliega un menú o panel flotante anclado al botón origen (superior o inferior).
+/// CÓMO FUNCIONA: Mide el `RenderBox` del ancla, envuelve en `Overlay.wrap` contra errores
+/// "No Overlay" y ajusta posición/escala según espacio útil y teclado.
+/// POR QUÉ EXISTE: Reemplaza `BottomSheet` pesados por un popover contextual limpio (< 199 líneas).
 Future<T?> showNanoAnchoredPopover<T>({
   required BuildContext anchorContext,
   required WidgetBuilder builder,
@@ -93,19 +86,23 @@ Future<T?> showNanoAnchoredPopover<T>({
                 explicitChildNodes: true,
                 namesRoute: true,
                 label: label,
+                // Envuelve con Overlay.wrap para evitar el error visual "No Overlay widget found"
+                // (cajas rojas con texto amarillo) en Tooltips, TextFields e IconButtons hijos.
                 child: Material(
                   type: MaterialType.transparency,
-                  child: GlassSurface(
-                    interactive: false,
-                    radius: 22,
-                    blur: 16,
-                    borderWidth: borderWidth,
-                    padding: const EdgeInsets.all(8),
-                    child: AnimatedSize(
-                      duration: reduced ? Duration.zero : const Duration(milliseconds: 170),
-                      curve: Curves.easeOutCubic,
-                      alignment: scaleAlign,
-                      child: Builder(builder: builder),
+                  child: Overlay.wrap(
+                    child: GlassSurface(
+                      interactive: false,
+                      radius: 22,
+                      blur: 16,
+                      borderWidth: borderWidth,
+                      padding: const EdgeInsets.all(8),
+                      child: AnimatedSize(
+                        duration: reduced ? Duration.zero : const Duration(milliseconds: 170),
+                        curve: Curves.easeOutCubic,
+                        alignment: scaleAlign,
+                        child: Builder(builder: builder),
+                      ),
                     ),
                   ),
                 ),
@@ -152,12 +149,14 @@ class _PopoverPlacement extends SingleChildLayoutDelegate {
     final adjacentHeight = math
         .max(anchor.top - room.top - 8, room.bottom - anchor.bottom - 8)
         .clamp(0.0, room.height);
+    // En horizontal, si el espacio adyacente bajo el botón es menor a 220 dp,
+    // usa la altura útil del viewport para evitar comprimir menús emergentes.
     return BoxConstraints(
       minWidth: math.min(240, width),
       maxWidth: width,
       maxHeight: math.min(
         maxHeight,
-        preferBelow && adjacentHeight > 120 ? adjacentHeight : room.height,
+        preferBelow && adjacentHeight >= 220 ? adjacentHeight : room.height,
       ),
     );
   }

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Layout interactivo optimizado para renderizado visual directo en Android Studio.
+  Incluye herramientas de diseño (tools) para renderizado inmediato sin compilar.
+-->
+<androidx.constraintlayout.motion.widget.MotionLayout 
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/motion_container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0D0E15"
+    app:layoutDescription="@xml/nano_owl_hero_scene"
+    app:currentState="@id/end_state"
+    app:showPaths="true"
+    tools:theme="@style/Theme.Nanoai">
+
+    <!-- Halo luminoso cósmico de fondo (desacoplado de eventos táctiles) -->
+    <View
+        android:id="@+id/view_halo_glow"
+        android:layout_width="220dp"
+        android:layout_height="220dp"
+        android:background="@drawable/bg_nano_cosmic_halo"
+        android:importantForAccessibility="no"
+        app:layout_constraintBottom_toBottomOf="@+id/img_nano_owl"
+        app:layout_constraintEnd_toEndOf="@+id/img_nano_owl"
+        app:layout_constraintStart_toStartOf="@+id/img_nano_owl"
+        app:layout_constraintTop_toTopOf="@+id/img_nano_owl" />
+
+    <!-- Personaje principal: El ave Nano despierto -->
+
+    <!-- Etiqueta tipográfica premium M3 Expressive centrada matemáticamente -->
+    <ImageView
+        android:id="@+id/img_nano_owl"
+        android:layout_width="180dp"
+        android:layout_height="180dp"
+        android:contentDescription="Nano Mascot Owl"
+        android:scaleType="fitCenter"
+        android:src="@drawable/owl_nano_wake"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.523"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_bias="0.892"
+        app:srcCompat="@drawable/owl_nano_wake"
+        tools:src="@drawable/owl_nano_wake" />
+
+    <TextView
+        android:id="@+id/txt_nano_greeting"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.15"
+        android:text="NANO AI • ONLINE"
+        android:textColor="#EADDFF"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/img_nano_owl" />
+
+</androidx.constraintlayout.motion.widget.MotionLayout>

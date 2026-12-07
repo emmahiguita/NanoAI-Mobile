@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-String? _lastBuildError;
+String? _lastBuildErrorSignature;
 
 // QUÉ HACE:
 // Provee un widget de error resiliente con diseño Material 3 Expressive
@@ -17,68 +17,78 @@ String? _lastBuildError;
 // en el componente responsable, nunca declararse solucionada desde ErrorWidget.
 Widget buildNanoErrorWidget(FlutterErrorDetails details) {
   final message = details.exceptionAsString();
-  // Conserva la causa del componente que sustituimos también en release (deduplicado)
-  // para poder diagnosticar cualquier fallo visual desde adb logcat.
-  if (_lastBuildError != message) {
-    _lastBuildError = message;
+  // Diferencia fallos con el mismo texto, pero originados en widgets distintos.
+  final signature = [
+    message,
+    details.library ?? '',
+    details.context?.toDescription() ?? '',
+    details.stack?.toString() ?? '',
+  ].join('\n');
+  // Conserva el primer registro idéntico sin silenciar trazas de otros orígenes.
+  if (_lastBuildErrorSignature != signature) {
+    _lastBuildErrorSignature = signature;
     debugPrint('[nano-ui-build-error] $message');
     debugPrintStack(stackTrace: details.stack, maxFrames: 10);
   }
   final isOverlayError =
       message.contains('No Overlay') || message.contains('Overlay widget');
 
-  return Directionality(
-    textDirection: TextDirection.ltr,
-    child: Material(
-      color: Colors.transparent,
-      child: Center(
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFF0F172A),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: const Color(0xFFEF4444).withValues(alpha: 0.35),
-              width: 1.0,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.25),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
+  return _NanoBuildErrorFallback(isOverlayError: isOverlayError);
+}
+
+/// Muestra el fallo como un aviso integrado al tema, sin ocultar su registro técnico.
+class _NanoBuildErrorFallback extends StatelessWidget {
+  const _NanoBuildErrorFallback({required this.isOverlayError});
+
+  final bool isOverlayError;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Material(
+        color: Colors.transparent,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: colors.error.withValues(alpha: 0.28)),
               ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.info_outline_rounded,
-                color: Color(0xFFF87171),
-                size: 16,
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  isOverlayError
-                      ? 'No se pudo mostrar este control. Cierra y vuelve a abrir el panel.'
-                      : 'No se pudo mostrar este componente.',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFFE2E8F0),
-                    decoration: TextDecoration.none,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    color: colors.error,
+                    size: 17,
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      isOverlayError
+                          ? 'No se pudo mostrar este control. Vuelve a abrir el panel.'
+                          : 'No se pudo cargar este contenido.',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w500,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

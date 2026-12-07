@@ -14,9 +14,14 @@ class FirebaseServiceInitializer {
   static bool get isInitialized => _initialized;
 
   /// Inicializa Firebase y conecta el reporte de errores de Crashlytics.
-  /// Si ocurre un fallo o el entorno es puramente local sin red, no bloquea el arranque.
+  /// En escritorio o entornos sin configuración nativa móvil omite Crashlytics limpiamente.
   static Future<void> initialize() async {
     if (_initialized) return;
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      return;
+    }
 
     try {
       await Firebase.initializeApp();

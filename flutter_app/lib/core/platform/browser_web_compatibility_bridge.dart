@@ -2,6 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import '../../features/browser/infrastructure/browser_file_signature_sniffer.dart';
+
+part 'browser_web_compatibility_channel.dart';
 
 /// Puente con Android para capacidades WebView++ que flutter_inappwebview no expone en Dart.
 ///
@@ -54,6 +57,8 @@ class BrowserWebCompatibilityBridge {
     required bool microphone,
   }) async {
     if (!camera && !microphone) return true;
+    // En escritorio (Windows WebView2 / macOS / Linux) el motor web gestiona el prompt del SO.
+    if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) return true;
     try {
       if (Platform.isIOS) {
         if (camera && !await _requestIosPermission('camera')) return false;
@@ -167,32 +172,18 @@ class BrowserWebCompatibilityBridge {
     required String declaredMime,
     required String sourceUrl,
   }) async {
-    if (!Platform.isAndroid || path.isEmpty) return const {'ok': false};
-    return _invokeMap('inspectDownloadedFile', {
-      'path': path,
-      'declaredMime': declaredMime,
-      'sourceUrl': sourceUrl,
-    });
+    if (path.isEmpty) return const {'ok': false};
+    if (Platform.isAndroid) {
+      return _invokeMap('inspectDownloadedFile', {
+        'path': path,
+        'declaredMime': declaredMime,
+        'sourceUrl': sourceUrl,
+      });
+    }
+    return BrowserFileSignatureSniffer.inspectAsMap(
+      file: File(path),
+      declaredMime: declaredMime,
+      sourceUrl: sourceUrl,
+    );
   }
-
-  Future<bool> _invokeBool(String method, [Map<String, Object?>? args]) async {
-    try { return await _channel.invokeMethod<bool>(method, args) ?? false; }
-    on PlatformException { return false; }
-    on MissingPluginException { return false; }
-  }
-
-  Future<Map<String, dynamic>> _invokeMap(String method, Map<String, Object?> args) async {
-    try {
-      final raw = await _channel.invokeMapMethod<Object?, Object?>(method, args);
-      return raw == null ? const {} : raw.map((k, v) => MapEntry(k.toString(), v));
-    } on PlatformException { return const {}; }
-    on MissingPluginException { return const {}; }
-  }
-
-  /// Usa la autorización de iOS tras la aprobación del origen web.
-  Future<bool> _requestIosPermission(String permission) async =>
-      await _iosPermissions.invokeMethod<bool>('requestPermission', {
-        'permission': permission,
-      }) ??
-      false;
 }

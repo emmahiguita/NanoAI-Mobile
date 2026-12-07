@@ -19,7 +19,7 @@ class LLMEngineClient {
   String? apiKey;
   final Duration timeout;
 
-  Duration get streamIdleTimeout => const Duration(seconds: 45);
+  Duration get streamIdleTimeout => const Duration(minutes: 5);
   final http.Client _client;
   final http.Client Function()? _streamClientFactory;
   final LlmEngineHealthProbe _healthProbe;

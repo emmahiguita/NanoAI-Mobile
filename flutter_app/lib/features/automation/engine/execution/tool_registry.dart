@@ -30,6 +30,7 @@ part 'tool_definitions_2.dart';
 part 'tool_definitions_3.dart';
 part 'tool_definitions_4.dart';
 part 'tool_definitions_5.dart';
+part 'tool_definitions_6.dart';
 
 enum ToolRisk { none, read, device, externalWrite }
 
@@ -76,8 +77,11 @@ class ToolRegistry {
       'browser.navigate': 'open_url',
       'web': 'fetch_web',
       'fetch': 'fetch_web',
-      'browser.extract': 'fetch_web',
-      'browser.read_page': 'fetch_web',
+      'browser.extract': 'browser.read_page',
+      'leer_web': 'browser.read_page',
+      ..._browserAutomationAliases,
+      'pc7': 'pc7.query_docs',
+      'context7': 'pc7.query_docs',
       'buscar': 'search_knowledge',
       'search': 'search_knowledge',
       'search_web': 'search_knowledge',
@@ -139,6 +143,7 @@ class ToolRegistry {
     ..._toolDefinitions3,
     ..._toolDefinitions4,
     ..._toolDefinitions5,
+    ..._toolDefinitions6,
   ];
 
   /// Resuelve [name] (con alias) al registro canónico; null si no existe.

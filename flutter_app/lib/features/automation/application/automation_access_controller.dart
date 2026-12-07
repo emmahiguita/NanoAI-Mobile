@@ -15,15 +15,20 @@ class AutomationAccessController extends ChangeNotifier
   bool _disposed = false;
   Future<bool>? _check;
   Timer? _settingsWatch;
+  Timer? _refreshTimeout;
+  Completer<bool?>? _refreshResult;
 
+  /// Comparte la consulta en curso para evitar llamadas duplicadas al canal.
   Future<bool> refresh() =>
       _check ??= _refresh().whenComplete(() => _check = null);
+
+  /// Limita la espera del canal y permite que `dispose` cancele su temporizador.
   Future<bool> _refresh() async {
     bool? observed;
     try {
-      observed = await const WhatsAppMediaShare()
-          .isAccessibilityEnabled()
-          .timeout(const Duration(seconds: 3));
+      observed = await _awaitAccessibilityResult(
+        const WhatsAppMediaShare().isAccessibilityEnabled(),
+      );
     } on Object {
       observed = null;
     }
@@ -32,6 +37,37 @@ class AutomationAccessController extends ChangeNotifier
       notifyListeners();
     }
     return observed == true;
+  }
+
+  /// Resuelve pronto aunque el método de plataforma quede pendiente al cerrar.
+  Future<bool?> _awaitAccessibilityResult(Future<bool> source) {
+    final result = Completer<bool?>();
+    late final Timer timeout;
+    void finish(bool? value) {
+      AutomationAccessController._finishRefresh(result, timeout, value);
+    }
+
+    timeout = Timer(const Duration(seconds: 3), () => finish(null));
+    _refreshTimeout = timeout;
+    _refreshResult = result;
+    source.then(finish, onError: (Object _, StackTrace __) => finish(null));
+    return result.future.whenComplete(() {
+      if (identical(_refreshResult, result)) {
+        _refreshResult = null;
+        _refreshTimeout = null;
+      }
+    });
+  }
+
+  /// Cancela el timeout antes de publicar el primer resultado de la consulta.
+  static void _finishRefresh(
+    Completer<bool?> result,
+    Timer timeout,
+    bool? value,
+  ) {
+    if (result.isCompleted) return;
+    timeout.cancel();
+    result.complete(value);
   }
 
   /// Al abrir Ajustes, espera brevemente la conexión real del servicio: el
@@ -49,9 +85,11 @@ class AutomationAccessController extends ChangeNotifier
       }
       if (await refresh()) timer.cancel();
     });
-    unawaited(refresh().then((connected) {
-      if (connected) _settingsWatch?.cancel();
-    }));
+    unawaited(
+      refresh().then((connected) {
+        if (connected) _settingsWatch?.cancel();
+      }),
+    );
   }
 
   static final RegExp _whatsappCommandPattern = RegExp(
@@ -86,6 +124,13 @@ class AutomationAccessController extends ChangeNotifier
   void dispose() {
     _disposed = true;
     _settingsWatch?.cancel();
+    _refreshTimeout?.cancel();
+    _refreshTimeout = null;
+    final pendingRefresh = _refreshResult;
+    _refreshResult = null;
+    if (pendingRefresh != null && !pendingRefresh.isCompleted) {
+      pendingRefresh.complete(null);
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

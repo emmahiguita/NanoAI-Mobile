@@ -9,7 +9,7 @@ import android.os.Build
 import android.os.PowerManager
 
 /** Observa pantalla y ahorro de batería por eventos, sin sondeos. El servicio
- * conserva su función; solo el movimiento decorativo se detiene en reposo. */
+ * conserva su función; el movimiento decorativo se detiene en reposo o ahorro de batería. */
 internal class NanoOverlayMotionLifecycle(
     private val context: Context,
     private val onChanged: () -> Unit,

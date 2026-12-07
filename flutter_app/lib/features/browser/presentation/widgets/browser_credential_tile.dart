@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nanoai/features/browser/domain/browser_credential_model.dart';
-import 'browser_tab_bar_widget.dart';
+import 'browser_dialog_helper.dart';
+import 'browser_site_theme.dart';
 
-/// Tarjeta individual para mostrar una credencial en la bÃ³veda (Liquid Glass).
+/// Tarjeta individual para mostrar una credencial en la bóveda (Liquid Glass).
 ///
-/// Principio SOLID: Responsabilidad Ãšnica (SRP) - Renderizado y gestiÃ³n de interacciones
-/// visuales de una sola credencial (copiado, revelado de contraseÃ±a y eliminaciÃ³n).
+/// Principio SOLID: Responsabilidad Única (SRP) - Renderizado y gestión de interacciones
+/// visuales de una sola credencial (copiado, revelado de contraseña y eliminación).
 class BrowserCredentialTile extends StatelessWidget {
   final BrowserCredential credential;
   final bool isRevealed;
@@ -27,9 +28,7 @@ class BrowserCredentialTile extends StatelessWidget {
 
   void _copyToClipboard(BuildContext context, String text, String message) {
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
-    );
+    BrowserDialogHelper.showFeedback(context, message);
   }
 
   @override
@@ -49,7 +48,7 @@ class BrowserCredentialTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Fila superior: Favicon, Dominio, BotÃ³n Rellenar y Eliminar
+          // Fila superior: Favicon, Dominio, Botón Rellenar y Eliminar
           Row(
             children: [
               Container(
@@ -61,7 +60,7 @@ class BrowserCredentialTile extends StatelessWidget {
                 ),
                 alignment: Alignment.center,
                 child: Icon(
-                  BrowserTabBarWidget.getBrandIcon(credential.domain),
+                  BrowserSiteTheme.getBrandIcon(credential.domain),
                   size: 13,
                   color: const Color(0xFF38BDF8),
                 ),
@@ -119,7 +118,7 @@ class BrowserCredentialTile extends StatelessWidget {
           ),
           const SizedBox(height: 8),
 
-          // Fila de Usuario con botÃ³n de copiado rÃ¡pido
+          // Fila de Usuario con botón de copiado rápido
           Builder(
             builder: (context) {
               final scheme = Theme.of(context).colorScheme;
@@ -149,7 +148,7 @@ class BrowserCredentialTile extends StatelessWidget {
             },
           ),
 
-          // Fila de ContraseÃ±a con botÃ³n de revelado y copiado
+          // Fila de Contraseña con botón de revelado y copiado
           Builder(
             builder: (context) {
               final scheme = Theme.of(context).colorScheme;
@@ -159,7 +158,7 @@ class BrowserCredentialTile extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      isRevealed ? credential.password : 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢',
+                      isRevealed ? credential.password : '••••••••••••',
                       style: TextStyle(
                         color: isRevealed ? scheme.primary : scheme.onSurfaceVariant,
                         fontSize: 13,
@@ -183,11 +182,7 @@ class BrowserCredentialTile extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
                     constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                    onPressed: () => _copyToClipboard(
-                      context,
-                      credential.password,
-                      'ContraseÃ±a copiada al portapapeles',
-                    ),
+                    onPressed: () => _copyToClipboard(context, credential.password, 'Contraseña copiada al portapapeles'),
                   ),
                 ],
               );

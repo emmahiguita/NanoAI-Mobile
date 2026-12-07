@@ -1,23 +1,17 @@
 // business_product.dart
 //
 // QUÉ HACE:
-// Modelo inmutable de Producto Comercial para el catálogo del agente de ventas/negocios.
-// Representa SKU, variantes, categorías, precio, stock y estado de disponibilidad.
+// Modelo inmutable de Producto o Servicio Comercial para el catálogo de Nano Tienda y el agente.
+// Representa tipo (producto físico vs servicio), precio (fijo o base "Desde"), stock/cupos,
+// variantes, galería multimedia y documentos técnicos adjuntos.
 //
 // CÓMO FUNCIONA:
-// - Serializa y deserializa a JSON con validación de tipos y nulos segura.
-// - Genera formato monetario legible en miles (`priceLabel`) sin dependencias pesadas.
-// - Provee `promptLine()` para inyección determinista en prompts de modelos locales sin alucinación.
-//
-// POR QUÉ:
-// Aplica SOLID (Single Responsibility Principle) desacoplando la entidad del producto
-// del contenedor global de hechos del negocio y manteniendo archivos estrictamente menores a 200 líneas.
+// - Serializa y deserializa a JSON manteniendo compatibilidad total con fichas previas.
+// - Genera formato monetario legible (`priceLabel` / `displayPriceLabel`) y `promptLine()`.
 
 library;
 
-/// Producto del catálogo comercial.
-/// [price] en moneda local, [stock] null = sin dato verificado de stock.
-/// [details] y [variants] permiten resolver referencias coloquiales como "el negro 256GB".
+/// Producto o servicio del catálogo comercial.
 final class BusinessProduct {
   final String id;
   final String name;
@@ -27,6 +21,8 @@ final class BusinessProduct {
   final String? sku;
   final String? category;
   final bool isAvailable;
+  final bool isService;
+  final bool isBasePrice;
   final List<String> variants;
   final String? imagePath;
   final String? contact;
@@ -43,6 +39,8 @@ final class BusinessProduct {
     this.sku,
     this.category,
     this.isAvailable = true,
+    this.isService = false,
+    this.isBasePrice = false,
     this.variants = const [],
     this.imagePath,
     this.contact,
@@ -54,11 +52,17 @@ final class BusinessProduct {
   /// Etiqueta de precio formateada con separadores de miles ($XX.XXX).
   String get priceLabel => _formatThousands(price);
 
-  /// Indica si la ficha representa un servicio de ingeniería o código fuente con
-  /// Valor Fijo Inicial (Precio Base Desde) sujeto a cotización según dificultad.
+  /// Indica si la ficha usa precio base cotizable ("Desde $X").
   bool get isBaseQuotePrice =>
+      isBasePrice ||
       (sku ?? '').toUpperCase().startsWith('EMM-') ||
       details.toUpperCase().contains('VALOR BASE INICIAL');
+
+  /// Indica si debe tratarse como servicio (explícito o por categoría/cotización).
+  bool get treatsAsService =>
+      isService ||
+      isBaseQuotePrice ||
+      (category ?? '').toLowerCase().contains('servicio');
 
   /// Etiqueta comercial para vitrina que muestra "Desde $X" en servicios/códigos cotizables.
   String get displayPriceLabel =>
@@ -73,6 +77,8 @@ final class BusinessProduct {
     String? sku,
     String? category,
     bool? isAvailable,
+    bool? isService,
+    bool? isBasePrice,
     List<String>? variants,
     String? imagePath,
     String? contact,
@@ -89,6 +95,8 @@ final class BusinessProduct {
       sku: sku ?? this.sku,
       category: category ?? this.category,
       isAvailable: isAvailable ?? this.isAvailable,
+      isService: isService ?? this.isService,
+      isBasePrice: isBasePrice ?? this.isBasePrice,
       variants: variants ?? this.variants,
       imagePath: imagePath ?? this.imagePath,
       contact: contact ?? this.contact,
@@ -108,6 +116,8 @@ final class BusinessProduct {
         sku: json['sku'] as String?,
         category: json['category'] as String?,
         isAvailable: json['isAvailable'] != false,
+        isService: json['isService'] == true,
+        isBasePrice: json['isBasePrice'] == true,
         variants:
             (json['variants'] as List?)?.map((e) => e.toString()).toList() ??
             const [],
@@ -133,6 +143,8 @@ final class BusinessProduct {
     if (sku != null && sku!.isNotEmpty) 'sku': sku,
     if (category != null && category!.isNotEmpty) 'category': category,
     'isAvailable': isAvailable,
+    if (isService) 'isService': true,
+    if (isBasePrice) 'isBasePrice': true,
     if (variants.isNotEmpty) 'variants': variants,
     if (imagePath != null && imagePath!.isNotEmpty) 'imagePath': imagePath,
     if (contact != null && contact!.isNotEmpty) 'contact': contact,
@@ -144,32 +156,27 @@ final class BusinessProduct {
   /// Línea compacta formateada para la memoria y contexto del agente de ventas.
   String promptLine() {
     if (!isAvailable) {
-      return '- $name: $priceLabel (NO DISPONIBLE TEMPORALMENTE / PAUSADO)';
+      return '- $name: $displayPriceLabel (NO DISPONIBLE TEMPORALMENTE / PAUSADO)';
     }
-    final buffer = StringBuffer();
+    final buffer = StringBuffer('- ');
+    if (treatsAsService) buffer.write('[Servicio] ');
     if (category != null && category!.trim().isNotEmpty) {
       buffer.write('[${category!.trim()}] ');
     }
     buffer.write(name);
     final variantParts = <String>[];
-    if (details.trim().isNotEmpty) {
-      variantParts.add(details.trim());
-    }
+    if (details.trim().isNotEmpty) variantParts.add(details.trim());
     if (variants.isNotEmpty) {
-      variantParts.add('variantes: ${variants.join(", ")}');
+      variantParts.add('${treatsAsService ? "planes/alcance" : "variantes"}: ${variants.join(", ")}');
     }
-    if (sku != null && sku!.trim().isNotEmpty) {
-      variantParts.add('SKU: ${sku!.trim()}');
-    }
-    if (variantParts.isNotEmpty) {
-      buffer.write(' (${variantParts.join(" · ")})');
-    }
+    if (sku != null && sku!.trim().isNotEmpty) variantParts.add('SKU: ${sku!.trim()}');
+    if (variantParts.isNotEmpty) buffer.write(' (${variantParts.join(" · ")})');
     final stockLabel = stock == null
-        ? 'stock no confirmado (verificar disponibilidad)'
+        ? (treatsAsService ? 'servicio disponible' : 'stock no confirmado')
         : (stock == 0
-              ? 'agotado (sin stock disponible)'
-              : 'stock $stock disponible');
-    buffer.write(': $priceLabel ($stockLabel)');
+              ? (treatsAsService ? 'sin cupos' : 'agotado')
+              : (treatsAsService ? '$stock cupos disponibles' : 'stock $stock disponible'));
+    buffer.write(': $displayPriceLabel ($stockLabel)');
     return buffer.toString();
   }
 

@@ -71,7 +71,13 @@ final class CanonicalPersonalizationScopeResolver
             scopes.add(r.relationshipKey);
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        assert(() {
+          // ignore: avoid_print
+          print('[PersonalizationScopeResolver] error consultando relaciones: $e');
+          return true;
+        }());
+      }
     }
 
     // 2. Ámbito de rol personal

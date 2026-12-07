@@ -1,11 +1,27 @@
+// nano_dock_viewport.dart — Layout dedicado del viewport, barrera, menú FAB y dock.
+// QUÉ HACE: Coloca contenido, barrera óptica, dock y menú FAB sin dobles insets ni distorsión.
+// CÓMO FUNCIONA: Mide únicamente la cápsula del dock en _DockSlot.dock y ancla _DockSlot.fabMenu
+// sobre ella, de modo que abrir o cerrar el FAB nunca aplasta el contenido ni altera _dockHeight.
+// POR QUÉ EXISTE: Garantiza que la última fila desplazable nunca quede oculta bajo el dock (SRP).
+library;
+
 import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-
 import 'nano_nav_constants.dart';
 import 'nano_shell_bar_scope.dart';
 
-/// Calcula el espacio del contenido y del dock sin cambiar el padre del editor.
+/// Calcula el espacio del contenido, el dock y el menú FAB sin desmontar editores.
+///
+/// 1. Qué hace: Organiza contenido, barrera, menú FAB y dock en capas deterministas.
+/// 2. Para qué sirve: Evita solapamientos de la última fila bajo el dock y previene que
+///    la apertura del menú FAB comprima el contenido o dispare relayouts globales.
+/// 3. Cómo funciona: [CustomMultiChildLayout] mide `_DockSlot.dock`, ajusta `contentHeight`
+///    o propaga `bottomReserve` por `MediaQuery`, y posiciona `_DockSlot.fabMenu` encima.
+/// 4. Entradas y salidas: Recibe [child], [scrollReserve], [reserveDockSpace], [dock], [barrier] y [fabMenu].
+/// 5. Dependencias: [NanoShellBarScope], [kNanoDockGapPortrait], [kNanoDockGapLandscape].
+/// 6. Estado modificado: Widget sin estado propio; proyecta `MediaQuery` con reserva única.
+/// 7. Errores controlados: Protege contra alturas negativas (`math.max(0.0, ...)`) y notch superior.
+/// 8. Responsabilidad arquitectónica: Core/Presentation (motor geométrico del shell con dock).
 class NanoDockViewport extends StatelessWidget {
   const NanoDockViewport({
     super.key,
@@ -16,14 +32,15 @@ class NanoDockViewport extends StatelessWidget {
     required this.protectTop,
     this.dock,
     this.barrier,
+    this.fabMenu,
   });
 
   final Widget child;
-  final Widget? dock, barrier;
+  final Widget? dock, barrier, fabMenu;
   final double scrollReserve;
   final bool fullBleed, protectTop, reserveDockSpace;
 
-  /// Mantiene contenido, barrera y dock en capas estables con una sola reserva inferior.
+  /// Mantiene contenido, barrera, menú FAB y dock en capas estables con reserva única.
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -43,6 +60,7 @@ class NanoDockViewport extends StatelessWidget {
       delegate: _NanoDockLayout(
         keyboardInset: keyboardInset,
         dockGap: dockGap,
+        topSafeInset: media.padding.top,
         fullBleed: fullBleed,
         reserveInLayout: reserveInLayout,
       ),
@@ -83,6 +101,12 @@ class NanoDockViewport extends StatelessWidget {
             id: _DockSlot.barrier,
             child: overlay,
           ),
+        if (fabMenu case final menu?)
+          LayoutId(
+            key: const ValueKey(_DockSlot.fabMenu),
+            id: _DockSlot.fabMenu,
+            child: menu,
+          ),
         if (dock case final bottom?)
           LayoutId(
             key: const ValueKey(_DockSlot.dock),
@@ -94,56 +118,60 @@ class NanoDockViewport extends StatelessWidget {
   }
 }
 
-enum _DockSlot { content, barrier, dock }
+enum _DockSlot { content, barrier, fabMenu, dock }
 
-/// Mide el dock y coloca el contenido en el espacio restante del mismo frame.
+/// Mide únicamente la cápsula del dock y ancla el menú FAB por encima sin distorsionar el fondo.
 class _NanoDockLayout extends MultiChildLayoutDelegate {
   _NanoDockLayout({
     required this.keyboardInset,
     required this.dockGap,
+    required this.topSafeInset,
     required this.fullBleed,
     required this.reserveInLayout,
   });
 
-  final double keyboardInset, dockGap;
+  final double keyboardInset, dockGap, topSafeInset;
   final bool fullBleed, reserveInLayout;
 
-  /// Usa el alto visible del dock para que un campo local no deje un hueco.
+  /// Calcula la geometría en un solo pase sin que el menú FAB altere el espacio del contenido.
   @override
   void performLayout(Size size) {
     final aboveKeyboard = math.max(0.0, size.height - keyboardInset);
     final dockBottom = math.max(0.0, aboveKeyboard - dockGap);
     var contentHeight = fullBleed ? size.height : aboveKeyboard;
+    var dockTop = dockBottom;
 
     if (hasChild(_DockSlot.dock)) {
       const contentGap = 8.0;
       final maxDockHeight = reserveInLayout
-          ? math.max(
-              0.0,
-              math.min(dockBottom - contentGap, aboveKeyboard * .75),
-            )
+          ? math.max(0.0, math.min(dockBottom - contentGap, aboveKeyboard * .75))
           : dockBottom;
       final dockSize = layoutChild(
         _DockSlot.dock,
-        BoxConstraints(
-          minWidth: size.width,
-          maxWidth: size.width,
-          maxHeight: maxDockHeight,
-        ),
+        BoxConstraints(minWidth: size.width, maxWidth: size.width, maxHeight: maxDockHeight),
       );
-      final dockTop = dockBottom - dockSize.height;
+      dockTop = dockBottom - dockSize.height;
       positionChild(_DockSlot.dock, Offset(0, dockTop));
       if (reserveInLayout && dockSize.height > 0) {
-        contentHeight = dockTop - contentGap;
+        contentHeight = math.max(0.0, dockTop - contentGap);
       }
     }
 
-    layoutChild(
-      _DockSlot.content,
-      BoxConstraints.tight(Size(size.width, contentHeight)),
-    );
+    layoutChild(_DockSlot.content, BoxConstraints.tight(Size(size.width, contentHeight)));
     if (hasChild(_DockSlot.barrier)) {
       layoutChild(_DockSlot.barrier, BoxConstraints.tight(size));
+    }
+    if (hasChild(_DockSlot.fabMenu)) {
+      // Ancla el menú FAB justo encima del dock respetando la barra de estado superior.
+      final maxMenuHeight = math.max(0.0, dockTop - topSafeInset - 12.0);
+      final menuSize = layoutChild(
+        _DockSlot.fabMenu,
+        BoxConstraints(minWidth: size.width, maxWidth: size.width, maxHeight: maxMenuHeight),
+      );
+      positionChild(
+        _DockSlot.fabMenu,
+        Offset(0, math.max(topSafeInset + 8.0, dockTop - menuSize.height)),
+      );
     }
   }
 
@@ -152,6 +180,7 @@ class _NanoDockLayout extends MultiChildLayoutDelegate {
   bool shouldRelayout(_NanoDockLayout oldDelegate) =>
       keyboardInset != oldDelegate.keyboardInset ||
       dockGap != oldDelegate.dockGap ||
+      topSafeInset != oldDelegate.topSafeInset ||
       fullBleed != oldDelegate.fullBleed ||
       reserveInLayout != oldDelegate.reserveInLayout;
 }

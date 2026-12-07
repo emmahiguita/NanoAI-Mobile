@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -38,15 +40,17 @@ class BrowserWindowsThumbnailGrid extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final columns = width >= 900 ? 4 : (width >= 600 ? 3 : 2);
+        final cardRatio = width >= 800 ? 1.0 : 0.72;
+        final bottomClearance = math.max(96.0, MediaQuery.paddingOf(context).bottom + 24.0);
         return GridView.builder(
           controller: scrollController,
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+          padding: EdgeInsets.fromLTRB(12, 8, 12, bottomClearance),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 0.72,
+            childAspectRatio: cardRatio,
           ),
           itemCount: tabs.length,
           itemBuilder: (context, index) => _WindowThumbnailCard(

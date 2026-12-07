@@ -64,9 +64,16 @@ class ChatWebAiFallback {
       ),
     );
 
+    // Descarta la respuesta si el usuario detuvo, limpió o cerró el chat durante la espera.
+    if (streamSession != null && generationId != null && isMounted != null) {
+      if (!streamSession.isGenerationCurrent(generationId, isMounted())) return;
+    } else if (isMounted != null && !isMounted()) {
+      return;
+    }
+
     final pName = aiResp.providerId.toUpperCase();
 
-    if (aiResp.isCompleted) {
+    if (aiResp.isCompleted && aiResp.content.trim().isNotEmpty) {
       final rendered = '**$pName · Browser AI**\n\n${aiResp.content}';
       if (streamSession != null && generationId != null && isMounted != null) {
         final ok = await ChatProgressiveReveal.streamText(

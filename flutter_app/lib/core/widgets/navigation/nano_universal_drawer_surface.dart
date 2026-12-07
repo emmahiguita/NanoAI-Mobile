@@ -12,7 +12,9 @@ extension _NanoUniversalDrawerSurface on _NanoUniversalDrawerOverlayState {
     final contextualEntry = NanoContextualDrawerRegistry.instance.entryFor(
       _currentRoute(),
     );
-    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final viewportWidth = layout.viewportWidth > 0
+        ? layout.viewportWidth
+        : MediaQuery.sizeOf(context).width;
     final panelWidth = contextualEntry == null
         ? layout.panelWidth
         : (viewportWidth * .92).clamp(layout.panelWidth, 360.0).toDouble();
@@ -84,8 +86,10 @@ extension _NanoUniversalDrawerSurface on _NanoUniversalDrawerOverlayState {
                 ),
               ),
               builder: (context, child) {
-                final sideX = (viewportWidth - panelWidth) * side.value;
-                final slideX = (2 * side.value - 1) * (1 - progress.value) * panelWidth;
+                final s = side.value.clamp(0.0, 1.0);
+                final p = progress.value.clamp(0.0, 1.0);
+                final sideX = (viewportWidth - panelWidth) * s;
+                final slideX = (2 * s - 1) * (1 - p) * panelWidth;
                 return Transform.translate(
                   offset: Offset(sideX + slideX, 0),
                   child: child,

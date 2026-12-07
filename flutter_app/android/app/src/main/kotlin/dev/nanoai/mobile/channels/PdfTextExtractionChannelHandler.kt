@@ -53,7 +53,7 @@ class PdfTextExtractionChannelHandler(context: Context) : MethodChannel.MethodCa
             require(file.length() in 1..MAX_FILE_BYTES)
             val output: Any = when (call.method) {
                 "readMessageImage" -> MessageImageReader.read(file)
-                "readMessagePdf" -> MessagePdfReader.read(file, 8, true)
+                "readMessagePdf" -> MessagePdfReader.read(file, 15, true)
                 else -> MessagePdfReader.read(file, MAX_PAGES, false)["pages"]!!
             }
             if (!Thread.currentThread().isInterrupted) main.post { if (!closed) result.success(output) }

@@ -98,7 +98,10 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isLand = MediaQuery.of(context).orientation == Orientation.landscape;
+    final size = MediaQuery.sizeOf(context);
+    final isCompactLand =
+        MediaQuery.orientationOf(context) == Orientation.landscape &&
+        size.height < 540;
 
     if (widget.tabs.isEmpty) {
       return const Center(
@@ -146,8 +149,8 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
                 ),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: isLand ? 6 : 8,
-                    vertical: isLand ? 4 : 22,
+                    horizontal: isCompactLand ? 6 : 8,
+                    vertical: isCompactLand ? 4 : 22,
                   ),
                   child: ListenableBuilder(
                     listenable: widget.thumbnailListenable ?? _noThumbnails,
@@ -186,10 +189,10 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
           count: widget.tabs.length,
           currentPage: _currentPage,
           isDark: isDark,
-          isLandscape: isLand,
+          isLandscape: isCompactLand,
         ),
         // Reserva altura para que los puntos del carrusel no queden bajo el dock flotante.
-        SizedBox(height: isLand ? 58 : 82),
+        SizedBox(height: isCompactLand ? 58 : 82),
       ],
     );
   }

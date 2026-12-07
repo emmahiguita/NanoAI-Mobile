@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,6 +39,8 @@ class _WhatsAppWebBackgroundHostState
 
   @override
   Widget build(BuildContext context) {
+    // En Windows evita mantener una sesión oculta de captura GPU D3D11 en segundo plano.
+    if (Platform.isWindows) return const SizedBox.shrink();
     final enabled =
         ref.watch(whatsappWebFeedEnabledProvider).valueOrNull == true;
     if (!enabled || !_uiReady) return const SizedBox.shrink();
@@ -51,11 +54,13 @@ class _WhatsAppWebBackgroundHostState
           child: ExcludeSemantics(
             child: IgnorePointer(
               child: WhatsAppWebViewContainer(
-                keepAlive: WhatsAppWebSessionOwnership.keepAlive,
+                keepAlive: WhatsAppWebSessionOwnership.effectiveKeepAlive,
                 hasCreatedPersistentWebView:
-                    WhatsAppWebSessionOwnership.created,
+                    WhatsAppWebSessionOwnership.effectiveCreated,
                 onWebViewCreated: (controller) {
-                  WhatsAppWebSessionOwnership.created = true;
+                  if (WhatsAppWebSessionOwnership.supportsKeepAlive) {
+                    WhatsAppWebSessionOwnership.created = true;
+                  }
                   whatsAppWebBridgeController.attachController(controller);
                   // Restaurar no equivale a recargar: usa el documento retenido.
                   unawaited(

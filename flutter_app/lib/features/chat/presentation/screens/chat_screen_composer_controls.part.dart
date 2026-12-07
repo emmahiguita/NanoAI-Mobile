@@ -1,18 +1,25 @@
 part of 'chat_screen.dart';
 
 extension _ChatScreenComposerControls on _ChatScreenState {
-  /// Muestra la acción principal según el modo y conserva dictado y voz en vivo.
+  /// Muestra la acción principal según el modo; en escritorio compacta voz a un único botón de dictado.
   Widget _composerControls(
     ChatState state,
     ChatNotifier notifier,
     NanoColors colors, {
     required bool hasText,
   }) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final platform = theme.platform;
+    final isDesktop =
+        platform == TargetPlatform.windows ||
+        platform == TargetPlatform.linux ||
+        platform == TargetPlatform.macOS;
+    final canSend = hasText || state.attachments.isNotEmpty;
     final (icon, label, action, stopping) = switch ((
       _conversationActive,
       state.generating,
-      hasText,
+      canSend,
     )) {
       (true, _, _) => (
         CupertinoIcons.stop_fill,
@@ -32,6 +39,12 @@ extension _ChatScreenComposerControls on _ChatScreenState {
         () => _sendComposerMessage(notifier),
         false,
       ),
+      _ when isDesktop => (
+        _listening ? CupertinoIcons.stop_circle : CupertinoIcons.mic,
+        _listening ? 'Detener dictado' : 'Dictar',
+        _toggleMic,
+        _listening,
+      ),
       _ => (
         Icons.graphic_eq_rounded,
         'Conversar por voz',
@@ -43,7 +56,9 @@ extension _ChatScreenComposerControls on _ChatScreenState {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (!_conversationActive &&
+        // En móvil muestra dictado + voz en vivo; en escritorio evita duplicar botones de voz.
+        if (!isDesktop &&
+            !_conversationActive &&
             !state.generating &&
             (!hasText || _listening))
           _composerAction(
@@ -67,7 +82,9 @@ extension _ChatScreenComposerControls on _ChatScreenState {
               label: label,
               background: stopping ? scheme.error : scheme.primary,
               foreground: stopping ? scheme.onError : scheme.onPrimary,
-              onPressed: !hasText && _listening && !stopping ? null : action,
+              onPressed: !isDesktop && !canSend && _listening && !stopping
+                  ? null
+                  : action,
             ),
           ),
         ),

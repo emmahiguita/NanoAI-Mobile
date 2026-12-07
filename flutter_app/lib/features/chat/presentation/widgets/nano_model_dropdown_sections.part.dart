@@ -91,4 +91,94 @@ extension _NanoModelDropdownSections on _NanoModelDropdownMenuState {
       children: rows,
     );
   }
+
+  /// Pie unificado Chat <-> Modelos con acceso directo a Motor PC y Proveedores API.
+  Widget _buildManageProvidersFooter(
+    BuildContext context,
+    ThemeData theme,
+    ApiProviderKind? currentProvider, {
+    bool compact = false,
+  }) {
+    final isWide = MediaQuery.sizeOf(context).width >= 820;
+    void openProviders() {
+      final rootNav = Navigator.of(context, rootNavigator: true);
+      Navigator.of(context).pop();
+      if (isWide) {
+        showNanoGlassWindow<void>(
+          context: rootNav.context,
+          chrome: NanoWindowChrome.contentOwned,
+          constraints: const BoxConstraints(maxWidth: 1060, maxHeight: 740),
+          builder: (_) =>
+              McpApiProviderSettingsCard(initialProvider: currentProvider),
+        );
+      } else {
+        rootNav.push<void>(
+          MaterialPageRoute(
+            builder: (_) =>
+                McpApiProviderSettingsCard(initialProvider: currentProvider),
+          ),
+        );
+      }
+    }
+
+    if (!isWide) {
+      return InkWell(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
+        onTap: openProviders,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 7 : 10),
+          child: Row(
+            children: [
+              Icon(CupertinoIcons.slider_horizontal_3, size: 15, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Gestionar proveedores y modelos',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+              const Icon(CupertinoIcons.chevron_right, size: 13),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () {
+                final rootNav = Navigator.of(context, rootNavigator: true);
+                Navigator.of(context).pop();
+                showRemoteInferenceSheet(rootNav.context);
+              },
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              ),
+              icon: const Icon(Icons.hub_rounded, size: 15),
+              label: const Text('Motor PC', style: TextStyle(fontSize: 12)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: FilledButton.tonalIcon(
+              onPressed: openProviders,
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              ),
+              icon: const Icon(CupertinoIcons.slider_horizontal_3, size: 14),
+              label: const Text('Proveedores', style: TextStyle(fontSize: 12)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

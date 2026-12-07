@@ -63,7 +63,9 @@ class _PersonalAgentIdentityCardState
           if (!ref.read(toneProfileNotifierProvider).enabled) {
             await notifier.update(ownerTone);
           }
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('[PersonalIdentityCard] tone JSON inválido: $e');
+        }
       }
       setState(() {
         _nameController.text = owner?.displayName ?? '';

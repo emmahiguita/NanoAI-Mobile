@@ -55,15 +55,22 @@ extension _AutomationDashboardExecution on _AutomationDashboardState {
     if (confirmation == null) {
       _pendingGoal = null;
       _lastConfirmation = null;
-      // Si no hay herramienta ni adjunto activo, enruta URLs, búsquedas web o rutas reales.
+      // Si no hay herramienta ni adjunto activo, prioriza YouTube/Nano Browser y búsquedas web.
       if (!_inputContext.selected &&
           _attachment == null &&
           !isDiagCommand(goal) &&
-          !AgentToolDispatcher.isToolCommand(goal) &&
-          NanoSearchDispatcher.isDirectNavigationOrSearch(goal)) {
-        NanoSearchDispatcher.dispatch(context, goal, ref: ref);
-        _commandController.clear();
-        return null;
+          !AgentToolDispatcher.isToolCommand(goal)) {
+        final ytOp = NanoYouTubeCommandMatcher.tryMatch(goal);
+        if (ytOp != null) {
+          _commandController.clear();
+          unawaited(VoiceActionOrchestrator.shared.execute(ytOp));
+          return null;
+        }
+        if (NanoSearchDispatcher.isDirectNavigationOrSearch(goal)) {
+          NanoSearchDispatcher.dispatch(context, goal, ref: ref);
+          _commandController.clear();
+          return null;
+        }
       }
     }
     final String command;

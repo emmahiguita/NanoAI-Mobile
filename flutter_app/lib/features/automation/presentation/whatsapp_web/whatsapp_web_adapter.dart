@@ -84,14 +84,16 @@ class WhatsAppWebAdapter {
     }
   }
 
-  /// Restaura la vista web de fábrica eliminando los overrides inyectados.
-  Future<void> restoreOriginalMode() async {
+  /// Restaura la vista web de fábrica (100% nativa en escritorio o rail en móvil).
+  Future<void> restoreOriginalMode({bool isNativeDesktop = false}) async {
     final ctrl = _controller;
     if (ctrl == null) return;
     await suspendDomObserver();
     _displayMode = WhatsAppDisplayMode.originalFallback;
     await ctrl.evaluateJavascript(
-      source: WhatsAppWebScripts.buildRestoreOriginalScript(),
+      source: WhatsAppWebScripts.buildRestoreOriginalScript(
+        isNativeDesktop: isNativeDesktop,
+      ),
     );
   }
 

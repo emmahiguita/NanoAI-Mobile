@@ -15,6 +15,7 @@ import 'nano_personal_liquid_theme.dart';
 import 'nano_personal_liquid_widgets.dart';
 import 'nano_personal_memory_tab.dart';
 import 'nano_personal_phrases_tab.dart';
+import 'nano_personal_sandbox_window.dart';
 import 'nano_personal_timing_tab.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/automation_coordinator_provider.dart'
@@ -49,11 +50,11 @@ class NanoPersonalScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isIos = defaultTargetPlatform == TargetPlatform.iOS;
+    final registry = ref.watch(ruleRegistryProvider);
     final isActive =
         !isIos &&
-        ref
-            .watch(ruleRegistryProvider)
-            .isWhatsAppRuleActive(MessagingPackage.whatsapp);
+        (registry.isWhatsAppRuleActive(MessagingPackage.whatsapp) ||
+            registry.isWhatsAppRuleActive(MessagingPackage.whatsappBusiness));
 
     final liquid = NanoPersonalLiquidPalette.of(context);
     return DefaultTabController(

@@ -15,6 +15,7 @@ import 'nano_prepared_attachment.dart';
 import '../../automation/presentation/widgets/automation_attachment_picker.dart';
 import '../../automation/presentation/widgets/automation_input_menu.dart';
 import 'nano_ai_models.dart';
+import '../../automation/engine/testing/nano_overlay_qa_bridge.dart';
 import '../../automation/ledger/automation_activity_store.dart';
 part 'nano_overlay_files.dart';
 
@@ -70,6 +71,14 @@ class NanoOverlayRuntime {
         'state': stop ? 'speech_stop_requested' : 'speech_requested',
         'text': ok ? '' : 'No se pudo iniciar la lectura de voz.',
       };
+    }
+    if (args['mode'] == 'qa_scan_current') {
+      final res = await NanoOverlayQaBridge.scanCurrentApp();
+      return {'ok': res.ok, 'text': res.message};
+    }
+    if (args['mode'] == 'qa_run_last') {
+      final res = await NanoOverlayQaBridge.runLastSuite();
+      return {'ok': res.ok, 'text': res.message};
     }
     if (args['mode'] == 'history') {
       final rows = await AutomationActivityStore.instance.read();

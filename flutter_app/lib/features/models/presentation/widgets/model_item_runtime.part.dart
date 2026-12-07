@@ -4,15 +4,20 @@
 part of 'model_catalog_types.dart';
 
 extension ModelItemRuntime on UnifiedModelItem {
+  static bool get _isDesktopHost =>
+      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
   /// QUÉ: determina si el modelo (de catálogo o detectado en SD/SAF) puede cargarse en Nano.
   /// CÓMO: acepta GGUF válidos de almacenamiento local (`detected?.usable == true`) y modelos de
   ///       catálogo con runtime conectado (`gguf`, `litertlm`, `mnn`, `whisper`).
-  /// POR QUÉ: habilita el botón "Cargar" en modelos `.gguf` importados de tarjeta SD o storage.
+  ///       En escritorio (`Windows/Linux/macOS`), solo GGUF y Whisper tienen motor nativo PC.
+  /// POR QUÉ: habilita el botón "Cargar" en modelos `.gguf` y evita ofrecer motores exclusivos de Android.
   bool get runtimeReady {
     if (!isCatalog) return detected?.usable == true;
     final cat = catalog!;
     final n = cat.name.toLowerCase();
     if (cat.kind == ModelKind.llm) {
+      if (_isDesktopHost) return cat.backendType == ModelBackendType.gguf;
       return cat.backendType == ModelBackendType.gguf ||
           cat.backendType == ModelBackendType.litertlm ||
           cat.backendType == ModelBackendType.mnn ||
@@ -32,6 +37,12 @@ extension ModelItemRuntime on UnifiedModelItem {
       return catalog!.isVoiceStt
           ? 'Ruta de transcripción conectada'
           : 'Ruta de texto conectada · requiere carga';
+    }
+    if (isCatalog &&
+        _isDesktopHost &&
+        catalog!.kind == ModelKind.llm &&
+        catalog!.backendType != ModelBackendType.gguf) {
+      return 'Solo Android/iOS (${catalog!.backendType.name.toUpperCase()}) · usa GGUF en PC';
     }
     if (categoryKey == 'local') {
       return 'GGUF local · tipo de tarea no identificado';

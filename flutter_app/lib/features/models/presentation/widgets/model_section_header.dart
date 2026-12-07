@@ -5,9 +5,10 @@ import 'package:flutter/material.dart';
 
 class IosSectionHeader extends StatelessWidget {
   final String title;
-  final int count;
+  final int? count;
   const IosSectionHeader({super.key, required this.title, required this.count});
 
+  /// Omite el número cuando ya existe en la pestaña o resumen de almacenamiento.
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -16,13 +17,15 @@ class IosSectionHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(title, style: theme.textTheme.labelLarge)),
-          const SizedBox(width: 8),
-          Text(
-            '$count',
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          if (count != null) ...[
+            const SizedBox(width: 8),
+            Text(
+              '$count',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

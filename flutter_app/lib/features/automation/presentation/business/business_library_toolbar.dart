@@ -39,17 +39,31 @@ class BusinessLibraryToolbar extends StatelessWidget {
         _viewControls(context),
         const SizedBox(width: 6),
         _selectionButton(context),
-        const Spacer(),
-        BusinessLibraryToolbarMenu(
-          kind: BusinessLibraryMenuKind.sort,
-          value: sortBy,
-          onChanged: onSortChange,
-        ),
-        const SizedBox(width: 6),
-        BusinessLibraryToolbarMenu(
-          kind: BusinessLibraryMenuKind.filter,
-          value: fileType,
-          onChanged: onFileTypeChange,
+        const SizedBox(width: 8),
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: BusinessLibraryToolbarMenu(
+                    kind: BusinessLibraryMenuKind.sort,
+                    value: sortBy,
+                    onChanged: onSortChange,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: BusinessLibraryToolbarMenu(
+                    kind: BusinessLibraryMenuKind.filter,
+                    value: fileType,
+                    onChanged: onFileTypeChange,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     ),

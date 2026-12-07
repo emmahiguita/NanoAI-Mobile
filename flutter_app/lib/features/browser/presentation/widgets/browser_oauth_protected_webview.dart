@@ -18,7 +18,6 @@ class BrowserOAuthProtectedWebView extends StatelessWidget {
     required this.onClose,
   });
 
-  static final _pages = Expando<String>();
   final int windowId;
   final URLRequest initialRequest;
   final void Function(InAppWebViewController, WebUri?) onLoadStart;
@@ -47,10 +46,7 @@ class BrowserOAuthProtectedWebView extends StatelessWidget {
       enableOAuthPopups: true,
       enableAdBlock: false,
     ),
-    onLoadStart: (controller, url) {
-      _pages[controller] = url?.toString() ?? '';
-      onLoadStart(controller, url);
-    },
+    onLoadStart: onLoadStart,
     onLoadStop: onLoadStop,
     shouldOverrideUrlLoading: onNavigate,
     onReceivedError: onError,

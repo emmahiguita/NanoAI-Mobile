@@ -63,8 +63,8 @@ class _NanoOwlFlightViewState extends State<_NanoOwlFlightView>
       _finish(landed: matched);
       return;
     }
-    // Un drawer contextual puede no tener rostro. Nunca salta a otro control.
-    final lateBy = elapsed - NanoMotionDurations.hero * 4;
+    // Un drawer contextual puede no tener rostro. Acota espera máxima para no quedar fijo.
+    final lateBy = elapsed - NanoMotionDurations.hero * 2;
     if (lateBy >= NanoMotionDurations.press) {
       _finish(landed: false);
       return;
@@ -101,13 +101,16 @@ class _NanoOwlFlightViewState extends State<_NanoOwlFlightView>
     super.dispose();
   }
 
-  /// Dibuja la mirada en la dirección de la velocidad real del vuelo.
+  /// Dibuja la mirada del vuelo y mantiene la cara dentro del área segura.
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<Rect>(
     valueListenable: widget.flight._bounds,
     builder: (context, dragged, _) {
       final motion = _motion;
-      final rect = motion?.bounds ?? dragged;
+      final rect = widget.flight._owner._clampBoundsToViewport(
+        widget.flight._overlay,
+        motion?.bounds ?? dragged,
+      );
       _painted = rect;
       // Usa Transform.translate + RepaintBoundary en lugar de Positioned.fromRect
       // para evitar relayout (needsLayout) del Overlay raíz en cada muestra táctil.

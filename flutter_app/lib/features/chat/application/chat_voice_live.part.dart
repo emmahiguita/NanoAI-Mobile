@@ -1,6 +1,14 @@
 part of 'chat_voice_coordinator.dart';
 
-/// Extensión de streaming bidireccional Gemini Live para [ChatVoiceCoordinator].
+/// Extensión de streaming bidireccional Gemini Live y conversación por turnos para [ChatVoiceCoordinator].
+///
+/// QUÉ HACE:
+/// Ejecuta la conversación continua conectando el nivel RMS y el estado en vivo de [ChatLiveVoiceBar]
+/// tanto en modo Gemini Live full-duplex como en el bucle híbrido por turnos.
+///
+/// CÓMO FUNCIONA:
+/// 1. En Gemini Live, une sub-tokens con [NanoPcmWavEncoder.appendLiveTranscriptToken] sin romper sílabas.
+/// 2. En modo por turnos, suscribe `voiceRmsStream` y actualiza `liveStatusText` en cada fase.
 extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
   /// Inicia sesión full-duplex Gemini Live si hay clave válida; null si falla.
   Future<LiveVoiceSession?> startLiveVoiceSession({
@@ -24,7 +32,7 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
     return live;
   }
 
-  /// Ejecuta la sesión full-duplex o el bucle por turnos con OmniVoice/TTS.
+  /// Ejecuta la sesión full-duplex o el bucle por turnos con telemetría RMS en vivo.
   Future<bool> _runCoordinatorConversation({
     required Future<String?> Function(String transcript) onTranscriptReady,
     required bool Function() isMounted,
@@ -34,7 +42,9 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
     var silentRetries = 0;
     try {
       final hasOmniProfile = await hasSelectedOmniVoiceProfile();
-      final geminiKey = hasOmniProfile ? null : await resolveGeminiApiKey();
+      // La voz clonada no deshabilita Gemini Live: la conversación natural en tiempo
+      // real es prioridad; OmniVoice sigue aplicando al bucle por turnos (fallback).
+      final geminiKey = await resolveGeminiApiKey();
       if (geminiKey != null && _voiceConversationActive && isMounted()) {
         final ranLive = await _runFullDuplexLoop(
           geminiApiKey: geminiKey,
@@ -43,36 +53,64 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
         );
         if (ranLive) return true;
       }
-      while (_voiceConversationActive && isMounted()) {
-        final turn = await voiceSession.pushToTalk(
-          owner: _conversationOwner,
-          resolveGoal: false,
-        );
-        if (!_voiceConversationActive ||
-            !voiceSession.isOwnedBy(_conversationOwner)) {
-          break;
+      await NanoRuntimeApi.instance.setVoiceSessionActive(true);
+      final rmsSub = NanoRuntimeApi.instance.voiceRmsStream.listen((rms) {
+        if (_voiceConversationActive) liveAudioLevel.value = rms;
+      });
+      final partialSub = NanoRuntimeApi.instance.voicePartialStream.listen((part) {
+        final clean = part.trim();
+        if (_voiceConversationActive && clean.isNotEmpty) {
+          liveStatusText.value = '"$clean"';
         }
-        final transcript = turn?.transcript.trim() ?? '';
-        if (transcript.isEmpty) {
-          if (turnsCompleted > 0 && silentRetries < 1) {
-            silentRetries++;
-            continue;
+      });
+      try {
+        while (_voiceConversationActive && isMounted()) {
+          liveStatusText.value = silentRetries > 0
+              ? 'En espera… habla cuando quieras'
+              : 'Escuchando… habla ahora';
+          final turn = await voiceSession.pushToTalk(
+            owner: _conversationOwner,
+            resolveGoal: false,
+          );
+          if (!_voiceConversationActive ||
+              !voiceSession.isOwnedBy(_conversationOwner)) {
+            break;
           }
-          break;
+          final transcript = turn?.transcript.trim() ?? '';
+          if (transcript.isEmpty) {
+            if (silentRetries < 12) {
+              silentRetries++;
+              continue;
+            }
+            break;
+          }
+          silentRetries = 0;
+          liveAudioLevel.value = 0.0;
+          liveStatusText.value = 'Procesando: "$transcript"';
+          final answer = await onTranscriptReady(transcript);
+          turnsCompleted++;
+          if (!_voiceConversationActive ||
+              !voiceSession.isOwnedBy(_conversationOwner) ||
+              answer == null ||
+              answer.isEmpty) {
+            break;
+          }
+          if (_ref.read(settingsProvider).voiceEnabled) {
+            liveStatusText.value = 'Nano respondiendo…';
+            final spoken = hasOmniProfile
+                ? await speakOmniVoiceOrFallback(automationSpokenReason(answer))
+                : await speakNaturalOrSystemFallback(automationSpokenReason(answer));
+            if (!spoken && _ref.read(settingsProvider).voiceEnabled) break;
+          } else {
+            liveStatusText.value = 'Respuesta lista (audio silenciado)';
+          }
         }
-        silentRetries = 0;
-        final answer = await onTranscriptReady(transcript);
-        turnsCompleted++;
-        if (!_voiceConversationActive ||
-            !voiceSession.isOwnedBy(_conversationOwner) ||
-            answer == null ||
-            answer.isEmpty) {
-          break;
-        }
-        final spoken = hasOmniProfile
-            ? await speakOmniVoiceOrFallback(automationSpokenReason(answer))
-            : await speakNaturalOrSystemFallback(automationSpokenReason(answer));
-        if (!spoken) break;
+      } finally {
+        await rmsSub.cancel();
+        await partialSub.cancel();
+        liveAudioLevel.value = 0.0;
+        liveStatusText.value = '';
+        await NanoRuntimeApi.instance.setVoiceSessionActive(false);
       }
     } finally {
       await voiceSession.stop(owner: _conversationOwner);
@@ -82,7 +120,7 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
     return turnsCompleted > 0;
   }
 
-  /// Ejecuta la sesión full-duplex hasta que el usuario detenga o cierre el stream.
+  /// Ejecuta la sesión full-duplex preservando palabras completas en las transcripciones.
   Future<bool> _runFullDuplexLoop({
     required String geminiApiKey,
     required bool Function() isMounted,
@@ -95,7 +133,7 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
     bool? lastIsUser;
 
     void flushBufferedTurn() {
-      final text = buffer.toString().trim();
+      final text = buffer.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
       final isUser = lastIsUser;
       buffer.clear();
       if (text.isNotEmpty && isUser != null) {
@@ -116,24 +154,31 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
     }
 
     final txSub = live.transcripts.listen((tx) {
-      final clean = tx.text.trim();
-      if (clean.isEmpty) return;
+      if (tx.text.isEmpty) return;
       if (lastIsUser != null && lastIsUser != tx.isUser) {
         flushBufferedTurn();
       }
       lastIsUser = tx.isUser;
-      if (buffer.isNotEmpty) buffer.write(' ');
-      buffer.write(clean);
-      liveStatusText.value = tx.isUser ? '"$clean"' : clean;
+      NanoPcmWavEncoder.appendLiveTranscriptToken(buffer, tx.text);
+      final currentText = buffer.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (currentText.isNotEmpty) {
+        liveStatusText.value = tx.isUser ? '"$currentText"' : currentText;
+      }
     });
 
     live.micRms.addListener(syncRms);
     live.speakerRms.addListener(syncRms);
     live.addListener(onSessionChange);
-    liveStatusText.value = 'Voz en vivo activa';
+    liveStatusText.value = 'Voz en vivo activa · habla con naturalidad';
     try {
+      final startedAt = DateTime.now();
       if (live.isActive && _voiceConversationActive && isMounted()) {
         await done.future;
+      }
+      final elapsed = DateTime.now().difference(startedAt).inSeconds;
+      if (live.lastError != null && elapsed < 4) {
+        debugPrint('[voice-chat] live ended early (${elapsed}s): ${live.lastError}');
+        return false;
       }
       return true;
     } finally {

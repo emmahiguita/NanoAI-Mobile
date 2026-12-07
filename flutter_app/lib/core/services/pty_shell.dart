@@ -85,12 +85,8 @@ class PtySession {
 
   /// Valida rango de filas y columnas alineado con `_valid_pty_size` en C.
   static void _validateSize(int rows, int cols) {
-    if (rows < 2 || rows > 200) {
-      throw RangeError.range(rows, 2, 200, 'rows');
-    }
-    if (cols < 10 || cols > 400) {
-      throw RangeError.range(cols, 10, 400, 'cols');
-    }
+    if (rows < 2 || rows > 200) throw RangeError.range(rows, 2, 200, 'rows');
+    if (cols < 10 || cols > 400) throw RangeError.range(cols, 10, 400, 'cols');
   }
 
   int get id => _id;
@@ -159,48 +155,6 @@ class PtySession {
     );
   }
 
-  /// Limpieza síncrona de emergencia si falla el arranque del polling tras ptySpawn.
-  void _closeSync() {
-    if (_closed) return;
-    _closed = true;
-    _poll?.cancel();
-    _poll = null;
-    if (!_out.isClosed) _out.close();
-    if (!_done.isClosed) {
-      _done.add(null);
-      _done.close();
-    }
-    _runtime.ptyClose(_id).ignore();
-  }
-
   /// Cierra la sesión PTY, libera el descriptor master y completa los streams.
-  Future<void> close() async {
-    if (_closed) return;
-    _closed = true;
-    _poll?.cancel();
-    _poll = null;
-    try {
-      await _runtime.ptyClose(_id);
-      _logger?.event(
-        'pty.close.ok',
-        layer: 'pty',
-        traceId: _traceId,
-        data: {'sessionId': _id},
-      );
-    } catch (e, st) {
-      _logger?.event(
-        'pty.close.error',
-        layer: 'pty',
-        traceId: _traceId,
-        error: e,
-        stackTrace: st,
-        data: {'sessionId': _id},
-      );
-    }
-    if (!_out.isClosed) _out.close();
-    if (!_done.isClosed) {
-      _done.add(null);
-      _done.close();
-    }
-  }
+  Future<void> close() => _closeAsync();
 }

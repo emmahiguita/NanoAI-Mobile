@@ -9,7 +9,7 @@ import android.util.Log
 import dev.nanoai.mobile.NanoApplication
 import dev.nanoai.mobile.automation.AutomationRuntimeService
 import dev.nanoai.mobile.channels.AutomationBackgroundChannelHandler
-import dev.nanoai.mobile.notifications.NanoIncomingNotificationMirror
+import dev.nanoai.mobile.notifications.NanoOwnNotificationChannels
 import dev.nanoai.mobile.services.whatsapp.OutboundEchoFilter
 
 /**
@@ -81,15 +81,12 @@ internal class NotificationIngestionRouter(
         }
 
         historyCapture.capture(sbn)
-        if (conversationalPackage || conversationEvidence.isConversationEvent) {
-            runCatching {
-                NanoIncomingNotificationMirror.mirrorIfEnabled(context, NotificationPayloadMapper.toMap(context, sbn))
-            }
-        }
 
         val sink = NotificationAutomationBridge.notificationEventsSink
         val backgroundEnabled = AutomationBackgroundChannelHandler.isBackgroundEnabled(context)
-        if (sink == null && !backgroundEnabled) {
+        val draftNotificationsEnabled =
+            NanoOwnNotificationChannels.isDraftNotificationsEnabled(context)
+        if (sink == null && !backgroundEnabled && !draftNotificationsEnabled) {
             if (traceEvent) {
                 NotificationEventTrace.event("admission", sbn.packageName, sbn.postTime, "rejected", "background_disabled")
             }

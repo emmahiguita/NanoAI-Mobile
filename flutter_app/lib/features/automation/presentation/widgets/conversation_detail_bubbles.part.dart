@@ -35,7 +35,7 @@ extension ConversationDetailBubbles on _ConversationDetailSheetState {
         : 0.0;
 
     final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
+        MediaQuery.orientationOf(context) == Orientation.landscape;
 
     final borderRadius = BorderRadius.only(
       topLeft: const Radius.circular(18),
@@ -156,7 +156,7 @@ extension ConversationDetailBubbles on _ConversationDetailSheetState {
             margin: const EdgeInsets.only(bottom: 6),
             constraints: BoxConstraints(
               maxWidth:
-                  MediaQuery.of(context).size.width * (isLandscape ? 0.62 : 0.78),
+                  MediaQuery.sizeOf(context).width * (isLandscape ? 0.62 : 0.78),
             ),
             decoration: BoxDecoration(
               borderRadius: borderRadius,

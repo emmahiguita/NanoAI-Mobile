@@ -1,129 +1,150 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
-
-import '../../../features/automation/engine/platform/whatsapp_media_share.dart';
-import '../nano_runtime_api.dart';
+import '../../../features/automation/engine/voice/orchestration/voice_action_models.dart';
+import '../../../features/automation/engine/voice/orchestration/voice_action_orchestrator.dart';
+import 'voice_action_ledger.dart';
+import 'voice_agent_orchestrated_declarations.dart';
+import 'voice_agent_system_tools.dart';
 import 'voice_agent_ui_tools.dart';
+import 'voice_ui_action_approval_gate.dart';
 
-/// Declaraciones de herramientas y ejecutor autónomo para el agente de voz.
+part 'voice_agent_tools_declarations.part.dart';
+
+/// Declaraciones de herramientas y ejecutor orquestado para el agente de voz.
+///
+/// QUÉ HACE: expone el catálogo de herramientas de Gemini Live y enruta su
+/// ejecución a través de [VoiceActionOrchestrator.shared] (contexto, contactos,
+/// confirmación de envíos, verificación observable y auditoría).
+/// CÓMO FUNCIONA: traduce cada `functionCall` a una [VoiceActionOperation] tipada
+/// o a acciones UI acotadas en [VoiceAgentUiTools].
+/// POR QUÉ EXISTE: elimina bypass sin verificación ni confirmación en Gemini Live.
 abstract final class VoiceAgentTools {
-  static const _shareChannel = MethodChannel('com.nanoai/share');
+  static List<Map<String, dynamic>> get declarations => _buildToolDeclarations();
 
-  static List<Map<String, dynamic>> get declarations => [
-    {
-      'functionDeclarations': [
-        {
-          'name': 'open_app',
-          'description': 'Abre una aplicación instalada en el teléfono (ej. WhatsApp, Chrome, YouTube, Ajustes).',
-          'parameters': {
-            'type': 'OBJECT',
-            'properties': {
-              'app': {'type': 'STRING', 'description': 'Nombre o paquete de la app'},
-            },
-            'required': ['app'],
-          },
-        },
-        {
-          'name': 'browse_web',
-          'description': 'Abre una URL o busca en Google dentro del navegador.',
-          'parameters': {
-            'type': 'OBJECT',
-            'properties': {
-              'query_or_url': {'type': 'STRING', 'description': 'URL completa o búsqueda web'},
-            },
-            'required': ['query_or_url'],
-          },
-        },
-        {
-          'name': 'send_whatsapp_message',
-          'description': 'Envía un mensaje por WhatsApp a un contacto por su nombre.',
-          'parameters': {
-            'type': 'OBJECT',
-            'properties': {
-              'contact': {'type': 'STRING', 'description': 'Nombre o número del contacto'},
-              'message': {'type': 'STRING', 'description': 'Texto del mensaje a enviar'},
-            },
-            'required': ['contact', 'message'],
-          },
-        },
-        {
-          'name': 'capture_screen_and_share',
-          'description': 'Toma una captura de la pantalla actual y la comparte por WhatsApp o selector del sistema.',
-          'parameters': {
-            'type': 'OBJECT',
-            'properties': {
-              'contact': {'type': 'STRING', 'description': 'Contacto opcional para enviar por WhatsApp'},
-              'caption': {'type': 'STRING', 'description': 'Texto opcional que acompaña la captura'},
-            },
-          },
-        },
-        {
-          'name': 'device_action',
-          'description': 'Ejecuta una acción global del sistema: home, back, recents, notifications, quick_settings.',
-          'parameters': {
-            'type': 'OBJECT',
-            'properties': {
-              'action': {'type': 'STRING', 'description': 'home | back | recents | notifications | quick_settings'},
-            },
-            'required': ['action'],
-          },
-        },
-        {
-          'name': 'screen_read',
-          'description': 'Lee los textos visibles de la pantalla actual del teléfono.',
-          'parameters': {'type': 'OBJECT', 'properties': {}},
-        },
-        ...VoiceAgentUiTools.declarations,
-      ],
-    },
-  ];
-
-  /// Ejecuta una herramienta invocada por el modelo de voz y devuelve un resultado honesto.
+  /// Ejecuta una herramienta invocada por el modelo de voz vía el orquestador único.
   static Future<Map<String, dynamic>> execute(
     String name,
     Map<String, dynamic> args,
   ) async {
+    final orchestrator = VoiceActionOrchestrator.shared;
     try {
+      String str(String key) => (args[key] ?? '').toString().trim();
       switch (name) {
         case 'open_app':
-          final app = (args['app'] ?? '').toString().trim();
-          final ok = await VoiceAgentUiTools.launchSmartApp(app);
-          return {'ok': ok, 'app': app};
+          return (await orchestrator.execute(
+            VoiceActionOperation(kind: VoiceActionKind.openApp, targetApp: str('app')),
+          )).toMap();
+        case 'return_to_nano':
+          return (await orchestrator.execute(
+            VoiceActionOperation(kind: VoiceActionKind.returnToNano),
+          )).toMap();
+        case 'close_app' || 'close_current_app':
+          final app = str('app');
+          return (await orchestrator.execute(
+            VoiceActionOperation(
+              kind: VoiceActionKind.closeApp,
+              targetApp: app.isEmpty ? null : app,
+            ),
+          )).toMap();
+        case 'find_contact':
+          return (await orchestrator.execute(
+            VoiceActionOperation(kind: VoiceActionKind.findContact, query: str('query')),
+          )).toMap();
+        case 'open_chat':
+          return (await orchestrator.execute(
+            VoiceActionOperation(
+              kind: VoiceActionKind.openChat,
+              recipient: str('recipient'),
+              targetApp: str('app').isEmpty ? null : str('app'),
+            ),
+          )).toMap();
+        case 'compose_message':
+          return (await orchestrator.execute(
+            VoiceActionOperation(
+              kind: VoiceActionKind.composeMessage,
+              recipient: str('recipient').isEmpty ? null : str('recipient'),
+              message: str('message'),
+              targetApp: str('app').isEmpty ? null : str('app'),
+            ),
+          )).toMap();
+        case 'send_message' || 'send_whatsapp_message':
+          final recipient = str('recipient').isNotEmpty ? str('recipient') : str('contact');
+          return (await orchestrator.execute(
+            VoiceActionOperation(
+              kind: VoiceActionKind.sendMessage,
+              recipient: recipient.isEmpty ? null : recipient,
+              message: str('message'),
+              targetApp: str('app').isEmpty ? null : str('app'),
+            ),
+          )).toMap();
+        case 'confirm_pending_action':
+          final resolved = await orchestrator.tryResolvePending(str('response'));
+          return resolved?.toMap() ??
+              {'ok': false, 'message': 'No había ninguna acción pendiente de confirmar.'};
+        case 'open_nano_browser':
+          return (await orchestrator.execute(
+            VoiceActionOperation(kind: VoiceActionKind.openNanoBrowser, query: str('url')),
+          )).toMap();
+        case 'search_youtube':
+          return (await orchestrator.execute(
+            VoiceActionOperation(kind: VoiceActionKind.searchYouTube, query: str('query')),
+          )).toMap();
+        case 'play_video':
+          return (await orchestrator.execute(
+            VoiceActionOperation(kind: VoiceActionKind.playVideo, query: str('query')),
+          )).toMap();
+        case 'pause_video':
+          return (await orchestrator.execute(
+            VoiceActionOperation(kind: VoiceActionKind.pauseVideo),
+          )).toMap();
         case 'browse_web':
-          final raw = (args['query_or_url'] ?? '').toString().trim();
+          final raw = str('query_or_url');
           final url = raw.startsWith('http://') || raw.startsWith('https://')
               ? raw
               : 'https://www.google.com/search?q=${Uri.encodeComponent(raw)}';
-          final ok = await NanoRuntimeApi.instance.openUrl(url);
-          return {'ok': ok, 'url': url};
-        case 'send_whatsapp_message':
-          final contact = (args['contact'] ?? '').toString().trim();
-          final message = (args['message'] ?? '').toString().trim();
-          if (contact.isEmpty || message.isEmpty) {
-            return {'ok': false, 'error': 'Falta contacto o mensaje'};
-          }
-          final res = await _shareChannel.invokeMapMethod<String, dynamic>(
-            'sendToRecipients',
-            {'recipients': [contact], 'message': message},
-          );
-          return {'ok': res?['ok'] == true, 'detail': res ?? const {}};
-        case 'capture_screen_and_share':
-          return _captureAndShare(
-            contact: (args['contact'] ?? '').toString().trim(),
-            caption: (args['caption'] ?? '').toString().trim(),
-          );
+          return (await orchestrator.execute(
+            VoiceActionOperation(kind: VoiceActionKind.openNanoBrowser, query: url),
+          )).toMap();
         case 'device_action':
-          final action = (args['action'] ?? '').toString().trim();
-          final ok = await NanoRuntimeApi.instance.agentGlobalAction(action);
-          return {'ok': ok, 'action': action};
+          return (await orchestrator.execute(
+            VoiceActionOperation(kind: VoiceActionKind.deviceAction, query: str('action')),
+          )).toMap();
         case 'screen_read':
-          final nodes = await NanoRuntimeApi.instance.agentDumpScreen();
-          return {'ok': true, 'count': nodes.length, 'nodes': nodes.take(35).toList()};
+          return (await orchestrator.execute(
+            VoiceActionOperation(kind: VoiceActionKind.screenRead),
+          )).toMap();
+        case 'send_email':
+          return (await orchestrator.execute(
+            VoiceActionOperation(
+              kind: VoiceActionKind.sendEmail,
+              recipient: (str('to').isNotEmpty ? str('to') : str('recipient')),
+              message: (str('body').isNotEmpty ? str('body') : str('message')),
+              query: (str('subject').isNotEmpty ? str('subject') : str('title')),
+              targetApp: 'gmail',
+            ),
+          )).toMap();
+        case 'send_sms':
+          return (await orchestrator.execute(
+            VoiceActionOperation(
+              kind: VoiceActionKind.sendSms,
+              recipient: (str('number').isNotEmpty ? str('number') : str('to')),
+              message: (str('body').isNotEmpty ? str('body') : str('message')),
+              targetApp: 'sms',
+            ),
+          )).toMap();
+        case 'add_calendar_event':
+          return (await orchestrator.execute(
+            VoiceActionOperation(
+              kind: VoiceActionKind.addCalendarEvent,
+              query: str('title'),
+              message: (str('when').isNotEmpty ? str('when') : str('date')),
+            ),
+          )).toMap();
         default:
+          // V12: acciones irreversibles (press_send, tap_at, type_text+submit, dial_phone)
+          // exigen aprobación vocal del usuario antes de ejecutarse.
+          final gate = VoiceUiActionApprovalGate.gateIfNeeded(name, args);
+          if (gate != null) return gate;
+          final sysRes = await VoiceAgentSystemTools.tryExecute(name, args);
+          if (sysRes != null) return sysRes;
           final uiRes = await VoiceAgentUiTools.tryExecute(name, args);
           return uiRes ?? {'ok': false, 'error': 'Herramienta desconocida: $name'};
       }
@@ -132,45 +153,8 @@ abstract final class VoiceAgentTools {
     }
   }
 
-  static Future<Map<String, dynamic>> _captureAndShare({
-    required String contact,
-    required String caption,
-  }) async {
-    final snap = await NanoRuntimeApi.instance.agentDumpAtomicSnapshot(
-      includeScreenshot: true,
-    );
-    final raw =
-        snap?['screenshotPng'] ??
-        snap?['screenshot'] ??
-        snap?['screenshotBase64'];
-    Uint8List? bytes;
-    if (raw is Uint8List) {
-      bytes = raw;
-    } else if (raw is String && raw.isNotEmpty) {
-      bytes = base64Decode(raw);
-    }
-    if (bytes == null || bytes.isEmpty) {
-      return {
-        'ok': false,
-        'error': 'No se pudo capturar la pantalla. Activa Accesibilidad de Nano.',
-      };
-    }
-    final dir = await getTemporaryDirectory();
-    final file = File(
-      '${dir.path}${Platform.pathSeparator}nano_cap_${DateTime.now().millisecondsSinceEpoch}.png',
-    );
-    await file.writeAsBytes(bytes, flush: true);
-    if (contact.isNotEmpty) {
-      final ok = await const WhatsAppMediaShare().shareFile(
-        path: file.path,
-        contact: contact,
-        caption: caption,
-      );
-      return {'ok': ok, 'path': file.path, 'contact': contact};
-    }
-    await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path)], text: caption.isEmpty ? null : caption),
-    );
-    return {'ok': true, 'path': file.path};
-  }
+  /// Ejecuta un lote de `functionCalls` con protección de idempotencia en [VoiceActionLedger].
+  static Future<List<Map<String, dynamic>>> executeBatch(
+    List<Map<String, dynamic>> calls,
+  ) => VoiceActionLedger.shared.executeBatch(calls, execute);
 }

@@ -19,13 +19,13 @@ String businessGreeting({
   if (edited != null) return edited;
   final prefix = tone.emojis ? '👋 ' : '';
   final close = tone.verbosity == ToneVerbosity.breve
-      ? '¿En qué podemos ayudarte?'
-      : 'Cuéntanos qué necesitas; podemos orientarte sobre productos, envíos o pagos.';
+      ? '¿Qué estás buscando hoy?'
+      : 'Cuéntanos qué buscas y te ayudamos con productos, envíos o pagos.';
   final options = tone.warmth == ToneWarmth.cercano
       ? [
-          '¡Hola! Gracias por escribir a $name. $close',
-          '¡Buenas! Te damos la bienvenida a $name. $close',
-          '¡Hola! Qué gusto atenderte en $name. $close',
+          '¡Hola! Bienvenido a $name. $close',
+          '¡Hola! Qué bueno saludarte por aquí en $name. $close',
+          '¡Buenas! Aquí en $name con gusto te ayudamos. $close',
         ]
       : [
           'Un cordial saludo. Gracias por contactar a $name. $close',
@@ -56,8 +56,8 @@ String businessSalesClosing({
   final persuasive = tone.sales == ToneSales.persuasivo;
   final fallback = tone.warmth == ToneWarmth.cercano
       ? (persuasive
-            ? '¿Qué detalle quieres que revisemos para continuar?'
-            : '¿En qué más te podemos ayudar?')
+            ? '¿Te gustaría que revisemos algún detalle o separamos tu pedido?'
+            : 'Avísame si quieres revisar otro detalle.')
       : (persuasive
             ? '¿Qué detalle desea que revisemos para continuar?'
             : '¿Tiene alguna otra inquietud?');

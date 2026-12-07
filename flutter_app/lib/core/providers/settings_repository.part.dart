@@ -33,8 +33,7 @@ class SettingsRepository {
   /// QUÉ HACE: Lee el documento JSON y construye el objeto inmutable [SettingsState].
   /// CÓMO FUNCIONA:
   /// - Resuelve identificadores legacy de modelos locales para no perder la selección.
-  /// - Mapea de forma segura el modo de tema universal:
-  ///   'Negro y Violeta', 'Violeta y Blanco', 'Azul y Blanco', 'Negro y Azul', 'Gris Espacial', 'Sistema'.
+  /// - Mapea de forma segura el modo de tema universal usando [NanoThemeCatalog.normalize].
   /// - Sincroniza [waAutonomyMode] con el estado de autonomía global.
   /// POR QUÉ: Previene cierres inesperados por datos corruptos o migraciones parciales.
   Future<SettingsState> load() async {
@@ -53,16 +52,7 @@ class SettingsRepository {
 
     try {
       final m = jsonDecode(json) as Map<String, dynamic>;
-      final savedTheme = m['themeMode'] as String? ?? 'Negro y Azul';
-      final validTheme = switch (savedTheme) {
-        'Negro y Violeta' => 'Negro y Violeta',
-        'Violeta y Blanco' => 'Violeta y Blanco',
-        'Esmeralda y Blanco' => 'Esmeralda y Blanco',
-        'Azul y Blanco' || 'Claro' => 'Azul y Blanco',
-        'Gris Espacial' || 'Grisáceo' || 'Opaco' || 'Clásico' => 'Gris Espacial',
-        'Sistema' => 'Sistema',
-        _ => 'Negro y Azul',
-      };
+      final validTheme = NanoThemeCatalog.normalize(m['themeMode'] as String?);
 
       return SettingsState(
         themeMode: validTheme,

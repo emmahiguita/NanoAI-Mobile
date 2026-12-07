@@ -1,9 +1,12 @@
 // nano_universal_drawer_overlay.dart — Capa flotante universal de navegación Liquid Glass.
 library;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../router/app_router.dart';
+import '../../router/nano_route_policy.dart';
+import '../../theme/nano_breakpoint.dart';
 import '../nano_glass_window_tracker.dart';
 import 'nano_destination.dart';
 import 'nano_drawer_router.dart';
@@ -56,6 +59,7 @@ class _NanoUniversalDrawerOverlayState
   late final NanoNavigationBackHandler _backHandler;
   late String _previousLocation;
   bool _syncScheduled = false;
+  bool? _lastKeyboardVisible;
   @override
   void initState() {
     super.initState();
@@ -70,58 +74,53 @@ class _NanoUniversalDrawerOverlayState
     super.dispose();
   }
 
-  /// Los cambios de teclado descartan opciones FAB que ya no serían visibles.
+  /// Los cambios de teclado descartan opciones FAB solo cuando cambia su visibilidad,
+  /// evitando reconstrucciones globales por cada cuadro de animación del IME.
   @override
-  void didChangeMetrics() => _routeChanged();
+  void didChangeMetrics() {
+    if (!mounted) return;
+    final kbVisible = (View.maybeOf(context)?.viewInsets.bottom ?? 0.0) > 0;
+    if (_lastKeyboardVisible == kbVisible) return;
+    _lastKeyboardVisible = kbVisible;
+    _routeChanged();
+  }
 
   /// Obtiene la ubicación coincidente actual desde `GoRouter` con fallback seguro.
   String _currentRoute() => nanoDrawerActivePath();
 
-  /// Resuelve el destino activo del menú a partir del prefijo de la ruta actual.
-  /// Si la ruta es una subpantalla (/chat, /browser), devuelve null para evitar selecciones zombi.
-  NanoDestination? _resolveSelected() => switch (_currentRoute()) {
-    final loc
-        when loc.startsWith('/dashboard') || loc.startsWith('/automation') =>
-      NanoDestination.automation,
-    final loc when loc.startsWith('/models') => NanoDestination.models,
-    final loc when loc.startsWith('/terminal') => NanoDestination.terminal,
-    final loc when loc.startsWith('/database') => NanoDestination.terminal,
-    final loc when loc.startsWith('/settings') => NanoDestination.settings,
-    _ => null,
-  };
+  /// Resuelve el destino activo del menú delegando en la política única de rutas.
+  NanoDestination? _resolveSelected() =>
+      NanoRoutePolicy.resolvePrimaryDestination(_currentRoute());
 
-  /// Identifica rutas de sesión y autenticación (`/session-gate`, `/auth/*`) donde no debe
-  /// mostrarse ninguna barra o botón de navegación.
-  bool _isAuthScreen(String loc) => isNanoDrawerAuthRoute(loc);
-
-  /// Determina si la ruta ya está alojada dentro de `ScaffoldShell` (que posee su propio dock).
-  bool _isInsideScaffoldShell(String loc) {
-    if (loc == '/dashboard' || loc == '/automation' || loc == '/store') {
-      return true;
-    }
-    return const [
-      '/models',
-      '/terminal',
-      '/database',
-      '/settings',
-      '/browser',
-    ].any(loc.startsWith);
-  }
+  /// Determina si la ruta ya está alojada dentro de `ScaffoldShell` (con su propio dock).
+  bool _isInsideScaffoldShell(String loc) =>
+      NanoRoutePolicy.isInsideScaffoldShell(loc);
 
   /// Verifica si la pantalla actual requiere el dock autónomo (`NanoStandaloneDockLayer`).
   bool _isStandaloneScreen() {
     final loc = _currentRoute();
-    if (_isAuthScreen(loc)) return false;
+    if (NanoRoutePolicy.hidesGlobalNavigationOverlay(loc) ||
+        NanoRoutePolicy.hidesStandaloneDock(loc)) {
+      return false;
+    }
     return !_isInsideScaffoldShell(loc);
   }
 
   @override
   Widget build(BuildContext context) {
     ref.listen(nanoNavModeProvider, (_, _) => _backHandler.sync());
+    // En modo escritorio el rail lateral reemplaza el dock/drawer móvil; evita doble barra.
+    if (NanoBreakpoints.usesDesktopNavigation(
+      width: MediaQuery.sizeOf(context).width,
+      isWeb: kIsWeb,
+      platform: defaultTargetPlatform,
+    )) {
+      return const SizedBox.shrink();
+    }
     if (NanoGlassWindowTracker.hasActiveModal) return const SizedBox.shrink();
 
     final loc = _currentRoute();
-    if (_isAuthScreen(loc) || loc.startsWith('/chat')) {
+    if (NanoRoutePolicy.hidesGlobalNavigationOverlay(loc)) {
       return const SizedBox.shrink();
     }
 

@@ -1,0 +1,66 @@
+[[effect]]
+id = "route-fade"
+name = "Entrada y salida de pantalla"
+components = ["route"]
+tier = "ready"
+guard = "Conserva GoRouter, Atrás y el historial. Cambia la transición de la ruta existente."
+reduced = "Abre y cierra la ruta sin transición añadida."
+flutter = { implementation = "Reutiliza la transición Nano de la ruta. Para rutas nuevas, considera FadeTransition con PageRouteBuilder.", source = "https://docs.flutter.dev/cookbook/animation/page-route-animation" }
+swiftui = { implementation = "Conserva la transición nativa de NavigationStack si ya informa la jerarquía.", source = "https://developer.apple.com/documentation/swiftui/navigationstack" }
+compose = { implementation = "Define transiciones acotadas en el destino del NavHost existente.", source = "https://developer.android.com/develop/ui/compose/animation/introduction" }
+
+[[effect]]
+id = "shared-element"
+name = "Elemento compartido entre vistas"
+components = ["route", "sheet"]
+tier = "review"
+guard = "Exige el mismo elemento semántico y una identidad única en origen y destino. Comprueba Atrás."
+reduced = "Abre el destino directamente y conserva su foco."
+flutter = { implementation = "Usa nanoHeroZoomRoute o Hero. Considera animations para Container Transform si hace falta.", source = "https://docs.flutter.dev/ui/animations/hero-animations" }
+swiftui = { implementation = "Evalúa matchedGeometryEffect o una transición nativa de navegación compatible.", source = "https://developer.apple.com/documentation/swiftui/view/matchedgeometryeffect(id:in:properties:anchor:issource:)" }
+compose = { implementation = "Usa SharedTransitionLayout y sharedElement para la misma identidad visual.", source = "https://developer.android.com/develop/ui/compose/animation/shared-elements" }
+
+[[effect]]
+id = "interactive-sheet"
+name = "Hoja modal con gesto"
+components = ["sheet"]
+tier = "ready"
+guard = "Reutiliza el modal que ya es dueño del gesto, la barrera, el teclado y el foco."
+reduced = "Mantén la apertura y el cierre accesibles, con transición instantánea si la API lo permite."
+flutter = { implementation = "Reutiliza el modal Nano existente y sus insets. Usa setState solo para el gesto local que lo necesite.", source = "https://api.flutter.dev/flutter/material/showModalBottomSheet.html" }
+swiftui = { implementation = "Usa sheet y presentationDetents para alturas admitidas.", source = "https://developer.apple.com/documentation/swiftui/view/presentationdetents(_:)" }
+compose = { implementation = "Usa ModalBottomSheet y su estado de hoja.", source = "https://developer.android.com/develop/ui/compose/components/bottom-sheets" }
+
+[[effect]]
+id = "tab-indicator"
+name = "Indicador de pestaña"
+components = ["dock"]
+tier = "ready"
+guard = "Anima únicamente el indicador. Preserva el editor y su foco cuando cambia el teclado."
+reduced = "Mueve el indicador directamente a la pestaña elegida."
+example = "tab_indicator.dart"
+flutter = { implementation = "Anima la alineación de la selección decorativa. El árbol de navegación y el editor permanecen montados.", source = "https://api.flutter.dev/flutter/widgets/AnimatedAlign-class.html" }
+swiftui = { implementation = "Mantén TabView. Si el control es propio, anima solo el indicador.", source = "https://developer.apple.com/documentation/swiftui/tabview" }
+compose = { implementation = "Anima la posición del indicador dentro de la fila de pestañas existente.", source = "https://developer.android.com/develop/ui/compose/components/tabs" }
+
+[[effect]]
+id = "list-state"
+name = "Transición de una fila"
+components = ["list"]
+tier = "ready"
+guard = "Anima solo filas cuyo estado cambió. Usa identidades estables y conserva posición de scroll."
+reduced = "Muestra la fila en su estado final sin desplazar el contenido."
+flutter = { implementation = "Si cambia un estado interno, usa AnimatedSwitcher dentro de la fila. Conserva la lista virtualizada.", source = "https://api.flutter.dev/flutter/widgets/AnimatedSwitcher-class.html" }
+swiftui = { implementation = "Conserva List y una identidad estable al animar cambios puntuales.", source = "https://developer.apple.com/documentation/swiftui/list" }
+compose = { implementation = "Proporciona claves estables en LazyColumn y usa animateItem solo cuando aporte información.", source = "https://developer.android.com/develop/ui/compose/lists" }
+
+[[effect]]
+id = "list-gesture"
+name = "Reordenar o deslizar una fila"
+components = ["list"]
+tier = "review"
+guard = "Respeta las acciones existentes. Conserva confirmación o deshacer para operaciones destructivas."
+reduced = "Mantén el gesto directo y la acción equivalente accesible."
+flutter = { implementation = "Usa ReorderableListView o Dismissible según el gesto solicitado, con claves por elemento.", source = "https://api.flutter.dev/flutter/material/ReorderableListView-class.html" }
+swiftui = { implementation = "Usa onMove o swipeActions según el contrato de la lista.", source = "https://developer.apple.com/documentation/swiftui/view/swipeactions(edge:allowsfullswipe:content:)" }
+compose = { implementation = "Para acciones al deslizar, usa SwipeToDismissBox dentro de una lista con claves.", source = "https://developer.android.com/develop/ui/compose/touch-input/user-interactions/swipe-to-dismiss" }

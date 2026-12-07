@@ -19,7 +19,8 @@ Java_dev_nanoai_mobile_NanoshellBridge_workerSpawnDetached(
     int pid = -1;
     // Un error JNI (por ejemplo OOM) no debe iniciar un proceso parcial.
     if (!(*env)->ExceptionCheck(env)) {
-        pid = worker_daemon_spawn(bin, cargv, cenvp);
+        pid = worker_daemon_spawn(bin, (const char* const*)cargv,
+                                  (const char* const*)cenvp);
     }
     jni_cstr_array_free(cargv, nargv);
     jni_cstr_array_free(cenvp, nenvp);

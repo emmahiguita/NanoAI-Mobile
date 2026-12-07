@@ -5,8 +5,10 @@ import 'rootfs_manager.dart';
 import 'proot_manager.dart';
 import 'kali_manager.dart';
 import 'docker_manager.dart';
+import 'alpine_manager.dart';
 import 'ubuntu_manager.dart';
 import 'rootfs_env.dart';
+import '../linux/distributions/alpine_distribution.dart';
 import '../linux/distributions/ubuntu_distribution.dart';
 import 'package:flutter/foundation.dart';
 import '../../features/terminal/i_bin_executor.dart';
@@ -24,22 +26,26 @@ class TerminalDependencies {
     KaliManager? kali,
     DockerManager? docker,
     UbuntuDistribution? ubuntu,
+    AlpineDistribution? alpine,
     ShellFactory? shellFactory,
     ProotFactory? prootFactory,
     KaliFactory? kaliFactory,
     DockerFactory? dockerFactory,
     UbuntuFactory? ubuntuFactory,
+    AlpineFactory? alpineFactory,
   }) : _rootfs = rootfs,
        _shell = shell,
        _proot = proot,
        _kali = kali,
        _docker = docker,
        _ubuntu = ubuntu,
+       _alpine = alpine,
        _shellFactory = shellFactory ?? _defaultShellFactory,
        _prootFactory = prootFactory ?? _defaultProotFactory,
        _kaliFactory = kaliFactory ?? _defaultKaliFactory,
        _dockerFactory = dockerFactory ?? _defaultDockerFactory,
-       _ubuntuFactory = ubuntuFactory ?? _defaultUbuntuFactory;
+       _ubuntuFactory = ubuntuFactory ?? _defaultUbuntuFactory,
+       _alpineFactory = alpineFactory ?? _defaultAlpineFactory;
 
   /// Permite inyectar un entorno aislado del singleton de producción.
   @visibleForTesting
@@ -50,11 +56,13 @@ class TerminalDependencies {
       _kali = null,
       _docker = null,
       _ubuntu = null,
+      _alpine = null,
       _shellFactory = _defaultShellFactory,
       _prootFactory = _defaultProotFactory,
       _kaliFactory = _defaultKaliFactory,
       _dockerFactory = _defaultDockerFactory,
-      _ubuntuFactory = _defaultUbuntuFactory;
+      _ubuntuFactory = _defaultUbuntuFactory,
+      _alpineFactory = _defaultAlpineFactory;
 
   RootfsManager? _rootfs;
   IBinExecutor? _shell;
@@ -62,11 +70,13 @@ class TerminalDependencies {
   KaliManager? _kali;
   DockerManager? _docker;
   UbuntuDistribution? _ubuntu;
+  AlpineDistribution? _alpine;
   final ShellFactory _shellFactory;
   final ProotFactory _prootFactory;
   final KaliFactory _kaliFactory;
   final DockerFactory _dockerFactory;
   final UbuntuFactory _ubuntuFactory;
+  final AlpineFactory _alpineFactory;
 
   RootfsManager? get rootfs => _rootfs;
   IBinExecutor? get shell => _shell;
@@ -74,6 +84,7 @@ class TerminalDependencies {
   KaliManager? get kali => _kali;
   DockerManager? get docker => _docker;
   UbuntuDistribution? get ubuntu => _ubuntu;
+  AlpineDistribution? get alpine => _alpine;
 
   bool get hasRootfs => _rootfs?.isInstalled == true;
   bool get hasShell => _shell?.initialized == true;
@@ -118,6 +129,12 @@ class TerminalDependencies {
     _ubuntu ??= _ubuntuFactory(proot: _proot!, shell: _shell!);
   }
 
+  /// Initialize alpine distro (requires proot + shell).
+  Future<void> initAlpine() async {
+    if (_proot == null) await initProot();
+    _alpine ??= _alpineFactory(proot: _proot!, shell: _shell!);
+  }
+
   Completer<void>? _initCompleter;
 
   /// Las pestañas esperan el mismo inicio. Un fallo se entrega una sola vez
@@ -139,6 +156,7 @@ class TerminalDependencies {
         ('kali', initKali),
         ('docker', initDocker),
         ('ubuntu', initUbuntu),
+        ('alpine', initAlpine),
       ]) {
         onProgress?.call('$name...');
         await init();
@@ -175,5 +193,6 @@ class TerminalDependencies {
     _kali = null;
     _docker = null;
     _ubuntu = null;
+    _alpine = null;
   }
 }

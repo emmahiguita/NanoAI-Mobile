@@ -1,0 +1,27 @@
+# QUÉ HACE: Manifiesto Cargo de la librería nativa Rust para NanoAI Windows Desktop.
+# CÓMO FUNCIONA: Compila como cdylib (nano_desktop_runtime.dll) reutilizando crates ya cacheados.
+# POR QUÉ: Centraliza persistencia, voz Win32 y telemetría fuera de Dart sin depender de plugins ausentes.
+
+[package]
+name = "nano_desktop_runtime"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+name = "nano_desktop_runtime"
+crate-type = ["cdylib"]
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10.9"
+sysinfo = "0.31.4"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

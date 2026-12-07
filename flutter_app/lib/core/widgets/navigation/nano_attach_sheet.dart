@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nanoai/core/widgets/nano_action_sheet.dart';
 import 'package:nanoai/features/chat/domain/camera_capture_backend.dart';
 
@@ -12,8 +13,8 @@ import '../../theme/design_tokens.dart';
 
 part 'nano_attach_sheet_content.part.dart';
 
-/// Tipo de adjunto de archivo.
-enum NanoAttachKind { photo, gallery, video, audio, document }
+/// Tipo de adjunto de archivo. [folder] adjunta un proyecto completo.
+enum NanoAttachKind { photo, gallery, video, audio, document, folder }
 
 /// Tipo de selección realizada en la ventana flotante: comando o archivo.
 enum NanoAttachSelectionType { attachment, command }
@@ -83,11 +84,34 @@ class NanoAttachSheet {
           ),
         );
       }
+      // Proyecto completo: el selector de carpetas solo existe en escritorio.
+      if (rawResult == NanoAttachKind.folder) {
+        try {
+          final directory = await FilePicker.getDirectoryPath();
+          final trimmed = directory?.trim() ?? '';
+          if (trimmed.isEmpty) return null;
+          final parts = trimmed
+              .split(RegExp(r'[\\/]'))
+              .where((part) => part.isNotEmpty)
+              .toList(growable: false);
+          final name = parts.isEmpty ? 'Proyecto' : parts.last;
+          return NanoAttachSelection.attachment(
+            NanoAttachResult(
+              kind: NanoAttachKind.folder,
+              path: trimmed,
+              name: name,
+              sizeBytes: 0,
+            ),
+          );
+        } catch (_) {
+          return null;
+        }
+      }
       final type = switch (rawResult) {
         NanoAttachKind.photo || NanoAttachKind.gallery => FileType.image,
         NanoAttachKind.video => FileType.video,
         NanoAttachKind.audio => FileType.audio,
-        NanoAttachKind.document => FileType.any,
+        NanoAttachKind.document || NanoAttachKind.folder => FileType.any,
       };
       try {
         final result = await FilePicker.pickFiles(type: type, withData: false);

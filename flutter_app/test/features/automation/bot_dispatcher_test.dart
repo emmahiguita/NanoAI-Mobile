@@ -36,7 +36,7 @@ void main() {
       expect(result.responseMessage, contains('no tiene habilitado el canal telegram'));
     });
 
-    test('BotAgentDispatcher: Ejecuta flujo conversacional respetando rol y tono', () async {
+    test('BotAgentDispatcher: sin motor LLM no inventa respuesta', () async {
       const dispatcher = BotAgentDispatcher();
       final event = BotEvent(
         id: 'ev_2',
@@ -49,9 +49,10 @@ void main() {
 
       final result = await dispatcher.dispatch(bot: salesBot, event: event);
 
-      expect(result.isSuccess, isTrue);
+      expect(result.isSuccess, isFalse);
       expect(result.responseMessage, contains('Ventas Test'));
-      expect(result.responseMessage, contains('Ventas'));
+      expect(result.responseMessage, contains('motor de lenguaje no está conectado'));
+      expect(result.responseMessage, contains('borrador retenido'));
       expect(result.executedTools, isEmpty);
     });
 

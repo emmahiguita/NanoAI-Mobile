@@ -3,12 +3,12 @@
 // POR QUÉ: Permite renderizado fluido sin pérdida de estado y arquitectura SOLID (< 150 líneas).
 
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/browser_credential_notifier.dart';
+import '../../application/browser_fullscreen_coordinator.dart';
 import '../../application/browser_privacy_shield_notifier.dart';
 import '../../domain/browser_privacy_shield_rules.dart';
 import '../../application/browser_tab_notifier.dart';
@@ -16,7 +16,9 @@ import '../../application/browser_webview_registry.dart';
 import '../../domain/browser_navigation_policy.dart';
 import '../../domain/browser_site_profile.dart';
 import '../../domain/browser_tab_model.dart';
+import '../../infrastructure/browser_brave_bindings.dart';
 import '../../infrastructure/browser_navigation_privacy.dart';
+import '../../infrastructure/browser_pull_to_refresh.dart';
 import '../../infrastructure/browser_renderer_monitor.dart';
 import '../../infrastructure/browser_scripts.dart';
 import '../../infrastructure/browser_security_firewall.dart';
@@ -24,6 +26,7 @@ import '../../infrastructure/browser_system_web_session.dart';
 import '../../infrastructure/browser_webkit_bridge.dart';
 import '../../infrastructure/google_session_cookie_bridge.dart';
 import 'package:nanoai/features/account/presentation/google_account_provider.dart';
+import 'browser_dialog_helper.dart';
 import 'browser_oauth_popup_layer.dart';
 import 'browser_site_theme.dart';
 import 'browser_system_session_notice.dart';
@@ -95,11 +98,13 @@ class _SingleBrowserInstanceWidgetState
 
   _PendingPopup? _pendingPopup;
 
-  /// Cancela la miniatura pendiente y libera listeners antes de desmontar la vista Flutter.
   @override
   void dispose() {
+    _fullscreenNotifier.exit(widget.tab.id);
     _handler.cancelThumbnail();
     _unregisterEviction();
+    _pullToRefresh?.dispose();
+    _pullToRefresh = null;
     unawaited(BrowserRendererMonitor.instance.detachTab(widget.tab.id));
     super.dispose();
   }
@@ -124,6 +129,7 @@ class _SingleBrowserInstanceWidgetState
             isFull: widget.isMaximized || widget.fillHeight,
             shouldPause: _shouldPause,
             identity: _identity,
+            pullToRefreshController: _pullToRefresh,
             onProgress: _updateProgress,
             onTitle: _updateTitle,
             onZoomChanged: _triggerZoomBadge,
@@ -136,6 +142,7 @@ class _SingleBrowserInstanceWidgetState
           tab: widget.tab,
           accentColor: accent,
           showProgress: widget.showCardHeader,
+          progressListenable: registry.progressListenableFor(widget.tab.id),
           showSaveBanner: _showSaveBanner,
           pendingDomain: _pendingDomain,
           pendingUser: _pendingUser,
@@ -157,7 +164,6 @@ class _SingleBrowserInstanceWidgetState
       ],
     );
     if (!widget.showCardHeader) return content;
-
     return BrowserWindowCardFrame(
       title: widget.tab.title,
       url: widget.tab.url,

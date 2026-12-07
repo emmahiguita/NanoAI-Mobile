@@ -17,19 +17,10 @@ abstract final class AutomationVisual {
   static const lightAccent = Color(0xFF1D6FE8);
 
   static AutomationVisualMode modeFromSetting(String themeMode) =>
-      switch (themeMode) {
-        'Azul y Blanco' ||
-        'Claro' ||
-        'Violeta y Blanco' ||
-        'Esmeralda y Blanco' ||
-        'Clásico' => AutomationVisualMode.lightGlass,
-        'Negro y Azul' ||
-        'Oscuro' ||
-        'Negro y Violeta' ||
-        'Gris Espacial' ||
-        'Grisáceo' ||
-        'Opaco' => AutomationVisualMode.dark,
-        _ => AutomationVisualMode.system,
+      switch (NanoThemeCatalog.themeModeFor(themeMode)) {
+        ThemeMode.light => AutomationVisualMode.lightGlass,
+        ThemeMode.dark => AutomationVisualMode.dark,
+        ThemeMode.system => AutomationVisualMode.system,
       };
 
   /// Paleta semántica del módulo derivada del tema real de la aplicación.
@@ -97,24 +88,22 @@ abstract final class AutomationVisual {
       accentSoft: isDark
           ? accentColor.withValues(alpha: 0.16)
           : colors.primaryContainer,
-      // Claro: fondo #F5F5F7, superficie #FFFFFF, texto #1D1D1F, secundario #595960.
-      // Oscuro: fondo #111113, superficie #1C1C1E, texto #F5F5F7, secundario #B5B5BC.
-      canvas: isDark ? colors.background : const Color(0xFFF5F5F7),
-      surface: isDark ? colors.surfaceVariant : Colors.white,
+      canvas: colors.background,
+      surface: colors.surface,
       inputFill: isDark
           ? colors.surfaceVariant.withValues(alpha: 0.75)
-          : const Color(0xFFF5F5F7),
-      text: isDark ? colors.onSurface : const Color(0xFF1D1D1F),
-      textMuted: isDark ? colors.onSurfaceVariant : const Color(0xFF595960),
-      line: isDark ? colors.outlineVariant : const Color(0xFFE5E5EA),
-      outline: isDark ? colors.outline : const Color(0xFFD1D1D6),
+          : colors.surfaceVariant,
+      text: colors.onSurface,
+      textMuted: colors.onSurfaceVariant,
+      line: colors.outlineVariant,
+      outline: colors.outline,
       cardStart: isDark
           ? colors.surfaceVariant.withValues(alpha: darkCardAlphaStart)
-          : Colors.white.withValues(alpha: lightCardAlphaStart),
+          : colors.surface.withValues(alpha: lightCardAlphaStart),
       cardEnd: isDark
           ? colors.backgroundSecondary.withValues(alpha: darkCardAlphaEnd)
-          : const Color(0xFFF5F5F7).withValues(alpha: lightCardAlphaEnd),
-      cardBorder: isDark ? colors.outlineVariant : const Color(0xFFE5E5EA),
+          : colors.background.withValues(alpha: lightCardAlphaEnd),
+      cardBorder: colors.outlineVariant,
       shadow: isDark ? const Color(0x35000000) : const Color(0x0A000000),
       shadowSoft: isDark ? const Color(0x20000000) : const Color(0x05000000),
       success: colors.success,

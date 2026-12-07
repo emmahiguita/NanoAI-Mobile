@@ -21,8 +21,10 @@ class NanoScreenShell extends StatelessWidget {
     this.hideHeaderInPortrait = false,
     this.hideHeader = false,
     this.drawerInHeader = false,
+    this.alwaysShowDrawer = false,
     this.showBack,
     this.onBack,
+    this.headerPadding,
     this.resizeToAvoidBottomInset = false,
     this.backgroundColor,
   });
@@ -37,6 +39,7 @@ class NanoScreenShell extends StatelessWidget {
   final bool hideHeaderInPortrait;
   final bool hideHeader;
   final bool drawerInHeader;
+  final bool alwaysShowDrawer;
 
   /// Color de fondo del Scaffold. Si es null, por defecto es transparente.
   final Color? backgroundColor;
@@ -49,6 +52,9 @@ class NanoScreenShell extends StatelessWidget {
 
   /// Callback opcional para manejar la navegación atrás de forma explícita.
   final VoidCallback? onBack;
+
+  /// Padding opcional de la cabecera superior [NanoTopBar].
+  final EdgeInsetsGeometry? headerPadding;
 
   /// Ajusta este cuerpo al teclado cuando la pantalla gestiona su propio editor.
   final bool resizeToAvoidBottomInset;
@@ -102,9 +108,11 @@ class NanoScreenShell extends StatelessWidget {
       title: title,
       center: headerCenter,
       drawerInHeader: drawerInHeader,
+      alwaysShowDrawer: alwaysShowDrawer,
       showBack: showBack,
       onBack: onBack,
       compact: compact,
+      padding: headerPadding,
       trailing: resolvedTrailing,
     );
   }

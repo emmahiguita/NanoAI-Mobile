@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:io';
 import '../../../../core/services/rootfs_manager.dart';
 import '../../../../core/services/shell_executor.dart';
 import '../../../../core/services/terminal_dependencies.dart';
 import '../../../terminal/i_bin_executor.dart';
+import '../desktop/desktop_linux_automation_executor.dart';
 import 'linux_action_verifier.dart';
 import 'linux_automation_port.dart';
 import 'linux_process_supervisor.dart';
@@ -43,6 +45,9 @@ final linuxProcessSupervisorProvider = Provider<LinuxProcessSupervisor>((ref) {
 final linuxAutomationExecutorProvider = Provider<ILinuxAutomationExecutor>((
   ref,
 ) {
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    return DesktopLinuxAutomationExecutor();
+  }
   return NanoshellLinuxAutomationExecutor(
     binExecutor: ref.watch(binExecutorProvider),
     securityPolicy: ref.watch(linuxSecurityPolicyProvider),

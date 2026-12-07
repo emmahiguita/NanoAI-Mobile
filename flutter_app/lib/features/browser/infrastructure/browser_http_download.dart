@@ -1,15 +1,28 @@
+// browser_http_download.dart — Orquestador de descargas HTTP rápidas y seguras en Nano.
+//
+// QUÉ HACE:
+// Descarga archivos web validando políticas anti-SSRF, redirecciones HTTPS y cookies del
+// origen, activando automáticamente rangos paralelos (2–4 flujos) en archivos >= 2 MiB.
+//
+// CÓMO FUNCIONA:
+// Configura un `HttpClient` con 6 conexiones por host y delega transporte/cookies a
+// [BrowserHttpDownloadTransport] y rangos concurrentes a [BrowserHttpParallelTransfer].
+//
+// POR QUÉ EXISTE:
+// Maximiza la velocidad de descarga por internet conservando seguridad estricta (< 199 líneas).
+library;
+
 import 'dart:io' as io;
 
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-
-import 'browser_security_firewall.dart';
+import 'browser_http_download_transport.dart';
+import 'browser_http_parallel_transfer.dart';
 
 /// Descarga un archivo HTTP a disco con la misma política de destinos del navegador.
 abstract final class BrowserHttpDownload {
   static const _timeout = Duration(seconds: 30);
   static const _redirects = {301, 302, 303, 307, 308};
 
-  /// Valida cada salto y limita la memoria al tamaño de los bloques de red.
+  /// Valida cada salto y usa transferencia paralela multi-rango si el servidor la soporta.
   static Future<io.File> save({
     required Uri uri,
     required Uri? page,
@@ -19,10 +32,15 @@ abstract final class BrowserHttpDownload {
     required bool Function() isAlive,
     required bool useBrowserCookies,
     String? userAgent,
+    void Function(int receivedBytes, int totalBytes)? onProgress,
   }) async {
-    final client = io.HttpClient()..connectionTimeout = _timeout;
+    final client = io.HttpClient()
+      ..connectionTimeout = _timeout
+      ..idleTimeout = const Duration(seconds: 15)
+      ..maxConnectionsPerHost = 6;
     client.findProxy = (_) => 'DIRECT';
-    client.connectionFactory = (uri, _, _) => _connect(uri);
+    client.connectionFactory =
+        (u, _, _) => BrowserHttpDownloadTransport.connectPinned(u, _timeout);
     try {
       var target = uri;
       for (var count = 0; count <= 5; ++count) {
@@ -32,23 +50,22 @@ abstract final class BrowserHttpDownload {
             'El destino de la descarga está bloqueado.',
           );
         }
-        final request = await client.getUrl(target).timeout(_timeout);
-        request.followRedirects = false;
-        request.headers.set(io.HttpHeaders.acceptEncodingHeader, 'identity');
-        if (userAgent != null && userAgent.isNotEmpty &&
-            !userAgent.contains(RegExp(r'[\r\n]'))) {
-          request.headers.set(io.HttpHeaders.userAgentHeader, userAgent);
-        }
-        if (useBrowserCookies &&
-            page != null && _isHttp(page) && page.origin == target.origin) {
-          await _addSiteCookies(request, target);
-        }
-        if (!isAlive()) throw StateError('La pestaña se cerró.');
-        final response = await request.close().timeout(_timeout);
+        final cookies = (useBrowserCookies &&
+                page != null &&
+                _isHttp(page) &&
+                page.origin == target.origin)
+            ? await BrowserHttpDownloadTransport.collectSiteCookies(target, _timeout)
+            : const <io.Cookie>[];
+        final response = await BrowserHttpDownloadTransport.openGet(
+          client: client,
+          target: target,
+          timeout: _timeout,
+          userAgent: userAgent,
+          cookies: cookies,
+          isAlive: isAlive,
+        );
         if (_redirects.contains(response.statusCode)) {
-          final location = response.headers.value(
-            io.HttpHeaders.locationHeader,
-          );
+          final location = response.headers.value(io.HttpHeaders.locationHeader);
           if (location == null) break;
           final next = target.resolve(location);
           if (target.scheme == 'https' && next.scheme != 'https') {
@@ -65,29 +82,17 @@ abstract final class BrowserHttpDownload {
             'El servidor respondió HTTP ${response.statusCode}.',
           );
         }
-        final file = io.File('${directory.path}/$name');
-        final output = file.openWrite();
-        var written = 0;
-        try {
-          await output.addStream(
-            response.timeout(_timeout).map((chunk) {
-              if (!isAlive()) throw StateError('La pestaña se cerró.');
-              written += chunk.length;
-              return chunk;
-            }),
-          );
-        } finally {
-          await output.close();
-        }
-        final expected = response.contentLength;
-        if (!isAlive()) throw StateError('La pestaña se cerró.');
-        if (written == 0 ||
-            (expected >= 0 &&
-             response.compressionState != io.HttpClientResponseCompressionState.decompressed &&
-             expected != written)) {
-          throw const io.HttpException('La transferencia terminó incompleta.');
-        }
-        return file;
+        return await _transferValidatedResponse(
+          client: client,
+          target: target,
+          response: response,
+          directory: directory,
+          name: name,
+          userAgent: userAgent,
+          cookies: cookies,
+          isAlive: isAlive,
+          onProgress: onProgress,
+        );
       }
       throw const io.HttpException(
         'El servidor devolvió demasiadas redirecciones.',
@@ -97,78 +102,94 @@ abstract final class BrowserHttpDownload {
     }
   }
 
-  static bool _isHttp(Uri uri) => uri.scheme == 'https' || uri.scheme == 'http';
+  /// Activa ruta paralela (`Accept-Ranges: bytes` y >= 2 MiB) con respaldo secuencial limpio.
+  static Future<io.File> _transferValidatedResponse({
+    required io.HttpClient client,
+    required Uri target,
+    required io.HttpClientResponse response,
+    required io.Directory directory,
+    required String name,
+    required String? userAgent,
+    required List<io.Cookie> cookies,
+    required bool Function() isAlive,
+    void Function(int receivedBytes, int totalBytes)? onProgress,
+  }) async {
+    final file = io.File('${directory.path}/$name');
+    final expected = response.contentLength;
+    final acceptRanges =
+        (response.headers.value(io.HttpHeaders.acceptRangesHeader) ?? '')
+            .toLowerCase();
+    final canParallel =
+        expected >= BrowserHttpParallelTransfer.parallelThresholdBytes &&
+            acceptRanges.contains('bytes') &&
+            response.compressionState !=
+                io.HttpClientResponseCompressionState.decompressed;
 
-  /// Conecta a la IP validada para evitar cambios de DNS entre validación y conexión.
-  static Future<io.ConnectionTask<io.Socket>> _connect(Uri uri) async {
-    final addresses = await io.InternetAddress.lookup(
-      uri.host,
-    ).timeout(_timeout);
-    final public = addresses.where((address) {
-      final raw = address.rawAddress;
-      final mapped =
-          raw.length == 16 &&
-          raw.take(10).every((byte) => byte == 0) &&
-          raw[10] == 255 &&
-          raw[11] == 255;
-      final host = mapped ? raw.skip(12).join('.') : address.address;
-      return !BrowserSecurityFirewall.isPrivateOrLoopbackHost(host) &&
-          host != '::';
-    });
-    if (public.isEmpty) {
-      throw const io.SocketException('Dirección de descarga bloqueada.');
-    }
-    final tcp = await io.Socket.startConnect(public.first, uri.port);
-    if (uri.scheme == 'http') return tcp;
-
-    // La conexión personalizada debe negociar TLS usando el nombre original.
-    var cancelled = false;
-    final secure = tcp.socket.then((socket) async {
-      if (cancelled) {
-        socket.destroy();
-        throw const io.SocketException('Conexión cancelada.');
-      }
-      final connected = await io.SecureSocket.secure(socket, host: uri.host);
-      if (cancelled) connected.destroy();
-      return connected;
-    });
-    return io.ConnectionTask.fromSocket<io.Socket>(secure, () {
-      cancelled = true;
-      tcp.cancel();
-    });
-  }
-
-  /// WebKit devuelve cookies por sufijo; verifica origen, dominio, path y vigencia.
-  static Future<void> _addSiteCookies(
-    io.HttpClientRequest request,
-    Uri uri,
-  ) async {
-    final cookies = await CookieManager.instance()
-        .getCookies(url: WebUri.uri(uri))
-        .timeout(_timeout);
-    final path = uri.path.isEmpty ? '/' : uri.path;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    for (final cookie in cookies) {
-      final domain = cookie.domain?.toLowerCase() ?? '';
-      // Android ya filtra por URL y puede omitir metadatos en cookies de host.
-      final hostMatches = domain.isEmpty
-          ? io.Platform.isAndroid
-          : domain.startsWith('.')
-              ? uri.host == domain.substring(1) || uri.host.endsWith(domain)
-              : uri.host == domain;
-      final cookiePath = cookie.path ?? '/';
-      final pathMatches =
-          path == cookiePath ||
-          path.startsWith(
-            cookiePath.endsWith('/') ? cookiePath : '$cookiePath/',
+    if (canParallel) {
+      try {
+        await BrowserHttpParallelTransfer.downloadParallel(
+          initialResponse: response,
+          file: file,
+          totalBytes: expected,
+          timeout: _timeout,
+          isAlive: isAlive,
+          onProgress: onProgress,
+          openRange: (start, end) => BrowserHttpDownloadTransport.openGet(
+            client: client,
+            target: target,
+            timeout: _timeout,
+            userAgent: userAgent,
+            cookies: cookies,
+            isAlive: isAlive,
+            rangeHeader: 'bytes=$start-$end',
+          ),
+        );
+        return file;
+      } on ParallelRangeFallbackException {
+        if (file.existsSync()) file.deleteSync();
+        final fallback = await BrowserHttpDownloadTransport.openGet(
+          client: client,
+          target: target,
+          timeout: _timeout,
+          userAgent: userAgent,
+          cookies: cookies,
+          isAlive: isAlive,
+        );
+        if (fallback.statusCode != 200) {
+          throw io.HttpException(
+            'El servidor respondió HTTP ${fallback.statusCode}.',
           );
-      if (!hostMatches ||
-          !pathMatches ||
-          (cookie.expiresDate ?? now + 1) <= now ||
-          (cookie.isSecure == true && uri.scheme != 'https')) {
-        continue;
+        }
+        return _finishSingle(fallback, file, isAlive, onProgress);
       }
-      request.cookies.add(io.Cookie(cookie.name, cookie.value.toString()));
     }
+    return _finishSingle(response, file, isAlive, onProgress);
   }
+
+  static Future<io.File> _finishSingle(
+    io.HttpClientResponse response,
+    io.File file,
+    bool Function() isAlive,
+    void Function(int receivedBytes, int totalBytes)? onProgress,
+  ) async {
+    final written = await BrowserHttpDownloadTransport.writeSingleStream(
+      response: response,
+      file: file,
+      timeout: _timeout,
+      isAlive: isAlive,
+      onProgress: onProgress,
+    );
+    final expected = response.contentLength;
+    if (!isAlive()) throw StateError('La pestaña se cerró.');
+    if (written == 0 ||
+        (expected >= 0 &&
+            response.compressionState !=
+                io.HttpClientResponseCompressionState.decompressed &&
+            expected != written)) {
+      throw const io.HttpException('La transferencia terminó incompleta.');
+    }
+    return file;
+  }
+
+  static bool _isHttp(Uri uri) => uri.scheme == 'https' || uri.scheme == 'http';
 }

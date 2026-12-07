@@ -1,61 +1,18 @@
+// agent_dispatcher_provider.part.dart — Proveedores de Resolución de Modelo y AgentToolDispatcher.
+// QUÉ HACE: Construye `automationModelResolverProvider` y `agentDispatcherProvider` inyectando
+//   ejecutores locales, MCP, Linux y automatización de Nano Browser (`browserDomToolHandlerProvider`).
+// CÓMO FUNCIONA: Delega el cableado detallado del navegador a `agent_browser_dom_provider.part.dart`.
+// POR QUÉ EXISTE: Mantiene el composition root modular y bajo el límite de 199 líneas (SRP).
+
 part of 'agent_dependencies.dart';
 
-/// Proveedor del manejador de acciones DOM sobre la pestaña activa de Nano Browser.
-///
-/// Conecta `BrowserWebViewRegistry` (controlador real de `flutter_inappwebview`)
-/// y `BrowserTabNotifier` (URL activa validada) sin acoplar el motor de
-/// automatización a los widgets de presentación.
-final browserDomToolHandlerProvider = Provider<BrowserDomToolHandler>((ref) {
-  return BrowserDomToolHandler(
-    activeControllerSource: () {
-      final activeTab = ref.read(browserTabProvider).activeTab;
-      return ref.read(browserWebViewRegistryProvider).controllerFor(
-            activeTab.id,
-          );
-    },
-    activeUrlSource: () => ref.read(browserTabProvider).activeTab.url,
-    tabsSource: () {
-      final state = ref.read(browserTabProvider);
-      return [
-        for (final t in state.tabs)
-          {
-            'id': t.id,
-            'title': t.title,
-            'url': t.url,
-            'active': t.id == state.activeTabId,
-            'profileId': t.profileId,
-            'isolated': t.hasIsolatedProfile,
-          },
-      ];
-    },
-    openUrlFallback: (url) async {
-      ref.read(browserTabProvider.notifier).addTab(initialUrl: url);
-      try {
-        final currentPath =
-            AppRouter.router.routeInformationProvider.value.uri.path;
-        if (currentPath != '/browser') {
-          AppRouter.router.push('/browser?url=${Uri.encodeComponent(url)}');
-        }
-      } catch (_) {}
-      return 'Abriendo descarga/URL en Nano Browser: $url';
-    },
-  );
-});
-
-/// Resolución Modelo ↔ Automation (T4.2): soporta tanto modelos locales
-/// (`.litertlm`, `.gguf`, `.mnn`) como destinos remotos/API (`Antigravity CLI agy`,
-/// `API Cloud` y `Servidor PC`) sin exigir un archivo local en disco cuando la API está activa.
-final automationModelResolverProvider = Provider<AutomationModelResolver>((
-  ref,
-) {
+/// Resolución Modelo ↔ Automation: soporta modelos locales (`.litertlm`, `.gguf`, `.mnn`)
+/// y destinos remotos (`Antigravity CLI agy`, `API Cloud`, `Servidor PC`).
+final automationModelResolverProvider = Provider<AutomationModelResolver>((ref) {
   String? resolveRemoteOrLocalPath(String preferredPath) {
     final remoteCfg = ref.read(remoteInferenceConfigProvider);
-    if (remoteCfg.isRemote) {
-      return remoteCfg.virtualModelPath;
-    }
-    if (isRunnableModelPath(preferredPath)) {
-      return preferredPath;
-    }
+    if (remoteCfg.isRemote) return remoteCfg.virtualModelPath;
+    if (isRunnableModelPath(preferredPath)) return preferredPath;
     return null;
   }
 
@@ -63,19 +20,13 @@ final automationModelResolverProvider = Provider<AutomationModelResolver>((
     mode: () => ref.read(settingsProvider).automationModelMode,
     chatModelPath: () {
       final remoteCfg = ref.read(remoteInferenceConfigProvider);
-      if (remoteCfg.isRemote) {
-        return remoteCfg.virtualModelPath;
-      }
+      if (remoteCfg.isRemote) return remoteCfg.virtualModelPath;
       final livePath = ref.read(chatProvider).activeModelPath;
-      if (livePath != null &&
-          livePath.trim().isNotEmpty &&
-          isRunnableModelPath(livePath)) {
+      if (livePath != null && livePath.trim().isNotEmpty && isRunnableModelPath(livePath)) {
         return livePath;
       }
       final settingsPath = ref.read(settingsProvider).chatModelPath;
-      if (isRunnableModelPath(settingsPath)) {
-        return settingsPath;
-      }
+      if (isRunnableModelPath(settingsPath)) return settingsPath;
       try {
         final modelsState = ref.read(modelsProvider);
         for (final d in modelsState.detected) {
@@ -87,27 +38,28 @@ final automationModelResolverProvider = Provider<AutomationModelResolver>((
       } catch (_) {}
       return settingsPath;
     },
-    automationModelPath: () => resolveRemoteOrLocalPath(
-      ref.read(settingsProvider).automationModelPath,
-    ),
+    automationModelPath: () =>
+        resolveRemoteOrLocalPath(ref.read(settingsProvider).automationModelPath),
     modelPathExists: isRunnableModelPath,
   );
 });
 
-/// Dispatcher con TODAS sus dependencias inyectadas (incluyendo automatización DOM
-/// de Nano Browser y Antigravity CLI `agy` headless en `:nanoshell`).
+/// Dispatcher central con todas sus dependencias gobernadas por PolicyEngine.
 final Provider<AgentToolDispatcher> agentDispatcherProvider =
     Provider<AgentToolDispatcher>((ref) {
   ref.watch(surfaceAutoHealerProvider);
   final api = NanoRuntimeApi.instance;
   final executor = ref.watch(agentExecutorProvider);
   final gateway = ref.watch(browserAiGatewayProvider);
+  final browserTabNotifier = ref.read(browserTabProvider.notifier);
   return AgentToolDispatcher(
     executor: executor,
     registry: ToolRegistry.builtin,
     policy: ref.watch(policyEngineProvider),
     verifier: ref.watch(agentVerifierProvider),
-    linuxAdapter: ref.watch(linuxToolAdapterProvider),
+    linuxHandler: DesktopAwareLinuxToolHandler(
+      adapter: ref.watch(linuxToolAdapterProvider),
+    ),
     semanticLinuxHandler: ref.watch(semanticLinuxToolHandlerProvider),
     router: ref.watch(actionPathRouterProvider),
     launchPackage: api.agentLaunchPackage,
@@ -134,11 +86,10 @@ final Provider<AgentToolDispatcher> agentDispatcherProvider =
     browserAiAdapter: BrowserAiToolAdapter(gateway),
     browserDomHandler: ref.watch(browserDomToolHandlerProvider),
     webHandler: WebToolHandler(
-      onOpenInBrowser: (url) {
-        ref.read(browserTabProvider.notifier).addTab(initialUrl: url);
-      },
+      onOpenInBrowser: (url, {bool newTab = false}) =>
+          _openOrNavigateBrowserTab(browserTabNotifier, url, newTab: newTab),
       onOpenInAgentProfile: (url, agentId) {
-        ref.read(browserTabProvider.notifier).addAgentTab(agentId, initialUrl: url);
+        browserTabNotifier.addAgentTab(agentId, initialUrl: url);
       },
     ),
     platformStateReader: PlatformVerificationRouter(
@@ -147,22 +98,14 @@ final Provider<AgentToolDispatcher> agentDispatcherProvider =
       systemStateSource: () => NanoRuntimeApi.instance.systemState(),
     ),
     systemGraphSource: () => ref.read(systemGraphProvider.future),
-    devicePermissionsSource: () =>
-        NanoRuntimeApi.instance.devicePermissionStatus(),
+    devicePermissionsSource: () => NanoRuntimeApi.instance.devicePermissionStatus(),
     shizukuStatusSource: () => NanoRuntimeApi.instance.queryShizukuStatus(),
-    openPermissionSource: (kind) {
-      switch (kind) {
-        case 'accessibility':
-          return NanoRuntimeApi.instance.openAccessibilitySettings();
-        case 'notificaciones':
-          return NanoRuntimeApi.instance.openNotificationAccessSettings();
-        case 'archivos':
-          return NanoRuntimeApi.instance.openAllFilesAccessSettings();
-        case 'runtime':
-          return NanoRuntimeApi.instance.requestRuntimePermissions();
-        default:
-          return Future.value(false);
-      }
+    openPermissionSource: (kind) => switch (kind) {
+      'accessibility' => NanoRuntimeApi.instance.openAccessibilitySettings(),
+      'notificaciones' => NanoRuntimeApi.instance.openNotificationAccessSettings(),
+      'archivos' => NanoRuntimeApi.instance.openAllFilesAccessSettings(),
+      'runtime' => NanoRuntimeApi.instance.requestRuntimePermissions(),
+      _ => Future.value(false),
     },
     formalToolBridge: (call) async {
       final router = ref.read(formalToolRouterProvider);

@@ -32,7 +32,11 @@ class BrowserAdblockService extends ChangeNotifier {
   /// Inicialización compartida entre pestañas, con reintento explícito si falla.
   Future<void> initialize() => _initialization ??= _initialize();
 
-  /// Habilita WebKit con reglas locales y conserva el arranque Brave de Android.
+  /// Compila reglas esenciales instantáneas y difiere EasyList/EasyPrivacy a segundo plano.
+  ///
+  /// QUÉ HACE: Evita bloquear la primera apertura del WebView con I/O de disco y SHA-256.
+  /// CÓMO FUNCIONA: Fase 1 activa los filtros esenciales en RAM (< 5 ms) y prepara red;
+  ///   Fase 2 (`_upgradeLocalRules`) compila EasyList/EasyPrivacy sin frenar el primer pintado.
   Future<void> _initialize() async {
     try {
       if (!_licensesRegistered) {
@@ -46,23 +50,17 @@ class BrowserAdblockService extends ChangeNotifier {
         });
         _licensesRegistered = true;
       }
-      if (BrowserWebkitBridge.required) {
-        await _publish(BrowserWebkitFilterRules.essential());
-      } else {
-        final snapshot = await _store.read();
-        await _compile(snapshot.rules);
-        _updatedAt = snapshot.updatedAt;
-      }
-      await prepareNetwork();
+      await Future.wait([
+        _initEngine(),
+        _prepareNetworkSafe(),
+      ]);
       if (_disposed) return;
       ready = true;
       initializationError = null;
-      if (BrowserWebkitBridge.required) {
-        _refreshing = _upgradeLocalRules();
-      }
+      _refreshing = _upgradeLocalRules();
       notifyListeners();
-      if (!BrowserWebkitBridge.required) unawaited(refresh());
-    } catch (error) {
+    } catch (error, stack) {
+      debugPrint('[NanoAdblock] _initialize error: $error\n$stack');
       if (_disposed) return;
       initializationError = error;
       _initialization = null;
@@ -70,7 +68,42 @@ class BrowserAdblockService extends ChangeNotifier {
     }
   }
 
-  /// Completa las reglas sin cerrar el navegador si falla la caché o WebKit.
+  /// Inicia Brave FFI y degrada al escudo Dart local si el binario nativo falla.
+  Future<void> _initEngine() async {
+    try {
+      if (BrowserWebkitBridge.required) {
+        await _publish(BrowserWebkitFilterRules.essential());
+      } else {
+        await BrowserBraveBindings.load(_essentialRules(), webkit: false);
+      }
+    } catch (error) {
+      debugPrint('[NanoAdblock] Motor nativo no disponible, usando escudo local: $error');
+    }
+  }
+
+  /// Prepara ServiceWorker y cookies sin bloquear la navegación si el WebView los rechaza.
+  Future<void> _prepareNetworkSafe() async {
+    try {
+      await prepareNetwork();
+    } catch (error) {
+      debugPrint('[NanoAdblock] prepareNetwork omitido: $error');
+    }
+  }
+
+  /// Reglas base mínimas en sintaxis ABP para proteger la primera navegación antes de EasyList.
+  static String _essentialRules() {
+    final domains = BrowserAdblockCatalog.blockedDomains.map((d) => '||$d^');
+    const ytPaths = [
+      '||youtube.com/api/stats/ads',
+      '||youtube.com/pagead/',
+      '||youtube.com/ptracking',
+      '||youtube.com/get_midroll_info',
+      '||youtube.com/ytcs/adinteraction',
+    ];
+    return [...domains, ...ytPaths].join('\n');
+  }
+
+  /// Completa las reglas completas en segundo plano sin frenar ni cerrar el navegador.
   Future<void> _upgradeLocalRules() async {
     try {
       final snapshot = await _store.read();
@@ -78,7 +111,9 @@ class BrowserAdblockService extends ChangeNotifier {
       await _compile(snapshot.rules);
       if (_disposed) return;
       _updatedAt = snapshot.updatedAt;
-      await onRulesChanged();
+      if (BrowserWebkitBridge.required) {
+        await onRulesChanged();
+      }
     } catch (error) {
       debugPrint('Nano AdBlock: se mantienen los filtros esenciales ($error).');
     } finally {
@@ -137,9 +172,9 @@ class BrowserAdblockService extends ChangeNotifier {
     );
   }
 
-  /// Publica después de compilar y conserva la generación previa ante errores.
+  /// Publica reglas traducidas solo en WebKit y conserva la generación previa ante errores.
   Future<void> _publish(List<Map<String, dynamic>> rules) async {
-    if (_disposed) return;
+    if (_disposed || !BrowserWebkitBridge.required) return;
     await BrowserWebkitBridge.prepare(rules);
     if (_disposed) return;
     BrowserWebkitFilterRules.current = List.unmodifiable(

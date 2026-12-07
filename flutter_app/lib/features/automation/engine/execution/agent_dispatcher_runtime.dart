@@ -54,9 +54,12 @@ mixin _AgentDispatcherRuntime on _AgentDispatcherBase {
           );
         },
       );
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      debugPrint(
+        '[AgentDispatcherRuntime] ${tool.name} failed: $error\n$stackTrace',
+      );
       return ToolExecutionReport(
-        '${tool.name}: la operación no pudo completarse.',
+        '${tool.name}: la operación no pudo completarse ($error).',
         tool.risk == ToolRisk.read
             ? ToolExecutionStatus.failed
             : ToolExecutionStatus.outcomeUnknown,

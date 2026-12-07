@@ -12,7 +12,7 @@ extension _ApiProviderFormFields on _McpApiProviderSettingsCardState {
     final compatible = config.provider == ApiProviderKind.openAiCompatible;
     final inputBg = isDark ? Colors.white.withValues(alpha: 0.06) : Colors.white;
     final inputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.zero,
+      borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(
         color: isDark
             ? Colors.white.withValues(alpha: 0.12)
@@ -54,7 +54,7 @@ extension _ApiProviderFormFields on _McpApiProviderSettingsCardState {
             border: inputBorder,
             enabledBorder: inputBorder,
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.zero,
+              borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(color: visual.outline.withValues(alpha: 0.8), width: 1.2),
             ),
           ),
@@ -93,7 +93,7 @@ extension _ApiProviderFormFields on _McpApiProviderSettingsCardState {
           border: inputBorder,
           enabledBorder: inputBorder,
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.zero,
+            borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(color: visual.outline.withValues(alpha: 0.8), width: 1.2),
           ),
           suffixIcon: _models.isEmpty
@@ -152,14 +152,14 @@ extension _ApiProviderFormFields on _McpApiProviderSettingsCardState {
           spacing: 8,
           children: [
             if (_catalogVerified)
-              const Chip(
-                avatar: Icon(Icons.verified_outlined, size: 16, color: Colors.green),
-                label: Text('Clave validada', style: TextStyle(fontSize: 12)),
+              Chip(
+                avatar: Icon(Icons.verified_outlined, size: 16, color: visual.resolvedColors.success),
+                label: const Text('Clave validada', style: TextStyle(fontSize: 12)),
               ),
             if (_responseVerified)
-              const Chip(
-                avatar: Icon(Icons.check_rounded, size: 16, color: Colors.green),
-                label: Text('Respuesta verificada', style: TextStyle(fontSize: 12)),
+              Chip(
+                avatar: Icon(Icons.check_rounded, size: 16, color: visual.resolvedColors.success),
+                label: const Text('Respuesta verificada', style: TextStyle(fontSize: 12)),
               ),
           ],
         ),

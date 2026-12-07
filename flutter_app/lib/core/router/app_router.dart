@@ -13,15 +13,20 @@ import '../../features/desktop/presentation/screens/desktop_audit_screen.dart';
 import '../../features/automation/presentation/screens/automation_messages_screen.dart';
 import '../../features/automation/presentation/multimedia_composer/multimedia_composer.dart';
 import '../../features/automation/presentation/screens/whatsapp_onboarding_screen.dart';
+import '../../features/automation/presentation/whatsapp_web/whatsapp_web_screen.dart';
 import '../../features/automation/presentation/screens/mcp_skills_hub_screen.dart';
 import '../../features/automation/presentation/business/nano_business_screen.dart';
 import '../../features/automation/presentation/business/nano_store_route_page.dart';
 import '../../features/automation/presentation/business/business_library_section_tabs.dart';
 import '../../features/automation/presentation/promotions/nano_promotions_hub_screen.dart';
+import '../../features/automation/presentation/document_studio/document_studio_screen.dart';
 import '../../features/browser/presentation/screens/browser_screen.dart';
 import '../../features/database/presentation/screens/database_studio_screen.dart';
+import '../../features/home/presentation/charm/nano_charm_screen.dart';
 import 'app_account_routes.dart';
 import 'app_router_pages.dart';
+import 'nano_route_error_screen.dart';
+import 'nano_route_policy.dart';
 import 'scaffold_shell.dart';
 import '../widgets/nano_glass_window_tracker.dart' show NanoModalRouteObserver;
 
@@ -43,15 +48,31 @@ class AppRouter {
     (i) => GlobalKey<NavigatorState>(debugLabel: 'branchNav_$i'),
   );
 
-  /// Inicializa el router una sola vez con [initialRoute] sin duplicar claves.
+  /// Inicializa el router una sola vez validando [initialRoute] contra la allowlist real.
   static void init(String? initialRoute) {
-    _router ??= _build(initialRoute ?? '/session-gate');
+    if (_router != null) return;
+    if (initialRoute == null ||
+        initialRoute.trim().isEmpty ||
+        initialRoute.trim() == '/') {
+      _router = _build('/session-gate');
+      return;
+    }
+    _router = _build(
+      NanoRoutePolicy.sanitizeExternalRoute(
+        initialRoute,
+        fallback: '/session-gate',
+      ),
+    );
   }
 
   static GoRouter _build(String initialLocation) => GoRouter(
     navigatorKey: rootNavigatorKey,
     observers: [NanoModalRouteObserver()],
     initialLocation: initialLocation,
+    errorPageBuilder: (_, state) => NoTransitionPage<void>(
+      key: state.pageKey,
+      child: NanoRouteErrorScreen(attemptedLocation: state.uri.toString()),
+    ),
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => ScaffoldShell(shell: shell),

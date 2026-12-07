@@ -1,18 +1,26 @@
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import '../../../core/models/chat_models.dart';
 import '../../../core/services/chat_system_prompt.dart';
 import '../../../core/services/conversational/conversational_intent_matcher.dart';
 
-/// Constructor y saneador de contexto para el LLM móvil.
+/// Constructor y saneador de contexto adaptativo (móvil conservador / escritorio profundo).
 ///
 /// Responsabilidad única (SRP): ensamblar los turnos role/content y el prompt
-/// para la inferencia, asegurando límites móviles y filtrado de fallos previos.
+/// para la inferencia, liberando límites amplios en PC para leer documentos completos
+/// y lotes de código sin truncarlos artificialmente.
 class ChatContextBuilder {
-  static const int maxHistoryMessages = 6;
-  // Este límite es del historial completo para no multiplicarlo por mensaje.
-  static const int maxHistoryChars = 1200;
-  static const int maxUserChars = 2000;
-  static const int maxAttachmentChars = 1500;
-  static const int maxToolTraceChars = 900;
+  static bool get _isDesktop =>
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+  // En escritorio elimina topes artificiales de Dart; el único límite real es la ventana del modelo.
+  static const int _unbounded = 1 << 30;
+  static int get maxHistoryMessages => _isDesktop ? _unbounded : 6;
+  static int get maxHistoryChars => _isDesktop ? _unbounded : 1200;
+  static int get maxUserChars => _isDesktop ? _unbounded : 2000;
+  static int get maxAttachmentChars => _isDesktop ? _unbounded : 1500;
+  static int get maxToolTraceChars => _isDesktop ? _unbounded : 900;
 
   const ChatContextBuilder();
 

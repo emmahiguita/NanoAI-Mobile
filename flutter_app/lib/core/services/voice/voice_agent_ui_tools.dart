@@ -1,88 +1,24 @@
+import '../../../features/automation/engine/voice/orchestration/voice_ui_input_keywords.dart';
+import '../../../features/automation/engine/voice/orchestration/voice_whatsapp_ui_fallback.dart';
 import '../nano_runtime_api.dart';
+import 'voice_agent_ui_declarations.dart';
+import 'voice_app_lifecycle_controller.dart';
 
-/// Herramientas de automatización UI universal (fuera y dentro de Nano).
+/// Herramientas de automatización UI universal (dentro y fuera de Nano).
+///
+/// QUÉ HACE: expone acciones de interacción en pantalla (tap, escritura, borrado,
+/// botón atrás, pulsar Enviar, scroll) y ciclo de vida de apps (`open_app`, `close_app`, `close_current_app`).
+/// CÓMO FUNCIONA: delega apertura/cierre al catálogo real en
+/// [VoiceAppLifecycleController] y el botón Enviar activo en [VoiceWhatsAppUiFallback].
+/// POR QUÉ EXISTE: permite navegar y auditar cualquier app por voz o script (< 140 líneas).
 abstract final class VoiceAgentUiTools {
-  static const _appAliases = <String, String>{
-    'whatsapp': 'com.whatsapp',
-    'wa': 'com.whatsapp',
-    'whatsapp business': 'com.whatsapp.w4b',
-    'chrome': 'com.android.chrome',
-    'youtube': 'com.google.android.youtube',
-    'instagram': 'com.instagram.android',
-    'tiktok': 'com.zhiliaoapp.musically',
-    'spotify': 'com.spotify.music',
-    'ajustes': 'com.android.settings',
-    'settings': 'com.android.settings',
-    'configuracion': 'com.android.settings',
-    'configuración': 'com.android.settings',
-    'camara': 'com.android.camera',
-    'cámara': 'com.android.camera',
-  };
+  static List<Map<String, dynamic>> get declarations =>
+      voiceAgentUiToolDeclarations;
 
-  static List<Map<String, dynamic>> get declarations => [
-    {
-      'name': 'tap_element',
-      'description': 'Toca un botón o elemento visible en pantalla por su texto.',
-      'parameters': {
-        'type': 'OBJECT',
-        'properties': {
-          'text': {'type': 'STRING', 'description': 'Texto exacto o visible del elemento'},
-        },
-        'required': ['text'],
-      },
-    },
-    {
-      'name': 'tap_at',
-      'description': 'Toca unas coordenadas (x, y) en la pantalla actual.',
-      'parameters': {
-        'type': 'OBJECT',
-        'properties': {
-          'x': {'type': 'INTEGER'},
-          'y': {'type': 'INTEGER'},
-        },
-        'required': ['x', 'y'],
-      },
-    },
-    {
-      'name': 'type_text',
-      'description': 'Escribe texto en el campo enfocado de la app actual y opcionalmente pulsa Enter/Enviar.',
-      'parameters': {
-        'type': 'OBJECT',
-        'properties': {
-          'text': {'type': 'STRING'},
-          'submit': {'type': 'BOOLEAN'},
-        },
-        'required': ['text'],
-      },
-    },
-    {
-      'name': 'swipe_screen',
-      'description': 'Desliza la pantalla actual en una dirección (up, down, left, right).',
-      'parameters': {
-        'type': 'OBJECT',
-        'properties': {
-          'direction': {'type': 'STRING'},
-        },
-        'required': ['direction'],
-      },
-    },
-    {
-      'name': 'close_current_app',
-      'description': 'Cierra la aplicación actual en primer plano usando recientes o vuelve al inicio.',
-      'parameters': {'type': 'OBJECT', 'properties': {}},
-    },
-  ];
-
+  /// Abre cualquier app instalada (incluido Nano, WhatsApp y Telegram).
   static Future<bool> launchSmartApp(String rawApp) async {
-    final clean = rawApp.trim();
-    if (clean.isEmpty) return false;
-    final pkg = _appAliases[clean.toLowerCase()];
-    if (pkg != null) {
-      if (await NanoRuntimeApi.instance.agentLaunchPackage(pkg)) return true;
-      if (await NanoRuntimeApi.instance.launchApp(pkg)) return true;
-    }
-    if (await NanoRuntimeApi.instance.launchApp(clean)) return true;
-    return NanoRuntimeApi.instance.agentLaunchPackage(clean);
+    final result = await VoiceAppLifecycleController.openApp(rawApp);
+    return result['ok'] == true;
   }
 
   static Future<Map<String, dynamic>?> tryExecute(
@@ -90,8 +26,15 @@ abstract final class VoiceAgentUiTools {
     Map<String, dynamic> args,
   ) async {
     switch (name) {
+      case 'press_send':
+        final ok = await VoiceWhatsAppUiFallback.sendInActiveChat();
+        return {'ok': ok, 'action': 'press_send'};
       case 'tap_element':
         final text = (args['text'] ?? '').toString().trim();
+        if (VoiceUiInputKeywords.sendLabels.contains(text.toLowerCase())) {
+          final ok = await VoiceWhatsAppUiFallback.sendInActiveChat();
+          return {'ok': ok, 'text': text, 'via': 'sendInActiveChat'};
+        }
         // ignore: deprecated_member_use_from_same_package
         final ok = await NanoRuntimeApi.instance.agentTapOnText(text);
         return {'ok': ok, 'text': text};
@@ -108,30 +51,56 @@ abstract final class VoiceAgentUiTools {
           await NanoRuntimeApi.instance.agentSubmitFocusedInput();
         }
         return {'ok': ok, 'text': text, 'submitted': submit};
+      case 'clear_text':
+        final ok = await NanoRuntimeApi.instance.agentInputText('');
+        return {'ok': ok, 'action': 'clear_text'};
+      case 'press_back':
+        final ok = await NanoRuntimeApi.instance.agentGlobalAction('back');
+        return {'ok': ok, 'action': 'press_back'};
       case 'swipe_screen':
         return _swipe((args['direction'] ?? 'up').toString().toLowerCase());
-      case 'close_current_app':
-        final recents = await NanoRuntimeApi.instance.agentGlobalAction('recents');
-        await Future<void>.delayed(const Duration(milliseconds: 350));
-        final swiped = await NanoRuntimeApi.instance.agentSwipe(
-          540,
-          1400,
-          540,
-          300,
-          durationMs: 220,
+      case 'close_app':
+        final app = (args['app'] ?? '').toString().trim();
+        return VoiceAppLifecycleController.closeApp(
+          rawApp: app.isEmpty ? null : app,
         );
-        return {'ok': recents && swiped};
+      case 'close_current_app':
+        return VoiceAppLifecycleController.closeApp();
       default:
         return null;
     }
   }
 
+  /// Calcula el deslizamiento proporcional a los bounds reales de la pantalla.
   static Future<Map<String, dynamic>> _swipe(String direction) async {
+    var sw = 1080;
+    var sh = 2400;
+    final snap = await NanoRuntimeApi.instance.agentDumpSnapshot();
+    final nodes = snap?['nodes'];
+    if (nodes is List) {
+      var maxX = 0;
+      var maxY = 0;
+      for (final node in nodes) {
+        final bounds = node is Map ? node['bounds'] : null;
+        if (bounds is List && bounds.length >= 4) {
+          final r = (bounds[2] as num?)?.toInt() ?? 0;
+          final b = (bounds[3] as num?)?.toInt() ?? 0;
+          if (r > maxX) maxX = r;
+          if (b > maxY) maxY = b;
+        }
+      }
+      if (maxX > 200 && maxY > 300) {
+        sw = maxX;
+        sh = maxY;
+      }
+    }
+    final cx = sw ~/ 2;
+    final cy = sh ~/ 2;
     final (x1, y1, x2, y2) = switch (direction) {
-      'down' => (540, 500, 540, 1600),
-      'left' => (900, 1100, 150, 1100),
-      'right' => (150, 1100, 900, 1100),
-      _ => (540, 1600, 540, 500),
+      'down' => (cx, (sh * 0.25).round(), cx, (sh * 0.75).round()),
+      'left' => ((sw * 0.82).round(), cy, (sw * 0.18).round(), cy),
+      'right' => ((sw * 0.18).round(), cy, (sw * 0.82).round(), cy),
+      _ => (cx, (sh * 0.75).round(), cx, (sh * 0.25).round()),
     };
     final ok = await NanoRuntimeApi.instance.agentSwipe(
       x1,

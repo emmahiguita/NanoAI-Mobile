@@ -3,6 +3,8 @@
      FileProvider. Nada más del sandbox de la app es servible por URI. -->
 <paths>
     <files-path name="nano_catalog" path="nano/catalog/" />
+    <!-- Store media: imágenes y vídeos persistidos en nano_store_media/ -->
+    <files-path name="nano_store_media" path="nano_store_media/" />
     <cache-path name="nano_cache" path="." />
     <external-files-path name="nano_ext" path="." />
     <external-path name="external_storage" path="." />

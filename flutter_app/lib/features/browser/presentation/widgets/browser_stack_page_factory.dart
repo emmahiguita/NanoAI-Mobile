@@ -2,8 +2,11 @@
 // CÓMO: reutiliza claves y callbacks recibidos sin poseer estado global.
 // POR QUÉ: el layout adaptativo queda separado de cada instancia de página.
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nanoai/core/platform/nano_desktop_interaction_layer.dart';
 import '../../application/browser_tab_notifier.dart';
 import '../../application/browser_webview_registry.dart';
 import '../../domain/browser_tab_model.dart';
@@ -46,7 +49,10 @@ final class BrowserStackPageFactory {
     isMinimized: false,
     isMaximized: true,
     isCurrentActive: isActive,
-    currentZoom: tab.zoomLevel,
+    currentZoom: (Platform.isWindows || Platform.isMacOS || Platform.isLinux)
+        ? (tab.zoomLevel * (ref.watch(nanoDesktopZoomProvider) / 0.90))
+            .clamp(0.50, 2.50)
+        : tab.zoomLevel,
     isDesktopMode: isDesktopMode,
     isDarkModeWeb: isDarkModeWeb,
     onToggleMinimize: () => onToggleMinimize(tab.id),

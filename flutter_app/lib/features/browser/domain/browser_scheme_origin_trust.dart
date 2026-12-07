@@ -77,18 +77,25 @@ class BrowserSchemeOriginTrust {
     return _oAuthRegionalHostPattern.hasMatch(h);
   }
 
-  /// Determina si el origen web corresponde a TikTok.
-  static bool isTikTokOrigin(String origin) {
+  /// Extrae el host normalizado desde una URL o dominio de origen; devuelve vacío si no es válido.
+  static String _extractOriginHost(String origin) {
     final clean = origin.trim().toLowerCase();
-    try {
-      final uri = Uri.tryParse(clean);
-      final host = (uri != null && uri.host.isNotEmpty) ? uri.host : clean;
-      return host == 'tiktok.com' ||
-          host.endsWith('.tiktok.com') ||
-          clean.contains('tiktok.com');
-    } catch (_) {
-      return clean.contains('tiktok.com');
+    if (clean.isEmpty) return '';
+    final uri = Uri.tryParse(clean);
+    if (uri != null && uri.host.isNotEmpty) return uri.host.toLowerCase();
+    if (!clean.contains('/') && !clean.contains(':') && !clean.contains(' ')) {
+      return clean;
     }
+    return '';
+  }
+
+  static bool _matchesDomain(String host, String domain) =>
+      host == domain || host.endsWith('.$domain');
+
+  /// Determina si el origen web corresponde a TikTok mediante coincidencia estricta de host.
+  static bool isTikTokOrigin(String origin) {
+    final host = _extractOriginHost(origin);
+    return host.isNotEmpty && _matchesDomain(host, 'tiktok.com');
   }
 
   /// Verifica si el esquema solicitado tiene relación legítima con el origen web emisor.
@@ -97,21 +104,22 @@ class BrowserSchemeOriginTrust {
     required String origin,
   }) {
     final s = scheme.trim().toLowerCase();
-    final o = origin.trim().toLowerCase();
+    final host = _extractOriginHost(origin);
+    if (host.isEmpty) return false;
 
-    if (isTikTokScheme(s)) return isTikTokOrigin(o);
+    if (isTikTokScheme(s)) return _matchesDomain(host, 'tiktok.com');
     if (s == 'whatsapp') {
-      return o.contains('whatsapp.com') || o.contains('wa.me');
+      return _matchesDomain(host, 'whatsapp.com') || _matchesDomain(host, 'wa.me');
     }
     if (s == 'tg' || s == 'telegram') {
-      return o.contains('telegram.org') || o.contains('t.me');
+      return _matchesDomain(host, 'telegram.org') || _matchesDomain(host, 't.me');
     }
-    if (s == 'instagram') return o.contains('instagram.com');
+    if (s == 'instagram') return _matchesDomain(host, 'instagram.com');
     if (s == 'twitter' || s == 'x') {
-      return o.contains('twitter.com') || o.contains('x.com');
+      return _matchesDomain(host, 'twitter.com') || _matchesDomain(host, 'x.com');
     }
     if (s == 'youtube' || s == 'vnd.youtube') {
-      return o.contains('youtube.com') || o.contains('youtu.be');
+      return _matchesDomain(host, 'youtube.com') || _matchesDomain(host, 'youtu.be');
     }
     return false;
   }

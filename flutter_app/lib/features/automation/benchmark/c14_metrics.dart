@@ -176,20 +176,11 @@ class C14Gates {
       total: total,
       passed: passed,
       successRate: _ratio(passed, total),
-      legacyFallbackRate: _ratio(
-        ex.where((e) => e.legacyFallback).length,
-        total,
-      ),
-      zeroLlmRate: _ratio(
-        ex.where((e) => e.llmLatency == Duration.zero).length,
-        total,
-      ),
+      legacyFallbackRate: _ratio(ex.where((e) => e.legacyFallback).length, total),
+      zeroLlmRate: _ratio(ex.where((e) => e.llmLatency == Duration.zero).length, total),
       koogInvocationRate: _ratio(ex.where((e) => e.koogInvoked).length, total),
       taskStepTotal: ex.fold<int>(0, (s, e) => s + e.taskSteps),
-      crossDomainTransitions: ex.fold<int>(
-        0,
-        (s, e) => s + e.crossDomainTransitions,
-      ),
+      crossDomainTransitions: ex.fold<int>(0, (s, e) => s + e.crossDomainTransitions),
       loopDetectedCount: ex.where((e) => e.loopDetected).length,
       zeroLlmTaskRate: _ratio(ex.where((e) => e.zeroLlmTask).length, total),
     );

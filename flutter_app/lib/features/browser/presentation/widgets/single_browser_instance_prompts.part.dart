@@ -43,12 +43,7 @@ mixin _BrowserInstancePromptState
         username: _pendingUser ?? '',
         password: password,
       );
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Contraseña guardada'),
-          duration: Duration(seconds: 2),
-        ),
-      );
+      BrowserDialogHelper.showFeedback(context, 'Contraseña guardada');
     }
     _clearCredentialPrompt();
   }

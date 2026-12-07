@@ -38,6 +38,10 @@ extension _NanoAssistantLive on NanoAssistantConversation {
         if (!done.isCompleted) done.complete();
         return;
       }
+      if (live.state == LiveVoiceState.reconnecting) {
+        controller.reportStatus('Reconectando voz en vivo…');
+        return;
+      }
       final next = live.state == LiveVoiceState.speaking
           ? NanoVoiceConversationPhase.speaking
           : NanoVoiceConversationPhase.listening;
@@ -45,9 +49,16 @@ extension _NanoAssistantLive on NanoAssistantConversation {
       controller.setListening(next == NanoVoiceConversationPhase.listening);
     }
 
+    final txBuffer = StringBuffer();
+    bool? lastIsUser;
     final txSub = live.transcripts.listen((tx) {
-      if (!_current(controller)) return;
-      final clean = tx.text.trim();
+      if (!_current(controller) || tx.text.isEmpty) return;
+      if (lastIsUser != null && lastIsUser != tx.isUser) {
+        txBuffer.clear();
+      }
+      lastIsUser = tx.isUser;
+      NanoPcmWavEncoder.appendLiveTranscriptToken(txBuffer, tx.text);
+      final clean = txBuffer.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
       if (clean.isEmpty) return;
       if (tx.isUser) {
         lastTranscript = clean;
@@ -79,7 +90,7 @@ extension _NanoAssistantLive on NanoAssistantConversation {
     }
   }
 
-  /// Bucle fallback por turnos (STT -> LLM -> TTS) cuando no hay Gemini Live.
+  /// Bucle fallback por turnos (STT -> LLM/acción -> TTS) cuando no hay Gemini Live.
   Future<void> _runTurnBasedLoop(
     NanoAiController controller,
     NanoProvider? provider,
@@ -87,100 +98,87 @@ extension _NanoAssistantLive on NanoAssistantConversation {
   ) async {
     final onDevice = provider?.isOnDevice?.call();
     final history = <Map<String, String>>[];
-    var retrying = false;
-    while (_current(controller)) {
-      _setPhase(NanoVoiceConversationPhase.listening);
-      controller.setListening(true);
-      controller.reportStatus(
-        retrying ? 'No entendí. Puedes repetir…' : 'Escuchando… Habla ahora',
-      );
-      final sub = NanoRuntimeApi.instance.voicePartialStream.listen((part) {
-        final clean = part.trim();
-        if (_current(controller) &&
-            phase == NanoVoiceConversationPhase.listening &&
-            clean.isNotEmpty) {
-          lastTranscript = clean;
-          controller.reportStatus('"$clean"');
-        }
-      });
-      setPartialSub(sub);
-      final heard = await _session.pushToTalk(owner: _owner, resolveGoal: false);
-      await sub.cancel();
-      setPartialSub(null);
-      if (!_current(controller) || !_session.isOwnedBy(_owner)) break;
-      controller.setListening(false);
-      final text = heard?.transcript.trim() ?? '';
-      if (text.isEmpty) {
-        if (history.isNotEmpty && !retrying) {
-          retrying = true;
+    var silentWindows = 0;
+    await NanoRuntimeApi.instance.setVoiceSessionActive(true);
+    try {
+      while (_current(controller)) {
+        _setPhase(NanoVoiceConversationPhase.listening);
+        controller.setListening(true);
+        controller.reportStatus(
+          silentWindows > 0 ? 'Escuchando en segundo plano…' : 'Escuchando… Habla ahora',
+        );
+        final sub = NanoRuntimeApi.instance.voicePartialStream.listen((part) {
+          final clean = part.trim();
+          if (_current(controller) &&
+              phase == NanoVoiceConversationPhase.listening &&
+              clean.isNotEmpty) {
+            lastTranscript = clean;
+            controller.reportStatus('"$clean"');
+          }
+        });
+        setPartialSub(sub);
+        final heard = await _session.pushToTalk(owner: _owner, resolveGoal: false);
+        await sub.cancel();
+        setPartialSub(null);
+        if (!_current(controller) || !_session.isOwnedBy(_owner)) break;
+        controller.setListening(false);
+        final text = heard?.transcript.trim() ?? '';
+        if (text.isEmpty) {
+          // Modo guardia continuo: cede CPU suavemente en vez de apagar la sesión.
+          silentWindows++;
+          if (silentWindows >= 4) {
+            controller.reportStatus('En guardia esperando tu voz…');
+            await Future<void>.delayed(const Duration(milliseconds: 450));
+          }
           continue;
         }
-        controller.reportStatus('No se reconoció voz. Revisa el micrófono o vuelve a conversar.');
-        break;
-      }
-      if (provider?.isOnDevice?.call() != onDevice) {
-        controller.reportStatus('Cambió el destino de la consulta. Inicia otra sesión de voz.');
-        break;
-      }
-      retrying = false;
-      lastTranscript = text;
-      _setPhase(NanoVoiceConversationPhase.thinking);
-      final lower = text.toLowerCase();
-      final isActionCommand =
-          (text.startsWith('@') && !text.startsWith('@@')) ||
-          RegExp(
-            r'^(abre|abrir|env[ií]a|enviar|manda|mandar|busca|buscar|navega|toma una captura|captura|comparte|compartir)\b',
-          ).hasMatch(lower);
-      final result = await controller.submit(
-        text,
-        requestedMode: isActionCommand ? NanoMode.action : null,
-        selectedIds: provider == null ? const [] : [provider.id],
-        voice: (owner: _owner, history: jsonEncode(history)),
-      );
-      if (!_current(controller) || !_session.isOwnedBy(_owner)) break;
-      if (result.outcome != NanoTurnOutcome.answered || result.text.trim().isEmpty) break;
-      history.add({'usuario': NanoAssistantConversation._short(text), 'nano': NanoAssistantConversation._short(result.text)});
-      if (history.length > 4) history.removeAt(0);
-
-      _setPhase(NanoVoiceConversationPhase.speaking);
-      controller.reportStatus('Nano respondiendo… (toca Interrumpir para hablar)');
-      final spoken = await _speakTurnText(result.text);
-      final interrupted = _interruption;
-      if (interrupted != null) {
-        await interrupted;
-        _interruption = null;
-        if (_current(controller)) continue;
-      }
-      if (!_current(controller) || !_session.isOwnedBy(_owner)) break;
-      if (!spoken) {
-        controller.reportStatus('La respuesta quedó escrita. No se completó la lectura.');
-        break;
-      }
-    }
-  }
-
-  Future<bool> _speakTurnText(String text) async {
-    final online = voicePreference.value != false;
-    final profileId = omniVoice.selectedProfileId;
-    if (profileId != null && profileId.isNotEmpty) {
-      final url = omniVoice.serverUrl;
-      if (_omniClient == null || _omniClientUrl != url) {
-        _omniClient?.dispose();
-        _omniClient = OmniVoiceClient(baseUrl: url);
-        _omniClientUrl = url;
-        _omniSynthesis = OmniVoiceSynthesisBackend(
-          client: _omniClient!,
-          profileIdProvider: () => omniVoice.selectedProfileId,
-          fallback: AndroidSpeechSynthesisBackend(),
-          rmsOut: liveAudioLevel,
+        if (provider?.isOnDevice?.call() != onDevice) {
+          controller.reportStatus('Cambió el destino de la consulta. Inicia otra sesión de voz.');
+          break;
+        }
+        silentWindows = 0;
+        lastTranscript = text;
+        _setPhase(NanoVoiceConversationPhase.thinking);
+        final isActionCommand = NanoVoiceCommandClassifier.isActionCommand(text);
+        final result = await controller.submit(
+          text,
+          requestedMode: isActionCommand ? NanoMode.action : null,
+          selectedIds: provider == null ? const [] : [provider.id],
+          voice: (owner: _owner, history: jsonEncode(history)),
         );
+        if (!_current(controller) || !_session.isOwnedBy(_owner)) break;
+        if (result.outcome == NanoTurnOutcome.cancelled ||
+            result.outcome == NanoTurnOutcome.busy) {
+          break;
+        }
+        final spokenText = NanoVoiceCommandClassifier.cleanSpokenFeedback(result.text);
+        if (spokenText.isEmpty) {
+          if (isActionCommand) continue;
+          break;
+        }
+        history.add({
+          'usuario': NanoAssistantConversation._short(text),
+          'nano': NanoAssistantConversation._short(spokenText),
+        });
+        if (history.length > 4) history.removeAt(0);
+
+        _setPhase(NanoVoiceConversationPhase.speaking);
+        controller.reportStatus('Nano respondiendo… (toca Interrumpir para hablar)');
+        final spoken = await _speakTurnText(spokenText);
+        final interrupted = _interruption;
+        if (interrupted != null) {
+          await interrupted;
+          _interruption = null;
+          if (_current(controller)) continue;
+        }
+        if (!_current(controller) || !_session.isOwnedBy(_owner)) break;
+        if (!spoken && !isActionCommand) {
+          controller.reportStatus('La respuesta quedó escrita. No se completó la lectura.');
+          break;
+        }
       }
-      return _omniSynthesis!.speakAndWait(text, onlineVoice: online);
+    } finally {
+      await NanoRuntimeApi.instance.setVoiceSessionActive(false);
     }
-    final openAiTts = _openAiSpeech ??= OpenAiSpeechSynthesisBackend(
-      fallback: AndroidSpeechSynthesisBackend(),
-      rmsOut: liveAudioLevel,
-    );
-    return openAiTts.speakAndWait(text, onlineVoice: online);
   }
 }

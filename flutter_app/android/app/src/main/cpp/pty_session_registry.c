@@ -83,6 +83,29 @@ pid_t pty_registry_pid(jlong id) {
     return pid;
 }
 
+// Qué hace: verifica sin bloquear si el hijo PTY sigue vivo y limpia child_pid al recolectarlo.
+// Cómo: ejecuta waitpid(WNOHANG) bajo g_lock sobre el PID dueño del slot.
+// Por qué: si el hijo ya murió y fue recolectado aquí, limpiar child_pid impide que un
+// pty_registry_close posterior envíe SIGHUP/SIGKILL a un PID reciclado por el kernel.
+int pty_registry_is_alive(jlong id) {
+    pthread_mutex_lock(&g_lock);
+    PtySessionRecord* rec = find_session_locked(id);
+    if (!rec || rec->pty.child_pid <= 0) {
+        pthread_mutex_unlock(&g_lock);
+        return 0;
+    }
+    int status = 0;
+    pid_t pid = rec->pty.child_pid;
+    pid_t r = waitpid(pid, &status, WNOHANG);
+    int alive = 1;
+    if (r == pid || (r < 0 && errno == ECHILD)) {
+        rec->pty.child_pid = -1;
+        alive = 0;
+    }
+    pthread_mutex_unlock(&g_lock);
+    return alive;
+}
+
 // Espera acotada por PID: EINTR no significa que el hijo haya terminado.
 static int reap_owned_child(pid_t child, int rounds) {
     for (int i = 0; i < rounds; i++) {

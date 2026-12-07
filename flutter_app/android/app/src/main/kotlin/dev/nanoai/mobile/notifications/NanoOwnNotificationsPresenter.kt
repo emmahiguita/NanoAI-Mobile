@@ -44,6 +44,7 @@ object NanoOwnNotificationsPresenter {
             val intent = Intent(context, MainActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
                 putExtra("route", route)
+                dev.nanoai.mobile.NanoInternalIntentGuard.stamp(context, this)
             }
             val shortcut = ShortcutInfoCompat.Builder(context, shortcutId)
                 .setShortLabel(label)

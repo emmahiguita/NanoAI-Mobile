@@ -18,14 +18,17 @@ library;
 import '../../engine/conversation/dialogue_state_tracker.dart';
 import '../../engine/notifications/notification_object.dart';
 import 'personal_action_policy.dart';
+import 'personal_sensitive_domain_detector.dart';
 import 'recruitment_event.dart';
 import 'personal_turn_continuity.dart';
 
 abstract final class PersonalConversationAnalyzer {
   static final _pureReactionEmojiOrSticker = RegExp(
-    r'^(?:👍|❤️|🙏|😂|🤣|👏|🙌|🤝|👌|🔥|✨|😍|🥰|😎|'
+    r'^(?:(?:👍|❤️|❤|🙏|😂|🤣|👏|🙌|🤝|👌|🔥|✨|😍|🥰|😎|💯|🥳|😊|😁|😅|😭|💀|🫶|🎉|\s)+|'
     r'💟\s*sticker|\[sticker\]|sticker|'
-    r'ok|okay|dale|listo|gracias|muchas gracias|mil gracias|de una|perfecto|genial|entendido|aja|jaja|jeje)[\s.,!?]*$',
+    r'(?:ja){2,}[a-z]*|(?:je){2,}[a-z]*|(?:ji){2,}[a-z]*|xd+|lol|'
+    r'ok|okay|okei|dale|listo|vale|va|bueno|gracias|muchas gracias|mil gracias|'
+    r'de una|perfecto|genial|entendido|aja|ajá|ch[eé]vere|s[uú]per|bacano|claro|exacto|total)[\s.,!?]*$',
     caseSensitive: false,
     unicode: true,
   );
@@ -82,7 +85,7 @@ abstract final class PersonalConversationAnalyzer {
       );
     }
 
-    // 3. Detección de Seguridad, Bancos y Códigos OTP
+    // 3. Detección de Seguridad, Bancos, Códigos OTP, Legal y Médico
     if (_otpOrSecurityRegex.hasMatch(text)) {
       return const PersonalDecision(
         domain: PersonalDomain.security2fa,
@@ -94,6 +97,8 @@ abstract final class PersonalConversationAnalyzer {
             'Mensaje de seguridad bancaria o código de verificación: silencio preventivo.',
       );
     }
+    final sensitive = PersonalSensitiveDomainDetector.detect(text);
+    if (sensitive != null) return sensitive;
 
     // 4. Saludos puros (apertura de turno)
     if (_greetingEmojiOrText.hasMatch(text)) {

@@ -63,13 +63,19 @@ Future<T?> showBrowserFloatingPanel<T>({
     context: context,
     chrome: NanoWindowChrome.contentOwned,
     constraints: BoxConstraints(maxWidth: safeWidth, maxHeight: safeHeight),
-    builder: (_) => GlassSurface(
-      width: safeWidth,
-      radius: 24,
-      borderWidth: 0,
-      interactive: false,
-      padding: const EdgeInsets.all(8),
-      child: Builder(builder: builder),
+    builder: (_) => Material(
+      type: MaterialType.transparency,
+      // Envuelve en Overlay para evitar cajas rojas "No Overlay" en tooltips y campos internos.
+      child: Overlay.wrap(
+        child: GlassSurface(
+          width: safeWidth,
+          radius: 24,
+          borderWidth: 0,
+          interactive: false,
+          padding: const EdgeInsets.all(8),
+          child: Builder(builder: builder),
+        ),
+      ),
     ),
   );
 }

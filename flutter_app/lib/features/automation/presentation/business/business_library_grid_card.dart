@@ -13,6 +13,7 @@ class BusinessLibraryGridCard extends StatelessWidget {
   final ValueChanged<BusinessDocument> onSelect, onOpen, onShare;
   final ValueChanged<BusinessDocument> onAnalyze;
   final ValueChanged<BusinessDocument> onRename, onDelete;
+  final VoidCallback? onDocumentSaved;
 
   const BusinessLibraryGridCard({
     super.key,
@@ -26,6 +27,7 @@ class BusinessLibraryGridCard extends StatelessWidget {
     required this.onAnalyze,
     required this.onRename,
     required this.onDelete,
+    this.onDocumentSaved,
   });
 
   /// Separa nombre, categoria y vista previa dentro de la tarjeta.
@@ -43,6 +45,7 @@ class BusinessLibraryGridCard extends StatelessWidget {
           onRename: onRename,
           onDelete: onDelete,
           onAnalyze: onAnalyze,
+          onDocumentSaved: onDocumentSaved,
         );
       },
       child: DecoratedBox(
@@ -98,15 +101,11 @@ class BusinessLibraryGridCard extends StatelessWidget {
                   onAnalyze: onAnalyze,
                   onRename: onRename,
                   onDelete: onDelete,
+                  onDocumentSaved: onDocumentSaved,
                 ),
               ],
             ),
-            Expanded(
-              child: Hero(
-                tag: 'library_doc_${document.file.path}',
-                child: _thumbnail(),
-              ),
-            ),
+            Expanded(child: _thumbnail()),
             const SizedBox(height: 6),
             Text(
               document.name,
@@ -154,11 +153,14 @@ class BusinessLibraryGridCard extends StatelessWidget {
     ),
   );
 
-  /// Usa miniatura real cuando existe; conserva fallback compacto para otros formatos.
+  /// Usa miniatura real cuando existe; ajusta sin desborde en cualquier escala.
   Widget _thumbnail() {
     if (document.isPdf) {
       return Center(
-        child: PdfDocumentThumbnail(document: document, width: 54, height: 68),
+        child: FittedBox(
+          fit: BoxFit.contain,
+          child: PdfDocumentThumbnail(document: document, width: 58, height: 74),
+        ),
       );
     }
     if (document.isImage) {
@@ -167,7 +169,6 @@ class BusinessLibraryGridCard extends StatelessWidget {
         child: Image.file(
           document.file,
           width: double.infinity,
-          height: 68,
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => _fallback(),
         ),
@@ -176,8 +177,12 @@ class BusinessLibraryGridCard extends StatelessWidget {
     return _fallback();
   }
 
-  Widget _fallback() =>
-      Business3dFilePreview(document: document, isDark: isDark);
+  Widget _fallback() => Center(
+    child: FittedBox(
+      fit: BoxFit.contain,
+      child: Business3dFilePreview(document: document, isDark: isDark),
+    ),
+  );
 
   String _title(String value) =>
       value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}';

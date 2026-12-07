@@ -23,8 +23,9 @@ abstract final class _ShieldPrefsStorage {
   ) {
     final initialTotal = prefs.getInt(totalBlocked) ?? 0;
     final savedExceptions = prefs.getStringList(cookieExceptions) ?? const [];
+    final savedAllowlist = prefs.getStringList(allowlist) ?? const [];
     final restored = current.copyWith(
-      shieldEnabled: true,
+      shieldEnabled: prefs.getBool(shield) ?? true,
       shieldLevel: BrowserShieldLevel.fromStorage(prefs.getString(level)),
       httpsUpgradeEnabled: prefs.getBool(https) ?? true,
       blockThirdPartyCookies: prefs.getBool(cookies) ?? true,
@@ -33,7 +34,10 @@ abstract final class _ShieldPrefsStorage {
       dataSaverEnabled: prefs.getBool(dataSaver) ?? false,
       audioOnlyMusicEnabled: prefs.getBool(audioOnlyMusic) ?? false,
       blockImagesOnCellular: prefs.getBool(blockImages) ?? false,
-      allowlistedHosts: const {},
+      allowlistedHosts: savedAllowlist
+          .map(BrowserPrivacyShieldNotifier.normalizeHost)
+          .where((e) => e.isNotEmpty)
+          .toSet(),
       cookieExceptionHosts: savedExceptions
           .map(BrowserPrivacyShieldNotifier.normalizeHost)
           .where((e) => e.isNotEmpty)
@@ -59,9 +63,9 @@ abstract final class _ShieldPrefsStorage {
   static Future<void> writeTotalBlocked(
     Future<void> loaded,
     Future<SharedPreferences> prefsFuture,
-    int total,
+    int Function() computeTotal,
   ) async {
     await loaded;
-    await (await prefsFuture).setInt(totalBlocked, total);
+    await (await prefsFuture).setInt(totalBlocked, computeTotal());
   }
 }

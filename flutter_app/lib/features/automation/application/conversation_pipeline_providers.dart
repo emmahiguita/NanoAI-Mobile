@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nanoai/core/providers/settings_provider.dart';
 import 'package:nanoai/core/services/nano_runtime_api.dart';
 import 'package:nanoai/core/tools/application/tool_policy_gate.dart';
 import 'package:nanoai/core/tools/application/tool_registry.dart';
@@ -9,7 +8,10 @@ import 'package:nanoai/core/tools/infrastructure/shared_preferences_tool_audit_t
 import 'package:nanoai/features/actions/conversation/conversation_actions.dart';
 import 'package:nanoai/features/actions/personal/personal_actions.dart';
 import 'package:nanoai/features/actions/whatsapp/whatsapp_reply_action.dart';
+import 'package:nanoai/features/automation/application/bot/bot_studio_providers.dart'
+    show activeBotIdProvider, botAgentDispatcherProvider;
 import 'package:nanoai/features/automation/engine/agent_dependencies.dart';
+import 'package:nanoai/features/automation/engine/bot/bot_studio_whatsapp_composer.dart';
 import 'package:nanoai/features/automation/engine/business/business_conversation_resolver.dart';
 import 'package:nanoai/features/automation/engine/business/business_facts_providers.dart';
 import 'package:nanoai/features/automation/engine/conversation/conversation_reply_composer.dart';
@@ -21,28 +23,20 @@ import 'package:nanoai/features/automation/engine/language/language_assist.dart'
 import 'package:nanoai/features/automation/engine/language/semantic_similarity_engine.dart';
 import 'package:nanoai/features/automation/engine/mcp/mcp_tool.dart';
 import 'package:nanoai/features/automation/engine/mcp/mcp_tool_projection.dart';
-import 'package:nanoai/features/automation/engine/messaging/conversation_hub_providers.dart' show conversationHubVersionProvider;
-import 'package:nanoai/features/automation/engine/messaging/conversation_key.dart' show resolveConversationIdentity;
-import 'package:nanoai/features/automation/engine/messaging/messaging_package.dart';
 import 'package:nanoai/features/automation/engine/messaging/reply_transport.dart';
 import 'package:nanoai/features/automation/engine/messaging/tone_profile_providers.dart';
-import 'package:nanoai/features/automation/engine/platform/whatsapp_media_share.dart';
-import 'package:nanoai/features/automation/engine/scheduling/rule_dispatcher.dart';
-import 'package:nanoai/features/automation/engine/scheduling/rule_engine.dart';
-import 'package:nanoai/features/automation/engine/scheduling/rule_pipeline.dart';
 import 'package:nanoai/features/automation/personal_agent/application/conversation_decision_engine.dart';
-import 'package:nanoai/features/automation/personal_agent/application/conversation_ownership_policy.dart';
 import 'package:nanoai/features/automation/personal_agent/application/hybrid_retrieval_scorer.dart';
-import 'package:nanoai/features/automation/personal_agent/application/persona_context.dart';
 import 'package:nanoai/features/automation/personal_agent/application/persona_retriever.dart';
 import 'package:nanoai/features/automation/personal_agent/application/personal_conversation_resolver.dart';
-import 'package:nanoai/features/automation/personal_agent/domain/conversation_owner.dart';
 import 'package:nanoai/features/browser_ai/application/browser_ai_gateway.dart';
 import 'package:nanoai/features/skills/personal_agent/respond_personal_whatsapp_skill.dart';
 
-import '../domain/automation_goal.dart' show AutomationOptions;
-import 'automation_coordinator_provider.dart';
 import 'conversation_decision_context_builder.dart';
+
+// El ensamblado del RulePipeline vive aparte; se reexporta para conservar los
+// imports existentes (`automation_coordinator_provider.dart` → este archivo).
+export 'rule_pipeline_provider.dart';
 
 /// QUÉ HACE: Expone el motor semántico ligero y el resolvedor de estilo personal.
 /// CÓMO FUNCIONA: Usa `ref.read` para mantener instancias estables por contenedor.
@@ -103,7 +97,7 @@ final personalConversationResolverProvider = Provider<PersonalConversationResolv
 /// CÓMO FUNCIONA: Lee hechos de negocio, perfil de tono y contexto de decisión vía `ref.read`.
 /// POR QUÉ: Garantiza que los closures nunca disparen `ProviderElementBase._assertNotOutdated`.
 final canonicalConversationReplyComposerProvider = Provider<ConversationReplyComposer>((ref) {
-  return RuntimeConversationReplyComposer(
+  final base = RuntimeConversationReplyComposer(
     draftSource: ref.read(notificationDraftSourceProvider),
     personalResolver: ref.read(personalConversationResolverProvider),
     businessResolver: const BusinessConversationResolver(),
@@ -113,6 +107,11 @@ final canonicalConversationReplyComposerProvider = Provider<ConversationReplyCom
     decisionEngine: const ConversationDecisionEngine(),
     thermalStatus: () => LanguageAssistService().thermalStatus(),
     decisionContext: (notif) => buildConversationDecisionContext(ref, notif),
+  );
+  return BotStudioWhatsAppComposer(
+    base: base,
+    dispatcherSource: () => ref.read(botAgentDispatcherProvider),
+    activeBotIdSource: () => ref.read(activeBotIdProvider),
   );
 });
 
@@ -150,55 +149,4 @@ final formalToolRouterProvider = Provider<ToolRouter>((ref) {
 
 final conversationReplyComposerProvider = Provider<ConversationReplyComposer>((ref) {
   return ToolRoutedConversationReplyComposer(ref.read(formalToolRouterProvider));
-});
-
-/// QUÉ HACE: Ensambla el `RulePipeline` principal (notificación → dedupe → match → dispatch).
-/// CÓMO FUNCIONA: Inyecta stores singletons con `ref.read` para que el `RulePipeline`
-/// retenido por `NotificationEventRouter` conserve un `Ref` válido toda la sesión.
-/// POR QUÉ: Elimina el `_AssertionError` (`_assertNotOutdated`) en `cold_start_snapshot`.
-final rulePipelineProvider = Provider<RulePipeline>((ref) {
-  return RulePipeline(
-    registry: ref.read(ruleRegistryProvider),
-    engine: const RuleEngine(),
-    dedupe: ref.read(eventDedupeStoreProvider),
-    memory: ref.read(conversationMemoryStoreProvider),
-    assignments: ref.read(conversationAssignmentStoreProvider),
-    rateLimiter: ref.read(contactRateLimiterProvider),
-    readiness: ref.read(automationStoresHydratedProvider),
-    supersedeGuard: ref.read(turnSupersedeGuardProvider),
-    allowsNotification: (notification) {
-      final settings = ref.read(settingsProvider);
-      final isWhatsApp =
-          notification.packageName == MessagingPackage.whatsapp ||
-          notification.packageName == MessagingPackage.whatsappBusiness;
-      if (!isWhatsApp || settings.waTargetContactsMode != 'selected') return true;
-      final identity = resolveConversationIdentity(notification);
-      final owner = ConversationOwnershipPolicy.ownershipForNotification(
-        store: ref.read(conversationOwnershipStoreProvider),
-        conversationId: identity.key.id,
-        notification: notification,
-      );
-      return owner?.owner == ConversationOwner.bot;
-    },
-    allowsStyleLearning: (sender, conversationId) => ref
-        .read(personaContextProvider)
-        .allowsStyleLearningFor(sender, conversationId: conversationId),
-    onInboundMessage: (_) {
-      final notifier = ref.read(conversationHubVersionProvider.notifier);
-      notifier.state = notifier.state + 1;
-    },
-    dispatcher: RuleDispatcher(
-      (goal, {AutomationOptions? options}) =>
-          ref.read(automationCoordinatorProvider).execute(goal, options: options),
-      composer: ref.read(conversationReplyComposerProvider),
-      supersedeGuard: ref.read(turnSupersedeGuardProvider),
-      replyDelay: () => Duration(seconds: ref.read(settingsProvider).waReplyDelaySeconds),
-      pendingReplyStore: ref.read(pendingReplyStoreProvider),
-      decisionContext: (notif) => buildConversationDecisionContext(ref, notif),
-      notifyLocal: (title, body) =>
-          NanoRuntimeApi.instance.notifyRuleEvent(title: title, body: body),
-      shareMedia: (path, contact, caption) => const WhatsAppMediaShare()
-          .shareFile(path: path, contact: contact, caption: caption),
-    ),
-  );
 });

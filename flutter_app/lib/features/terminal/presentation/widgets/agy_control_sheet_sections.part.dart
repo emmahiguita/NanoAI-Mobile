@@ -183,7 +183,7 @@ extension _AgyControlSections on AgyControlSheet {
             context,
             () => isCliActive
                 ? onSendPtyBytes('/clear\r'.codeUnits)
-                : onRunCommand('agy'),
+                : onRunCommand('clear'),
           ),
         ),
       ],

@@ -17,6 +17,7 @@ class _NoarCodeBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Semantics(
       label: 'Comando $cmd. Toca para copiar.',
       button: true,
@@ -27,10 +28,12 @@ class _NoarCodeBox extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFFF1F5F9),
+            color: scheme.surfaceContainerHighest.withValues(
+              alpha: isDark ? 0.55 : 0.72,
+            ),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+              color: scheme.outlineVariant.withValues(alpha: 0.45),
               width: 0.8,
             ),
           ),
@@ -43,7 +46,7 @@ class _NoarCodeBox extends StatelessWidget {
                   fontFamily: 'JetBrainsMono',
                   fontSize: 12.5,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white38 : Colors.black38,
+                  color: accent,
                   height: 1.4,
                 ),
               ),
@@ -54,7 +57,7 @@ class _NoarCodeBox extends StatelessWidget {
                     fontFamily: 'JetBrainsMono',
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
+                    color: scheme.onSurface,
                     height: 1.4,
                   ),
                 ),

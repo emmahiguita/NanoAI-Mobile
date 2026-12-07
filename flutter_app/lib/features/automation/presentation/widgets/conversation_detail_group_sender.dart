@@ -21,14 +21,8 @@ part of 'conversation_detail_sheet.dart';
 extension ConversationDetailGroupSender on _ConversationDetailSheetState {
   /// Busca un JID oficial de grupo (`@g.us`) en la identidad o alias del elemento.
   String? _findGroupJid() {
-    for (final raw in [
-      widget.item.conversationId,
-      ...widget.item.conversationAliases,
-    ]) {
-      final match = RegExp(
-        r'[w.-]+@g.us',
-        caseSensitive: false,
-      ).firstMatch(raw);
+    for (final raw in [widget.item.conversationId, ...widget.item.conversationAliases]) {
+      final match = RegExp(r'[w.-]+@g.us', caseSensitive: false).firstMatch(raw);
       if (match != null) return match.group(0);
     }
     return null;
@@ -43,24 +37,16 @@ extension ConversationDetailGroupSender on _ConversationDetailSheetState {
     };
     if (expectedNames.isEmpty) return false;
 
-    final headerIds = {
-      '/conversation_contact_name',
-      '/conversation_contact',
-      '/chat_title',
-    };
-
-    final headerNodes = nodes.where((n) {
-      if (n.packageName != pkg || !n.visible) return false;
-      return headerIds.contains(n.id);
-    }).toList();
+    const headerIds = {'/conversation_contact_name', '/conversation_contact', '/chat_title'};
+    final headerNodes = nodes
+        .where((n) => n.packageName == pkg && n.visible && headerIds.contains(n.id))
+        .toList();
 
     for (final node in headerNodes) {
       final text = (node.text ?? '').trim().toLowerCase();
       final desc = (node.description ?? '').trim().toLowerCase();
       for (final expected in expectedNames) {
-        if (text == expected || desc == expected) {
-          return true;
-        }
+        if (text == expected || desc == expected) return true;
       }
     }
     return false;

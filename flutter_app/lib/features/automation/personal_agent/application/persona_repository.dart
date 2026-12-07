@@ -22,6 +22,7 @@ import 'package:flutter/services.dart';
 import '../domain/persona_example.dart';
 import '../domain/persona_profile.dart';
 import '../domain/personal_memory.dart';
+import '../../engine/storage/automation_store_channel.dart';
 
 part 'persona_repository_memories.dart';
 part 'persona_repository_examples.dart';
@@ -30,7 +31,7 @@ final class PersonaRepository {
   PersonaRepository._();
 
   static final PersonaRepository instance = PersonaRepository._();
-  static const _channel = MethodChannel('com.nanoai/automation_store');
+  static const _channel = AutomationStoreChannel();
 
   /// Upsert del perfil de la persona (clave única, normalmente "owner").
   Future<bool> upsertPersona(

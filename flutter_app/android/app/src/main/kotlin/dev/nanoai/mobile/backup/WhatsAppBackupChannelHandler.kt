@@ -9,6 +9,8 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -27,10 +29,11 @@ import java.io.File
  * Implementa aislamiento estricto garantizando que la clave nunca se almacene en disco (< 150 líneas).
  */
 class WhatsAppBackupChannelHandler(
-    private val context: Context,
+    context: Context,
     private val storeDb: AutomationStoreDb,
 ) : MethodChannel.MethodCallHandler {
-    private val scope = CoroutineScope(Dispatchers.Main)
+    private val appContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var channel: MethodChannel? = null
 
     fun register(messenger: BinaryMessenger) {
@@ -42,6 +45,7 @@ class WhatsAppBackupChannelHandler(
     fun unregister() {
         channel?.setMethodCallHandler(null)
         channel = null
+        scope.cancel()
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -71,12 +75,12 @@ class WhatsAppBackupChannelHandler(
     }
 
     private fun processBackup(uriStr: String, keyHex: String): Result<Int> {
-        val tempDb = File(context.cacheDir, "temp_wa_backup_${System.currentTimeMillis()}.db")
+        val tempDb = File(appContext.cacheDir, "temp_wa_backup_${System.currentTimeMillis()}.db")
         return try {
             // FilePicker entrega una ruta local en caché; SAF entrega content://.
             val contentUri = Uri.parse(uriStr)
             val inputStream = when (contentUri.scheme) {
-                "content", "file" -> context.contentResolver.openInputStream(contentUri)
+                "content", "file" -> appContext.contentResolver.openInputStream(contentUri)
                 else -> File(uriStr).takeIf { it.canRead() }?.inputStream()
             } ?: return Result.failure(IllegalStateException("No se pudo abrir el archivo de respaldo."))
 

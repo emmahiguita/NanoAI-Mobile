@@ -1,15 +1,21 @@
 // QUÉ: identifica si este isolate pertenece a la UI o al servicio sin pantalla.
 // CÓMO: consulta una vez el canal que solo registra AutomationRuntimeService.
 // POR QUÉ: ambos consumidores necesitan la misma identidad, sin imports cíclicos.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 const _headlessChannel = MethodChannel('com.nanoai/headless');
 Future<bool>? _engineKind;
 
-// Mantiene la API pública previa y comparte su resultado dentro de este engine.
-Future<bool> isHeadlessAutomationEngine() =>
-    _engineKind ??= _detectHeadlessEngine();
+/// Consulta el canal solo en Android, donde vive AutomationRuntimeService.
+Future<bool> isHeadlessAutomationEngine() {
+  if (defaultTargetPlatform != TargetPlatform.android) {
+    return Future<bool>.value(false);
+  }
+  // Comparte una sola consulta nativa dentro del engine Android.
+  return _engineKind ??= _detectHeadlessEngine();
+}
 
 Future<bool> _detectHeadlessEngine() async {
   try {

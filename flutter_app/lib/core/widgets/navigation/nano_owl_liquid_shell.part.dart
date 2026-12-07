@@ -181,7 +181,6 @@ class _OwlLiquidFaceShell extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (water.hasRim) water.layer(rim: true),
                   ],
                 );
               },

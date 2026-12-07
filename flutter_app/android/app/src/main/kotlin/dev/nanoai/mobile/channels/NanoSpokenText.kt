@@ -42,25 +42,25 @@ internal object NanoSpokenText {
     }
 
     /**
-     * Divide el texto en bloques por oración para baja latencia en TTS:
-     * El primer bloque es corto (<= 180 caracteres) para que la voz empiece a sonar
-     * en ~250 ms mientras los bloques siguientes se sintetizan en segundo plano (QUEUE_ADD).
+     * Mantiene respuestas conversacionales (<= 650 caracteres) en un solo bloque continuo
+     * para preservar la entonación humana sin pausas artificiales entre `QUEUE_ADD`.
      */
     fun chunks(text: String): List<String> {
         val normalized = text.trim()
         if (normalized.isEmpty()) return emptyList()
         val hardMax = TextToSpeech.getMaxSpeechInputLength().coerceAtMost(3500)
+        if (normalized.length <= 650) {
+            return listOf(normalized)
+        }
         val sentences = normalized.split(Regex("(?<=[.!?])\\s+"))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-        if (sentences.size <= 1 && normalized.length <= 220) {
-            return listOf(normalized)
-        }
+        if (sentences.size <= 1) return listOf(normalized)
 
         val chunks = mutableListOf<String>()
         val buffer = StringBuilder()
         for (sentence in sentences) {
-            val targetMax = if (chunks.isEmpty()) 180 else 320
+            val targetMax = 580
             if (buffer.isNotEmpty() && buffer.length + 1 + sentence.length > targetMax) {
                 chunks.add(buffer.toString())
                 buffer.clear()

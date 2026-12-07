@@ -135,7 +135,9 @@ internal object NanoFlutterPanelHost {
         external = null
         channel?.invokeMethod("setVisible", false)
         if (restoreHome) home?.get()?.let { if (!it.isAttachedToFlutterEngine) engine?.let { e -> it.attachToFlutterEngine(e) } }
-        if (!dev.nanoai.mobile.MainActivity.isForeground) engine?.lifecycleChannel?.appIsPaused()
+        if (!dev.nanoai.mobile.MainActivity.isForeground) {
+            engine?.lifecycleChannel?.appIsPaused()
+        }
     }
 
     /** Una Activity destruida cierra sus canales. No vuelve a prestar un engine

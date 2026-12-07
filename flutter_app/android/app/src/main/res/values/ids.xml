@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Identificadores canónicos para ConstraintSets de MotionLayout -->
+<resources>
+    <item name="start_state" type="id" />
+    <item name="end_state" type="id" />
+</resources>

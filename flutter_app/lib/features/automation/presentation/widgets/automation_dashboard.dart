@@ -32,6 +32,8 @@ import '../../engine/execution/agent_tool_dispatcher.dart'
 import '../../engine/business/business_facts_providers.dart';
 import '../../engine/governance/action_confirmation.dart';
 import '../../engine/messaging/messaging_package.dart';
+import '../../../chat/application/nano_youtube_command_matcher.dart';
+import '../../engine/voice/orchestration/voice_action_orchestrator.dart';
 import '../../engine/voice/voice_runtime.dart';
 import '../business/business_document_library_dialog.dart';
 import 'automation_dashboard_content.dart';

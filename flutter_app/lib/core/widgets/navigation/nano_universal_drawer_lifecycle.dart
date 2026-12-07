@@ -23,12 +23,13 @@ extension _NanoUniversalDrawerLifecycle on _NanoUniversalDrawerOverlayState {
       _syncScheduled = false;
       if (!mounted) return;
       final location = nanoDrawerActivePath();
+      final kbVisible = View.of(context).viewInsets.bottom > 0;
+      _lastKeyboardVisible = kbVisible;
       final notifier = ref.read(nanoNavModeProvider.notifier);
       if (_previousLocation != location) {
         _previousLocation = location;
         notifier.closeTransientMenus();
-      } else if (NanoGlassWindowTracker.hasActiveModal ||
-          View.of(context).viewInsets.bottom > 0) {
+      } else if (NanoGlassWindowTracker.hasActiveModal || kbVisible) {
         notifier.closeFabMenu();
       }
       _backHandler.sync();

@@ -1,7 +1,18 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// Eventos emitidos por una sesión WebSocket de Gemini Multimodal Live API.
+/// Eventos tipados emitidos por una sesión WebSocket de Gemini Multimodal Live API.
+///
+/// QUÉ HACE:
+/// Modela los eventos de audio, transcripción, herramientas, interrupciones y continuidad
+/// de sesión (`sessionResumptionUpdate` y `goAway`) del protocolo `BidiGenerateContent`.
+///
+/// CÓMO FUNCIONA:
+/// [parseGeminiLiveMessage] decodifica cada paquete JSON del WebSocket en una lista de
+/// eventos inmutables para que [LiveVoiceSession] reaccione sin acoplarse al formato crudo.
+///
+/// POR QUÉ EXISTE:
+/// Permite reanudar sesiones largas (> 10 min) y reconectar proactivamente ante `goAway`.
 sealed class GeminiLiveEvent {
   const GeminiLiveEvent();
 }
@@ -34,6 +45,22 @@ class GeminiLiveToolCall extends GeminiLiveEvent {
   final List<Map<String, dynamic>> functionCalls;
 }
 
+/// Actualización del handle oficial para reanudar la conversación tras reconectar.
+class GeminiLiveSessionResumptionUpdate extends GeminiLiveEvent {
+  const GeminiLiveSessionResumptionUpdate({
+    required this.newHandle,
+    required this.resumable,
+  });
+  final String? newHandle;
+  final bool resumable;
+}
+
+/// Aviso anticipado del servidor antes de cerrar el WebSocket (~10 min de vida).
+class GeminiLiveGoAway extends GeminiLiveEvent {
+  const GeminiLiveGoAway({required this.timeLeft});
+  final String timeLeft;
+}
+
 class GeminiLiveError extends GeminiLiveEvent {
   const GeminiLiveError(this.message);
   final String message;
@@ -43,22 +70,39 @@ class GeminiLiveError extends GeminiLiveEvent {
 List<GeminiLiveEvent> parseGeminiLiveMessage(dynamic raw) {
   final text = raw is String ? raw : utf8.decode(raw as List<int>);
   final json = jsonDecode(text) as Map<String, dynamic>;
+  final out = <GeminiLiveEvent>[];
+
   if (json.containsKey('setupComplete')) {
-    return const [GeminiLiveSetupComplete()];
+    out.add(const GeminiLiveSetupComplete());
   }
+
+  final resumption = json['sessionResumptionUpdate'] as Map<String, dynamic>?;
+  if (resumption != null) {
+    final handle = resumption['newHandle']?.toString().trim();
+    out.add(
+      GeminiLiveSessionResumptionUpdate(
+        newHandle: (handle != null && handle.isNotEmpty) ? handle : null,
+        resumable: resumption['resumable'] == true,
+      ),
+    );
+  }
+
+  final goAway = json['goAway'] as Map<String, dynamic>?;
+  if (goAway != null) {
+    out.add(GeminiLiveGoAway(timeLeft: goAway['timeLeft']?.toString() ?? ''));
+  }
+
   final toolCall = json['toolCall'] as Map<String, dynamic>?;
   if (toolCall != null) {
     final calls = (toolCall['functionCalls'] as List?)
         ?.whereType<Map<String, dynamic>>()
         .toList();
-    if (calls != null && calls.isNotEmpty) {
-      return [GeminiLiveToolCall(calls)];
-    }
+    if (calls != null && calls.isNotEmpty) out.add(GeminiLiveToolCall(calls));
   }
-  final server = json['serverContent'] as Map<String, dynamic>?;
-  if (server == null) return const [];
 
-  final out = <GeminiLiveEvent>[];
+  final server = json['serverContent'] as Map<String, dynamic>?;
+  if (server == null) return out;
+
   if (server['interrupted'] == true) out.add(const GeminiLiveInterrupted());
 
   final inTx = (server['inputTranscription'] as Map?)?['text'] as String?;

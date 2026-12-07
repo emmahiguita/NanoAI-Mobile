@@ -179,7 +179,7 @@ class _NanoNavSearchPanelState extends ConsumerState<NanoNavSearchPanel> {
   Future<void> _stopDictation() async {
     await _voiceSubscription?.cancel();
     _voiceSubscription = null;
-    await NanoRuntimeApi.instance.cancelVoiceRecognition();
+    await NanoRuntimeApi.instance.finishVoiceRecognition(); // Conserva lo dictado.
     if (mounted) setState(() => _dictating = false);
   }
 

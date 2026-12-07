@@ -48,4 +48,44 @@ extension _LibraryProductActions on _BusinessDocumentLibraryDialogState {
       product: product,
     );
   }
+
+  /// Elimina una ficha de producto o servicio tras confirmación y limpia su multimedia local.
+  Future<void> _deleteProduct(BusinessProduct product) async {
+    final label = product.treatsAsService ? 'servicio' : 'producto';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Eliminar $label'),
+        content: Text(
+          '¿Eliminar "${product.name}"? También se eliminarán sus archivos guardados en la tienda.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final ok = await ref
+        .read(businessFactsNotifierProvider.notifier)
+        .removeProduct(product.id);
+    if (!mounted) return;
+    if (!ok) {
+      _msg('No se pudo eliminar la ficha. Inténtalo de nuevo.');
+      return;
+    }
+    await StoreMediaStorage.deleteProductMedia(product.id);
+    if (!mounted) return;
+    setState(() => _facts = ref.read(businessFactsNotifierProvider));
+    _msg('Ficha eliminada del catálogo');
+  }
 }

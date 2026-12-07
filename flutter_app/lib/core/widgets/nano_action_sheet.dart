@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/design_tokens.dart';
@@ -16,20 +18,32 @@ import 'nano_anchored_popover.dart';
 /// en toda la app (DRY, Cero Vibecoder) sin duplicar estilos ni abrir sábanas inferiores.
 abstract final class NanoTopMenuStyle {
   static MenuStyle build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colors = NanoThemeExtension.maybeOf(context)?.colors;
+    final isDark = theme.brightness == Brightness.dark;
+    final menuBg = (colors?.surface ?? scheme.surface).withValues(
+      alpha: isDark ? 0.96 : 0.98,
+    );
+    final media = MediaQuery.of(context);
+    // Limita la altura del MenuAnchor al espacio seguro visible para que en
+    // modo horizontal haga scroll interno sin generar franjas amarillas.
+    final maxMenuHeight = math.max(
+      140.0,
+      media.size.height - media.padding.vertical - media.viewInsets.bottom - 24,
+    );
     return MenuStyle(
-      backgroundColor: WidgetStatePropertyAll(
-        isDark ? const Color(0xF41E293B) : const Color(0xFAFFFFFF),
-      ),
+      maximumSize: WidgetStatePropertyAll(Size(double.infinity, maxMenuHeight)),
+      backgroundColor: WidgetStatePropertyAll(menuBg),
       surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
       elevation: const WidgetStatePropertyAll(12),
       shape: WidgetStatePropertyAll(
         RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.14)
-                : Colors.black.withValues(alpha: 0.08),
+            color: scheme.outlineVariant.withValues(
+              alpha: isDark ? 0.45 : 0.65,
+            ),
             width: 1.0,
           ),
         ),
@@ -76,6 +90,8 @@ Future<T?> showNanoActionSheet<T>({
               Expanded(
                 child: Text(
                   title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(popoverContext).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),

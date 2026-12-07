@@ -38,7 +38,9 @@ Future<String?> showBusinessLibraryMenu(
       barrierDismissible: true,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: Colors.black.withValues(alpha: 0.14),
-      transitionDuration: const Duration(milliseconds: 180),
+      transitionDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
       pageBuilder: (dialogContext, _, _) => _IosPopoverMenu(
         title: title,
         options: options,
@@ -46,14 +48,14 @@ Future<String?> showBusinessLibraryMenu(
         anchor: anchor,
       ),
       transitionBuilder: (_, animation, _, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
+        // CurveTween evita instanciar CurvedAnimation sin dispose en cada rebuild.
+        final curve = CurveTween(curve: Curves.easeOutCubic);
         return FadeTransition(
-          opacity: curved,
+          opacity: animation.drive(curve),
           child: ScaleTransition(
-            scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
+            scale: animation.drive(
+              Tween<double>(begin: 0.92, end: 1.0).chain(curve),
+            ),
             alignment: anchor == null ? Alignment.center : Alignment.topRight,
             child: child,
           ),

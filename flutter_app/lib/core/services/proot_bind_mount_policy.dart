@@ -99,7 +99,7 @@ abstract final class ProotBindMountPolicy {
     required String workDir,
     Map<String, String>? env,
   }) {
-    final prootArgs = <String>['-0', '-r', rootfs, '-w', workDir];
+    final prootArgs = <String>['-0', '--link2symlink', '-r', rootfs, '-w', workDir];
     for (final bind in binds) {
       prootArgs
         ..add('-b')

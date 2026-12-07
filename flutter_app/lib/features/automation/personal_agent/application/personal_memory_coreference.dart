@@ -22,17 +22,17 @@ extension _PersonalMemoryCoreference on PersonalMemoryFactResolver {
       minScore: 0.15,
     );
     for (final m in stored.take(2)) {
-      final s = '${m.key}: ${m.value}'.trim();
-      if (!candidates.contains(s)) candidates.add(s);
+      // Usa solo el valor legible, nunca la clave técnica interna de SQLite.
+      final s = m.value.trim();
+      if (s.isNotEmpty && !candidates.contains(s)) candidates.add(s);
     }
 
     if (candidates.isEmpty) {
-      const ask =
-          'Parce, refrescame la memoria un segundo, ¿a cuál tema te referís exactamente?';
+      const ask = '¿A qué tema te refieres exactamente?';
       const opts = [
         ask,
-        '¿Me recordás de qué estábamos hablando la otra vez?',
-        'Contame un poco más para ubicarnos bien.',
+        '¿Me recuerdas de qué estábamos hablando?',
+        'Cuéntame un poco más para ubicarme bien.',
       ];
       return const PersonalTurnReply(
         text: ask,
@@ -51,7 +51,7 @@ extension _PersonalMemoryCoreference on PersonalMemoryFactResolver {
     if (candidates.length >= 2) {
       final t1 = PersonalMemoryFactHelpers.shortenTopic(candidates[0]);
       final t2 = PersonalMemoryFactHelpers.shortenTopic(candidates[1]);
-      final ask = 'Parce, ¿te referís a lo de "$t1" o a lo de "$t2"?';
+      final ask = '¿Te refieres a lo de "$t1" o a lo de "$t2"?';
       return PersonalTurnReply(
         text: ask,
         understanding: ConversationUnderstanding(
@@ -66,7 +66,7 @@ extension _PersonalMemoryCoreference on PersonalMemoryFactResolver {
       );
     }
     final single = PersonalMemoryFactHelpers.shortenTopic(candidates.first);
-    final ask = '¿Te referís a lo de "$single"?';
+    final ask = '¿Te refieres a lo de "$single"?';
     return PersonalTurnReply(
       text: ask,
       understanding: ConversationUnderstanding(

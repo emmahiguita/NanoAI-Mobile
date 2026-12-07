@@ -1,5 +1,10 @@
 part of 'nano_navigation_owl_face.dart';
 
+/// Búfer reutilizable de matriz 4×4 para evitar alocaciones `Float64List` por cuadro en `isLowRam`.
+final Float64List _sharedFallbackMatrix = Float64List(16)
+  ..[10] = 1.0
+  ..[15] = 1.0;
+
 /// Dibuja la masa orgánica blanca deformable usando la textura completa de
 /// plumaje (`ImageShader`) con estiramiento direccional anisotrópico hacia
 /// `lookVector`, doble reflejo especular Liquid Glass y respiración calmada al dormir.
@@ -51,11 +56,21 @@ class _WhiteLiquidHaloPainter extends CustomPainter {
     }
 
     final center = Offset(size.width / 2, size.height / 2);
-    // Misma reserva exterior que el shader para que el contorno pueda estirarse.
-    final baseRadius = math.min(size.width, size.height) * (0.435 / 1.18);
+    // Misma escala de núcleo dentro del lienzo 1.24x para halo blanco suave exterior.
+    final baseRadius = math.min(size.width, size.height) * (0.435 / (1.18 * 1.1071428));
     final path = _buildMorphingMembranePath(center, baseRadius);
 
-    // Relleno completo con la textura real de plumas sin bordes ni anillos perimetrales.
+    // Aura blanca luminosa que sigue la geometría orgánica de la membrana sin bordes grises.
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = baseRadius * 0.18
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, baseRadius * 0.12)
+        ..color = Colors.white.withValues(alpha: dark ? 0.46 : 0.88),
+    );
+
+    // Relleno completo con la textura real de plumas sobre el halo blanco.
     if (tex != null) {
       final motionScale = isSleeping ? 0.35 : 1.0;
       final scaleX = (size.width / tex.width) * (1.08 + 0.10 * morph);
@@ -64,24 +79,11 @@ class _WhiteLiquidHaloPainter extends CustomPainter {
           (math.sin(phase) * 3.0 + lookVector.dx * 4.5) * motionScale;
       final driftY =
           (math.cos(phase) * 2.2 + lookVector.dy * 3.5) * motionScale;
-      final matrix = Float64List.fromList([
-        scaleX,
-        0,
-        0,
-        0,
-        0,
-        scaleY,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        driftX,
-        driftY,
-        0,
-        1,
-      ]);
+      final matrix = _sharedFallbackMatrix
+        ..[0] = scaleX
+        ..[5] = scaleY
+        ..[12] = driftX
+        ..[13] = driftY;
       canvas.drawPath(
         path,
         Paint()
@@ -93,16 +95,25 @@ class _WhiteLiquidHaloPainter extends CustomPainter {
         path,
         Paint()
           ..style = PaintingStyle.fill
-          ..color = const Color(0xFFF6F3FA),
+          ..color = const Color(0xFFFAF9FD),
       );
     }
+
+    // Filo especular blanco fino solidario con las ondas de la membrana.
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = Colors.white.withValues(alpha: dark ? 0.56 : 0.92),
+    );
   }
 
-  /// Contorno circular orgánico sin deformación anisotrópica ni cola estirada,
-  /// para acompañar al rostro 8K en proporción 1:1 en todo momento.
+  /// Contorno circular orgánico (32 segmentos) sin deformación anisotrópica
+  /// para acompañar al rostro en proporción 1:1 con mínimo coste CPU.
   Path _buildMorphingMembranePath(Offset center, double baseRadius) {
     final path = Path();
-    const steps = 64;
+    const steps = 32;
     final subtleWave = isSleeping ? 0.008 : 0.012;
     for (var i = 0; i <= steps; ++i) {
       final a = (i % steps) * (math.pi * 2 / steps);

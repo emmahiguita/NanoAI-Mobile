@@ -95,7 +95,7 @@ class _NoarCommandCardState extends State<_NoarCommandCard> {
                     Icon(
                       Icons.history_rounded,
                       size: 14,
-                      color: isDark ? Colors.white38 : Colors.black38,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ],
                   const Spacer(),
@@ -107,7 +107,7 @@ class _NoarCommandCardState extends State<_NoarCommandCard> {
                     icon: Icon(
                       Icons.copy_rounded,
                       size: 16,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: scheme.onSurfaceVariant,
                     ),
                     onPressed: widget.onCopy,
                   ),

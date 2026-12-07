@@ -30,7 +30,7 @@ class AmbientContext {
 
   bool isFresh(DateTime now) {
     final age = now.difference(lastUpdated);
-    return !age.isNegative && age < const Duration(minutes: 10);
+    return !age.isNegative && age < const Duration(minutes: 2);
   }
 
   String toPromptLine() {
@@ -93,7 +93,7 @@ class AmbientContextService {
     }
   }
 
-  Future<AmbientContext?> getOrFetchForDevice() async {
+  Future<AmbientContext?> getOrFetchForDevice({bool forceRefresh = false}) async {
     final fix = await DeviceLocationService.instance.locateOnce();
     if (fix == null) {
       return getOrFetchAmbientContext();
@@ -101,7 +101,7 @@ class AmbientContextService {
     final key =
         '${fix.latitude.toStringAsFixed(3)},${fix.longitude.toStringAsFixed(3)}';
     final cached = _cache[key];
-    if (cached != null && cached.isFresh(DateTime.now())) {
+    if (!forceRefresh && cached != null && cached.isFresh(DateTime.now())) {
       _latestForUi = cached;
       return cached;
     }
@@ -119,12 +119,19 @@ class AmbientContextService {
     return result;
   }
 
-  // Cierra el cliente incluso por timeout: no quedan conexiones huérfanas.
+  // Prioriza Open-Meteo (bloques de 15 min por coordenada exacta) y deja wttr.in solo como respaldo.
   Future<AmbientContext?> _fetch(
     String city, {
     String? requestedLabel,
     double? accuracyMeters,
   }) async {
+    final primary = await OpenMeteoWeatherClient.fetch(
+      city,
+      requestedLabel: requestedLabel,
+      accuracyMeters: accuracyMeters,
+    );
+    if (primary != null && !primary.isEmpty) return primary;
+
     final client = http.Client();
     final path = city.isEmpty ? '/' : '/$city';
     final uri = Uri.https('wttr.in', path, {'format': 'j1', 'lang': 'es'});
@@ -133,11 +140,7 @@ class AmbientContextService {
           .get(uri)
           .timeout(const Duration(seconds: 4));
       if (response.statusCode != 200 || response.bodyBytes.length > 1000000) {
-        return OpenMeteoWeatherClient.fetch(
-          city,
-          requestedLabel: requestedLabel,
-          accuracyMeters: accuracyMeters,
-        );
+        return null;
       }
       final data =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -175,12 +178,7 @@ class AmbientContextService {
         accuracyMeters: accuracyMeters,
       );
     } on Object {
-      // Si wttr.in falla o expira, Open-Meteo resuelve con telemetría real verificada.
-      return OpenMeteoWeatherClient.fetch(
-        city,
-        requestedLabel: requestedLabel,
-        accuracyMeters: accuracyMeters,
-      );
+      return null;
     } finally {
       client.close();
     }

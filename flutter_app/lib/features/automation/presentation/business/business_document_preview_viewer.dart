@@ -1,176 +1,199 @@
 // business_document_preview_viewer.dart
-// QUÉ HACE: Visor de documentos (PDF, Markdown, CSV, código y texto) limpio y directo.
-// CÓMO FUNCIONA: Muestra directamente el contenido real del documento sin escenario 3D.
-// POR QUÉ: Brinda lectura e inspección técnica limpia y rápida en iOS y Android (< 180 líneas).
+//
+// QUÉ HACE:
+// Visor y editor integrado de documentos de Biblioteca (Markdown, código, CSV, TXT, imágenes y PDF)
+// con escenario Libro 3D interactivo 360° en un único marco `GlassSurface` sin encabezados duplicados.
+//
+// CÓMO FUNCIONA:
+// - Usa `NanoWindowChrome.contentOwned` y delega la cabecera a `_DocumentPreviewHeader` y la
+//   Cara B a `_DocumentPreviewBody` para mantener responsabilidad única.
+// - En modo edición (`_isEditing`), permite modificar el texto/Markdown/código y guardarlo
+//   directamente en disco (`writeAsString`) notificando `onSaved`.
+//
+// POR QUÉ:
+// Elimina saltos de altura al voltear Cara A/Cara B, suprime cajas anidadas y habilita edición real (< 199 líneas).
 
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:nanoai/core/widgets/glass_surface.dart';
 import 'package:nanoai/core/widgets/markdown/adaptive_markdown_renderer.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
-import 'package:printing/printing.dart';
 import '../../engine/business/business_document_library.dart';
 import '../widgets/conversation_pdf_viewer.dart';
 import 'business_document_actions.dart';
 import 'business_document_code_viewer.dart';
 import 'business_document_csv_viewer.dart';
+import 'business_library_3d_controller.dart';
+import 'business_library_3d_stage.dart';
+import 'pdf_document_thumbnail.dart';
 
 part 'business_document_preview_body.part.dart';
+part 'business_document_preview_header.part.dart';
 
-/// Visor integrado limpio de Markdown editorial, tablas CSV, PDF y código fuente.
+/// Visor y editor unificado con escenario Libro 3D, lectura Markdown/código e imágenes.
 class BusinessDocumentPreviewViewer extends StatefulWidget {
-  const BusinessDocumentPreviewViewer({super.key, required this.document, this.startIn3d = false});
+  const BusinessDocumentPreviewViewer({super.key, required this.document, this.startIn3d = true, this.onSaved});
   final BusinessDocument document;
   final bool startIn3d;
+  final VoidCallback? onSaved;
 
-  static Future<void> show(BuildContext context, {required BusinessDocument document, bool startIn3d = false}) =>
-      showNanoGlassWindow<void>(
-        context: context,
-        constraints: const BoxConstraints(maxWidth: 740, maxHeight: 740),
-        builder: (_) => BusinessDocumentPreviewViewer(document: document, startIn3d: startIn3d),
-      );
+  static Future<void> show(
+    BuildContext context, {
+    required BusinessDocument document,
+    bool startIn3d = true,
+    VoidCallback? onSaved,
+  }) => showNanoGlassWindow<void>(
+    context: context,
+    chrome: NanoWindowChrome.contentOwned,
+    constraints: const BoxConstraints(maxWidth: 720, maxHeight: 680),
+    builder: (_) => BusinessDocumentPreviewViewer(document: document, startIn3d: startIn3d, onSaved: onSaved),
+  );
 
   @override
   State<BusinessDocumentPreviewViewer> createState() => _BusinessDocumentPreviewViewerState();
 }
 
-class _BusinessDocumentPreviewViewerState extends State<BusinessDocumentPreviewViewer> {
-  static const _markdownExt = {'md', 'markdown'};
-  static const _tabularExt = {'csv', 'tsv'};
-  static const _codeExt = {
-    'dart', 'kt', 'java', 'py', 'ts', 'tsx', 'js', 'jsx', 'sql', 'sh',
-    'cpp', 'c', 'h', 'json', 'xml', 'yaml', 'yml', 'html', 'css', 'mmd', 'mermaid', 'puml', 'log',
-  };
-  static const _plainExt = {'txt'};
-
+class _BusinessDocumentPreviewViewerState extends State<BusinessDocumentPreviewViewer>
+    with SingleTickerProviderStateMixin {
+  late final BusinessLibrary3dController _controller;
   late Future<String> _textFuture;
+  final _editController = TextEditingController();
   String? _loadedContent;
+  bool _isEditing = false, _saving = false;
+  bool _contentLoaded = false, _isTruncated = false;
 
   String get _ext => widget.document.extension.toLowerCase();
-  bool get _isMarkdown => _markdownExt.contains(_ext);
-  bool get _isTabular => _tabularExt.contains(_ext);
-  bool get _isCode => _codeExt.contains(_ext);
-  bool get _isText => _isMarkdown || _tabularExt.contains(_ext) || _isCode || _plainExt.contains(_ext);
+  bool get _isMarkdown => _previewMarkdownExtensions.contains(_ext);
+  bool get _isCode => _previewCodeExtensions.contains(_ext);
+  bool get _isText => _isMarkdown || _isCode || _ext == 'txt';
 
   @override
   void initState() {
     super.initState();
+    _controller = BusinessLibrary3dController(vsync: this, startOnBack: !widget.startIn3d);
     _textFuture = _isText ? _readText() : Future.value('');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _editController.dispose();
+    super.dispose();
   }
 
   Future<String> _readText() async {
     const maxBytes = 512 * 1024;
     final bytes = await widget.document.file.readAsBytes();
-    final slice = bytes.length > maxBytes ? bytes.sublist(0, maxBytes) : bytes;
+    final truncated = bytes.length > maxBytes;
+    final slice = truncated ? bytes.sublist(0, maxBytes) : bytes;
     final text = utf8.decode(slice, allowMalformed: true);
-    final result = bytes.length > maxBytes ? '$text\n\n[Vista previa truncada a 512 KB]' : text;
+    final result = truncated ? '$text\n\n[Vista previa truncada a 512 KB]' : text;
     _loadedContent = result;
+    _isTruncated = truncated;
+    _contentLoaded = true;
+    if (mounted) setState(() {});
     return result;
   }
 
-  Future<void> _copyContent() async {
-    final text = _loadedContent;
-    if (text == null || text.isEmpty) return;
-    HapticFeedback.lightImpact();
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Contenido copiado al portapapeles.'), behavior: SnackBarBehavior.floating),
-    );
+  void _toggleEdit(bool reducedMotion) {
+    if (_isEditing) {
+      setState(() => _isEditing = false);
+      return;
+    }
+    if (!_contentLoaded) {
+      _snack('Espera a que termine de cargar el documento');
+      return;
+    }
+    if (_isTruncated) {
+      _snack('Los archivos mayores a 512 KB son de solo lectura');
+      return;
+    }
+    _editController.text = _loadedContent ?? '';
+    if (_controller.isFront) _controller.flip(reducedMotion: reducedMotion);
+    setState(() => _isEditing = true);
   }
+
+  Future<void> _saveEdit() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final updated = _editController.text;
+      await widget.document.file.writeAsString(updated, encoding: utf8, flush: true);
+      _loadedContent = updated;
+      _textFuture = Future.value(updated);
+      widget.onSaved?.call();
+      if (!mounted) return;
+      setState(() => _isEditing = _saving = false);
+      _snack('Documento guardado');
+    } on Object {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _snack('No se pudo guardar el documento');
+    }
+  }
+
+  Future<void> _copyContent() async {
+    final text = _isEditing ? _editController.text : _loadedContent;
+    if (text == null || text.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) _snack('Contenido copiado');
+  }
+
+  void _snack(String msg) => ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 2)),
+  );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final doc = widget.document;
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final modalHeight = math.min(640.0, MediaQuery.sizeOf(context).height * 0.86);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-          child: Row(
+    return SizedBox(
+      height: modalHeight,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: GlassSurface(
+          interactive: false, padding: EdgeInsets.zero, radius: 22, blur: 24, opacity: 0.96, borderWidth: 0.8,
+          tint: isDark
+              ? const Color(0xFF111827).withValues(alpha: 0.90)
+              : const Color(0xFFF8FAFC).withValues(alpha: 0.96),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _formatBadge(_ext, isDark),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(doc.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: 14)),
-                    Text('${doc.category} · ${_formatSize(doc.sizeBytes)}',
-                        style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
-                  ],
-                ),
+              _DocumentPreviewHeader(
+                document: doc, isText: _isText, canEdit: _contentLoaded && !_isTruncated,
+                isTruncated: _isTruncated, isEditing: _isEditing, saving: _saving,
+                onFlip: () => _controller.flip(reducedMotion: reducedMotion),
+                onToggleEdit: () => _toggleEdit(reducedMotion),
+                onSave: _saveEdit,
+                onCancelEdit: () => setState(() => _isEditing = false),
+                onCopy: _copyContent,
+                onShare: () => BusinessDocumentActions.share(context: context, documents: [doc]),
+                onClose: () => Navigator.of(context).pop(),
               ),
-              if (doc.isPdf)
-                IconButton(
-                  tooltip: 'Pantalla completa',
-                  onPressed: () => ConversationPdfViewer.show(
-                    context,
-                    pathOrUrl: doc.file.path,
-                    title: doc.name,
+              Divider(height: 1, color: colors.outlineVariant.withValues(alpha: 0.3)),
+              Expanded(
+                child: BusinessLibrary3dStage(
+                  document: doc, controller: _controller,
+                  onFlip: () => _controller.flip(reducedMotion: reducedMotion),
+                  backContent: _DocumentPreviewBody(
+                    document: doc, ext: _ext, isText: _isText, isMarkdown: _isMarkdown,
+                    isCode: _isCode, isEditing: _isEditing, editController: _editController,
+                    textFuture: _textFuture, onSaved: widget.onSaved,
                   ),
-                  icon: const Icon(CupertinoIcons.arrow_up_left_arrow_down_right, size: 17),
                 ),
-              if (_isText)
-                IconButton(
-                  tooltip: 'Copiar contenido',
-                  onPressed: _copyContent,
-                  icon: const Icon(CupertinoIcons.doc_on_doc, size: 18),
-                ),
-              IconButton(
-                tooltip: 'Compartir documento',
-                onPressed: () => BusinessDocumentActions.share(context: context, documents: [doc]),
-                icon: const Icon(CupertinoIcons.share, size: 19),
               ),
             ],
           ),
         ),
-        const Divider(height: 1, thickness: 0.8),
-        Flexible(
-          child: _DocumentPreviewBody(
-            document: doc,
-            ext: _ext,
-            isText: _isText,
-            isMarkdown: _isMarkdown,
-            isTabular: _isTabular,
-            isCode: _isCode,
-            textFuture: _textFuture,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _formatBadge(String ext, bool isDark) {
-    final label = ext.isEmpty ? 'DOC' : ext.toUpperCase();
-    final color = switch (ext) {
-      'pdf' => const Color(0xFF38BDF8),
-      'md' || 'markdown' => const Color(0xFF60A5FA),
-      'csv' || 'tsv' => const Color(0xFF34D399),
-      'json' || 'yaml' || 'yml' => const Color(0xFFFBBF24),
-      'dart' || 'kt' || 'py' || 'js' || 'ts' => const Color(0xFFA78BFA),
-      _ => isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1), width: 0.8),
       ),
-      child: Text(label, style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 10, fontWeight: FontWeight.w700, color: color)),
     );
   }
-
-  String _formatSize(int bytes) => bytes < 1024
-      ? '$bytes B'
-      : bytes < 1024 * 1024
-      ? '${(bytes / 1024).toStringAsFixed(0)} KB'
-      : '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }

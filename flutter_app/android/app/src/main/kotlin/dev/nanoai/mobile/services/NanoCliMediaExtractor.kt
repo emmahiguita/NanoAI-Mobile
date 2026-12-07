@@ -3,39 +3,12 @@ package dev.nanoai.mobile.services
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
+import java.net.URI
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
-
-/**
- * Formato multimedia individual resuelto para mostrar en la hoja de Búho AI.
- * Representa una variante descargable (Video MP4, Audio MP3/M4A o Foto HD).
- */
-data class ResolvedFormatItem(
-    val url: String,
-    val filename: String,
-    val mimeType: String,
-    val kind: String,
-    val quality: String,
-    val sizeBytes: Long? = null,
-    val sourceService: String = "Web",
-    val thumbnail: String? = null,
-    val title: String? = null,
-    val duration: String? = null,
-) {
-    fun toMap(): Map<String, Any?> = mapOf(
-        "url" to url,
-        "filename" to filename,
-        "mimeType" to mimeType,
-        "kind" to kind,
-        "quality" to quality,
-        "sizeBytes" to sizeBytes,
-        "sourceService" to sourceService,
-        "thumbnail" to thumbnail,
-        "title" to title,
-        "duration" to duration,
-        "verified" to true,
-    )
-}
 
 /**
  * Puente nativo hacia yt-dlp, gallery-dl y FFmpeg dentro del entorno Linux de Nano.
@@ -74,7 +47,58 @@ object NanoCliMediaExtractor {
         )
     }
 
+    private fun isSafeHttpUrl(url: String): Boolean {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty() || trimmed.startsWith("-")) return false
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return false
+        val scheme = uri.scheme?.lowercase()
+        return (scheme == "http" || scheme == "https") && !uri.host.isNullOrBlank()
+    }
+
+    /** Ejecuta un subproceso drenando stdout/stderr en paralelo antes de waitFor (evita deadlock de 64 KiB). */
+    private fun execWithTimeout(context: Context, command: List<String>, timeoutSec: Long): String? {
+        val pb = ProcessBuilder(command)
+        pb.environment().putAll(buildEnv(context))
+        val proc = pb.start()
+        val stdoutBuf = ByteArrayOutputStream()
+        val outThread = Thread({ readBounded(proc.inputStream, stdoutBuf, 2 * 1024 * 1024) }, "nano-cli-out").apply {
+            isDaemon = true
+            start()
+        }
+        val errThread = Thread({ runCatching { proc.errorStream.use { it.copyTo(java.io.OutputStream.nullOutputStream()) } } }, "nano-cli-err").apply {
+            isDaemon = true
+            start()
+        }
+        val finished = proc.waitFor(timeoutSec, TimeUnit.SECONDS)
+        if (!finished) {
+            proc.destroyForcibly()
+            return null
+        }
+        outThread.join(500)
+        errThread.join(200)
+        return stdoutBuf.toString(StandardCharsets.UTF_8.name())
+    }
+
+    private fun readBounded(stream: InputStream, sink: ByteArrayOutputStream, maxBytes: Int) {
+        runCatching {
+            stream.use { input ->
+                val buf = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    val take = minOf(n, maxBytes - total)
+                    if (take > 0) {
+                        sink.write(buf, 0, take)
+                        total += take
+                    }
+                }
+            }
+        }
+    }
+
     fun extractFormats(context: Context, url: String, serviceName: String): List<ResolvedFormatItem> {
+        if (!isSafeHttpUrl(url)) return emptyList()
         findBinary(context, "yt-dlp")?.let { bin ->
             val res = runYtDlp(context, bin, url, serviceName)
             if (res.isNotEmpty()) return res
@@ -88,17 +112,14 @@ object NanoCliMediaExtractor {
 
     private fun runYtDlp(context: Context, binary: File, url: String, service: String): List<ResolvedFormatItem> {
         return try {
-            val pb = ProcessBuilder(
-                binary.absolutePath, "--dump-single-json", "--no-playlist",
-                "--no-warnings", "--socket-timeout", "8", url,
-            )
-            pb.environment().putAll(buildEnv(context))
-            val proc = pb.start()
-            if (!proc.waitFor(12, TimeUnit.SECONDS)) {
-                proc.destroyForcibly()
-                return emptyList()
-            }
-            val out = proc.inputStream.bufferedReader().use { it.readText() }.trim()
+            val out = execWithTimeout(
+                context,
+                listOf(
+                    binary.absolutePath, "--dump-single-json", "--no-playlist",
+                    "--no-warnings", "--socket-timeout", "8", "--", url.trim(),
+                ),
+                12,
+            )?.trim() ?: return emptyList()
             if (!out.startsWith("{")) emptyList() else parseYtDlpJson(JSONObject(out), service)
         } catch (_: Exception) {
             emptyList()
@@ -139,16 +160,14 @@ object NanoCliMediaExtractor {
 
     private fun runGalleryDl(context: Context, binary: File, url: String, service: String): List<ResolvedFormatItem> {
         return try {
-            val pb = ProcessBuilder(binary.absolutePath, "--get-urls", "--range", "1-8", url)
-            pb.environment().putAll(buildEnv(context))
-            val proc = pb.start()
-            if (!proc.waitFor(10, TimeUnit.SECONDS)) {
-                proc.destroyForcibly()
-                return emptyList()
-            }
+            val out = execWithTimeout(
+                context,
+                listOf(binary.absolutePath, "--get-urls", "--range", "1-8", "--", url.trim()),
+                10,
+            ) ?: return emptyList()
             val ts = System.currentTimeMillis().toString().takeLast(6)
             val slug = service.lowercase().replace(Regex("[^a-z0-9]"), "")
-            proc.inputStream.bufferedReader().readLines().map { it.trim() }.filter { it.startsWith("http") }
+            out.lineSequence().map { it.trim() }.filter { it.startsWith("http") }
                 .mapIndexed { idx, imgUrl ->
                     val isVid = imgUrl.contains(".mp4")
                     ResolvedFormatItem(
@@ -159,7 +178,7 @@ object NanoCliMediaExtractor {
                         quality = if (isVid) "Video Galería #${idx + 1}" else "Foto HD #${idx + 1}",
                         sourceService = service,
                     )
-                }
+                }.toList()
         } catch (_: Exception) {
             emptyList()
         }

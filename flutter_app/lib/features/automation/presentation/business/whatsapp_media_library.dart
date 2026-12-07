@@ -10,7 +10,7 @@ class WhatsAppMediaLibrary extends StatefulWidget {
   static Future<void> show(BuildContext context) => showNanoGlassWindow<void>(
     context: context,
     useRootNavigator: true,
-
+    chrome: NanoWindowChrome.contentOwned,
     builder: (_) => const FractionallySizedBox(
       heightFactor: .9,
       child: WhatsAppMediaLibrary(),
@@ -96,21 +96,22 @@ class _WhatsAppMediaLibraryState extends State<WhatsAppMediaLibrary> {
 
   List<Map<String, dynamic>> get _ordered =>
       _rows.values.toList()..sort((a, b) {
-        final time = int.parse(
-          '${b['modified']}',
-        ).compareTo(int.parse('${a['modified']}'));
+        final bTime = int.tryParse('${b['modified'] ?? ''}') ?? 0;
+        final aTime = int.tryParse('${a['modified'] ?? ''}') ?? 0;
+        final time = bTime.compareTo(aTime);
         return time != 0 ? time : '${b['uri']}'.compareTo('${a['uri']}');
       });
 
   @override
   Widget build(BuildContext context) {
     final rows = _ordered;
-    return Material(
-      // El tema glass puede ser transparente: aísla el texto del modal inferior.
-      color: Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF0F172A)
-          : const Color(0xFFF8FAFC),
-      child: Column(
+    final colors = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Material(
+        // Hereda el tema activo y aísla el texto del fondo modal.
+        color: colors.surface,
+        child: Column(
         children: [
           ListTile(
             title: const Text('Multimedia de WhatsApp'),
@@ -171,6 +172,7 @@ class _WhatsAppMediaLibraryState extends State<WhatsAppMediaLibrary> {
                   ),
           ),
         ],
+      ),
       ),
     );
   }

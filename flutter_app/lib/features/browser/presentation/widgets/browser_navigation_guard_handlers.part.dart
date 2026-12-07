@@ -123,6 +123,7 @@ extension _BrowserNavigationGuardHandlers on BrowserWebViewNavigationGuard {
     }
     if (isTrusted) {
       final launched = await _dispatcher.launchExternalApp(uri);
+      if (!isAlive()) return NavigationActionPolicy.CANCEL;
       _dispatcher.logNavigation(
         navigation: FirewallSecurityCode.externalAppRequest.code,
         scheme: scheme,

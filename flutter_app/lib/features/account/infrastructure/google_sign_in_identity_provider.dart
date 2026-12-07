@@ -1,4 +1,5 @@
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/account_exceptions.dart';
 import 'google_oauth_configuration.dart';
 
@@ -29,6 +30,13 @@ class GoogleSignInIdentityProvider {
   final GoogleSignIn _client;
   final String _serverClientId;
   static final _initializations = Expando<Future<void>>();
+  static const String _restoreKey = 'nano_google_silent_restore';
+
+  /// Limpia la marca al cerrar sesión para no reabrir el selector de Google al arrancar.
+  static Future<void> clearSilentRestoreFlag() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_restoreKey);
+  }
 
   bool get _hasValidClientId => RegExp(
     r'^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$',
@@ -51,6 +59,9 @@ class GoogleSignInIdentityProvider {
   /// Intenta recuperar una sesión de Google ya autorizada en el dispositivo sin mostrar UI.
   Future<GoogleIdentity?> attemptSilentAuthenticate() async {
     if (!_hasValidClientId) return null;
+    // Solo intenta restaurar sin UI si el usuario ya inició sesión con Google antes.
+    final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool(_restoreKey) ?? false)) return null;
     try {
       await _initialize();
       final future = _client.attemptLightweightAuthentication();
@@ -88,6 +99,7 @@ class GoogleSignInIdentityProvider {
       if (account.id.trim().isEmpty || account.email.trim().isEmpty) {
         throw const GoogleSignInFailedException();
       }
+      await (await SharedPreferences.getInstance()).setBool(_restoreKey, true);
       return GoogleIdentity(
         id: account.id,
         email: account.email,

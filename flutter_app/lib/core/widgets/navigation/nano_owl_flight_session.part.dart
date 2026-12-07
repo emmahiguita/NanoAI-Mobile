@@ -39,7 +39,7 @@ class NanoOwlFlight {
     _owner._living.reportGestureMotion(this, Offset.zero);
   }
 
-  /// Sigue al puntero en el overlay y filtra el ruido sin aplazar una inversión.
+  /// Sigue al puntero dentro del área segura y filtra ruido sin aplazar inversiones.
   Offset move(DragUpdateDetails details) {
     final pointer = _owner._pointerInOverlay(_overlay, details.globalPosition);
     if (_entry == null || _landing.value != null || pointer == null) {
@@ -48,7 +48,10 @@ class NanoOwlFlight {
     final delta = pointer - _lastPointer;
     final displacement = pointer - _pointerDown;
     _lastPointer = pointer;
-    _bounds.value = origin.shift(displacement);
+    _bounds.value = _owner._clampBoundsToViewport(
+      _overlay,
+      origin.shift(displacement),
+    );
     final now = _elapsed.elapsed;
     final eventAt = details.sourceTimeStamp;
     final eventBefore = _lastEventAt;
@@ -98,7 +101,7 @@ class NanoOwlFlight {
 
   static const _shakeWindow = Duration(milliseconds: 220);
 
-  /// Conserva la posición de liberación y evita lanzar después de una pausa.
+  /// Conserva la liberación y recorta el búho al área segura antes del aterrizaje.
   Offset release(DragEndDetails details) {
     final lastSample = _lastWallAt;
     if (lastSample == null ||
@@ -108,7 +111,10 @@ class NanoOwlFlight {
     }
     final pointer = _owner._pointerInOverlay(_overlay, details.globalPosition);
     final displacement = (pointer ?? _lastPointer) - _pointerDown;
-    _bounds.value = origin.shift(displacement);
+    _bounds.value = _owner._clampBoundsToViewport(
+      _overlay,
+      origin.shift(displacement),
+    );
     return displacement;
   }
 
@@ -145,5 +151,34 @@ class NanoOwlFlight {
     entry?.dispose();
     _bounds.dispose();
     _landing.dispose();
+  }
+}
+
+/// Limita el búho al área segura del overlay raíz durante el gesto y el vuelo.
+extension _NanoOwlFlightViewport on NanoOwlFlightCoordinator {
+  /// Ajusta la cara al viewport y respeta los insets persistentes del dispositivo.
+  Rect _clampBoundsToViewport(OverlayState overlay, Rect bounds) {
+    final renderObject = overlay.context.findRenderObject();
+    if (renderObject is! RenderBox ||
+        !renderObject.attached ||
+        !renderObject.hasSize) {
+      return bounds;
+    }
+    final size = renderObject.size;
+    final insets =
+        MediaQuery.maybeOf(overlay.context)?.viewPadding ?? EdgeInsets.zero;
+    final left = insets.left.clamp(0.0, size.width).toDouble();
+    final top = insets.top.clamp(0.0, size.height).toDouble();
+    final right = (size.width - insets.right)
+        .clamp(left, size.width)
+        .toDouble();
+    final bottom = (size.height - insets.bottom)
+        .clamp(top, size.height)
+        .toDouble();
+    final width = bounds.width.clamp(0.0, right - left).toDouble();
+    final height = bounds.height.clamp(0.0, bottom - top).toDouble();
+    final x = bounds.left.clamp(left, right - width).toDouble();
+    final y = bounds.top.clamp(top, bottom - height).toDouble();
+    return Rect.fromLTWH(x, y, width, height);
   }
 }

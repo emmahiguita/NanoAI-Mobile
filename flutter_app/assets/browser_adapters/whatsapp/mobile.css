@@ -1,11 +1,7 @@
 /* Nano · WhatsApp Web mobile: 100% responsive móvil, adaptado ergonómicamente */
 :root {
-  --nano-wa-height: 100vh;
+  --nano-wa-height: 100%;
   --nano-wa-touch: 44px;
-}
-
-@supports (height: 100dvh) {
-  :root { --nano-wa-height: 100dvh; }
 }
 
 html.nano-wa-mobile-shell,
@@ -42,17 +38,19 @@ html.nano-wa-mobile-shell header:has([data-icon="community"]),
 html.nano-wa-mobile-shell header:has([data-icon="newsletter"]),
 html.nano-wa-mobile-shell header:has([data-icon="chats-filled"]),
 html.nano-wa-mobile-shell [role="navigation"],
-html.nano-wa-mobile-shell .two > div:not(:has(#side)):not(:has(#main)):not([data-testid="drawer-fullscreen"]):not(#wds-toast-container),
+html.nano-wa-mobile-shell .two > div:not(:has(#side)):not(:has(#main)):not([data-testid="drawer-fullscreen"]):not(#wds-toast-container):not(:has([role="menu"])):not(:has([role="dialog"])),
 html.nano-wa-mobile-shell [data-testid="drawer-right"]:not(:has(header)),
 html.nano-wa-mobile-shell [data-testid="drawer-right"]:empty,
 html.nano-wa-mobile-shell [data-testid="drawer-right"]:has(> span:only-child),
-html.nano-wa-mobile-shell .two > div:not(.nano-wa-list-host):not(.nano-wa-conversation-host):not(:has(#side)):not(:has(#main)):not(#wds-toast-container),
+html.nano-wa-mobile-shell .two > div:not(.nano-wa-list-host):not(.nano-wa-conversation-host):not(:has(#side)):not(:has(#main)):not(#wds-toast-container):not(:has([role="menu"])):not(:has([role="dialog"])),
 html.nano-wa-mobile-shell [data-testid="chatlist-header"],
 html.nano-wa-mobile-shell [data-testid="drawer-left"],
 html.nano-wa-mobile-shell [data-testid="drawer-middle"],
 html.nano-wa-mobile-shell [data-testid="download-windows-banner"],
 html.nano-wa-mobile-shell #side > div[role="button"][data-tab="4"],
 html.nano-wa-mobile-shell #side > div:has(span[data-icon="windows"]),
+html.nano-wa-mobile-shell #side > div:has([data-icon="laptop-windows"]),
+html.nano-wa-mobile-shell #side > div:has([data-icon="wa-desktop-upsell"]),
 html.nano-wa-mobile-shell #side > div:has(span[data-icon="apple-logo"]),
 html.nano-wa-mobile-shell div:has(> a[href*="whatsapp.com/download"]),
 html.nano-wa-mobile-shell .nano-wa-rail-host {
@@ -134,7 +132,7 @@ html.nano-wa-mobile-shell body:not(.nano-view-chat) .two > div:has(#side),
 html.nano-wa-mobile-shell body:not(.nano-view-chat) .nano-wa-list-host {
   display: flex !important;
   visibility: visible !important;
-  z-index: 10 !important;
+  z-index: 1 !important;
 }
 
 html.nano-wa-mobile-shell .two > div:has(#main),
@@ -146,7 +144,7 @@ html.nano-wa-mobile-shell body:not(.nano-view-chat) .two > div:has(#main),
 html.nano-wa-mobile-shell body:not(.nano-view-chat) .nano-wa-conversation-host {
   display: none !important;
   visibility: hidden !important;
-  z-index: 1 !important;
+  z-index: 0 !important;
 }
 
 /* 2. Vista Chat (únicamente cuando nano-view-chat está activo Y #main existe) */
@@ -154,14 +152,14 @@ html.nano-wa-mobile-shell body.nano-view-chat:has(#main) .two > div:has(#side),
 html.nano-wa-mobile-shell body.nano-view-chat:has(#main) .nano-wa-list-host {
   display: none !important;
   visibility: hidden !important;
-  z-index: 1 !important;
+  z-index: 0 !important;
 }
 
 html.nano-wa-mobile-shell body.nano-view-chat .two > div:has(#main),
 html.nano-wa-mobile-shell body.nano-view-chat .nano-wa-conversation-host {
   display: flex !important;
   visibility: visible !important;
-  z-index: 10 !important;
+  z-index: 1 !important;
 }
 
 /* Panel de lista de chats (#side) */
@@ -223,7 +221,7 @@ html.nano-wa-mobile-shell #main > header {
   display: flex !important;
   align-items: center !important;
   padding: 0 4px !important;
-  z-index: 20 !important;
+  z-index: 2 !important;
 }
 
 html.nano-wa-mobile-shell #nano-wa-header-back-btn {
@@ -241,7 +239,7 @@ html.nano-wa-mobile-shell #nano-wa-header-back-btn {
   cursor: pointer !important;
   pointer-events: auto !important;
   touch-action: manipulation !important;
-  z-index: 30 !important;
+  z-index: 3 !important;
 }
 
 /* Contenedor del contacto (avatar + nombre) */
@@ -305,29 +303,78 @@ html.nano-wa-mobile-shell #main .focusable-list-item div.x2fvf9 {
   box-sizing: border-box !important;
 }
 
-/* Barra inferior de escritura (composer) adaptativa al teclado */
-html.nano-wa-mobile-shell #main > footer {
+/* Barra inferior de escritura (composer) a ancho completo sin solapamientos */
+html.nano-wa-mobile-shell #main footer {
   position: relative !important;
   inset: auto !important;
   width: 100% !important;
   max-width: 100% !important;
   min-width: 0 !important;
   flex: 0 0 auto !important;
-  z-index: 30 !important;
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  z-index: 2 !important;
   padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* Portales globales (menú + de adjuntos, menú ⋮, emojis y modales) siempre encima del chat */
+html.nano-wa-mobile-shell #app > div > span:has(div, ul) {
+  position: relative;
+  z-index: 10000 !important;
+}
+
+html.nano-wa-mobile-shell [role="application"]:not(.two),
+html.nano-wa-mobile-shell [role="menu"],
+html.nano-wa-mobile-shell [role="dialog"],
+html.nano-wa-mobile-shell [data-animate-modal-popup="true"],
+html.nano-wa-mobile-shell [data-animate-modal-backdrop="true"],
+html.nano-wa-mobile-shell div:has(> ul[role="menu"]),
+html.nano-wa-mobile-shell div:has(> [data-animate-dropdown-item="true"]) {
+  z-index: 10000 !important;
+  pointer-events: auto !important;
+}
+
+html.nano-wa-mobile-shell #main footer > div,
+html.nano-wa-mobile-shell #main footer .copyable-area {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+html.nano-wa-mobile-shell #main footer div:has(> [contenteditable="true"]) {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
 }
 
 html.nano-wa-mobile-shell #side > header button,
 html.nano-wa-mobile-shell #side > header [role="button"],
 html.nano-wa-mobile-shell #main > header button,
-html.nano-wa-mobile-shell #main > header [role="button"],
-html.nano-wa-mobile-shell #main > footer button,
-html.nano-wa-mobile-shell #main > footer [role="button"] {
+html.nano-wa-mobile-shell #main > header [role="button"] {
   min-width: var(--nano-wa-touch);
   min-height: var(--nano-wa-touch);
 }
 
+html.nano-wa-mobile-shell #main footer,
+html.nano-wa-mobile-shell #main footer * {
+  pointer-events: auto !important;
+}
+
+html.nano-wa-mobile-shell #main [contenteditable="true"],
+html.nano-wa-mobile-shell #main [contenteditable="true"] * {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+  touch-action: manipulation !important;
+  cursor: text !important;
+}
+
 html.nano-wa-mobile-shell #main [contenteditable="true"] {
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 24px !important;
+  font-size: 16px !important;
   max-height: min(132px, 30vh) !important;
   overflow-y: auto !important;
   scroll-margin-bottom: 12px !important;

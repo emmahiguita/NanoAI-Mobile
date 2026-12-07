@@ -163,11 +163,12 @@ internal class NanoBrowserProfileManager {
     fun clearProfileCookies(rawName: String): Boolean {
         val name = resolveProfileName(rawName)
         return try {
-            val manager = if (isMultiProfileSupported()) {
-                ProfileStore.getInstance().getProfile(name)?.cookieManager
-                    ?: CookieManager.getInstance()
-            } else {
+            val manager = if (name == Profile.DEFAULT_PROFILE_NAME) {
                 CookieManager.getInstance()
+            } else {
+                // Nunca degradar al CookieManager global cuando se solicita limpiar un perfil aislado.
+                if (!isMultiProfileSupported()) return false
+                ProfileStore.getInstance().getProfile(name)?.cookieManager ?: return false
             }
             manager.removeAllCookies(null)
             manager.flush()

@@ -77,6 +77,9 @@ mixin _TerminalLifecycle on _TerminalStateBase {
   void didUpdateWidget(covariant NanoTerminal oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.visible != oldWidget.visible) _syncPtyVisibility();
+    if (widget.engineModelLabel != oldWidget.engineModelLabel) {
+      AgyBridgeServer.instance.updateModelLabel(widget.engineModelLabel);
+    }
   }
 
   /// Pausa lecturas sin cerrar el proceso interactivo de la pestaña.
@@ -122,6 +125,7 @@ mixin _TerminalLifecycle on _TerminalStateBase {
   /// Libera recursos propios al cerrar la pestaña. El entorno Linux es compartido.
   @override
   void dispose() {
+    AgyBridgeServer.instance.detachOwner(this);
     NanoContextualDrawerRegistry.instance.unregister(this);
     _saveHistory();
     _alive = false;

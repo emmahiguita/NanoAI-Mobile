@@ -126,9 +126,9 @@ class BrowserNavigationPolicy {
     if (s == 'http' || s == 'https') return false;
     if (_internalWebSchemes.contains(s)) return false;
     if (_blockedSchemes.contains(s)) return false;
-    if (_phoneSchemes.contains(scheme)) return false;
-    if (_emailSchemes.contains(scheme)) return false;
-    if (_storeSchemes.contains(scheme)) return false;
+    if (_phoneSchemes.contains(s)) return false;
+    if (_emailSchemes.contains(s)) return false;
+    if (_storeSchemes.contains(s)) return false;
     return _customSchemePattern.hasMatch(s);
   }
 

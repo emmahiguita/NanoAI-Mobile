@@ -37,8 +37,14 @@ class TerminalCommandBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final colors = theme.extension<NanoThemeExtension>()!.colors;
+    final isDark = theme.brightness == Brightness.dark;
+    final platform = theme.platform;
+    final isDesktop =
+        platform == TargetPlatform.windows ||
+        platform == TargetPlatform.linux ||
+        platform == TargetPlatform.macOS;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(12, compact ? 1 : 2, 12, compact ? 4 : 6),
@@ -46,7 +52,8 @@ class TerminalCommandBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!compact) ...[
+          // En escritorio el teclado físico cubre flechas, Tab, Backspace y Ctrl+C.
+          if (!compact && !isDesktop) ...[
             TerminalCommandAccessoryBar(
               controller: controller,
               onHistoryPrev: onHistoryPrev,
@@ -98,7 +105,9 @@ class TerminalCommandBar extends StatelessWidget {
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
-                          hintText: 'Comando Linux, agy, @bot o Enter vacío…',
+                          hintText: platform == TargetPlatform.windows
+                              ? 'Comando PowerShell, agy o @bot…'
+                              : 'Comando Linux, agy, @bot o Enter vacío…',
                           hintStyle: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 14,

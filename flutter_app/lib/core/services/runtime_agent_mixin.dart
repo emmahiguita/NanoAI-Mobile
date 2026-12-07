@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'runtime_channels.dart';
 
@@ -5,25 +6,33 @@ import 'runtime_channels.dart';
 mixin RuntimeAgentMixin on RuntimeChannelSupport {
   static const _agent = MethodChannel(NanoRuntimeChannels.agent);
 
-  /// true si el AgentAccessibilityService está conectado.
-  Future<Map<dynamic, dynamic>?> agentStatus() =>
-      invokeMapNullable(_agent, 'getStatus');
+  static bool get _isDesktop =>
+      defaultTargetPlatform != TargetPlatform.android &&
+      defaultTargetPlatform != TargetPlatform.iOS;
+
+  /// true si el AgentAccessibilityService está conectado (en escritorio devuelve modo desktop).
+  Future<Map<dynamic, dynamic>?> agentStatus() => _isDesktop
+      ? Future.value(const {'connected': false, 'desktop': true})
+      : invokeMapNullable(_agent, 'getStatus');
 
   /// Árbol de accesibilidad de la ventana activa como JSON.
-  Future<List<dynamic>> agentDumpScreen() =>
-      invokeListOrEmpty(_agent, 'dumpScreen');
+  Future<List<dynamic>> agentDumpScreen() => _isDesktop
+      ? Future.value(const [])
+      : invokeListOrEmpty(_agent, 'dumpScreen');
 
   /// Snapshot enriquecido `{package, nodes:[{..., depth}]}` para Selector Engine.
-  Future<Map<dynamic, dynamic>?> agentDumpSnapshot() =>
-      invokeMapNullable(_agent, 'dumpSnapshot');
+  Future<Map<dynamic, dynamic>?> agentDumpSnapshot() => _isDesktop
+      ? Future.value(const {'nodes': <Object?>[], 'desktop': true})
+      : invokeMapNullable(_agent, 'dumpSnapshot');
 
   /// Snapshot atómico: jerarquía semántica + screenshot PNG opcional.
   Future<Map<dynamic, dynamic>?> agentDumpAtomicSnapshot({
     bool includeScreenshot = true,
-  }) =>
-      invokeMapNullable(_agent, 'dumpAtomicSnapshot', {
-        'includeScreenshot': includeScreenshot,
-      });
+  }) => _isDesktop
+      ? Future.value(null)
+      : invokeMapNullable(_agent, 'dumpAtomicSnapshot', {
+          'includeScreenshot': includeScreenshot,
+        });
 
   @Deprecated(
     'Usa NanoAgentExecutor / NanoSelectorEngine: resuelve con '
@@ -114,11 +123,36 @@ mixin RuntimeAgentMixin on RuntimeChannelSupport {
   Future<bool> agentGlobalAction(String action) =>
       invokeBool(_agent, 'globalAction', {'action': action});
 
-  /// Lanza una app por packageName.
-  Future<bool> agentLaunchPackage(String packageName) =>
-      invokeBool(_agent, 'launchPackage', {'packageName': packageName});
+  /// Lanza una app por packageName (`clearTask` reinicia su pantalla inicial).
+  Future<bool> agentLaunchPackage(String packageName, {bool clearTask = false}) =>
+      invokeBool(_agent, 'launchPackage', {
+        'packageName': packageName,
+        if (clearTask) 'clearTask': true,
+      });
 
   /// Etiquetado de imagen on-device (ML Kit).
   Future<List<dynamic>> visionLabel(Uint8List pngBytes) =>
       invokeListOrEmpty(_agent, 'visionLabel', {'png': pngBytes});
+
+  /// Inicia el Modo Escaneo QA abriendo [targetPackage] con HUD flotante opcional.
+  Future<Map<dynamic, dynamic>?> agentStartFlowScan(
+    String targetPackage, {
+    bool showHud = true,
+  }) =>
+      invokeMapNullable(_agent, 'startFlowScan', {
+        'targetPackage': targetPackage,
+        'showHud': showHud,
+      });
+
+  /// Registra un checkpoint manual con el estado visible actual durante el escaneo.
+  Future<Map<dynamic, dynamic>?> agentMarkFlowCheckpoint() =>
+      invokeMapNullable(_agent, 'markFlowCheckpoint');
+
+  /// Estado actual del buffer de escaneo (`recording`, `hasCompletedSession`, `stepCount`).
+  Future<Map<dynamic, dynamic>?> agentFlowScanStatus() =>
+      invokeMapNullable(_agent, 'getFlowScanStatus');
+
+  /// Detiene y consume la sesión grabada devolviendo los pasos capturados.
+  Future<Map<dynamic, dynamic>?> agentStopFlowScan() =>
+      invokeMapNullable(_agent, 'stopFlowScan');
 }

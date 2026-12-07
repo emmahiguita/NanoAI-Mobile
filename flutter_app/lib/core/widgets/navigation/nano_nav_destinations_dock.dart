@@ -9,11 +9,25 @@ import 'nano_fab_button.dart';
 import 'nano_nav_destination_item.dart';
 import 'nano_owl_living_controller.dart';
 
-/// Separa la fila de pestañas del FAB para que solo la selección siga el dedo
-/// y transmite deslizamientos/selecciones al bus vivo de Nano.
+/// Fila de destinos principales (Inicio, Modelos, Terminal) y FAB independiente dentro del dock.
+///
+/// 1. Qué hace: Alinea los 3 destinos en una pista táctil continua (`NanoDockTabStrip`)
+///    y coloca el FAB de Nano AI a la derecha sin compartir gestos de arrastre.
+/// 2. Para qué sirve: Mantiene la navegación principal estable con objetivo táctil accesible
+///    (>= 48 dp efectivos con el padding de la cápsula) y sin distorsión vertical.
+/// 3. Cómo funciona: Sincroniza el índice seleccionado con `nanoOwlLivingProvider` y delega
+///    el cambio de destino al router propietario mediante [onSelect].
+/// 4. Entradas y salidas: Recibe [selected], [brightness], [compact] y emite [onSelect].
+/// 5. Dependencias: [NanoDockTabStrip], [NanoNavDestinationItem], [NanoFabButton], [nanoOwlLivingProvider].
+/// 6. Estado modificado: Notifica la pestaña activa al bus visual del búho; no almacena estado propio.
+/// 7. Errores controlados: Tolera `selected == null` devolviendo índice `-1` sin excepción.
+/// 8. Responsabilidad arquitectónica: Capa Core/Presentation (fila de destinos del dock Liquid Glass).
 class NanoNavDestinationsDock extends ConsumerWidget {
-  static const double rowHeight = 42;
-  static const double tabHeight = 36;
+  /// Altura ergonómica de la fila del dock (52 + 4 dp de padding vertical = 56 dp efectivos).
+  static const double rowHeight = 52;
+
+  /// Altura de cada celda táctil de destino para evitar aplastamiento tipográfico.
+  static const double tabHeight = 46;
 
   const NanoNavDestinationsDock({
     super.key,
@@ -36,20 +50,29 @@ class NanoNavDestinationsDock extends ConsumerWidget {
     onSelect(dest);
   }
 
-  /// Conserva las medidas de la cápsula y entrega la selección al router.
+  /// Conserva las medidas de la cápsula sin alturas rígidas que recorten texto o distorsionen el FAB.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     const destinations = NanoDestination.bottomBarDestinations;
     final living = ref.read(nanoOwlLivingProvider.notifier);
-    return SizedBox(
-      height: rowHeight,
+    // Ajusta suavemente la altura mínima ante escalado tipográfico de accesibilidad (sin recorte).
+    final textScale = MediaQuery.textScalerOf(context)
+        .clamp(minScaleFactor: 0.85, maxScaleFactor: 1.15)
+        .scale(10.5) /
+        10.5;
+    final adaptiveTabHeight = tabHeight * (textScale > 1.0 ? textScale : 1.0);
+    final adaptiveRowHeight = rowHeight + (adaptiveTabHeight - tabHeight);
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: adaptiveRowHeight),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
             child: NanoDockTabStrip(
               selectedIndex: selected == null ? -1 : destinations.indexOf(selected!),
               count: destinations.length,
-              height: tabHeight,
+              height: adaptiveTabHeight,
               brightness: brightness,
               onDragProgress: (p) => living.reportTabStripDrag(-0.85 + p * 0.65),
               onDragFinished: living.endTabStripDrag,
@@ -60,8 +83,8 @@ class NanoNavDestinationsDock extends ConsumerWidget {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: SizedBox(
-                          height: tabHeight,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: adaptiveTabHeight),
                           child: NanoNavDestinationItem(
                             destination: destination,
                             isSelected: selected == destination,
@@ -79,10 +102,16 @@ class NanoNavDestinationsDock extends ConsumerWidget {
           const SizedBox(width: 4),
           Padding(
             padding: const EdgeInsets.only(right: 2),
-            child: NanoFabButton(
-              size: compact ? 38.0 : 40.0,
-              brightness: brightness,
-              selectedTabIndex: selected == null ? -1 : destinations.indexOf(selected!),
+            child: ConstrainedBox(
+              // Garantiza objetivo táctil accesible >= 48 dp sin agrandar ni deformar el orbe visual.
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Center(
+                child: NanoFabButton(
+                  size: compact ? 42.0 : 44.0,
+                  brightness: brightness,
+                  selectedTabIndex: selected == null ? -1 : destinations.indexOf(selected!),
+                ),
+              ),
             ),
           ),
         ],

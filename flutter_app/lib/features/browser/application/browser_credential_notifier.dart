@@ -1,12 +1,7 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nanoai/features/browser/domain/browser_credential_model.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_credential_vault.dart';
-
-final browserCredentialVaultProvider = FutureProvider<BrowserCredentialVault>((ref) async {
-  final prefs = await SharedPreferences.getInstance();
-  return BrowserCredentialVault(prefs);
-});
 
 final browserCredentialProvider =
     StateNotifierProvider<BrowserCredentialNotifier, List<BrowserCredential>>((ref) {
@@ -17,17 +12,23 @@ class BrowserCredentialNotifier extends StateNotifier<List<BrowserCredential>> {
   BrowserCredentialVault? _vault;
 
   BrowserCredentialNotifier() : super([]) {
-    _init();
+    unawaited(_init());
   }
 
   Future<void> _init() async {
-    _vault = await BrowserCredentialVault.create();
-    await refresh();
+    try {
+      _vault = await BrowserCredentialVault.create();
+      if (!mounted) return;
+      await refresh();
+    } catch (_) {
+      // Ignora fallos iniciales de Keystore sin propagar excepciones sin capturar.
+    }
   }
 
   Future<void> refresh() async {
     _vault ??= await BrowserCredentialVault.create();
     final list = await _vault!.getAllCredentials();
+    if (!mounted) return;
     // Ordenar por última vez usado descendente
     list.sort((a, b) => b.lastUsedAt.compareTo(a.lastUsedAt));
     state = list;
@@ -72,6 +73,7 @@ class BrowserCredentialNotifier extends StateNotifier<List<BrowserCredential>> {
   Future<void> clearAll() async {
     _vault ??= await BrowserCredentialVault.create();
     await _vault!.clearAll();
+    if (!mounted) return;
     state = [];
   }
 }

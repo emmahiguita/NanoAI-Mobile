@@ -7,6 +7,7 @@ library;
 
 import 'dart:convert';
 import '../../../../../core/services/linux_command_line.dart';
+import '../../../../../core/services/terminal_dependencies.dart';
 import '../../platform/linux_tool_adapter.dart';
 import '../platform_verification.dart';
 import '../tool_call.dart';
@@ -92,6 +93,9 @@ class LinuxToolHandler {
           timeout: timeout,
         );
       default:
+        if ((call.args?['distro'] as String?)?.toLowerCase() == 'alpine') {
+          return _executeInAlpine(arg, timeout: timeout);
+        }
         final extraArgs = call.args?['arguments'] ?? call.args?['args'];
         try {
           if (extraArgs != null && extraArgs is! List) {
@@ -155,6 +159,34 @@ class LinuxToolHandler {
     }
     return '[linux] $tool · código ${result.exitCode ?? 'sin salida'}'
         '${detail.isEmpty ? '' : ': ${_bounded(detail)}'}';
+  }
+
+  /// Ejecuta un comando dentro de Alpine ARM64 (PRoot sin root), instalando ~3.8 MB si falta.
+  Future<String> _executeInAlpine(String cmd, {Duration? timeout}) async {
+    final deps = TerminalDependencies.instance;
+    if (deps.alpine == null || deps.proot == null) await deps.initAll();
+    final alpine = deps.alpine, proot = deps.proot;
+    if (alpine == null || proot == null) return '[alpine] Subsistema PRoot/Alpine no disponible.';
+    if (!await alpine.isInstalled()) {
+      await alpine.install(onProgress: (_, _) {});
+      if (!await alpine.isInstalled()) return '[alpine] No se pudo instalar Alpine ARM64.';
+    }
+    final session = await alpine.start();
+    final out = StringBuffer(), err = StringBuffer();
+    final code = await proot.exec(
+      rootfs: session.rootfsPath,
+      command: '/bin/sh',
+      args: ['-c', cmd],
+      onOut: out.writeln,
+      onErr: err.writeln,
+      timeout: timeout ?? const Duration(seconds: 120),
+    );
+    final stdoutText = out.toString().trim(), stderrText = err.toString().trim();
+    if (code != 0) {
+      return '[alpine] código $code${stderrText.isEmpty ? '' : ': ${_bounded(stderrText)}'}';
+    }
+    return 'Alpine →\n${stdoutText.isEmpty ? '(sin salida)' : _bounded(stdoutText)}'
+        '${stderrText.isEmpty ? '' : '\nstderr: ${_bounded(stderrText)}'}';
   }
 
   /// Limita la salida que entra al turno del agente y señala el recorte.

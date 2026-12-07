@@ -13,14 +13,16 @@ import '../../features/chat/application/chat_message_manager.dart';
 import '../../features/chat/application/chat_model_service.dart';
 import '../../features/chat/application/chat_notifier_listener.dart';
 import '../../features/chat/application/chat_send_use_case.dart';
-import '../../features/chat/application/chat_tool_coordinator.dart';
+import '../../features/chat/application/chat_voice_action_interceptor.dart';
 import '../../features/chat/application/chat_voice_coordinator.dart';
 import '../../features/chat/domain/chat_vision_adapter.dart';
+import '../../features/chat/domain/stream_sanitizer.dart';
 import '../models/catalog_models.dart';
 import '../models/chat_models.dart';
 import '../services/chat_history_store.dart';
 import '../services/llm_engine_client.dart';
 import '../services/runtime_engine.dart';
+import '../services/voice/nano_hybrid_stt_service.dart';
 
 part '../../features/chat/application/chat_notifier_actions.dart';
 part '../../features/chat/application/chat_notifier_attachments.part.dart';
@@ -32,11 +34,11 @@ class ChatNotifier extends StateNotifier<ChatState>
     implements ChatActionListener {
   final ChatMessageManager _msgManager;
   final ChatModelService _modelService;
-  final ChatToolCoordinator _toolCoordinator;
   final ChatVoiceCoordinator _voiceCoordinator;
   final ChatVisionAdapter _visionAdapter;
   final ChatSendUseCase _sendUseCase;
   final LLMEngineClient Function() _getEngine;
+  Future<void>? _initFuture;
   String? _lastLinuxFilePath;
 
   LLMEngineClient get _engine => _getEngine();
@@ -58,7 +60,6 @@ class ChatNotifier extends StateNotifier<ChatState>
     bool autoInit = true,
   }) : _msgManager = ChatMessageManager(historyStore),
        _modelService = ChatModelService(ref),
-       _toolCoordinator = ChatToolCoordinator(),
        _voiceCoordinator = ChatVoiceCoordinator(ref),
        _visionAdapter = visionAdapter ?? MlKitChatVisionAdapter(),
        _getEngine = (() => ref.read(runtimeEngineProvider.notifier).client),
@@ -71,7 +72,7 @@ class ChatNotifier extends StateNotifier<ChatState>
          initialState ??
              ChatState(availableModels: [for (final m in NeuralCatalog.chatModels) m.name]),
        ) {
-    if (autoInit) _initAsync();
+    if (autoInit) _initFuture = _initAsync();
   }
 
   ChatNotifier(
@@ -108,38 +109,32 @@ class ChatNotifier extends StateNotifier<ChatState>
     await _modelService.restoreModel(
       isMounted: () => mounted,
       onModelRestored: ({required model, required path, required connection}) =>
-          state = state.copyWith(
-            activeModel: model,
-            activeModelPath: path,
-            connection: connection,
-          ),
+          state = state.copyWith(activeModel: model, activeModelPath: path, connection: connection),
     );
-    final restored = await _msgManager.restoreMessages(
-      isMounted: () => mounted,
-    );
+    if ((Platform.isWindows || Platform.isLinux || Platform.isMacOS) &&
+        state.activeModelPath != null) {
+      unawaited(refreshEngine());
+    }
+    final restored = await _msgManager.restoreMessages(isMounted: () => mounted);
     if (restored != null && mounted) state = state.copyWith(messages: restored);
   }
 
-  Future<void> _checkEngine({String? model, int? expectedRevision}) async {
-    await _modelService.checkEngine(
-      activeModel: model ?? state.activeModel,
-      expectedRevision: expectedRevision,
-      isMounted: () => mounted,
-      onStateUpdated: ({required model, required connection, required online}) =>
-          state = state.copyWith(
-            activeModel: model,
-            connection: connection,
-            engineOnline: online,
-          ),
-    );
-  }
+  Future<void> _checkEngine({String? model, int? expectedRevision}) =>
+      _modelService.checkEngine(
+        activeModel: model ?? state.activeModel,
+        expectedRevision: expectedRevision,
+        isMounted: () => mounted,
+        onStateUpdated: ({required model, required connection, required online}) =>
+            state = state.copyWith(activeModel: model, connection: connection, engineOnline: online),
+      );
 
   Future<void> send(String text) async {
-    final t = text.trim();
-    if (t.isEmpty || state.generating) return;
+    final raw = text.trim();
+    if ((raw.isEmpty && state.attachments.isEmpty) || state.generating) return;
+    final t = raw.isNotEmpty ? raw : 'Analiza el archivo adjunto.';
     _msgManager.historyTouched = true;
     _sendUseCase.coordinator.reset();
-    _toolCoordinator.reset();
+    _sendUseCase.toolCoordinator.reset();
     if (state.pendingTool != null) {
       state = state.copyWith(pendingTool: null, pendingToolDescription: null);
     }
@@ -152,6 +147,7 @@ class ChatNotifier extends StateNotifier<ChatState>
       attachmentNames: [for (final a in state.attachments) a.name],
     );
     final attachments = state.attachments;
+    final generationId = _sendUseCase.streamSession.beginGeneration();
     state = state.copyWith(
       messages: [...state.messages, userMsg],
       input: '',
@@ -162,10 +158,13 @@ class ChatNotifier extends StateNotifier<ChatState>
     unawaited(_msgManager.persistMessages(state.messages));
 
     try {
+      await _initFuture;
+      // Verifica que la generación siga vigente tras esperar la hidratación inicial.
+      if (!_sendUseCase.streamSession.isGenerationCurrent(generationId, mounted)) return;
       await _sendUseCase.execute(
         text: t,
         attachments: attachments,
-        generationId: _sendUseCase.streamSession.beginGeneration(),
+        generationId: generationId,
         activeModelPath: state.activeModelPath,
         activeModel: state.activeModel,
         sessionId: _modelService.sessionId,
@@ -177,6 +176,7 @@ class ChatNotifier extends StateNotifier<ChatState>
         listener: this,
       );
     } finally {
+      _releaseStaleGeneration(generationId);
       await _deleteAttachmentMedia(attachments);
     }
   }

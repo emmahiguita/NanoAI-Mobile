@@ -5,7 +5,7 @@ extension _NanoDrawerViewport on _NanoDrawerContentInsetState {
   /// Reserva solo el espacio inferior que necesita el acceso flotante al menú.
   Widget _buildDrawerViewport({
     required NanoDrawerLayout layout,
-    required MediaQueryData media,
+    required double viewInsetsBottom,
     required Animation<double> progress,
     required Animation<double> side,
     required bool isDrawerOpen,
@@ -15,17 +15,12 @@ extension _NanoDrawerViewport on _NanoDrawerContentInsetState {
     required Widget content,
   }) {
     final floatingAccess =
-        hasRail && !hasInlineHeader && media.viewInsets.bottom == 0;
+        hasRail && !hasInlineHeader && viewInsetsBottom == 0;
     final reserve = floatingAccess
         ? NanoDrawerLayout.floatingAccessReserve
         : 0.0;
-    final page = MediaQuery(
-      data: media.copyWith(
-        padding: media.padding.copyWith(bottom: media.padding.bottom + reserve),
-        viewPadding: media.viewPadding.copyWith(
-          bottom: media.viewPadding.bottom + reserve,
-        ),
-      ),
+    final page = _DrawerReserveMediaQuery(
+      reserve: reserve,
       child: IgnorePointer(
         ignoring: isDrawerOpen,
         child: ExcludeFocus(
@@ -61,5 +56,28 @@ extension _NanoDrawerViewport on _NanoDrawerContentInsetState {
         ),
       ],
     );
+  }
+}
+
+/// Conserva el nodo [MediaQuery] en la misma profundidad del árbol para no remontar
+/// rutas hijas mientras aísla la lectura de métricas respecto a [NanoDrawerContentInset].
+class _DrawerReserveMediaQuery extends StatelessWidget {
+  const _DrawerReserveMediaQuery({required this.reserve, required this.child});
+
+  final double reserve;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final data = reserve == 0
+        ? media
+        : media.copyWith(
+            padding: media.padding.copyWith(bottom: media.padding.bottom + reserve),
+            viewPadding: media.viewPadding.copyWith(
+              bottom: media.viewPadding.bottom + reserve,
+            ),
+          );
+    return MediaQuery(data: data, child: child);
   }
 }

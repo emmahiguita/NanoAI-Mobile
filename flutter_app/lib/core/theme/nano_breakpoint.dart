@@ -19,11 +19,43 @@ abstract final class NanoBreakpoints {
   static const double expandedMax = 1280;
   static const double largeMax = 1920;
   static const double compactHeight = 520;
+  static const double desktopWebNavigationMinWidth = 1080;
+
+  /// Ancho mínimo que deja 748 px al Chat y 332 px al dock de modelos.
+  static const double desktopModelsPanelMinWidth = 1080;
+
+  /// Detecta Windows/macOS/Linux nativo sin clasificar Android o iOS como desktop.
+  static bool isNativeDesktopPlatform({
+    required bool isWeb,
+    required TargetPlatform platform,
+  }) =>
+      !isWeb &&
+      (platform == TargetPlatform.windows ||
+          platform == TargetPlatform.linux ||
+          platform == TargetPlatform.macOS);
+
+  /// Usa el rail en escritorio nativo a cualquier ancho y en web solo desde 1080 px.
+  static bool usesDesktopNavigation({
+    required double width,
+    required bool isWeb,
+    required TargetPlatform platform,
+  }) =>
+      isNativeDesktopPlatform(isWeb: isWeb, platform: platform) ||
+      (isWeb && width >= desktopWebNavigationMinWidth);
+
+  /// Conserva el chrome amplio existente y lo adapta a ventanas desktop nativas estrechas.
+  static bool usesDesktopChrome({
+    required double width,
+    required bool isWeb,
+    required TargetPlatform platform,
+  }) =>
+      width >= desktopWebNavigationMinWidth ||
+      isNativeDesktopPlatform(isWeb: isWeb, platform: platform);
 
   /// Cota máxima de ancho del contenido principal. `compact` usa el ancho
   /// completo (mobile first); medium+ acota para evitar el "estirar una
   /// columna hasta ocupar la pantalla" en tablet/desktop.
-  static const double _contentMax = 1280;
+  static const double _contentMax = 1440;
   static const double contentMaxWidth = _contentMax;
 
   /// Clasifica por ancho disponible.

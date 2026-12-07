@@ -25,6 +25,7 @@ class ModelsSearchAndFilter extends StatelessWidget {
   final String activeFilter;
   final ValueChanged<String> onFilterChanged;
   final ValueChanged<String>? onSearchChanged;
+  /// Presenta las familias en varias filas dentro de la columna compacta de escritorio.
   final bool isCompact;
   final bool showFilters;
   final VoidCallback? onClose;
@@ -39,28 +40,32 @@ class ModelsSearchAndFilter extends StatelessWidget {
     'SD / Local',
   ];
 
+  /// En vistas compactas envuelve las familias para que ninguna quede fuera del panel.
   @override
   Widget build(BuildContext context) {
     if (!showFilters) return const SizedBox.shrink();
 
+    final pills = filterOptions.map((option) {
+      return IosSegmentPill(
+        label: option,
+        icon: _iconForFilter(option),
+        selected: activeFilter == option,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onFilterChanged(option);
+        },
+      );
+    }).toList();
+    if (isCompact) {
+      return Wrap(spacing: 6, runSpacing: 6, children: pills);
+    }
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
       child: Row(
         children: [
-          for (final option in filterOptions)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: IosSegmentPill(
-                label: option,
-                icon: _iconForFilter(option),
-                selected: activeFilter == option,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onFilterChanged(option);
-                },
-              ),
-            ),
+          for (final pill in pills)
+            Padding(padding: const EdgeInsets.only(right: 6), child: pill),
         ],
       ),
     );

@@ -115,19 +115,16 @@ abstract final class ConversationGroupResolver {
   }
 
   /// Verifica si el título es un marcador genérico de fallback o una mención de chat
+  static const Set<String> _genericMarkers = {
+    'tú', 'tu', 'you', 'conversación', 'conversacion', 'grupo', 'chat', 'whatsapp',
+  };
+
   static bool isGenericTitle(String? title) {
     if (title == null) return true;
     final lower = title.trim().toLowerCase();
     return lower.isEmpty ||
-        lower == 'tú' ||
-        lower == 'tu' ||
-        lower == 'you' ||
-        lower == 'conversación' ||
-        lower == 'conversacion' ||
+        _genericMarkers.contains(lower) ||
         lower.startsWith('@') ||
-        lower == 'grupo' ||
-        lower == 'chat' ||
-        lower == 'whatsapp' ||
         lower.startsWith('grupo de whatsapp') ||
         lower.startsWith('chat de whatsapp') ||
         lower.startsWith('contacto whatsapp') ||

@@ -133,10 +133,10 @@ abstract final class BrowserSystemWebSession {
   /// Si no hay Custom Tabs, usa el navegador predeterminado del teléfono.
   static Future<bool> open(Uri uri) async {
     if (!canOpen(uri)) return false;
-    ChromeSafariBrowser? tab;
+    _AutoDisposeCustomTab? tab;
     try {
       if (await ChromeSafariBrowser.isAvailable()) {
-        tab = ChromeSafariBrowser();
+        tab = _AutoDisposeCustomTab();
         await tab.open(
           url: WebUri(uri.toString()),
           settings: ChromeSafariBrowserSettings(showTitle: true),
@@ -151,5 +151,13 @@ abstract final class BrowserSystemWebSession {
     } catch (_) {
       return false;
     }
+  }
+}
+
+/// Libera automáticamente el MethodChannel de [ChromeSafariBrowser] al cerrarse la pestaña.
+class _AutoDisposeCustomTab extends ChromeSafariBrowser {
+  @override
+  void onClosed() {
+    dispose();
   }
 }

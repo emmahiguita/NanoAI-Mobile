@@ -3,184 +3,186 @@ package dev.nanoai.mobile.channels
 import android.Manifest
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.speech.RecognitionListener
-import android.speech.RecognitionService
-import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.util.Log
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
 
 /**
- * Motor de reconocimiento de voz con cadena de fallback on-device, baja latencia
- * de silencio final (0.9s - 1.25s) y rescate de transcripción parcial.
+ * QUÉ HACE: Coordina la captura PCM 16 kHz con VAD adaptativo y el reconocimiento ASR
+ * nativo de Android priorizando `GoogleTTSRecognitionService`.
+ *
+ * CÓMO FUNCIONA: Distingue `finishListening()` (transcribir lo hablado) de
+ * `cancelRecognition()` (abortar), conserva `lastUntranscribedPcm` si el pipe OEM
+ * falla y delega el fallback entre servicios [SpeechRecognizer] a [NanoSpeechServiceRunner].
+ *
+ * POR QUÉ EXISTE: Evita pérdida de frases, contaminación del stream parcial e hilos
+ * zombi manteniendo el coordinador por debajo de 200 líneas.
  */
 internal class NanoSpeechRecognizerEngine(
     private val context: Context,
     private val partialSinkProvider: () -> EventChannel.EventSink?,
 ) {
     companion object {
-        private const val TAG = "NanoSpeech"
         private const val TTS_PACKAGE = "com.google.android.tts"
-        private const val COMPLETE_SILENCE_MS = 1250
-        private const val POSSIBLY_COMPLETE_SILENCE_MS = 900
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val vadExecutor = Executors.newSingleThreadExecutor()
     private var recognizer: SpeechRecognizer? = null
-    private var pendingRecognitionResult: MethodChannel.Result? = null
-    private var lastWorkingRecognizer: Pair<String, ComponentName?>? = null
+    private var activeVad: NanoContinuousVadCapture? = null
+    private var pendingResult: MethodChannel.Result? = null
+    private var lastWorkingService: Pair<String, ComponentName?>? = null
+    private var pipeSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    @Volatile private var lastUntranscribedPcm: ByteArray? = null
 
-    fun startListening(language: String, result: MethodChannel.Result) {
+    /** Devuelve y limpia cualquier bloque PCM que el pipe OEM rechazó transcribir. */
+    fun consumeUntranscribedPcm(): ByteArray? = lastUntranscribedPcm.also { lastUntranscribedPcm = null }
+
+    /** Captura una frase o párrafo completo en PCM 16 kHz vía VAD adaptativo. */
+    fun captureUtterancePcm(manualDictation: Boolean, result: MethodChannel.Result) {
+        val rescued = consumeUntranscribedPcm()
+        if (rescued != null && rescued.isNotEmpty()) return result.success(rescued)
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            result.error("mic_permission_denied", "Permiso de micrófono no concedido", null)
-            return
-        }
-        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            result.error("speech_unavailable", "Reconocimiento de voz no disponible", null)
-            return
+            return result.error("mic_permission_denied", "Permiso de micrófono no concedido", null)
         }
         cancelRecognition()
-        pendingRecognitionResult = result
-        val services = recognitionServices()
-        val preferred = lastWorkingRecognizer
-        val ordered = if (preferred != null && preferred.first == language && preferred.second in services) {
-            listOf(preferred.second) + services.filter { it != preferred.second }
-        } else {
-            services
-        }
-        startWithService(ordered, 0, language, result)
-    }
-
-    fun cancelRecognition() {
-        recognizer?.cancel()
-        recognizer?.destroy()
-        recognizer = null
-        pendingRecognitionResult?.success(null)
-        pendingRecognitionResult = null
-    }
-
-    fun close() {
-        pendingRecognitionResult?.error("activity_destroyed", "Pantalla cerrada", null)
-        pendingRecognitionResult = null
-        recognizer?.destroy()
-        recognizer = null
-    }
-
-    private fun recognitionServices(): List<ComponentName?> {
-        val intent = Intent(RecognitionService.SERVICE_INTERFACE)
-        val infos = context.packageManager.queryIntentServices(intent, 0).mapNotNull { it.serviceInfo }
-        fun components(list: List<android.content.pm.ServiceInfo>) =
-            list.map { ComponentName(it.packageName, it.name) }
-        val googleTts = components(infos.filter { it.packageName == TTS_PACKAGE })
-        val others = components(infos.filter {
-            it.packageName != TTS_PACKAGE && it.packageName != "com.google.android.as"
-        })
-        val aiai = components(infos.filter { it.packageName == "com.google.android.as" })
-        // Prioriza reconocedor por defecto del sistema y Google TTS; evita bloquear con AiAi en Android 15+.
-        return (listOf<ComponentName?>(null) + googleTts + others + aiai).distinct()
-    }
-
-    private fun buildRecognitionIntent(language: String, minimal: Boolean): Intent =
-        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
-            if (!minimal) {
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, COMPLETE_SILENCE_MS)
-                putExtra(
-                    RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,
-                    POSSIBLY_COMPLETE_SILENCE_MS,
-                )
+        pendingResult = result
+        val vad = NanoContinuousVadCapture(manualDictation = manualDictation).also { activeVad = it }
+        vadExecutor.execute {
+            val pcm = vad.captureUtterance(
+                onRms = { rms -> emitEventIfActive(result, rms) },
+                onSpeechStarted = { emitEventIfActive(result, mapOf("status" to "speech_started")) },
+            )
+            mainHandler.post {
+                if (activeVad === vad) activeVad = null
+                if (pendingResult === result) {
+                    pendingResult = null
+                    result.success(pcm)
+                }
             }
         }
+    }
 
-    private fun startWithService(
-        services: List<ComponentName?>,
-        serviceIndex: Int,
+    /** Inicia escucha nativa y entrega el texto final reconocido en [result]. */
+    fun startListening(
         language: String,
         result: MethodChannel.Result,
+        biasingStrings: List<String> = emptyList(),
     ) {
-        if (serviceIndex >= services.size) {
-            finishError(result, "speech_unavailable", "ningún motor respondió")
-            return
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            return result.error("mic_permission_denied", "Permiso de micrófono no concedido", null)
         }
-        val service = services[serviceIndex]
-        val rec = if (service == null) SpeechRecognizer.createSpeechRecognizer(context)
-        else SpeechRecognizer.createSpeechRecognizer(context, service)
-        recognizer = rec
-        var lastPartial = ""
-        rec.setRecognitionListener(object : RecognitionListener {
-            override fun onResults(results: Bundle?) {
-                val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                val text = matches?.firstOrNull()?.takeIf { it.isNotBlank() } ?: lastPartial
-                rec.destroy()
-                if (recognizer === rec) recognizer = null
-                mainHandler.post {
-                    if (pendingRecognitionResult !== result) return@post
-                    if (text.isNotBlank()) lastWorkingRecognizer = language to service
-                    partialSinkProvider()?.success(text)
-                    finishSuccess(result, text.takeIf { it.isNotEmpty() })
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            return result.error("speech_unavailable", "Reconocimiento de voz no disponible", null)
+        }
+        cancelRecognition()
+        lastUntranscribedPcm = null
+        pendingResult = result
+        val ordered = NanoSpeechNBestPicker.orderedServices(context, language, lastWorkingService, TTS_PACKAGE)
+        if (pipeSupported) {
+            startWithVad(ordered, language, biasingStrings, result)
+        } else {
+            NanoSpeechServiceRunner.startWithService(
+                context = context,
+                mainHandler = mainHandler,
+                services = ordered,
+                index = 0,
+                language = language,
+                biasing = biasingStrings,
+                isStillActive = { pendingResult === result },
+                hasWorkingService = { lastWorkingService != null },
+                onRecognizerCreated = { recognizer = it },
+                onRecognizerReleased = ::releaseRecognizer,
+                onWorkingService = { lastWorkingService = it },
+                onPartial = { emitEventIfActive(result, it) },
+                onFinalSuccess = { finishSuccess(result, it) },
+                onFinalError = { code, message -> finishError(result, code, message) },
+            )
+        }
+    }
+
+    private fun startWithVad(
+        ordered: List<ComponentName?>,
+        language: String,
+        biasingStrings: List<String>,
+        result: MethodChannel.Result,
+    ) {
+        val vad = NanoContinuousVadCapture().also { activeVad = it }
+        val preferredService = ordered.firstOrNull { it != null }
+        NanoAudioPipeTranscriber.runVadTurn(
+            vadExecutor, context, mainHandler, vad, preferredService, language, biasingStrings,
+            onRms = { rms -> emitEventIfActive(result, rms) },
+            onSpeechStarted = { emitEventIfActive(result, mapOf("status" to "speech_started")) },
+            onPartial = { partial -> emitEventIfActive(result, partial) },
+        ) { pipeRes ->
+            if (activeVad === vad) activeVad = null
+            if (pendingResult !== result) return@runVadTurn
+            when {
+                pipeRes == null -> finishSuccess(result, null)
+                pipeRes.unsupported -> {
+                    pipeSupported = false
+                    lastUntranscribedPcm = pipeRes.pcm16k
+                    finishSuccess(result, null)
+                }
+                else -> {
+                    pipeRes.text?.takeIf { it.isNotBlank() }?.let { partialSinkProvider()?.success(it) }
+                    finishSuccess(result, pipeRes.text?.takeIf { it.isNotBlank() })
                 }
             }
+        }
+    }
 
-            override fun onPartialResults(partialResults: Bundle?) {
-                val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!partial.isNullOrBlank()) {
-                    lastPartial = partial.trim()
-                    mainHandler.post {
-                        if (pendingRecognitionResult === result) partialSinkProvider()?.success(lastPartial)
-                    }
-                }
-            }
+    /** Cierra la grabación actual procesando y transcribiendo lo que el usuario ya dijo. */
+    fun finishListening() {
+        activeVad?.stopAndFlush()
+        runCatching { recognizer?.stopListening() }
+    }
 
-            override fun onError(error: Int) {
-                Log.d(TAG, "onError code=$error (motor ${serviceIndex + 1}/${services.size})")
-                rec.destroy()
-                if (recognizer === rec) recognizer = null
-                mainHandler.post {
-                    if (pendingRecognitionResult !== result) return@post
-                    if (lastPartial.isNotBlank() &&
-                        (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
-                    ) {
-                        lastWorkingRecognizer = language to service
-                        finishSuccess(result, lastPartial)
-                        return@post
-                    }
-                    if (serviceIndex + 1 < services.size) {
-                        startWithService(services, serviceIndex + 1, language, result)
-                    } else {
-                        finishError(result, "speech_error", "code=$error")
-                    }
-                }
-            }
+    /** Aborta y descarta cualquier captura en curso liberando el micrófono de inmediato. */
+    fun cancelRecognition() {
+        activeVad?.cancel()
+        activeVad = null
+        runCatching { recognizer?.cancel(); recognizer?.destroy() }
+        recognizer = null
+        pendingResult?.success(null)
+        pendingResult = null
+    }
 
-            override fun onReadyForSpeech(params: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-        val minimal = service == null || service.packageName == TTS_PACKAGE
-        rec.startListening(buildRecognitionIntent(language, minimal))
+    /** Cierre definitivo al destruir el canal de la Activity (cero hilos zombi). */
+    fun close() {
+        activeVad?.cancel()
+        activeVad = null
+        lastUntranscribedPcm = null
+        pendingResult?.error("activity_destroyed", "Pantalla cerrada", null)
+        pendingResult = null
+        runCatching { recognizer?.destroy() }
+        recognizer = null
+        vadExecutor.shutdownNow()
+    }
+
+    private fun releaseRecognizer(rec: SpeechRecognizer) {
+        runCatching { rec.destroy() }
+        if (recognizer === rec) recognizer = null
+    }
+
+    private fun emitEventIfActive(result: MethodChannel.Result, payload: Any) {
+        mainHandler.post { if (pendingResult === result) partialSinkProvider()?.success(payload) }
     }
 
     private fun finishSuccess(result: MethodChannel.Result, text: String?) {
-        if (pendingRecognitionResult !== result) return
-        pendingRecognitionResult = null
+        if (pendingResult !== result) return
+        pendingResult = null
         result.success(text)
     }
 
     private fun finishError(result: MethodChannel.Result, code: String, message: String) {
-        if (pendingRecognitionResult !== result) return
-        pendingRecognitionResult = null
+        if (pendingResult !== result) return
+        pendingResult = null
         result.error(code, message, null)
     }
 }

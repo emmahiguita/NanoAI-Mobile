@@ -18,11 +18,12 @@ class BrowserOptionsSheet extends StatelessWidget {
     required this.isDesktopMode,
     required this.isDarkModeWeb,
     required this.isDataSaver,
+    this.isMusicMode = false,
     required this.externalAppModeLabel,
   });
 
   final BrowserTabModel tab;
-  final bool isBookmarked, isDesktopMode, isDarkModeWeb, isDataSaver;
+  final bool isBookmarked, isDesktopMode, isDarkModeWeb, isDataSaver, isMusicMode;
   final String externalAppModeLabel;
 
   /// Devuelve la selección al navegador y adapta el alto en modo horizontal y vertical.
@@ -33,16 +34,21 @@ class BrowserOptionsSheet extends StatelessWidget {
     required bool isDesktopMode,
     required bool isDarkModeWeb,
     required bool isDataSaver,
+    bool isMusicMode = false,
     required String externalAppModeLabel,
   }) {
     final size = MediaQuery.sizeOf(anchor);
-    final isLandscape =
-        MediaQuery.orientationOf(anchor) == Orientation.landscape;
-    final maxHeight = math.min(isLandscape ? 300.0 : 480.0, size.height * 0.82);
+    final isCompactLandscape =
+        MediaQuery.orientationOf(anchor) == Orientation.landscape &&
+        size.height < 520;
+    final maxHeight = math.min(
+      isCompactLandscape ? 320.0 : 560.0,
+      size.height * 0.84,
+    );
     return showNanoAnchoredPopover<String>(
       anchorContext: anchor,
       label: 'Opciones del navegador',
-      maxWidth: math.min(320.0, size.width * 0.92),
+      maxWidth: math.min(340.0, size.width * 0.92),
       maxHeight: maxHeight,
       borderWidth: 0,
       preferBelow: true,
@@ -52,6 +58,7 @@ class BrowserOptionsSheet extends StatelessWidget {
         isDesktopMode: isDesktopMode,
         isDarkModeWeb: isDarkModeWeb,
         isDataSaver: isDataSaver,
+        isMusicMode: isMusicMode,
         externalAppModeLabel: externalAppModeLabel,
       ),
     );
@@ -79,6 +86,7 @@ class BrowserOptionsSheet extends StatelessWidget {
             isDesktopMode: isDesktopMode,
             isDarkModeWeb: isDarkModeWeb,
             isDataSaver: isDataSaver,
+            isMusicMode: isMusicMode,
             externalAppModeLabel: externalAppModeLabel,
             onAction: (action) {
               if (ModalRoute.of(context)?.isCurrent == true) {

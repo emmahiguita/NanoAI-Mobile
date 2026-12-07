@@ -2,7 +2,9 @@
 // CÓMO FUNCIONA: Usa MethodChannel para comandos (load/generate/cancel/unload) y EventChannel para streaming.
 // POR QUÉ: Permite incorporar Qwen2.5-Omni 3B como tercer motor independiente respetando SOLID.
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'execution_budget.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'generative_inference_port.dart';
 import 'llm_engine_client.dart';
@@ -27,14 +29,22 @@ class MnnInferenceAdapter implements GenerativeInferencePort {
   bool ownsRequest(String id) => _pending.containsKey(id);
   Map<String, dynamic> lastMetrics = const {};
 
+  bool get _isAndroidSupported => !kIsWeb && Platform.isAndroid;
+
   // El otro engine Flutter puede reemplazar el modelo: valida el dueño nativo real.
   Future<bool> isReady() async {
-    final status = await _methods.invokeMapMethod<String, dynamic>('status');
-    return status?['loaded'] == true && status?['modelPath'] == _modelPath;
+    if (!_isAndroidSupported) return false;
+    try {
+      final status = await _methods.invokeMapMethod<String, dynamic>('status');
+      return status?['loaded'] == true && status?['modelPath'] == _modelPath;
+    } on MissingPluginException {
+      return false;
+    }
   }
 
   // One EventChannel subscription is shared so concurrent requests cannot steal events.
   void _listenOnce() {
+    if (!_isAndroidSupported) return;
     _eventSubscription ??= _events.receiveBroadcastStream().listen(
       _receive,
       onError: _failAll,
@@ -65,6 +75,7 @@ class MnnInferenceAdapter implements GenerativeInferencePort {
     required String modelPath,
     String backend = 'cpu',
   }) async {
+    if (!_isAndroidSupported) return false;
     if (backend != 'cpu') {
       throw ArgumentError('MNN inicia en CPU hasta medir otra ruta.');
     }
@@ -104,32 +115,49 @@ class MnnInferenceAdapter implements GenerativeInferencePort {
     return buffer.toString();
   }
 
-  Future<bool> cancel(String requestId) async =>
-      await _methods.invokeMethod<bool>('cancel', {'requestId': requestId}) ??
-      false;
+  Future<bool> cancel(String requestId) async {
+    if (!_isAndroidSupported) return false;
+    try {
+      return await _methods.invokeMethod<bool>('cancel', {'requestId': requestId}) ?? false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
 
   /// Cancela todas las inferencias en vuelo y descarga los pesos del motor nativo.
   Future<bool> release() async {
+    if (!_isAndroidSupported) {
+      _modelPath = null;
+      _requestedPath = null;
+      return true;
+    }
     for (final id in _pending.keys.toList(growable: false)) {
       await cancel(id);
     }
-    final released = await _methods.invokeMethod<bool>('unload') ?? true;
-    if (released) {
-      _modelPath = null;
-      _requestedPath = null;
-      if (_pending.isNotEmpty) {
-        _failAll(StateError('MNN model released'));
+    try {
+      final released = await _methods.invokeMethod<bool>('unload') ?? true;
+      if (released) {
+        _modelPath = null;
+        _requestedPath = null;
+        if (_pending.isNotEmpty) _failAll(StateError('MNN model released'));
       }
+      return released;
+    } on MissingPluginException {
+      return true;
     }
-    return released;
   }
 
   // No cancela inferencias: el supervisor solo libera pesos ociosos si falta RAM.
   Future<void> trimMemoryForExternalDispatch() async {
-    final released = await _methods.invokeMethod<bool>('trimMemory') ?? false;
-    if (released) {
-      _modelPath = null;
-      _requestedPath = null;
+    if (!_isAndroidSupported) return;
+    try {
+      final released = await _methods.invokeMethod<bool>('trimMemory') ?? false;
+      if (released) {
+        _modelPath = null;
+        _requestedPath = null;
+      }
+    } on MissingPluginException {
+      // Sin canal MNN fuera de Android.
     }
   }
 

@@ -146,7 +146,7 @@ class SuggestionChip extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 200, minHeight: 30),
+            constraints: const BoxConstraints(maxWidth: 320, minHeight: 30),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: scheme.surfaceContainer.withValues(alpha: 0.75),

@@ -1,5 +1,13 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application>
+        <!-- Excluir AgentAccessibilityService en el flavor playStore para cumplir
+             con la política de AccessibilityService de Google Play; se conserva
+             íntegro en fullSideload y personalValidation. -->
+        <service
+            android:name=".services.AgentAccessibilityService"
+            tools:node="remove" />
+
         <!-- Igual servicio opcional; su distribución sigue las políticas de Play. -->
         <service android:name="dev.nanoai.mobile.input.NanoInputMethodService"
             android:exported="true"

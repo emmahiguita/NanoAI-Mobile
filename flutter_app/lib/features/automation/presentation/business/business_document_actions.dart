@@ -5,12 +5,12 @@
 // compartir múltiples archivos, renombrar documentos y eliminarlos de forma segura.
 //
 // CÓMO FUNCIONA:
-// - Despliega modales NanoGlassDialog con soporte de orientación vertical/horizontal.
-// - Aplica botones NanoMetallicButton con micro-animación háptica y estética metálica.
-// - Ejecuta las operaciones en BusinessDocumentLibrary y notifica a la UI mediante callbacks asíncronos.
+// - Despliega modales NanoGlassDialog con `actionsBuilder` (contexto modal correcto)
+//   y libera cada `TextEditingController` en `finally`.
+// - Traduce errores técnicos a mensajes claros en español sin exponer rutas ni excepciones.
 //
 // POR QUÉ:
-// Mantiene el código desacoplado (SRP / SOLID), sin simulaciones y bajo el límite de 150 líneas.
+// Previene fugas de controladores, cierres en el Navigator equivocado y fugas de rutas (< 190 líneas).
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +20,7 @@ import '../../domain/nano_share_payload.dart';
 import '../../engine/business/business_document_library.dart';
 import '../widgets/nano_glass_dialog.dart';
 import '../widgets/nano_metallic_button.dart';
+import 'business_library_dialog_helpers.dart';
 
 final class BusinessDocumentActions {
   BusinessDocumentActions._();
@@ -32,7 +33,9 @@ final class BusinessDocumentActions {
     if (documents.isEmpty) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final xFiles = documents.map((doc) => XFile(doc.file.path, name: doc.name)).toList();
+      final xFiles = documents
+          .map((doc) => XFile(doc.file.path, name: doc.name))
+          .toList();
       if (documents.length == 1 && context.mounted) {
         final doc = documents.first;
         await NanoShareCoordinator.showPicker(
@@ -48,7 +51,8 @@ final class BusinessDocumentActions {
         await SharePlus.instance.share(ShareParams(files: xFiles));
       }
     } on Object catch (error) {
-      _showError(messenger, 'No se pudo compartir: $error');
+      debugPrint('BusinessDocumentActions.share error: $error');
+      showBusinessLibraryError(messenger, 'No se pudo compartir el documento.');
     }
   }
 
@@ -59,37 +63,28 @@ final class BusinessDocumentActions {
     required BusinessDocument document,
     required Future<void> Function() onRenamed,
   }) async {
-    final controller = TextEditingController(text: document.name);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final newName = await NanoGlassDialog.show<String>(
+    final newName = await showBusinessLibraryTextDialog(
       context: context,
       title: 'Renombrar archivo',
       subtitle: 'Ingresa el nuevo nombre para este archivo',
       icon: CupertinoIcons.pencil,
-      content: _buildTextField(controller, 'Nombre del archivo', isDark),
-      actions: [
-        NanoMetallicButton(
-          label: 'Cancelar',
-          style: NanoMetallicButtonStyle.subtle,
-          onPressed: () => Navigator.pop(context),
-        ),
-        NanoMetallicButton(
-          label: 'Guardar',
-          icon: Icons.check_rounded,
-          style: NanoMetallicButtonStyle.primary,
-          onPressed: () => Navigator.pop(context, controller.text.trim()),
-        ),
-      ],
+      hint: 'Nombre del archivo',
+      initialValue: document.name,
+      confirmLabel: 'Guardar',
+      confirmIcon: Icons.check_rounded,
     );
 
     if (newName == null || newName.isEmpty || newName == document.name) return;
     try {
       await library.renameDocument(document, newName);
       await onRenamed();
-    } catch (error) {
+    } on Object catch (error) {
+      debugPrint('BusinessDocumentActions.rename error: $error');
       if (context.mounted) {
-        _showError(ScaffoldMessenger.of(context), 'No se pudo renombrar: $error');
+        showBusinessLibraryError(
+          ScaffoldMessenger.of(context),
+          friendlyBusinessLibraryError(error, 'No se pudo renombrar el archivo.'),
+        );
       }
     }
   }
@@ -102,31 +97,31 @@ final class BusinessDocumentActions {
     required Future<void> Function() onDeleted,
   }) async {
     final messenger = ScaffoldMessenger.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = Theme.of(context).colorScheme;
     final confirmed = await NanoGlassDialog.show<bool>(
       context: context,
       title: 'Eliminar archivo',
       icon: CupertinoIcons.trash,
-      iconColor: const Color(0xFFEF4444),
+      iconColor: colors.error,
       content: Text(
         '¿Deseas eliminar «${document.name}» de forma permanente?',
         style: TextStyle(
           fontSize: 13,
-          color: isDark ? Colors.white70 : const Color(0xFF475569),
+          color: colors.onSurfaceVariant,
           height: 1.4,
         ),
       ),
-      actions: [
+      actionsBuilder: (dialogContext) => [
         NanoMetallicButton(
           label: 'Cancelar',
           style: NanoMetallicButtonStyle.subtle,
-          onPressed: () => Navigator.pop(context, false),
+          onPressed: () => Navigator.pop(dialogContext, false),
         ),
         NanoMetallicButton(
           label: 'Eliminar',
           icon: CupertinoIcons.trash,
           style: NanoMetallicButtonStyle.danger,
-          onPressed: () => Navigator.pop(context, true),
+          onPressed: () => Navigator.pop(dialogContext, true),
         ),
       ],
     );
@@ -135,40 +130,11 @@ final class BusinessDocumentActions {
       await library.delete(document);
       await onDeleted();
     } on Object catch (error) {
-      _showError(messenger, 'No se pudo eliminar: $error');
+      debugPrint('BusinessDocumentActions.delete error: $error');
+      showBusinessLibraryError(
+        messenger,
+        friendlyBusinessLibraryError(error, 'No se pudo eliminar el archivo.'),
+      );
     }
-  }
-
-  static Widget _buildTextField(TextEditingController controller, String hint, bool isDark) => Builder(
-    builder: (context) {
-      final border = OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1), width: 1),
-      );
-      return TextField(
-        controller: controller,
-        autofocus: true,
-        style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: TextStyle(fontFamily: 'Inter', fontSize: 14, color: isDark ? Colors.white38 : const Color(0xFF94A3B8)),
-          filled: true,
-          fillColor: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.60) : const Color(0xFFF1F5F9),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          border: border,
-          enabledBorder: border,
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
-          ),
-        ),
-      );
-    },
-  );
-
-  static void _showError(ScaffoldMessengerState messenger, String message) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-    );
   }
 }

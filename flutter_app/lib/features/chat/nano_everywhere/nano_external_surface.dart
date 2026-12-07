@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'nano_assistant_panel.dart';
 import 'nano_floating_wrapper.dart';
+import '../../automation/engine/testing/nano_overlay_qa_bridge.dart';
 import '../../automation/whatsapp_workspace/owl_export_inbox.dart';
 import 'nano_ai_controller.dart';
 

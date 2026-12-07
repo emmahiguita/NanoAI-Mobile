@@ -6,6 +6,7 @@ import '../../../core/services/owl_surface_bridge.dart';
 import '../../chat/domain/chat_vision_adapter.dart';
 import '../engine/perception/nano_snapshot.dart';
 import 'owl_screen_retention.dart';
+import 'owl_screen_spatial_formatter.dart';
 
 /// Captura píxeles reales y jerarquía en una observación. OCR/etiquetas usan
 /// el lector local existente; no se presenta como un VLM ni se sube a la nube.
@@ -51,20 +52,15 @@ class OwlScreenEvidence {
   Future<String> read() async {
     final evidence = await capture();
     final snapshot = evidence.snapshot;
-    final text = snapshot.hierarchy.visibleNodes
-        .where((n) => !n.password)
-        .map((n) => n.label)
-        .where((s) => s.isNotEmpty)
-        .toSet()
-        .join('\n');
+    final spatialMap = OwlScreenSpatialFormatter.format(snapshot.hierarchy);
     final visual = evidence.imagePath == null
         ? null
         : await MlKitChatVisionAdapter().describe(evidence.imagePath!);
     return 'App observada: ${snapshot.hierarchy.package}.\n'
-        'Texto accesible visible${snapshot.hierarchy.truncated ? ' (parcial)' : ''}:\n$text\n\n'
+        'Mapa espacial accesible${snapshot.hierarchy.truncated ? ' (parcial)' : ''}:\n'
+        '$spatialMap\n\n'
         '${evidence.imagePath == null ? 'Captura no disponible (Android: ${snapshot.screenshotErrorCode}).' : 'Captura real guardada: ${evidence.imagePath}'}\n'
         '${visual ?? 'No se obtuvieron observaciones OCR/etiquetas de la captura.'}\n'
-        'Esto no es el historial completo ni comprensión semántica de un VLM. '
         'No se observan mensajes fuera de pantalla ni un vídeo completo.';
   }
 }

@@ -19,6 +19,11 @@ typedef UbuntuFactory =
       required ProotManager proot,
       required IBinExecutor shell,
     });
+typedef AlpineFactory =
+    AlpineDistribution Function({
+      required ProotManager proot,
+      required IBinExecutor shell,
+    });
 
 /// Conecta el shell concreto con el rootfs compartido.
 IBinExecutor _defaultShellFactory(RootfsManager rootfs) =>
@@ -45,4 +50,12 @@ UbuntuDistribution _defaultUbuntuFactory({
   required IBinExecutor shell,
 }) => UbuntuDistribution(
   ubuntuManager: UbuntuManager(proot: proot, shell: shell),
+);
+
+/// Encapsula el gestor ligero de Alpine ARM64 detrás del contrato de distribución.
+AlpineDistribution _defaultAlpineFactory({
+  required ProotManager proot,
+  required IBinExecutor shell,
+}) => AlpineDistribution(
+  manager: AlpineManager(proot: proot, shell: shell),
 );

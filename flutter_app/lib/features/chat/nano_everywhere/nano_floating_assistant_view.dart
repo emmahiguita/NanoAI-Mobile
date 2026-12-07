@@ -2,15 +2,10 @@ part of 'nano_floating_assistant.dart';
 
 /// Capa visual del Búho flotante: renderizado geométrico, transiciones y límites seguros.
 ///
-/// 1. Qué hace: Posiciona la esfera interactiva [NanoFloatingOrb] o el panel expandido [NanoAssistantPanel].
-/// 2. Para qué sirve: Ofrece asistencia de IA omnipresente con cristal líquido iOS sin obstruir la navegación.
-/// 3. Cómo funciona: Aplica clamp estricto en el eje Y protegiendo el AppBar (`kToolbarHeight` + safe area + 48dp)
-///    y el dock inferior (`kNanoInitialDockHeight` + safe bottom + 32dp) para evitar solapamientos con botones.
-/// 4. Entradas y salidas: Lee `position`, `expanded`, `isVisible` y despacha gestos a la política de movimiento.
-/// 5. Dependencias: [Nano3dFlipTransition], [NanoFloatingOrb], [NanoAssistantPanel], [NanoGlassWindowTracker].
-/// 6. Estado modificado: `expanded`, `position`, `_dragging`.
-/// 7. Errores controlados: Se oculta ante modales activos o teclado virtual sin destruir el borrador de entrada.
-/// 8. Responsabilidad arquitectónica: Capa Presentation/Everywhere (vista desacoplada del Búho flotante).
+/// QUÉ HACE: Posiciona [NanoFloatingOrb] y [NanoAssistantPanel] en la zona segura.
+/// CÓMO FUNCIONA: Respeta `NanoShellBarScope`, `kToolbarHeight` y bordes del viewport,
+/// anclando el orbe al borde derecho hasta que el usuario lo arrastre manualmente.
+/// POR QUÉ EXISTE: Evita solapamientos con el AppBar, el dock inferior y el menú del FAB.
 extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
   /// Respeta el acceso integrado, los modales y el teclado conservando el editor.
   Widget buildView(BuildContext context) {
@@ -45,11 +40,12 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
         final w = box.maxWidth.isFinite ? box.maxWidth : window.width;
         final h = box.maxHeight.isFinite ? box.maxHeight : window.height;
         final isLandscape = w > h;
-        final orbSize = isLandscape ? 62.0 : 76.0;
+        final orbSize = isLandscape ? 58.0 : 76.0;
+        // En horizontal amplía el ancho útil para alojar el diseño profesional de 2 columnas.
         final double width = expanded
             ? (isLandscape
-                      ? (w * 0.48).clamp(280.0, 410.0)
-                      : (w - 24).clamp(0.0, 390.0))
+                      ? (w * 0.88).clamp(320.0, 720.0)
+                      : (w - 24).clamp(0.0, 396.0))
                   .toDouble()
             : orbSize;
         final keyboardInset =
@@ -58,16 +54,17 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
         final viewportAlreadyInset =
             keyboardInset > 0 && (window.height - h) >= (keyboardInset * 0.5);
         final safeTop = expanded
-            ? media.padding.top + 12.0
-            : media.padding.top + kToolbarHeight + 48.0;
+            ? media.padding.top + (isLandscape ? 8.0 : 12.0)
+            : media.padding.top + (isLandscape ? 16.0 : kToolbarHeight + 48.0);
+        final dockConsumed = NanoShellBarScope.isConsumed(context);
         final safeBottom = expanded
             ? (keyboardInset > 0
-                  ? (viewportAlreadyInset ? 12.0 : keyboardInset + 12.0)
-                  : media.padding.bottom + 88.0)
-            : media.padding.bottom + 92.0;
+                  ? (viewportAlreadyInset ? 8.0 : keyboardInset + 8.0)
+                  : (dockConsumed ? 16.0 : media.padding.bottom + 16.0))
+            : (dockConsumed ? 16.0 : media.padding.bottom + 16.0);
         final double height = expanded
             ? (h - safeTop - safeBottom)
-                  .clamp(180.0, isLandscape ? 310.0 : 540.0)
+                  .clamp(isLandscape ? 170.0 : 180.0, isLandscape ? 380.0 : 540.0)
                   .toDouble()
             : orbSize;
 
@@ -76,14 +73,20 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
         final minY = safeTop.clamp(0.0, maxY);
         final effectiveMaxY = (h - height - safeBottom).clamp(minY, maxY);
 
+        // Antes del primer arrastre del usuario, ancla el orbe al borde derecho seguro
+        // para que nunca flote en medio de tarjetas ni sobre el dock inferior.
         final x = expanded
             ? ((w - width) / 2).clamp(12.0, maxX).toDouble()
-            : position.dx.clamp(maxX < 12 ? maxX : 12.0, maxX).toDouble();
+            : (_hasUserPositioned
+                  ? position.dx.clamp(maxX < 12 ? maxX : 12.0, maxX).toDouble()
+                  : maxX);
         // Ancla superior fija al expandirse: evita que el campo de texto salte
         // al abrirse el teclado y provoque toques accidentales en el fondo.
         final y = expanded
             ? minY.toDouble()
-            : position.dy.clamp(minY, effectiveMaxY).toDouble();
+            : (_hasUserPositioned
+                  ? position.dy.clamp(minY, effectiveMaxY).toDouble()
+                  : (effectiveMaxY - 12.0).clamp(minY, effectiveMaxY).toDouble());
 
         return Stack(
           children: [
@@ -141,7 +144,11 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
                         onPanStart: (_) {
                           _snapController.stop();
                           _wakeUp();
-                          setState(() => _dragging = true);
+                          setState(() {
+                            if (!_hasUserPositioned) position = Offset(x, y);
+                            _hasUserPositioned = true;
+                            _dragging = true;
+                          });
                         },
                         onPanCancel: () => setState(() => _dragging = false),
                         onPanUpdate: (d) => setState(() {

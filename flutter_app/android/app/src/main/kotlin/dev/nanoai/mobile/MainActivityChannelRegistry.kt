@@ -3,20 +3,7 @@ package dev.nanoai.mobile
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
-import dev.nanoai.mobile.channels.AgentChannelHandler
-import dev.nanoai.mobile.channels.AutomationBackgroundChannelHandler
-import dev.nanoai.mobile.channels.AutomationStoreChannelHandler
-import dev.nanoai.mobile.channels.BrowserCompatibilityChannelHandler
-import dev.nanoai.mobile.channels.ChannelNames
-import dev.nanoai.mobile.channels.ContactsChannelHandler
-import dev.nanoai.mobile.channels.DeviceMetricsChannelHandler
-import dev.nanoai.mobile.channels.DevicePermissionsChannelHandler
-import dev.nanoai.mobile.channels.ExecBinChannelHandler
-import dev.nanoai.mobile.channels.NanoGyroscopeChannel
-import dev.nanoai.mobile.channels.NotificationAutomationChannelHandler
-import dev.nanoai.mobile.channels.PtyChannelHandler
-import dev.nanoai.mobile.channels.RuntimeChannelHandler
-import dev.nanoai.mobile.channels.UiEngineContextChannel
+import dev.nanoai.mobile.channels.*
 import dev.nanoai.mobile.services.NanoFlutterPanelHost
 import dev.nanoai.mobile.services.NotificationAutomationBridge
 import dev.nanoai.mobile.services.NotificationHistoryBridge
@@ -47,10 +34,15 @@ internal class MainActivityChannelRegistry(
         private set
 
     private var contactsHandler: ContactsChannelHandler? = null
+    private var deviceMetricsHandler: DeviceMetricsChannelHandler? = null
     private var runtimePermissions: RuntimePermissionCoordinator? = null
+    private var devicePermissionsHandler: DevicePermissionsChannelHandler? = null
     private var browserCompatibilityHandler: BrowserCompatibilityChannelHandler? = null
     private var automationStoreHandler: AutomationStoreChannelHandler? = null
     private var gyroscopeChannel: NanoGyroscopeChannel? = null
+    private var networkMeteredChannel: NetworkMeteredChannel? = null
+    private var wifiAuditChannel: MethodChannel? = null
+    private var privacyNetAuditChannel: MethodChannel? = null
     private var currentUiSink: EventChannel.EventSink? = null
     private val featureHandles = MainActivityFeatureChannels.FeatureHandles()
 
@@ -74,6 +66,8 @@ internal class MainActivityChannelRegistry(
         UiEngineContextChannel.register(messenger)
         gyroscopeChannel?.close()
         gyroscopeChannel = NanoGyroscopeChannel(activity, mainHandler).also { it.register(messenger) }
+        networkMeteredChannel?.close()
+        networkMeteredChannel = NetworkMeteredChannel(activity, mainHandler).also { it.register(messenger) }
         registerAutomationStoreChannel(flutterEngine, activity)
 
         val permissions = runtimePermissions ?: RuntimePermissionCoordinator(activity).also {
@@ -81,10 +75,14 @@ internal class MainActivityChannelRegistry(
         }
         val contacts = ContactsChannelHandler(activity, ioScope).also { contactsHandler = it }
         MethodChannel(messenger, ContactsChannelHandler.CHANNEL_NAME).setMethodCallHandler(contacts)
-        navigationChannel = MethodChannel(messenger, ChannelNames.NAVIGATION)
+        navigationChannel = MethodChannel(messenger, ChannelNames.NAVIGATION).also {
+            it.setMethodCallHandler(NavigationChannelHandler(activity))
+        }
 
+        deviceMetricsHandler?.close()
+        deviceMetricsHandler = DeviceMetricsChannelHandler(deviceMetricsProvider, mainHandler)
         MethodChannel(messenger, ChannelNames.DEVICE_METRICS)
-            .setMethodCallHandler(DeviceMetricsChannelHandler(deviceMetricsProvider))
+            .setMethodCallHandler(deviceMetricsHandler)
         MethodChannel(messenger, ChannelNames.EXEC_BIN).setMethodCallHandler(
             ExecBinChannelHandler(
                 activity = activity,
@@ -100,11 +98,22 @@ internal class MainActivityChannelRegistry(
         MethodChannel(messenger, ChannelNames.PTY).setMethodCallHandler(PtyChannelHandler())
         MethodChannel(messenger, ChannelNames.RUNTIME).setMethodCallHandler(RuntimeChannelHandler())
         MethodChannel(messenger, ChannelNames.AGENT).setMethodCallHandler(AgentChannelHandler())
+        wifiAuditChannel?.setMethodCallHandler(null)
+        wifiAuditChannel = MethodChannel(messenger, WifiAuditChannelHandler.CHANNEL_NAME)
+            .also { it.setMethodCallHandler(WifiAuditChannelHandler(activity)) }
+        privacyNetAuditChannel?.setMethodCallHandler(null)
+        privacyNetAuditChannel = MethodChannel(messenger, PrivacyNetAuditChannelHandler.CHANNEL_NAME)
+            .also { it.setMethodCallHandler(PrivacyNetAuditChannelHandler(activity)) }
 
         registerNotificationChannels(messenger)
-        MethodChannel(messenger, ChannelNames.DEVICE_PERMISSIONS).setMethodCallHandler(
-            DevicePermissionsChannelHandler(activity) { result -> permissions.requestDefaults(result) },
-        )
+        devicePermissionsHandler?.close()
+        devicePermissionsHandler = DevicePermissionsChannelHandler(
+            activity,
+            requestRuntimePermissions = { permissions.requestDefaults(it) },
+            requestWifiAudit = { permissions.requestWifiAudit(it) },
+        ).also {
+            MethodChannel(messenger, ChannelNames.DEVICE_PERMISSIONS).setMethodCallHandler(it)
+        }
 
         browserCompatibilityHandler?.close()
         browserCompatibilityHandler = BrowserCompatibilityChannelHandler(
@@ -152,12 +161,13 @@ internal class MainActivityChannelRegistry(
 
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (contactsHandler?.onActivityResult(requestCode, resultCode, data) == true) return
-        if (featureHandles.media?.onActivityResult(requestCode, resultCode) == true) return
+        if (featureHandles.media?.onActivityResult(requestCode, resultCode, data) == true) return
         featureHandles.modelStorage?.onActivityResult(requestCode, resultCode, data)
     }
 
     fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (contactsHandler?.onRequestPermissionsResult(requestCode, permissions, grantResults) == true) return
+        if (featureHandles.media?.onRequestPermissionsResult(requestCode, grantResults) == true) return
         runtimePermissions?.onRequestPermissionsResult(requestCode, grantResults)
     }
 
@@ -165,16 +175,25 @@ internal class MainActivityChannelRegistry(
         NanoFlutterPanelHost.release(flutterEngine)
         featureHandles.pdfDocs?.close(); featureHandles.pdfDocs = null
         detachUiSink(); currentUiSink = null
+        deviceMetricsHandler?.close(); deviceMetricsHandler = null
         browserCompatibilityHandler?.close(); browserCompatibilityHandler = null
         gyroscopeChannel?.close(); gyroscopeChannel = null
+        networkMeteredChannel?.close(); networkMeteredChannel = null
+        wifiAuditChannel?.setMethodCallHandler(null); wifiAuditChannel = null
+        privacyNetAuditChannel?.setMethodCallHandler(null); privacyNetAuditChannel = null
         featureHandles.whatsAppBackup?.unregister(); featureHandles.whatsAppBackup = null
     }
 
     fun disposeAll() {
-        detachUiSink(); currentUiSink = null
-        automationStoreHandler = null
+        navigationChannel?.setMethodCallHandler(null); navigationChannel = null
+        wifiAuditChannel?.setMethodCallHandler(null); wifiAuditChannel = null
+        privacyNetAuditChannel?.setMethodCallHandler(null); privacyNetAuditChannel = null
+        detachUiSink(); currentUiSink = null; automationStoreHandler = null
         featureHandles.disposeAll()
+        networkMeteredChannel?.close(); networkMeteredChannel = null
+        deviceMetricsHandler?.close(); deviceMetricsHandler = null
         browserCompatibilityHandler?.close(); browserCompatibilityHandler = null
+        devicePermissionsHandler?.close(); devicePermissionsHandler = null
         runtimePermissions?.close(); runtimePermissions = null
     }
 }

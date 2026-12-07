@@ -112,7 +112,11 @@ class BotPlugin {
               ensureMcpReady: s.ensureMcpReady,
               skillContextSource: s.skillContextSource,
             );
-            final res = await dispatcher.dispatch(bot: bot, event: event);
+            final res = await dispatcher.dispatch(
+              bot: bot,
+              event: event,
+              ownerInitiated: true,
+            );
             if (res.isSuccess) {
               out(res.responseMessage, Ln.stdout);
               if (res.executedTools.isNotEmpty) {

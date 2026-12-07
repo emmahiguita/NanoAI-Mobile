@@ -38,16 +38,18 @@ extension _NanoDrawerDropFlight on _NanoDrawerDropButtonState {
     final crossedMiddle =
         flight.origin.center.dy <= screen.height * .52 &&
         current.dy > screen.height * .52;
-    final shouldRestore =
-        restore != null &&
-        (delta.dy >= _NanoDrawerDropButtonState._triggerDy ||
-            velocity.dy > 200 ||
-            crossedMiddle);
     final changeSide = widget.onSideChange;
-    final shouldSwap =
-        changeSide != null &&
+    final horizontalDominant =
+        delta.dx.abs() > delta.dy.abs() * 1.15 &&
         (delta.dx.abs() >= _NanoDrawerDropButtonState._triggerDx ||
             velocity.dx.abs() > 220);
+    final shouldSwap = changeSide != null && horizontalDominant;
+    final shouldRestore =
+        !shouldSwap &&
+        restore != null &&
+        (delta.dy >= _NanoDrawerDropButtonState._triggerDy ||
+            velocity.dy > 240 ||
+            crossedMiddle);
     final reduced = NanoMotion.reduceMotion(context);
     _flight = null;
     _setPressed(false);

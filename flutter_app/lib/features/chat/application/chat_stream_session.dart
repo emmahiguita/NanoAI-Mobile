@@ -8,15 +8,9 @@ import '../domain/stream_lease.dart';
 import '../domain/stream_sanitizer.dart';
 
 /// Coordinador de sesión de streaming para el motor de inferencia local.
-///
-/// **QUÉ HACE:**
-/// Gestiona la conexión HTTP con llama.cpp, control de concurrencia y cancelación.
-///
-/// **CÓMO FUNCIONA:**
-/// Emite tokens con throttle periódico (~32ms) para no saturar el hilo UI de Flutter.
-///
-/// **POR QUÉ:**
-/// Evita colisiones de red, memory leaks por streams huérfanos y libera GPU/NPU al cancelar.
+/// QUÉ HACE: Gestiona la conexión HTTP con llama.cpp, control de concurrencia y cancelación.
+/// CÓMO FUNCIONA: Emite el primer token en 0 ms y fusiona los siguientes a ~16 ms (60 Hz).
+/// POR QUÉ: Evita colisiones de red, memory leaks por streams huérfanos y libera GPU/NPU al cancelar.
 class ChatStreamSession {
   StreamLease? _activeStream;
   int _generationSequence = 0;
@@ -45,14 +39,26 @@ class ChatStreamSession {
   bool isGenerationCurrent(int generationId, bool isMounted) =>
       isMounted && !_generationCancelled && _activeGenerationId == generationId;
 
-  /// Programa el flush del texto con throttle (~32ms), previniendo rebuilds innecesarios.
+  /// Emite el primer token de inmediato (0 ms de retardo percibido) y fusiona los
+  /// siguientes a ~16 ms (1 frame a 60 Hz) para máxima fluidez sin saturar rebuilds.
   void scheduleStreamFlush(
     StringBuffer buffer, {
     required bool Function() isMounted,
     required void Function(String text) onFlush,
   }) {
+    if (_lastFlushedLength == 0 && buffer.isNotEmpty) {
+      if (isMounted() && !_generationCancelled) {
+        _lastFlushedLength = buffer.length;
+        try {
+          onFlush(buffer.toString());
+        } catch (e) {
+          debugPrint('[ChatStreamSession] Error en flush inicial: $e');
+        }
+      }
+      return;
+    }
     if (_flushTimer != null) return;
-    _flushTimer = Timer(const Duration(milliseconds: 32), () {
+    _flushTimer = Timer(const Duration(milliseconds: 16), () {
       _flushTimer = null;
       if (isMounted() && !_generationCancelled) {
         final currentLen = buffer.length;
@@ -102,6 +108,8 @@ class ChatStreamSession {
       mediaInputs: mediaInputs,
     );
 
+    final prevLease = _activeStream;
+    if (prevLease != null) releaseStream(prevLease, 'superseded');
     final lease = StreamLease(generationId: generationId, client: client, requestId: requestId);
     _activeStream = lease;
     _activeConnections++;
@@ -110,27 +118,27 @@ class ChatStreamSession {
     final buffer = StringBuffer();
     double? finalTps;
     TurnMetrics? turnMetrics;
-
     try {
       final idleTimeout = engine.streamIdleTimeout;
       await for (final token in stream.timeout(
         idleTimeout,
-        onTimeout: (sink) => sink.addError(
-          LLMEngineException('Timeout: motor sin emitir tokens por ${idleTimeout.inSeconds}s'),
-        ),
+        onTimeout: (s) => s.addError(LLMEngineException('Timeout: motor sin emitir tokens por ${idleTimeout.inSeconds}s')),
       )) {
         if (!isGenerationCurrent(generationId, isMounted())) break;
         if (token.phase == 'model_loading') onPhaseChange(ModelConnectionState.loadingModel);
+        if (token.content.isNotEmpty) {
+          buffer.write(token.content);
+          scheduleStreamFlush(buffer, isMounted: isMounted, onFlush: onTextUpdated);
+        }
         if (token.stop) {
           finalTps = token.tps;
           if (token.timings != null) turnMetrics = TurnMetrics.fromJson(token.timings!);
           break;
         }
-        buffer.write(token.content);
-        scheduleStreamFlush(buffer, isMounted: isMounted, onFlush: onTextUpdated);
       }
     } finally {
       cancelStreamFlush();
+      releaseStream(lease, 'execute_finally');
     }
 
     return StreamTurnResult(fullText: buffer.toString().trim(), tps: finalTps, turnMetrics: turnMetrics);

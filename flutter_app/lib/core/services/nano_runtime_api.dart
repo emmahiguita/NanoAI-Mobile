@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'runtime_agent_mixin.dart';
@@ -43,6 +44,13 @@ class NanoRuntimeApi
   Future<RuntimeInfo> handshake() => _handshake ??= _doHandshake();
 
   Future<RuntimeInfo> _doHandshake() async {
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      return const RuntimeInfo(
+        available: true,
+        version: supportedRuntimeVersion,
+        capabilities: <String>{'pty', 'exec', 'engine', 'metrics', 'system'},
+      );
+    }
     try {
       final version = await _runtime.invokeMethod<int>('getRuntimeVersion');
       final caps =

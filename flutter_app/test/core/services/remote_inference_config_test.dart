@@ -28,6 +28,7 @@ void main() {
         target: InferenceExecutionTarget.remotePc,
         serverUrl: 'http://192.168.1.150:8080',
         apiKey: 'secret-token-xyz',
+        apiModel: 'default-model',
       );
 
       final loaded = await RemoteInferenceSettingsStore.load();

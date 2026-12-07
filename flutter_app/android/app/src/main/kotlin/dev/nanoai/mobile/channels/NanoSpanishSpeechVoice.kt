@@ -13,14 +13,14 @@ internal class NanoSpanishSpeechVoice(private val context: Context) {
     private val locale = Locale.getDefault().takeIf { it.language == "es" }
         ?: Locale.forLanguageTag("es-CO")
 
-    /** Configura el uso de audio y una cadencia ligeramente más pausada. */
+    /** Usa audio multimedia HD (evita perfil de llamada 16 kHz) y prosodia cálida natural. */
     fun configure(tts: TextToSpeech) {
         tts.setAudioAttributes(
-            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
         )
-        tts.setPitch(1.0f)
-        tts.setSpeechRate(0.96f)
+        tts.setPitch(0.98f)
+        tts.setSpeechRate(0.98f)
     }
 
     /** Devuelve true para voz de red, false para local, o null si ninguna es utilizable. */
@@ -30,10 +30,13 @@ internal class NanoSpanishSpeechVoice(private val context: Context) {
                 it.locale.language == "es" &&
                     TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
             }
-            .sortedWith(compareByDescending<Voice> { it.quality }
-                .thenByDescending { it.locale.country == locale.country }
-                .thenByDescending { it.locale.country != "ES" }
-                .thenBy { it.latency })
+            .sortedWith(
+                compareByDescending<Voice> { _isNeuralVoice(it) }
+                    .thenByDescending { it.quality }
+                    .thenByDescending { it.locale.country == locale.country }
+                    .thenByDescending { it.locale.country != "ES" }
+                    .thenBy { it.latency }
+            )
         val local = voices.filterNot { it.isNetworkConnectionRequired }
         val online = if (allowOnline && hasInternet()) {
             val minimumQuality = local.firstOrNull()?.quality ?: Voice.QUALITY_NORMAL
@@ -51,6 +54,17 @@ internal class NanoSpanishSpeechVoice(private val context: Context) {
         if (fallback?.locale?.language == "es" && !fallback.isNetworkConnectionRequired) false
         else null
     }.getOrNull()
+
+    private fun _isNeuralVoice(voice: Voice): Boolean {
+        val low = voice.name.lowercase()
+        return voice.quality >= Voice.QUALITY_HIGH &&
+            (low.contains("network") ||
+                low.contains("wavenet") ||
+                low.contains("neural") ||
+                low.contains("studio") ||
+                low.contains("hd") ||
+                low.contains("-x-"))
+    }
 
     /** Evita probar una voz de red si Android ya detectó falta de internet. */
     private fun hasInternet(): Boolean {

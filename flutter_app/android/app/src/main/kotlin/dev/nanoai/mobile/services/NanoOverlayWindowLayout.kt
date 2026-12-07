@@ -11,13 +11,10 @@ import android.view.WindowManager
 internal object NanoOverlayWindowLayout {
     private fun dp(context: Context, value: Int) = NanoOverlayStyle.dp(context, value)
 
-    /** La burbuja no toma foco ni bloquea los controles de WhatsApp. */
+    /** La burbuja no toma foco ni bloquea los controles ni fuerza blur SurfaceFlinger sobre PiP. */
     fun bubble(context: Context): WindowManager.LayoutParams {
-        var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-        if (Build.VERSION.SDK_INT >= 31 && NanoOverlayStyle.glassEnabled) {
-            flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-        }
         return WindowManager.LayoutParams(
             dp(context, 70), dp(context, 70),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -26,9 +23,6 @@ internal object NanoOverlayWindowLayout {
             gravity = Gravity.TOP or Gravity.START
             x = dp(context, 8)
             y = dp(context, 180)
-            if (Build.VERSION.SDK_INT >= 31 && NanoOverlayStyle.glassEnabled) {
-                blurBehindRadius = dp(context, 16)
-            }
         }
     }
 

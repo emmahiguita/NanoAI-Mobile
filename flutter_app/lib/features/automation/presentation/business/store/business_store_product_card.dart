@@ -15,11 +15,12 @@ class BusinessStoreProductCard extends StatelessWidget {
     required this.onTap,
     required this.onEdit,
     required this.onShare,
+    required this.onDelete,
   });
 
   final BusinessProduct product;
   final double mediaHeight;
-  final ValueChanged<BusinessProduct> onTap, onEdit, onShare;
+  final ValueChanged<BusinessProduct> onTap, onEdit, onShare, onDelete;
 
   /// Coloca etiquetas fuera de la imagen para que el menú y el texto no se tapen.
   @override
@@ -49,7 +50,11 @@ class BusinessStoreProductCard extends StatelessWidget {
                     child: Hero(
                       tag: 'store_product_${identityHashCode(product)}',
                       child: BusinessStoreMediaView(
-                        mediaPath: product.imagePath,
+                        mediaPath: (product.imagePath ?? '').trim().isNotEmpty
+                            ? product.imagePath
+                            : (product.mediaPaths.isNotEmpty
+                                ? product.mediaPaths.first
+                                : null),
                         fit: BoxFit.contain,
                       ),
                     ),
@@ -62,6 +67,7 @@ class BusinessStoreProductCard extends StatelessWidget {
                       onOpen: onTap,
                       onEdit: onEdit,
                       onShare: onShare,
+                      onDelete: onDelete,
                     ),
                   ),
                 ],

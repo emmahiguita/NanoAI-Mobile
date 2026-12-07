@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:nanoai/features/desktop/presentation/widgets/desktop_stream_chrome.dart';
 import 'package:nanoai/features/desktop/vnc_client.dart';
 
@@ -74,10 +73,7 @@ class VncGestureController {
       _longPressFired = true;
       final p = _lastPanFb;
       if (p != null && client != null) {
-        final px = p.dx.round(), py = p.dy.round();
-        client.sendPointerEvent(px, py, 4);
-        Future.delayed(const Duration(milliseconds: 40), () => client.sendPointerEvent(px, py, 0));
-        HapticFeedback.mediumImpact();
+        _actions.sendButtonPulse(client, p, 4, mediumHaptic: true);
       }
     });
   }
@@ -174,10 +170,7 @@ class VncGestureController {
         break;
       case VncGestureMode.touchpad:
         if (_dragTotal.distance < 18.0 && client != null) {
-          final fx = cursorFb.dx.round(), fy = cursorFb.dy.round();
-          client.sendPointerEvent(fx, fy, 1);
-          Future.delayed(const Duration(milliseconds: 40), () => client.sendPointerEvent(fx, fy, 0));
-          HapticFeedback.selectionClick();
+          _actions.sendButtonPulse(client, cursorFb, 1);
         }
         break;
       case VncGestureMode.pan:

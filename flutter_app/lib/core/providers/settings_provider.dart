@@ -7,7 +7,7 @@
 // CÓMO FUNCIONA:
 // - Notifica a la UI mediante [StateNotifier] y providers derivados de Riverpod.
 // - Implementa conflación de escrituras para evitar saturación de I/O en sliders continuos.
-// - Sincroniza reactivamente el [ThemeMode] del sistema con los 6 temas universales.
+// - Sincroniza reactivamente el [ThemeMode] del sistema con [NanoThemeCatalog].
 //
 // POR QUÉ:
 // Aplica principios SOLID y arquitectura modular dividiendo el código en partes
@@ -19,6 +19,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/core/services/nano_runtime_api.dart';
+import 'package:nanoai/core/services/voice/live_audio_channel.dart';
+import 'package:nanoai/core/theme/design_tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nanoai/features/automation/domain/automation_policy.dart';
 import 'package:nanoai/features/automation/engine/model/automation_model.dart';
@@ -46,6 +48,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     _durableState = loaded;
     _mutationRevision = 0;
     _durableRevision = 0;
+    LiveAudioChannel.audioOutputMuted.value = !loaded.voiceEnabled;
     state = loaded;
   }
 
@@ -75,8 +78,9 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     return write;
   }
 
-  /// QUÉ HACE: Cambia el tema visual universal ('Negro y Azul', 'Negro y Violeta', etc.).
-  void setThemeMode(String m) => _persist(state.copyWith(themeMode: m));
+  /// QUÉ HACE: Cambia el tema visual universal normalizando alias heredados.
+  void setThemeMode(String m) =>
+      _persist(state.copyWith(themeMode: NanoThemeCatalog.normalize(m)));
 
   /// Modificadores de muestreo de inferencia LLM.
   void setTemperature(double v) => _persist(state.copyWith(temperature: v));
@@ -109,17 +113,20 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   void setWaTargetContactsMode(String v) =>
       _persist(state.copyWith(waTargetContactsMode: v));
 
-  /// Gate de síntesis de voz con parada inmediata.
+  /// Activa o desactiva la salida de audio global cortando en <20ms cualquier voz activa.
   Future<void> setVoiceEnabled(bool v) async {
-    if (state.voiceEnabled == v) return;
-    final write = _persist(state.copyWith(voiceEnabled: v));
+    LiveAudioChannel.audioOutputMuted.value = !v;
     if (!v) {
       try {
         await _stopVoiceOutput?.call();
       } catch (_) {}
     }
-    await write;
+    if (state.voiceEnabled == v) return;
+    await _persist(state.copyWith(voiceEnabled: v));
   }
+
+  /// Alterna con un toque el audio hablado (activo <-> silenciado).
+  Future<void> toggleVoiceEnabled() => setVoiceEnabled(!state.voiceEnabled);
 
   /// Parámetros ópticos de GlassSurface (vidrio líquido hiperrealista).
   void setGlassEnabled(bool v) => _persist(state.copyWith(glassEnabled: v));
@@ -139,30 +146,17 @@ final settingsProvider = StateNotifierProvider<SettingsNotifier, SettingsState>(
   (ref) => SettingsNotifier(
     ref.read(settingsRepoProvider),
     stopVoiceOutput: () async {
-      await NanoRuntimeApi.instance.stopSpeech();
+      await NanoRuntimeApi.instance.stopVoicePlayback();
+      await LiveAudioChannel().flushOutput();
     },
   ),
 );
 
-/// Proveedor derivado sincronizado con los 6 temas universales.
+/// Proveedor derivado sincronizado con el catálogo universal de temas.
+/// Selecciona únicamente [SettingsState.themeMode] para no recomputar en ajustes de IA.
 final themeModeProvider = Provider<ThemeMode>((ref) {
-  final settings = ref.watch(settingsProvider);
-  final m = settings.themeMode;
-  if (m == 'Negro y Azul' ||
-      m == 'Oscuro' ||
-      m == 'Negro y Violeta' ||
-      m == 'Gris Espacial' ||
-      m == 'Grisáceo' ||
-      m == 'Opaco') {
-    return ThemeMode.dark;
-  }
-  if (m == 'Azul y Blanco' ||
-      m == 'Claro' ||
-      m == 'Violeta y Blanco' ||
-      m == 'Esmeralda y Blanco') {
-    return ThemeMode.light;
-  }
-  return ThemeMode.system;
+  final m = ref.watch(settingsProvider.select((s) => s.themeMode));
+  return NanoThemeCatalog.themeModeFor(m);
 });
 
 /// Deserializa AutomationModelMode por nombre de forma segura.

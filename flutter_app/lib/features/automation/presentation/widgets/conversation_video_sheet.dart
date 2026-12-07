@@ -1,21 +1,28 @@
-// conversation_video_sheet.dart
+// conversation_video_sheet.dart — Reproductor modal de video con transición directa a PiP flotante.
 //
 // QUÉ HACE:
-// Modal interactivo con diseño iOS Frosted Glass para reproducir videos (YouTube y clips locales).
+// Presenta un panel modal adaptativo para reproducir videos de YouTube, streams HTTP y clips locales
+// con opción directa de desacoplar a ventana chiquita flotante (`FloatingVideoController`).
 //
 // CÓMO FUNCIONA:
-// - Renderiza un contenedor con InAppWebView y aceleración por hardware.
-// - Barra superior con diseño frosted glass, botón de cerrar, copiar enlace y abrir en app externa.
-// - Usa Semantics en lugar de Tooltips para prevenir el error visual "No Overlay".
+// - Delega el HTML/Embed seguro en [ConversationVideoHtmlBuilder] evitando errores de origen (Error 153).
+// - Detiene determinísticamente el WebView (`about:blank`) en `dispose()` para evitar audio zombi.
 //
-// POR QUÉ:
-// Desacopla la vista del reproductor (SRP) garantizando archivos bajo 200 líneas.
+// POR QUÉ EXISTE:
+// Provee reproducción modal completa respetando Material 3 Expressive, SRP y < 199 líneas.
+library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:nanoai/core/router/app_router.dart';
+import 'package:nanoai/features/browser/infrastructure/browser_universal_shield_adapter.dart';
+
 import 'conversation_media_source.dart';
+import 'conversation_video_html_builder.dart';
+import 'floating_video_overlay.dart';
 
 class VideoPlayerSheet extends StatefulWidget {
   final String urlOrPath;
@@ -34,74 +41,94 @@ class VideoPlayerSheet extends StatefulWidget {
 }
 
 class _VideoPlayerSheetState extends State<VideoPlayerSheet> {
+  InAppWebViewController? _controller;
   double _progress = 0;
   bool _isLoading = true;
 
   @override
+  void dispose() {
+    final ctrl = _controller;
+    _controller = null;
+    if (ctrl != null) {
+      unawaited(ctrl.loadUrl(urlRequest: URLRequest(url: WebUri('about:blank'))).catchError((_) {}));
+    }
+    super.dispose();
+  }
+
+  void _popToFloatingPip(BuildContext context, String displayTitle) {
+    final nav = Navigator.of(context);
+    final overlayCtx = AppRouter.rootNavigatorKey.currentContext ?? context;
+    nav.pop();
+    FloatingVideoController.instance.show(
+      overlayCtx,
+      videoUrl: widget.urlOrPath,
+      title: displayTitle,
+      youTubeId: widget.youTubeId,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
-    final size = MediaQuery.of(context).size;
-    final isYouTube = widget.youTubeId != null && widget.youTubeId!.isNotEmpty;
+    final media = MediaQuery.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final isLandscape = media.orientation == Orientation.landscape;
+    final isYouTube = widget.youTubeId?.trim().isNotEmpty == true;
     final source = ConversationMediaSource(widget.urlOrPath);
-    final playbackUrl = source.playbackUrl;
-    final displayTitle =
-        widget.title ?? (isYouTube ? 'YouTube Video' : source.displayName);
+    final displayTitle = widget.title ?? (isYouTube ? 'Video de YouTube' : source.displayName);
+    final payload = ConversationVideoHtmlBuilder.build(
+      urlOrPath: widget.urlOrPath,
+      youTubeId: widget.youTubeId,
+    );
 
     return Container(
-      height: isLandscape ? size.height * 0.95 : size.height * 0.75,
-      decoration: const BoxDecoration(
-        color: Color(0xFF0F172A),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      height: isLandscape ? media.size.height * 0.94 : media.size.height * 0.74,
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
         children: [
           Container(
             width: 40,
             height: 4,
-            margin: const EdgeInsets.only(top: 10, bottom: 6),
+            margin: const EdgeInsets.only(top: 10, bottom: 4),
             decoration: BoxDecoration(
-              color: Colors.white24,
+              color: colors.onSurfaceVariant.withValues(alpha: 0.35),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: Row(
               children: [
                 Icon(
-                  isYouTube
-                      ? Icons.smart_display_rounded
-                      : Icons.play_circle_fill_rounded,
-                  color: isYouTube
-                      ? const Color(0xFFFF0000)
-                      : const Color(0xFF3B82F6),
+                  isYouTube ? Icons.smart_display_rounded : Icons.play_circle_fill_rounded,
+                  color: isYouTube ? colors.error : colors.primary,
                   size: 22,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     displayTitle,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: colors.onSurface, fontSize: 13.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Semantics(
+                  label: 'Pasar a ventana chiquita PiP',
+                  child: IconButton(
+                    icon: Icon(Icons.picture_in_picture_alt_rounded, color: colors.primary, size: 19),
+                    onPressed: () => _popToFloatingPip(context, displayTitle),
                   ),
                 ),
                 Semantics(
                   label: 'Copiar enlace',
                   child: IconButton(
-                    icon: const Icon(
-                      Icons.copy_rounded,
-                      color: Colors.white70,
-                      size: 18,
-                    ),
+                    icon: Icon(Icons.copy_rounded, color: colors.onSurfaceVariant, size: 18),
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: widget.urlOrPath));
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                         const SnackBar(
                           content: Text('Enlace de video copiado'),
                           behavior: SnackBarBehavior.floating,
@@ -112,30 +139,20 @@ class _VideoPlayerSheetState extends State<VideoPlayerSheet> {
                   ),
                 ),
                 Semantics(
-                  label: 'Abrir en app externa',
+                  label: 'Abrir en Nano Browser',
                   child: IconButton(
-                    icon: const Icon(
-                      Icons.open_in_new_rounded,
-                      color: Colors.white70,
-                      size: 18,
-                    ),
+                    icon: Icon(Icons.open_in_new_rounded, color: colors.onSurfaceVariant, size: 18),
                     onPressed: () {
                       final uri = source.launchUri;
                       if (uri != null) {
                         Navigator.of(context).pop();
-                        AppRouter.router.push(
-                          '/browser?url=${Uri.encodeComponent(uri.toString())}',
-                        );
+                        AppRouter.router.push('/browser?url=${Uri.encodeComponent(uri.toString())}');
                       }
                     },
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: Colors.white70,
-                    size: 20,
-                  ),
+                  icon: Icon(Icons.close_rounded, color: colors.onSurfaceVariant, size: 20),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -144,68 +161,21 @@ class _VideoPlayerSheetState extends State<VideoPlayerSheet> {
           if (_isLoading)
             LinearProgressIndicator(
               value: _progress > 0 ? _progress : null,
-              backgroundColor: Colors.white10,
-              color: isYouTube
-                  ? const Color(0xFFFF0000)
-                  : const Color(0xFF3B82F6),
               minHeight: 2,
             ),
           Expanded(
-            child: Container(
+            child: ColoredBox(
               color: Colors.black,
               child: InAppWebView(
-                initialSettings: InAppWebViewSettings(
-                  javaScriptEnabled: true,
-                  mediaPlaybackRequiresUserGesture: false,
-                  allowsInlineMediaPlayback: true,
-                  allowFileAccess: true,
-                  allowFileAccessFromFileURLs: true,
-                  supportZoom: false,
-                  transparentBackground: true,
-                ),
-                initialData: isYouTube
-                    ? InAppWebViewInitialData(
-                        data:
-                            '''
-                          <!DOCTYPE html>
-                          <html>
-                          <head>
-                            <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-                            <style>
-                              body, html { margin:0; padding:0; width:100%; height:100%; background:#000; overflow:hidden; display:flex; justify-content:center; align-items:center; }
-                              iframe { width:100%; height:100%; border:none; }
-                            </style>
-                          </head>
-                          <body>
-                            <iframe src="https://www.youtube-nocookie.com/embed/${widget.youTubeId}?autoplay=1&playsinline=1&rel=0&modestbranding=1" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-                          </body>
-                          </html>
-                        ''',
-                      )
-                    : (source.isRemote
-                          ? null
-                          : InAppWebViewInitialData(
-                              baseUrl: WebUri('file:///'),
-                              data:
-                                  '''
-                              <!DOCTYPE html>
-                              <html>
-                              <head>
-                                <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                                <style>
-                                  body { margin:0; background:#000; display:flex; justify-content:center; align-items:center; height:100vh; }
-                                  video { width:100%; max-height:100vh; outline:none; }
-                                </style>
-                              </head>
-                              <body>
-                                <video controls autoplay playsinline src="$playbackUrl"></video>
-                              </body>
-                              </html>
-                            ''',
-                            )),
-                initialUrlRequest: !isYouTube && source.isRemote
-                    ? URLRequest(url: WebUri(source.value))
-                    : null,
+                initialSettings: payload.settings..useShouldInterceptRequest = true,
+                initialData: payload.initialData,
+                initialUrlRequest: payload.initialUrlRequest,
+                shouldInterceptRequest: (_, req) async =>
+                    BrowserUniversalShieldAdapter.interceptRequest(req, pageUrl: widget.urlOrPath),
+                onWebViewCreated: (c) {
+                  _controller = c;
+                  unawaited(BrowserUniversalShieldAdapter.ensureEngineReady());
+                },
                 onProgressChanged: (_, p) {
                   if (!mounted) return;
                   setState(() {
@@ -213,8 +183,9 @@ class _VideoPlayerSheetState extends State<VideoPlayerSheet> {
                     _isLoading = p < 100;
                   });
                 },
-                onLoadStop: (_, __) {
+                onLoadStop: (c, u) {
                   if (mounted) setState(() => _isLoading = false);
+                  unawaited(BrowserUniversalShieldAdapter.injectCosmetics(c, u?.toString() ?? widget.urlOrPath));
                 },
               ),
             ),

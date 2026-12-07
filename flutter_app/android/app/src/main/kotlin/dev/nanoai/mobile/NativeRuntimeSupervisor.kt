@@ -138,11 +138,14 @@ class NativeRuntimeSupervisor(
             if (shuttingDown && workerClient == null) return
             shuttingDown = true
             clientToClose = workerClient
-            workerClient = null
         }
 
+        // Detiene el escritorio ANTES de anular workerClient para matar los daemons VNC/Openbox.
         Log.i(TAG, "native supervisor shutdown: stopping Desktop then worker")
         desktopController.stop()
+        synchronized(lock) {
+            workerClient = null
+        }
         clientToClose?.disconnect()
         ioScope?.cancel()
         ioScope = null

@@ -4,6 +4,7 @@
 // POR QUÉ: Desacopla lógica de datos de los widgets; mantiene < 200 líneas (SOLID/SRP).
 library;
 
+import 'dart:io';
 import '../../../../core/models/catalog_models.dart'
     show ModelKind, ModelBackendType;
 import '../../domain/detected_model.dart';
@@ -41,7 +42,7 @@ class UnifiedModelItem {
   bool get installed => isCatalog ? catalog!.installed : detected!.usable;
   String get format => isCatalog
       ? catalog!.quant
-      : (detected!.format == DetectedModelFormat.gguf ? 'GGUF' : 'OTRO');
+      : detected!.formatBadge;
 }
 
 /// Filtrado + ordenamiento: instalados primero, luego recomendados, luego disponibles.

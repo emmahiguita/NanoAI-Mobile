@@ -111,7 +111,7 @@ final systemDiagnosticsToolHandlerProvider =
 
 /// Manejador de ADB inalámbrico local (Nano Developer).
 final adbToolHandlerProvider = Provider<AdbToolHandler>((ref) {
-  return AdbToolHandler();
+  return const AdbToolHandler();
 });
 
 /// Ejecutor de benchmark de automatización móvil (comparativo con ARTEMIS/AndroidWorld).

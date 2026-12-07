@@ -35,6 +35,9 @@ final policyEngineProvider = Provider<PolicyEngine>((ref) {
 
 /// Adaptador Linux del agente sobre el backend CORE compartido con el Terminal.
 final linuxToolAdapterProvider = Provider<LinuxToolAdapter>((ref) {
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    return LinuxToolAdapter(backend: DesktopLinuxExecutionBackend());
+  }
   return LinuxToolAdapter(
     backend: ShellExecutorLinuxBackend(
       ShellExecutor(rootfs: RootfsManager.instance),

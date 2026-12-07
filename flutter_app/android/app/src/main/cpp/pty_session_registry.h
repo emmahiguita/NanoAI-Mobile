@@ -16,6 +16,7 @@ PtySessionRecord* pty_registry_alloc(void);
 void pty_registry_free(PtySessionRecord* rec);
 int pty_registry_dup_fd(jlong id);
 pid_t pty_registry_pid(jlong id);
+int pty_registry_is_alive(jlong id);
 int pty_registry_close(jlong id);
 
 #endif

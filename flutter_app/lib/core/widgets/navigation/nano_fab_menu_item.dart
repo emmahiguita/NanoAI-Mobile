@@ -21,8 +21,7 @@ class NanoFabMenuItem extends StatefulWidget {
 class _NanoFabMenuItemState extends State<NanoFabMenuItem> {
   bool _pressed = false;
 
-  /// El fondo oscuro pertenece solo al icono; la fila completa recibe el toque
-  /// con compresión sutil siguiendo [NanoPressResponse].
+  /// Fila limpia sin bordes ni cajas alrededor del icono, con respuesta táctil suave.
   @override
   Widget build(BuildContext context) {
     final reduced = NanoMotion.reduceMotion(context);
@@ -38,7 +37,7 @@ class _NanoFabMenuItemState extends State<NanoFabMenuItem> {
         },
         borderRadius: BorderRadius.circular(12),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: const BoxConstraints(minHeight: 46),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -48,19 +47,31 @@ class _NanoFabMenuItemState extends State<NanoFabMenuItem> {
                   textAlign: TextAlign.right,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: Colors.white,
-                    fontWeight: FontWeight.w400,
+                    fontWeight: FontWeight.w500,
+                    shadows: [
+                      Shadow(
+                        color: Colors.black.withValues(alpha: 0.68),
+                        blurRadius: 10,
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: SizedBox.square(
-                  dimension: 32,
-                  child: Icon(widget.icon, size: 20, color: Colors.white),
+              const SizedBox(width: 12),
+              SizedBox.square(
+                dimension: 28,
+                child: Center(
+                  child: Icon(
+                    widget.icon,
+                    size: 21,
+                    color: Colors.white,
+                    shadows: [
+                      Shadow(
+                        color: Colors.black.withValues(alpha: 0.68),
+                        blurRadius: 10,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

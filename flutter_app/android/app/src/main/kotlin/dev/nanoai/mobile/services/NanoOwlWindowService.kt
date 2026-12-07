@@ -33,6 +33,7 @@ open class NanoOwlWindowService : Service() {
     private var compact = false
     private var captureHidden = false
     private var executionHidden = false
+    private var lastNightMode = -1
     private fun dp(value: Int) = NanoOverlayStyle.dp(this, value)
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -69,32 +70,31 @@ open class NanoOwlWindowService : Service() {
         lifecycle = NanoOverlayMotionLifecycle(this, ::syncMotion)
         isActive = true
         lifecycle.attach()
+        bindPanelActions()
+        visibility = NanoOverlayHostVisibility(this) { foreground ->
+            hostVisible = foreground
+            if (!foreground) refreshAppearance() else collapse()
+            updateBubbleVisibility()
+        }
+        visibility.attach()
+    }
+
+    private fun bindPanelActions() {
         NanoFlutterPanelHost.action = { action, args -> when (action) {
             "collapse" -> collapse()
             "close" -> stopSelf()
             "openNano" -> openNano(args?.get("broadcast") == true)
             "resize" -> resize((args?.get("height") as? Number)?.toDouble())
             "mood" -> (args?.get("state") as? String)?.let { motion.mood(it) }
-            "executionVisibility" -> {
-                executionHidden = args?.get("hidden") == true
-                bubble.visibility = if (captureHidden || executionHidden || hostVisible || panel != null) View.GONE else View.VISIBLE
-                syncMotion()
-            }
-            "captureVisibility" -> {
-                captureHidden = args?.get("hidden") == true
-                bubble.visibility = if (captureHidden || executionHidden || hostVisible || panel != null) View.GONE else View.VISIBLE
-                syncMotion()
-            }
+            "executionVisibility" -> { executionHidden = args?.get("hidden") == true; updateBubbleVisibility() }
+            "captureVisibility" -> { captureHidden = args?.get("hidden") == true; updateBubbleVisibility() }
             else -> Unit
         } }
-        visibility = NanoOverlayHostVisibility(this) { foreground ->
-            hostVisible = foreground
-            if (!foreground) refreshAppearance()
-            if (foreground) collapse()
-            bubble.visibility = if (captureHidden || executionHidden || foreground || panel != null) View.GONE else View.VISIBLE
-            syncMotion()
-        }
-        visibility.attach()
+    }
+
+    private fun updateBubbleVisibility() {
+        bubble.visibility = if (captureHidden || executionHidden || hostVisible || panel != null) View.GONE else View.VISIBLE
+        syncMotion()
     }
 
     /** Usa el mismo engine. Sin conexión informa el límite, sin UI alternativa. */
@@ -127,8 +127,7 @@ open class NanoOwlWindowService : Service() {
         panel = null
         NanoFlutterPanelHost.close()
         runCatching { manager.removeView(old) }
-        bubble.visibility = if (hostVisible || captureHidden || executionHidden) View.GONE else View.VISIBLE
-        syncMotion()
+        updateBubbleVisibility()
     }
 
     /** Recibe tamaño real por cambios de layout, nunca mediante un sondeo. */
@@ -169,7 +168,8 @@ open class NanoOwlWindowService : Service() {
     }
     override fun onConfigurationChanged(config: android.content.res.Configuration) {
         super.onConfigurationChanged(config)
-        refreshAppearance()
+        val night = config.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        if (night != lastNightMode) { lastNightMode = night; refreshAppearance() }
     }
     /** Traslada Difusion a la actividad que posee el canal de envio. */
     private fun openNano(broadcast: Boolean = false) {

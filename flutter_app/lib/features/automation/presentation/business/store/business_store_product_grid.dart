@@ -13,9 +13,10 @@ class BusinessStoreProductGrid extends StatelessWidget {
     required this.onTap,
     required this.onEdit,
     required this.onShare,
+    required this.onDelete,
   });
   final List<BusinessProduct> products;
-  final ValueChanged<BusinessProduct> onTap, onEdit, onShare;
+  final ValueChanged<BusinessProduct> onTap, onEdit, onShare, onDelete;
 
   /// Usa las mismas alturas que la tarjeta, incluso con texto ampliado.
   @override
@@ -58,6 +59,7 @@ class BusinessStoreProductGrid extends StatelessWidget {
               onTap: onTap,
               onEdit: onEdit,
               onShare: onShare,
+              onDelete: onDelete,
             ),
             childCount: products.length,
           ),

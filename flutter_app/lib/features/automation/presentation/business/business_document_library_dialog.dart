@@ -9,6 +9,7 @@ import '../../engine/business/business_document_library.dart';
 import '../../engine/business/business_document_samples.dart';
 import '../../engine/business/business_facts.dart';
 import '../../engine/business/business_facts_providers.dart';
+import '../../engine/business/store_media_storage.dart';
 import '../../engine/business/catalog_pdf_generator.dart';
 import '../../engine/business/proposals/pdf_product_extractor.dart';
 import '../../engine/business/proposals/pdf_text_extraction_service.dart';
@@ -22,6 +23,7 @@ import '../widgets/conversation_pdf_viewer.dart';
 import 'business_document_library_view.dart';
 import 'proposals/pdf_product_review_dialog.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
+import 'package:nanoai/core/widgets/navigation/nano_library_navigation.dart';
 
 part 'business_document_library_dialog_view.part.dart';
 part 'business_document_library_dialog_actions.part.dart';
@@ -60,7 +62,7 @@ final class BusinessDocumentLibraryDialog extends ConsumerStatefulWidget {
         ? GoRouter.maybeOf(context)
         : null;
     if (router != null) {
-      router.go('/store?section=${initialSection.name}');
+      NanoLibraryNavigation.open(router: router, section: initialSection);
       return;
     }
     final library = BusinessDocumentLibraryDialog(
@@ -117,31 +119,6 @@ final class _BusinessDocumentLibraryDialogState
   String get _business => _facts.businessName.trim().isEmpty
       ? defaultBusinessFacts.businessName
       : _facts.businessName.trim();
-  int get _totalSize => _allDocuments.fold<int>(0, (sum, d) => sum + d.sizeBytes);
-
-  List<BusinessDocument> get _visibleDocuments {
-    final q = _query.toLowerCase().trim();
-    final list = _documents.where((d) {
-      final mQ = q.isEmpty || d.name.toLowerCase().contains(q) || d.category.toLowerCase().contains(q);
-      final mT = switch (_fileType) {
-        'pdf' => d.isPdf,
-        'sheet' => d.isSheet,
-        'image' => d.isImage,
-        'video' => d.isVideo,
-        _ => true,
-      };
-      return mQ && mT;
-    }).toList();
-    switch (_sortBy) {
-      case 'name':
-        list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-      case 'size':
-        list.sort((a, b) => b.sizeBytes.compareTo(a.sizeBytes));
-      default:
-        list.sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
-    }
-    return list;
-  }
 
   @override
   void initState() {
@@ -150,6 +127,17 @@ final class _BusinessDocumentLibraryDialogState
     _section = widget.initialSection;
     _storageBusiness = _business;
     _refresh();
+  }
+
+  @override
+  void didUpdateWidget(covariant BusinessDocumentLibraryDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.facts != widget.facts) {
+      final businessChanged =
+          oldWidget.facts.businessName != widget.facts.businessName;
+      _facts = widget.facts;
+      if (businessChanged) _refresh();
+    }
   }
 
   Future<void> _refresh() async {
@@ -168,18 +156,20 @@ final class _BusinessDocumentLibraryDialogState
           ? d
           : await _library.list(storageBusiness, BusinessDocumentLibrary.allCategory);
       if (!mounted || rev != _loadRevision) return;
+      final existingPaths = all.map((doc) => doc.file.path).toSet();
       setState(() {
         _storageBusiness = storageBusiness;
         _folders = f;
         _documents = d;
         _allDocuments = all;
+        _selectedPaths.retainWhere(existingPaths.contains);
         _loadError = null;
       });
     } catch (e, stackTrace) {
       debugPrint('BusinessDocumentLibrary: no se pudo cargar: $e');
       debugPrintStack(stackTrace: stackTrace);
       if (mounted && rev == _loadRevision) {
-        setState(() => _loadError = e.toString());
+        setState(() => _loadError = 'error');
       }
     }
   }

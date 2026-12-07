@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -6,6 +7,7 @@ import 'package:nanoai/core/platform/browser_web_compatibility_bridge.dart';
 
 import '../../application/browser_privacy_shield_notifier.dart';
 import '../../application/browser_tab_notifier.dart';
+import '../../application/browser_thermal_guard.dart';
 import '../../application/browser_webview_registry.dart';
 import '../../infrastructure/browser_navigation_privacy.dart';
 import '../../infrastructure/browser_profile_manager.dart';
@@ -43,8 +45,10 @@ abstract final class BrowserWebViewCreationHandler {
           enabled: shield.isEffectiveForUrl(handler.tab.url),
         );
       } else {
-        // 1. Perfil aislado MULTI_PROFILE antes de cualquier navegación.
-        if (handler.tab.hasIsolatedProfile && !initialized) {
+        // 1. Perfil aislado MULTI_PROFILE en Android; escritorio usa WebView2 incognito nativo.
+        if (Platform.isAndroid &&
+            handler.tab.hasIsolatedProfile &&
+            !initialized) {
           final bound = await BrowserProfileManager.instance.bindControllerToProfile(
             controller,
             handler.tab.profileId,
@@ -62,8 +66,10 @@ abstract final class BrowserWebViewCreationHandler {
           }
         }
         // 2. Política nativa de cookies de terceros en el CookieManager del perfil activo.
+        // En perfil estándar no bloqueamos el montaje/carga inicial esperando este IPC;
+        // en perfiles aislados sí aseguramos que se aplique antes del primer request.
         final host = Uri.tryParse(handler.tab.url)?.host.toLowerCase() ?? '';
-        await _compatibility.setThirdPartyCookies(
+        final cookieFuture = _compatibility.setThirdPartyCookies(
           controller,
           allow: BrowserShieldControllerSync.allowsThirdPartyCookies(
             host,
@@ -72,11 +78,39 @@ abstract final class BrowserWebViewCreationHandler {
             cookieExceptions: shield.cookieExceptionHosts,
           ),
         );
+        if (handler.tab.hasIsolatedProfile) {
+          await cookieFuture;
+          if (!handler.isAlive()) return;
+        } else {
+          unawaited(cookieFuture);
+        }
+        if (!handler.isAlive()) return;
         // 3. Monitor nativo de cuelgues del proceso renderer (WebViewRenderProcessClient).
         unawaited(
           BrowserRendererMonitor.instance.attach(
             controller,
             tabId: handler.tab.id,
+          ),
+        );
+        // 4. Registra opciones iniciales ya inyectadas para omitir IPCs redundantes en onLoadStart.
+        final thermal = handler.ref.read(browserThermalGuardProvider);
+        unawaited(
+          BrowserShieldControllerSync.sync(
+            controller,
+            url: handler.tab.url,
+            effectiveShield: shield.isEffectiveForUrl(handler.tab.url),
+            blockThirdPartyCookies: shield.blockThirdPartyCookies,
+            antiFingerprinting: shield.antiFingerprintingEnabled,
+            dataSaver: shield.dataSaverEnabled,
+            audioOnlyMusic: shield.audioOnlyMusicEnabled,
+            thermalEco: thermal.isThermalEco,
+            batteryGuard: thermal.autoBatteryThermalGuardEnabled,
+            blockImages: shield.blockImagesOnCellular,
+            blockCookieBanners: shield.blockCookieBanners,
+            shieldLevel: shield.shieldLevel,
+            cookieExceptionHosts: shield.cookieExceptionHosts,
+            profileId: handler.tab.profileId,
+            seedOnly: true,
           ),
         );
       }
@@ -91,6 +125,7 @@ abstract final class BrowserWebViewCreationHandler {
       }
       if (initialized) {
         final url = (await controller.getUrl())?.toString();
+        if (!handler.isAlive()) return;
         if (url != null && url.isNotEmpty && url != 'about:blank') return;
       }
       final target = BrowserNavigationPrivacy.prepareAddress(

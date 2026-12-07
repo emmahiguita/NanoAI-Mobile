@@ -107,14 +107,13 @@ class _NoarSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
-    final hintColor = isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-    final fillColor = isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.black.withValues(alpha: 0.04);
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : Colors.black.withValues(alpha: 0.08);
+    final scheme = Theme.of(context).colorScheme;
+    final textColor = scheme.onSurface;
+    final hintColor = scheme.onSurfaceVariant;
+    final fillColor = scheme.surfaceContainerHighest.withValues(
+      alpha: isDark ? 0.55 : 0.72,
+    );
+    final borderColor = scheme.outlineVariant.withValues(alpha: 0.55);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),

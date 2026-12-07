@@ -161,10 +161,7 @@ class _ContactsSideSheetHeader extends StatelessWidget {
                 if (totalContacts > 0) ...[
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
                       color: colors.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(6),
@@ -183,11 +180,7 @@ class _ContactsSideSheetHeader extends StatelessWidget {
                   tooltip: 'Cerrar',
                   visualDensity: VisualDensity.compact,
                   onPressed: () => Navigator.of(context).maybePop(),
-                  icon: Icon(
-                    Icons.close_rounded,
-                    size: 20,
-                    color: colors.onSurfaceVariant,
-                  ),
+                  icon: Icon(Icons.close_rounded, size: 20, color: colors.onSurfaceVariant),
                 ),
               ],
             ),

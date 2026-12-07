@@ -1,6 +1,11 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  exclude:
+    - "artifacts/**"
+    - "docs/**"
+    - "build/**"
+    - ".dart_tool/**"
   errors:
     library_private_types_in_public_api: ignore
     invalid_use_of_protected_member: ignore

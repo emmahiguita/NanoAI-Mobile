@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'nano_ai_controller.dart';
 import 'nano_ai_models.dart';
 import 'nano_assistant_composer.dart';
+import 'nano_assistant_landscape_body.dart';
 import 'nano_assistant_panel_components.dart';
 import 'nano_assistant_panel_sections.dart';
 import 'nano_glass.dart';

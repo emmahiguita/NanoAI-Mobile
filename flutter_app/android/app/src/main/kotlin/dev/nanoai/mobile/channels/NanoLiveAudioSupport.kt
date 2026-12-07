@@ -1,11 +1,14 @@
 package dev.nanoai.mobile.channels
 
+import android.annotation.SuppressLint
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioRecord
 import android.media.AudioTrack
+import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
@@ -53,7 +56,7 @@ internal object NanoLiveAudioSupport {
         val usage = if (isCommunication) {
             AudioAttributes.USAGE_VOICE_COMMUNICATION
         } else {
-            AudioAttributes.USAGE_ASSISTANT
+            AudioAttributes.USAGE_MEDIA
         }
         return AudioTrack.Builder()
             .setAudioAttributes(
@@ -70,7 +73,7 @@ internal object NanoLiveAudioSupport {
                     .build(),
             )
             .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(minOut * 2)
+            .setBufferSizeInBytes((minOut * 4).coerceAtLeast(19200))
             .build()
     }
 
@@ -90,7 +93,11 @@ internal object NanoLiveAudioSupport {
         return (sqrt(sum / samples) * 3.2).coerceIn(0.0, 1.0)
     }
 
-    fun requestVoiceFocus(manager: AudioManager?, exclusive: Boolean = true): AudioFocusRequest? {
+    fun requestVoiceFocus(
+        manager: AudioManager?,
+        exclusive: Boolean = true,
+        onFocusChange: ((Int) -> Unit)? = null,
+    ): AudioFocusRequest? {
         if (manager == null) return null
         val focusGain = if (exclusive) {
             AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
@@ -102,6 +109,9 @@ internal object NanoLiveAudioSupport {
         } else {
             AudioAttributes.USAGE_ASSISTANT
         }
+        val listener = AudioManager.OnAudioFocusChangeListener { change ->
+            onFocusChange?.invoke(change)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val req = AudioFocusRequest.Builder(focusGain)
                 .setAudioAttributes(
@@ -110,13 +120,14 @@ internal object NanoLiveAudioSupport {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build(),
                 )
+                .setOnAudioFocusChangeListener(listener)
                 .build()
             manager.requestAudioFocus(req)
             return req
         }
         @Suppress("DEPRECATION")
         manager.requestAudioFocus(
-            null,
+            listener,
             if (exclusive) AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC,
             focusGain,
         )
@@ -164,5 +175,25 @@ internal object NanoLiveAudioSupport {
             @Suppress("DEPRECATION")
             manager.isSpeakerphoneOn = false
         }
+    }
+
+    /** Crea e inicializa un `AudioRecord` PCM 16kHz listo para comunicación full-duplex. */
+    @SuppressLint("MissingPermission")
+    fun buildInputRecorder(): AudioRecord? {
+        val minRec = AudioRecord.getMinBufferSize(
+            MIC_RATE,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+        ).coerceAtLeast(FRAME_BYTES * 4)
+        val created = AudioRecord(
+            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+            MIC_RATE,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+            minRec,
+        )
+        if (created.state == AudioRecord.STATE_INITIALIZED) return created
+        created.release()
+        return null
     }
 }

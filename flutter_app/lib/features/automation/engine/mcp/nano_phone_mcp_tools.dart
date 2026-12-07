@@ -1,5 +1,11 @@
-/// Catálogo de herramientas MCP expuestas por [NanoPhoneMcpServer] para
-/// clientes externos (Claude Code, Codex, Cursor, Antigravity) al estilo Poki+.
+// nano_phone_mcp_tools.dart — Catálogo MCP expuesto por NanoPhoneMcpServer a agentes externos.
+// QUÉ HACE: Publica los esquemas JSON-RPC 2.0 de pantalla, documentos, matemática, automatización
+//   completa de Nano Browser (DOM, Red en vivo, navegación, pestañas, scroll) y Plugin PC7.
+// CÓMO FUNCIONA: Es devuelto en `tools/list` por [NanoPhoneMcpServer] y despachado bajo PolicyEngine.
+// POR QUÉ EXISTE: Permite automatizar todo Nano Browser desde clientes MCP externos (< 199 líneas).
+
+import 'nano_phone_mcp_browser_tools.dart';
+
 const List<Map<String, dynamic>> kNanoPhoneMcpToolSchemas = [
   {
     'name': 'read_screen',
@@ -25,20 +31,14 @@ const List<Map<String, dynamic>> kNanoPhoneMcpToolSchemas = [
     'description': 'Escribir texto en un campo enfocado o selector.',
     'inputSchema': {
       'type': 'object',
-      'properties': {
-        'selector': {'type': 'string'},
-        'text': {'type': 'string'},
-      },
+      'properties': {'selector': {'type': 'string'}, 'text': {'type': 'string'}},
       'required': ['selector', 'text'],
     },
   },
   {
     'name': 'swipe',
     'description': 'Deslizar pantalla (dirección o coordenadas).',
-    'inputSchema': {
-      'type': 'object',
-      'properties': {'direction': {'type': 'string'}},
-    },
+    'inputSchema': {'type': 'object', 'properties': {'direction': {'type': 'string'}}},
   },
   {
     'name': 'launch_app',
@@ -61,7 +61,7 @@ const List<Map<String, dynamic>> kNanoPhoneMcpToolSchemas = [
   },
   {
     'name': 'doc.analyze',
-    'description': 'Escanear y analizar documento local (PDF, OCR, Word, Excel, PowerPoint, CSV, TXT).',
+    'description': 'Escanear y analizar documento local (PDF, OCR, Word, Excel, CSV, TXT).',
     'inputSchema': {
       'type': 'object',
       'properties': {'path': {'type': 'string'}, 'text': {'type': 'string'}},
@@ -78,7 +78,7 @@ const List<Map<String, dynamic>> kNanoPhoneMcpToolSchemas = [
   },
   {
     'name': 'math.evaluate',
-    'description': 'Evaluar matemática determinista, estadística, derivadas, integrales y sistemas.',
+    'description': 'Evaluar matemática determinista, estadística, derivadas e integrales.',
     'inputSchema': {
       'type': 'object',
       'properties': {'text': {'type': 'string'}},
@@ -94,39 +94,5 @@ const List<Map<String, dynamic>> kNanoPhoneMcpToolSchemas = [
       'required': ['text'],
     },
   },
-  {
-    'name': 'browser.open',
-    'description': 'Abrir una URL HTTPS en el navegador integrado de Nano.',
-    'inputSchema': {
-      'type': 'object',
-      'properties': {'url': {'type': 'string'}},
-      'required': ['url'],
-    },
-  },
-  {
-    'name': 'browser.inspect_dom',
-    'description': 'Inspeccionar estructura DOM interactiva de la pestaña activa.',
-    'inputSchema': {'type': 'object', 'properties': {}},
-  },
-  {
-    'name': 'browser.extract',
-    'description': 'Extraer contenido textual limpio de una URL.',
-    'inputSchema': {
-      'type': 'object',
-      'properties': {'url': {'type': 'string'}},
-      'required': ['url'],
-    },
-  },
-  {
-    'name': 'browser.fill_form',
-    'description': 'Rellenar un campo del DOM por selector CSS.',
-    'inputSchema': {
-      'type': 'object',
-      'properties': {
-        'selector': {'type': 'string'},
-        'text': {'type': 'string'},
-      },
-      'required': ['selector', 'text'],
-    },
-  },
+  ...kNanoPhoneMcpBrowserToolSchemas,
 ];

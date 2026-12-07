@@ -1,7 +1,7 @@
 part of 'chat_screen.dart';
 
 extension _ChatScreenLayout on _ChatScreenState {
-  /// Vuelve del cuerpo alternativo antes de abandonar la pantalla.
+  /// Sale del modo lectura o regresa a la ruta previa / Inicio cuando se usa Atrás del sistema.
   void _handleBack(BuildContext context) {
     if (_isReadingMode) {
       setState(() => _isReadingMode = false);
@@ -17,10 +17,24 @@ extension _ChatScreenLayout on _ChatScreenState {
   }
 
   /// Muestra en ambos diseños la API que resuelve los turnos del chat.
+  /// Excluye `streamingText` de este watch para aislar los rebuilds por token.
   Widget _buildChatScreen(BuildContext context) {
     final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
-    final state = ref.watch(chatProvider);
+    ref.watch(
+      chatProvider.select(
+        (s) => (
+          s.messages,
+          s.generating,
+          s.activeModel,
+          s.activeModelPath,
+          s.engineOnline,
+          s.attachments,
+        ),
+      ),
+    );
+    final state = ref.read(chatProvider);
     final notifier = ref.read(chatProvider.notifier);
+    final voiceEnabled = ref.watch(settingsProvider.select((s) => s.voiceEnabled));
     final connection = ref.watch(apiChatConnectionProvider).valueOrNull;
     final cloud = connection?.config.provider == ApiProviderKind.local
         ? null
@@ -42,8 +56,13 @@ extension _ChatScreenLayout on _ChatScreenState {
     ref.listen(chatProvider.select((s) => s.generating), (prev, next) {
       if (prev == true && !next) {
         final last = ref.read(chatProvider).messages.lastOrNull;
-        if (last != null && last.sender == MessageSender.ai) {
+        if (last != null &&
+            last.sender == MessageSender.ai &&
+            last.status != MessageStatus.error) {
           _streamedMessageId = last.id;
+          if (ref.read(settingsProvider).voiceEnabled && !_conversationActive) {
+            unawaited(notifier.speakLastResponse());
+          }
         }
       }
       _followStreamingResponse();
@@ -65,48 +84,69 @@ extension _ChatScreenLayout on _ChatScreenState {
           _handleBack(context);
         }
       },
-      child: _buildChatShell(context, state, notifier, colors, cloud),
+        child: _buildChatShell(
+          context,
+          state,
+          notifier,
+          colors,
+          cloud,
+          voiceEnabled: voiceEnabled,
+        ),
     );
   }
 
-  /// La ruta independiente usa solo los márgenes del sistema y del teclado.
+  /// Construye el panel lateral unificado de Chat para el drawer global de Nano.
+  Widget _buildChatContextualDrawer(
+    BuildContext drawerContext,
+    VoidCallback closeDrawer,
+  ) {
+    final notifier = ref.read(chatProvider.notifier);
+    return ChatGptDrawer(
+      onCloseDrawer: closeDrawer,
+      onRestoreConversation: (restored) async {
+        final current = ref.read(chatProvider).messages;
+        if (current.isNotEmpty) {
+          await ChatHistoryStore().archiveConversation(current);
+        }
+        await notifier.loadConversation(restored);
+      },
+      onOpenReadingMode: () {
+        if (mounted) setState(() => _isReadingMode = true);
+      },
+      onExportPdf: () => _exportFullChatPdf(ref.read(chatProvider)),
+      onExportMarkdown: () => _exportFullChatMarkdown(ref.read(chatProvider)),
+      onClearChat: () => _showClearDialog(notifier),
+      onNewChat: () => _startNewConversation(notifier),
+      showModelOptions:
+          MediaQuery.sizeOf(drawerContext).width <
+          NanoBreakpoints.desktopModelsPanelMinWidth,
+    );
+  }
+
+  /// La ruta independiente delega el menú único al búho/FAB global de Nano.
   Widget _buildChatShell(
     BuildContext context,
     ChatState state,
     ChatNotifier notifier,
     NanoColors colors,
-    ApiProviderConnection? cloud,
-  ) {
+    ApiProviderConnection? cloud, {
+    required bool voiceEnabled,
+  }) {
     return NanoScreenShell(
-      scaffoldKey: _scaffoldKey,
       title: '',
+      // Usa el búho/FAB oficial de Nano en cabecera sin botón atrás ni drawer duplicado.
       drawerInHeader: true,
-      showBack: true,
+      alwaysShowDrawer: true,
+      showBack: false,
       onBack: () => _handleBack(context),
+      headerPadding: const EdgeInsets.fromLTRB(8, 4, 8, 2),
       backgroundColor: colors.backgroundPrimary,
       hideHeader: _isReadingMode,
       resizeToAvoidBottomInset: true,
       headerCenter: _isReadingMode ? null : _chatHeaderCenter(),
-      onDrawerChanged: (isOpen) =>
-          ref.read(nanoLocalDrawerOpenProvider.notifier).state = isOpen,
-      drawer: _isReadingMode
+      trailing: _isReadingMode
           ? null
-          : ChatGptDrawer(
-              onNewChat: () => _startNewConversation(notifier),
-              onRestoreConversation: (restored) async {
-                final current = ref.read(chatProvider).messages;
-                if (current.isNotEmpty) {
-                  await ChatHistoryStore().archiveConversation(current);
-                }
-                await notifier.loadConversation(restored);
-              },
-              onOpenReadingMode: () => setState(() => _isReadingMode = true),
-              onExportPdf: () => _exportFullChatPdf(ref.read(chatProvider)),
-              onExportMarkdown: () =>
-                  _exportFullChatMarkdown(ref.read(chatProvider)),
-              onClearChat: () => _showClearDialog(notifier),
-            ),
-      trailing: _isReadingMode ? null : _chatActions(state, notifier),
+          : _chatActions(state, notifier, voiceEnabled: voiceEnabled),
       body: Stack(
         fit: StackFit.expand,
         children: [

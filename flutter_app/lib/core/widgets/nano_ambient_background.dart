@@ -98,8 +98,8 @@ class _NanoAmbientBackgroundState extends State<NanoAmbientBackground>
         right: -105 + ox1,
         child: _Glow(
           size: isDark ? 420 : 460,
-          color: Color.lerp(colors.nanoBlue, active, 0.35)!,
-          alpha: isDark ? 0.055 : 0.14,
+          color: Color.lerp(colors.primary, active, 0.35)!,
+          alpha: isDark ? 0.065 : 0.14,
         ),
       ),
       Positioned(
@@ -107,8 +107,8 @@ class _NanoAmbientBackgroundState extends State<NanoAmbientBackground>
         left: -155 + ox2,
         child: _Glow(
           size: isDark ? 520 : 560,
-          color: Color.lerp(colors.nanoCyan, active, 0.45)!,
-          alpha: isDark ? 0.04 : 0.12,
+          color: Color.lerp(colors.secondary, active, 0.45)!,
+          alpha: isDark ? 0.045 : 0.12,
         ),
       ),
       if (widget.activeAccent != null)
@@ -127,7 +127,7 @@ class _NanoAmbientBackgroundState extends State<NanoAmbientBackground>
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
-    final isDark = colors is NanoDarkColors;
+    final isDark = NanoPaletteBrightness.isDark(colors);
     final animate =
         widget.animated &&
         !NanoMotion.reduceMotion(context) &&

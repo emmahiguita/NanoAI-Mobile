@@ -40,6 +40,7 @@ void main() {
     test('acepta prefijos y alias de proveedores realmente registrados', () {
       final cases = <String, String>{
         'deepseek: explica Clean Architecture': 'deepseek',
+        'kimi: explica esto': 'kimi',
         'pregunta a Chat GPT cómo estás': 'chatgpt',
         'usa Le Chat - resume esto': 'mistral',
         'OpenAI, prueba': 'chatgpt',
@@ -57,8 +58,8 @@ void main() {
       'no acepta nombres concatenados ni proveedores sin implementación',
       () {
         expect(WebAiTurnRouter.parseRequest('chatgptfoo'), isNull);
-        expect(WebAiTurnRouter.parseRequest('kimi: explica esto'), isNull);
         expect(WebAiTurnRouter.parseRequest('llama: explica esto'), isNull);
+        expect(WebAiTurnRouter.parseRequest('desconocida: explica esto'), isNull);
       },
     );
   });
@@ -69,9 +70,9 @@ void main() {
 
       final greeting = router.tryResolve('hola', hasModel: false);
       expect(greeting, isNotNull);
-      expect(greeting!.text, contains('¿Cómo'));
-      expect(greeting.suggestions, contains('Estoy bien, gracias'));
-      expect(greeting.suggestions, contains('Quiero conversar un rato'));
+      expect(greeting!.text, contains('Nano está operativo en modo nativo'));
+      expect(greeting.suggestions, contains('🤖 Catálogo de Modelos'));
+      expect(greeting.suggestions, contains('⚡ Estado del Dispositivo'));
       expect(router.tryResolve('gracias', hasModel: false), isNotNull);
     });
   });

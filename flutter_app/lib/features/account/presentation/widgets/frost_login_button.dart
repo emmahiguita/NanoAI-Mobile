@@ -53,7 +53,7 @@ class FrostLoginButton extends StatelessWidget {
               ],
       ),
       child: SizedBox(
-        height: 52,
+        height: 48,
         width: double.infinity,
         child: FilledButton(
           onPressed: busy ? null : onPressed,

@@ -13,6 +13,7 @@ import 'package:nanoai/features/automation/application/automation_coordinator_pr
 import 'package:nanoai/features/automation/engine/messaging/messaging_package.dart';
 import 'package:nanoai/features/automation/engine/model/automation_model.dart';
 import 'package:nanoai/features/automation/engine/notifications/nano_own_notifications_client.dart';
+import 'package:nanoai/features/automation/engine/notifications/notification_draft_preference.dart';
 import 'package:nanoai/features/automation/engine/platform/ios_shortcuts_bridge.dart';
 import 'package:nanoai/features/automation/engine/web_bridge/whatsapp_web_bridge_controller.dart';
 import 'package:nanoai/features/automation/personal_agent/domain/conversation_autonomy_mode.dart';

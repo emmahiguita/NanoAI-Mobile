@@ -139,9 +139,12 @@ internal object EngineProcessControl {
                 argv.add("2")
                 argv.add("--verbose")
             } else {
-                argv.add(determineOptimalThreads().toString())
-                // Pre-carga el GGUF al page cache del kernel para acelerar el prefill en eMMC.
-                argv.add("--preload")
+                val threads = dev.nanoai.mobile.runtime.HardwareTuningProfile.optimalGgufThreads(context)
+                argv.add(threads.toString())
+                // Solo precarga al page cache si hay > 4.5 GB RAM; en gama baja evita thrashing.
+                if (dev.nanoai.mobile.runtime.NativeMemoryGuard.shouldPreloadGguf(context)) {
+                    argv.add("--preload")
+                }
             }
         } else {
             // Sin GGUF válido en disco, arranca model-free para responder /health y /cancel.

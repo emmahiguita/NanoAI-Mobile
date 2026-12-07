@@ -11,6 +11,11 @@ class _AttachSheet extends StatelessWidget {
     (CupertinoIcons.mic, 'Audio', NanoAttachKind.audio),
     (CupertinoIcons.videocam, 'Video', NanoAttachKind.video),
   ];
+
+  /// `FilePicker` solo abre carpetas en escritorio; en móvil el acceso se oculta
+  /// para no ofrecer una acción que el sistema no puede completar.
+  static bool get _supportsFolders =>
+      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
   static const _assistants = [
     (CupertinoIcons.chat_bubble_2, 'ChatGPT', '@chatgpt '),
     (CupertinoIcons.sparkles, 'Gemini', '@gemini '),
@@ -41,6 +46,20 @@ class _AttachSheet extends StatelessWidget {
       children: [
         for (final (icon, title, kind) in _attachments)
           NanoSheetAction(icon: icon, title: title, onTap: () => select(kind)),
+        if (_supportsFolders)
+          NanoSheetAction(
+            icon: CupertinoIcons.folder,
+            title: 'Carpeta / Proyecto',
+            onTap: () => select(NanoAttachKind.folder),
+          ),
+        NanoSheetAction(
+          icon: CupertinoIcons.doc_text_viewfinder,
+          title: 'Escáner Documental IA',
+          onTap: () {
+            Navigator.of(context).pop();
+            context.push('/document-studio');
+          },
+        ),
         const Divider(indent: NanoSpacing.md, endIndent: NanoSpacing.md),
         _group('Asistentes web', CupertinoIcons.sparkles, _assistants, select),
         _group('Herramientas', CupertinoIcons.bolt, _tools, select),

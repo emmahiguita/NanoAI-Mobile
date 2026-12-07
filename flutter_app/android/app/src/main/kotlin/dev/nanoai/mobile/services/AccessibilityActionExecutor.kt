@@ -68,8 +68,12 @@ internal object AccessibilityActionExecutor {
         return service.performGlobalAction(mapped)
     }
 
-    /** Lanza una aplicación instalada validando previamente el formato de `packageName`. */
-    fun launchPackage(service: AccessibilityService, packageName: String): Boolean {
+    /** Lanza una aplicación instalada; `clearTask = true` reinicia la app desde su raíz. */
+    fun launchPackage(
+        service: AccessibilityService,
+        packageName: String,
+        clearTask: Boolean = false,
+    ): Boolean {
         if (!packageName.matches(Regex("[a-zA-Z0-9._]+"))) {
             Log.w(TAG, "launchPackage($packageName): nombre inválido")
             return false
@@ -78,11 +82,14 @@ internal object AccessibilityActionExecutor {
             Log.w(TAG, "launchPackage($packageName): sin launch intent")
             return false
         }
-        intent.addFlags(
+        val flags = if (clearTask) {
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        } else {
             Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED,
-        )
+                Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+        }
+        intent.addFlags(flags)
         return try {
             service.startActivity(intent)
             Log.i(TAG, "launchPackage($packageName): lanzado")

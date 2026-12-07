@@ -16,6 +16,10 @@ class TerminalTopBar extends StatelessWidget {
   final VoidCallback? onOpenAgyControl;
   /// Reduce la altura vertical (38dp vs 48dp) en modo horizontal o pantallas compactas.
   final bool compact;
+  /// En modo embebido (panel lateral PC) oculta el botón atrás y el drawer para evitar doble cabecera.
+  final bool embedded;
+  /// Acciones opcionales anexadas al extremo derecho cuando se incrusta en el workspace Chat+Terminal.
+  final Widget? extraTrailing;
 
   const TerminalTopBar({
     super.key,
@@ -26,6 +30,8 @@ class TerminalTopBar extends StatelessWidget {
     required this.onAddTab,
     this.onOpenAgyControl,
     this.compact = false,
+    this.embedded = false,
+    this.extraTrailing,
   });
 
   @override
@@ -33,9 +39,10 @@ class TerminalTopBar extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: SizedBox(
-        height: compact ? 38 : 48,
+        height: compact ? 40 : 48,
         child: NanoTopBar(
-          showBack: true,
+          showBack: !embedded,
+          drawerInHeader: !embedded,
           fallbackRoute: '/terminal',
           padding: const EdgeInsets.symmetric(horizontal: 4),
           center: _SessionTabsStrip(
@@ -50,14 +57,17 @@ class TerminalTopBar extends StatelessWidget {
               if (onOpenAgyControl != null)
                 IconButton(
                   tooltip: 'Centro Antigravity CLI',
+                  visualDensity: VisualDensity.compact,
                   onPressed: onOpenAgyControl,
-                  icon: const Icon(Icons.tune_rounded, size: 20),
+                  icon: const Icon(Icons.tune_rounded, size: 19),
                 ),
               IconButton(
                 tooltip: 'Nueva pestaña de consola',
+                visualDensity: VisualDensity.compact,
                 onPressed: onAddTab,
-                icon: const Icon(Icons.add_rounded),
+                icon: const Icon(Icons.add_rounded, size: 20),
               ),
+              if (extraTrailing != null) extraTrailing!,
             ],
           ),
         ),

@@ -62,6 +62,7 @@ class ExecBinChannelHandler(
         when (call.method) {
             "makeExecutable" -> probeDelegate.handleMakeExecutable(call, result)
             "getFilesDir" -> probeDelegate.handleGetFilesDir(result)
+            "getNativeLibDir" -> probeDelegate.handleGetNativeLibDir(result)
             "probeExec" -> probeDelegate.handleProbeExec(call, result)
             "workerSpawn" -> workerDesktopDelegate.handleWorkerSpawn(call, result)
             "workerKill" -> workerDesktopDelegate.handleWorkerKill(result)

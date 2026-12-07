@@ -154,22 +154,41 @@ internal object AccessibilityTreeDumper {
             traversal?.nodeLimitReached = true
             return
         }
-        val currentIndex = out.size
-        out.add(
-            if (withDepth) {
-                NanoAccessibilityNodeSnapshot.toMap(
-                    node, depth, windowId, windowType, displayId, rootIdentity, parentIndex, siblingIndex,
-                )
-            } else {
-                NanoAccessibilityNodeSnapshot.toMap(node)
-            },
-        )
+        val keepNode = depth <= 2 || hasSemanticSignal(node)
+        val currentIndex = if (keepNode) {
+            val idx = out.size
+            out.add(
+                if (withDepth) {
+                    NanoAccessibilityNodeSnapshot.toMap(
+                        node, depth, windowId, windowType, displayId, rootIdentity, parentIndex, siblingIndex,
+                    )
+                } else {
+                    NanoAccessibilityNodeSnapshot.toMap(node)
+                },
+            )
+            idx
+        } else {
+            parentIndex
+        }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i)
             walk(child, depth + 1, out, withDepth, traversal, windowId, windowType, displayId, rootIdentity, currentIndex, i)
             child?.recycle()
         }
     }
+
+    /** Evita gastar el cupo de 800 nodos en contenedores vacíos sin texto ni interacción. */
+    private fun hasSemanticSignal(node: AccessibilityNodeInfo): Boolean =
+        !node.text.isNullOrBlank() ||
+            !node.contentDescription.isNullOrBlank() ||
+            !node.viewIdResourceName.isNullOrBlank() ||
+            node.isClickable ||
+            node.isEditable ||
+            node.isCheckable ||
+            node.isScrollable ||
+            node.isFocusable ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !node.paneTitle.isNullOrBlank()) ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !node.hintText.isNullOrBlank())
 
     private fun nodeIdentity(node: AccessibilityNodeInfo, windowId: Int): String {
         val bounds = Rect().also(node::getBoundsInScreen)

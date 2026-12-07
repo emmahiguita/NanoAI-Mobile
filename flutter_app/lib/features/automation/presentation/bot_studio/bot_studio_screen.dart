@@ -1,15 +1,40 @@
+// bot_studio_screen.dart — Pantalla principal de Bot Studio dentro del shell de Nano.
+// QUÉ HACE: Lista, filtra, crea, edita y elimina bots especializados conectados al runtime real.
+// CÓMO FUNCIONA: Observa `botsListProvider`, delega cabecera/filtros a `bot_studio_header_widgets.dart`
+//   y reserva `nanoDockBottomReserve(context)` en el `ListView` para no ocultar el último bot.
+// POR QUÉ EXISTE: Centraliza la gestión de agentes cumpliendo SRP y límite estricto < 199 líneas.
+library;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/widgets/navigation/nano_dock_geometry.dart'
+    show nanoDockBottomReserve;
 import '../../../../core/widgets/navigation/nano_navigation_panel.dart';
+import '../../application/bot/bot_skills_catalog.dart';
 import '../../application/bot/bot_studio_providers.dart';
+import '../../application/bot/telegram_bot_providers.dart';
 import '../../domain/bot/bot_definition.dart';
+import '../../domain/bot/bot_permissions.dart';
 import '../../domain/bot/bot_role.dart';
 import '../automation_layout.dart';
 import '../automation_visual_theme.dart';
 import 'bot_card.dart';
 import 'bot_editor_dialog.dart';
+import 'bot_studio_header_widgets.dart';
+import 'bot_test_dialog.dart';
+import 'telegram_bot_config_dialog.dart';
 
-/// Pantalla principal de Bot Studio estilo iOS compacto y profesional.
+/// Pantalla principal de Bot Studio con reserva geométrica de dock y sin FAB duplicado.
+///
+/// 1. Qué hace: Muestra y administra los agentes definidos en `botsListProvider`.
+/// 2. Para qué sirve: Permite crear, filtrar, activar/desactivar y editar bots desde un solo flujo.
+/// 3. Cómo funciona: Renderiza un `ListView` con `nanoDockBottomReserve(context)` para que ninguna
+///    tarjeta quede bajo la cápsula Liquid Glass inferior.
+/// 4. Entradas y salidas: Lee `botsListProvider` y persiste cambios vía `botsListProvider.notifier`.
+/// 5. Dependencias: Riverpod, [BotCard], [BotEditorDialog], [BotStudioHeader], [NanoShellBarScope].
+/// 6. Estado modificado: Filtro local `_filterRole` y lista persistida de bots.
+/// 7. Errores controlados: Maneja estados `loading`, `error`, lista vacía y `mounted` tras await.
+/// 8. Responsabilidad arquitectónica: Presentation/Automation (orquestador de Bot Studio).
 class BotStudioScreen extends ConsumerStatefulWidget {
   const BotStudioScreen({super.key});
 
@@ -20,33 +45,38 @@ class BotStudioScreen extends ConsumerStatefulWidget {
 class _BotStudioScreenState extends ConsumerState<BotStudioScreen> {
   BotRole? _filterRole;
 
-  void _onCreateBot() async {
+  /// Crea una plantilla inicial de bot con skills y permisos sincronizados para el editor.
+  Future<void> _onCreateBot() async {
     final now = DateTime.now();
+    final defaultSkills = BotSkillsCatalog.defaultSkillsForRole(BotRole.assistant);
     final template = BotDefinition(
-      id: "bot_${now.millisecondsSinceEpoch}",
-      name: "Nuevo Asistente",
+      id: 'bot_${now.millisecondsSinceEpoch}',
+      name: 'Nuevo Asistente',
       role: BotRole.assistant,
+      goal: BotRole.assistant.defaultGoal,
+      channels: const ['whatsapp', 'app_ui'],
+      skillIds: defaultSkills,
+      permissions: BotPermissions.forSkills(skillIds: defaultSkills),
       createdAt: now,
       updatedAt: now,
     );
-
     final created = await BotEditorDialog.show(context, template);
-    if (created != null) {
-      ref.read(botsListProvider.notifier).saveBot(created);
-    }
+    if (!mounted || created == null) return;
+    ref.read(botsListProvider.notifier).saveBot(created);
   }
 
-  void _onEditBot(BotDefinition bot) async {
+  /// Abre el editor para modificar un bot existente y persiste los cambios confirmados.
+  Future<void> _onEditBot(BotDefinition bot) async {
     final updated = await BotEditorDialog.show(context, bot);
-    if (updated != null) {
-      ref.read(botsListProvider.notifier).saveBot(updated);
-    }
+    if (!mounted || updated == null) return;
+    ref.read(botsListProvider.notifier).saveBot(updated);
   }
 
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
     final botsAsync = ref.watch(botsListProvider);
+    final tgState = ref.watch(telegramBotRuntimeProvider);
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -58,7 +88,12 @@ class _BotStudioScreenState extends ConsumerState<BotStudioScreen> {
           bottom: false,
           child: ListView(
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(14, 6, 14, kNanoBarScrollReserve),
+            padding: EdgeInsets.fromLTRB(
+              14,
+              6,
+              14,
+              nanoDockBottomReserve(context),
+            ),
             children: [
               Center(
                 child: ConstrainedBox(
@@ -70,46 +105,51 @@ class _BotStudioScreenState extends ConsumerState<BotStudioScreen> {
                     children: [
                       const AutomationBackHeader(),
                       const SizedBox(height: 8),
-                      _buildHeader(visual),
+                      BotStudioHeader(
+                        visual: visual,
+                        onCreateBot: _onCreateBot,
+                        telegramBotActive: tgState.running,
+                        onConfigureTelegramBot: () =>
+                            TelegramBotConfigDialog.show(context),
+                      ),
                       const SizedBox(height: 12),
-                      _buildRoleFilters(visual),
+                      BotStudioRoleFilters(
+                        selectedRole: _filterRole,
+                        visual: visual,
+                        onSelected: (role) => setState(() => _filterRole = role),
+                      ),
                       const SizedBox(height: 12),
                       botsAsync.when(
                         data: (bots) {
                           final filtered = _filterRole == null
                               ? bots
                               : bots.where((b) => b.role == _filterRole).toList();
-
                           if (filtered.isEmpty) {
-                            return _buildEmptyState(visual);
+                            return BotStudioEmptyState(visual: visual);
                           }
-
                           return Column(
-                            children: filtered
-                                .map(
-                                  (bot) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: BotCard(
-                                      bot: bot,
-                                      onEdit: () => _onEditBot(bot),
-                                      onToggleEnabled: (val) {
-                                        final updated = bot.copyWith(
+                            children: [
+                              for (final bot in filtered)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: BotCard(
+                                    bot: bot,
+                                    onEdit: () => _onEditBot(bot),
+                                    onTest: () => BotTestDialog.show(context, bot),
+                                    onToggleEnabled: (val) {
+                                      ref.read(botsListProvider.notifier).saveBot(
+                                        bot.copyWith(
                                           enabled: val,
                                           updatedAt: DateTime.now(),
-                                        );
-                                        ref
-                                            .read(botsListProvider.notifier)
-                                            .saveBot(updated);
-                                      },
-                                      onDelete: () {
-                                        ref
-                                            .read(botsListProvider.notifier)
-                                            .deleteBot(bot.id);
-                                      },
-                                    ),
+                                        ),
+                                      );
+                                    },
+                                    onDelete: () => ref
+                                        .read(botsListProvider.notifier)
+                                        .deleteBot(bot.id),
                                   ),
-                                )
-                                .toList(),
+                                ),
+                            ],
                           );
                         },
                         loading: () => const Center(
@@ -134,162 +174,6 @@ class _BotStudioScreenState extends ConsumerState<BotStudioScreen> {
               ),
             ],
           ),
-        ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_rounded, size: 18),
-        label: const Text('Nuevo Bot', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-        backgroundColor: visual.accent,
-        foregroundColor: Colors.white,
-        elevation: 3,
-        onPressed: _onCreateBot,
-      ),
-    );
-  }
-
-  Widget _buildHeader(AutomationVisualPalette visual) {
-    return Row(
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                visual.accent.withValues(alpha: 0.25),
-                visual.accent.withValues(alpha: 0.06),
-              ],
-            ),
-            border: Border.all(
-              color: visual.accent.withValues(alpha: 0.40),
-              width: 0.8,
-            ),
-          ),
-          child: Icon(Icons.smart_toy_rounded, color: visual.accent, size: 18),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Bot Studio',
-                style: TextStyle(
-                  color: visual.text,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                  fontFamily: 'Inter',
-                ),
-              ),
-              const SizedBox(height: 1),
-              Text(
-                'Crea y especializa agentes con herramientas reales',
-                style: TextStyle(
-                  color: visual.textMuted,
-                  fontSize: 11.5,
-                  fontFamily: 'Inter',
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRoleFilters(AutomationVisualPalette visual) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: [
-          _buildFilterPill(
-            label: 'Todos',
-            isSelected: _filterRole == null,
-            visual: visual,
-            onTap: () => setState(() => _filterRole = null),
-          ),
-          const SizedBox(width: 6),
-          ...BotRole.values.map((role) {
-            final isSelected = _filterRole == role;
-            return Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: _buildFilterPill(
-                label: role.label,
-                isSelected: isSelected,
-                visual: visual,
-                onTap: () => setState(() => _filterRole = role),
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFilterPill({
-    required String label,
-    required bool isSelected,
-    required AutomationVisualPalette visual,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? visual.accent
-              : visual.surface.withValues(alpha: 0.35),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected
-                ? visual.accent
-                : (visual.isDark
-                    ? Colors.white.withValues(alpha: 0.10)
-                    : Colors.black.withValues(alpha: 0.06)),
-            width: 0.8,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? Colors.white : visual.text,
-            fontFamily: 'Inter',
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(AutomationVisualPalette visual) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          children: [
-            Icon(
-              Icons.smart_toy_outlined,
-              size: 36,
-              color: visual.textMuted.withValues(alpha: 0.5),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'No hay bots para este filtro',
-              style: TextStyle(
-                color: visual.textMuted,
-                fontSize: 12,
-                fontFamily: 'Inter',
-              ),
-            ),
-          ],
         ),
       ),
     );

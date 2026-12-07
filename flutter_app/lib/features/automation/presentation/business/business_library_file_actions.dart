@@ -10,6 +10,7 @@ class BusinessLibraryFileActions extends StatelessWidget {
   final ValueChanged<BusinessDocument> onOpen, onShare;
   final ValueChanged<BusinessDocument> onRename, onDelete;
   final ValueChanged<BusinessDocument> onAnalyze;
+  final VoidCallback? onDocumentSaved;
 
   const BusinessLibraryFileActions({
     super.key,
@@ -19,6 +20,7 @@ class BusinessLibraryFileActions extends StatelessWidget {
     required this.onRename,
     required this.onDelete,
     required this.onAnalyze,
+    this.onDocumentSaved,
   });
 
   @override
@@ -34,6 +36,7 @@ class BusinessLibraryFileActions extends StatelessWidget {
         onRename: onRename,
         onDelete: onDelete,
         onAnalyze: onAnalyze,
+        onDocumentSaved: onDocumentSaved,
       ),
       minimumSize: const Size.square(32),
       padding: EdgeInsets.zero,
@@ -51,6 +54,7 @@ class BusinessLibraryFileActions extends StatelessWidget {
     required ValueChanged<BusinessDocument> onDelete,
     required ValueChanged<BusinessDocument> onAnalyze,
     ValueChanged<BusinessDocument>? onInspect3d,
+    VoidCallback? onDocumentSaved,
   }) async {
     final action = await showBusinessLibraryMenu(
       context,
@@ -75,6 +79,7 @@ class BusinessLibraryFileActions extends StatelessWidget {
           context,
           document: document,
           startIn3d: true,
+          onSaved: onDocumentSaved,
         );
       }
     }

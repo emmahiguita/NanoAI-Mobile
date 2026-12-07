@@ -1,46 +1,197 @@
-import 'package:flutter/material.dart';
-import '../../domain/browser_tab_model.dart';
+// browser_connection_dialog.dart — Inspector real de conexión TLS, escudos y cookies del sitio.
+// QUÉ HACE: Muestra el protocolo real, los datos del certificado X.509/TLS obtenido desde
+//   `InAppWebViewController.getCertificate()`, el estado de los escudos y permite borrar cookies.
+// CÓMO FUNCIONA: Consulta el certificado nativo del WebView de forma asíncrona al abrirse
+//   y delega los bloques visuales del certificado a `browser_connection_cert_section.part.dart`.
+// POR QUÉ EXISTE: Reemplaza el aviso estático previo por diagnóstico real de conexión (< 199 líneas).
+library;
 
-/// Explica el protocolo y dirección actuales sin inventar un certificado válido.
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nanoai/core/platform/browser_web_compatibility_bridge.dart';
+import '../../application/browser_privacy_shield_notifier.dart';
+import '../../domain/browser_tab_model.dart';
+import 'browser_dialog_helper.dart';
+
+part 'browser_connection_cert_section.part.dart';
+
 class BrowserConnectionDialog {
   const BrowserConnectionDialog._();
 
-  static Future<void> show(BuildContext context, BrowserTabModel tab) {
-    final scheme = Uri.tryParse(tab.url)?.scheme ?? '';
-    final description = switch (scheme) {
-      'https' =>
-        'La dirección utiliza HTTPS. Este panel no inspecciona el certificado '
-            'ni certifica la identidad del sitio. Comprueba el dominio antes de introducir datos personales.',
-      'http' =>
-        'La dirección utiliza HTTP, sin cifrado de transporte. '
-            'Evita introducir contraseñas o datos personales.',
-      _ => 'No hay información de certificado disponible para esta dirección.',
-    };
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        title: const Text('Información de conexión'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SelectableText(tab.url),
-            const SizedBox(height: 16),
-            Text(description),
-            if (tab.hasError) ...[
-              const SizedBox(height: 12),
-              const Text('La página reportó un error de carga.'),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cerrar'),
+  /// Abre el diálogo de seguridad de conexión con inspección real del certificado TLS.
+  static Future<void> show(
+    BuildContext context,
+    BrowserTabModel tab, {
+    InAppWebViewController? controller,
+  }) => showDialog<void>(
+    context: context,
+    builder: (_) => _ConnectionInfoDialog(tab: tab, controller: controller),
+  );
+}
+
+class _ConnectionInfoDialog extends ConsumerStatefulWidget {
+  const _ConnectionInfoDialog({required this.tab, this.controller});
+
+  final BrowserTabModel tab;
+  final InAppWebViewController? controller;
+
+  @override
+  ConsumerState<_ConnectionInfoDialog> createState() =>
+      _ConnectionInfoDialogState();
+}
+
+class _ConnectionInfoDialogState extends ConsumerState<_ConnectionInfoDialog> {
+  SslCertificate? _cert;
+  bool _loadingCert = false;
+  bool _clearingCookies = false;
+
+  Uri? get _uri => Uri.tryParse(widget.tab.url);
+  String get _scheme => (_uri?.scheme ?? '').toLowerCase();
+  bool get _isHttpLike => _scheme == 'https' || _scheme == 'http';
+
+  @override
+  void initState() {
+    super.initState();
+    if (_scheme == 'https' && widget.controller != null) {
+      _loadCertificate();
+    }
+  }
+
+  /// Obtiene el certificado TLS activo directamente desde el motor WebView.
+  Future<void> _loadCertificate() async {
+    setState(() => _loadingCert = true);
+    SslCertificate? cert;
+    try {
+      cert = await widget.controller?.getCertificate();
+    } catch (_) {
+      cert = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _cert = cert;
+      _loadingCert = false;
+    });
+  }
+
+  /// Elimina las cookies del sitio respetando el aislamiento de perfiles MULTI_PROFILE.
+  Future<void> _clearSiteCookies() async {
+    if (!_isHttpLike || _clearingCookies) return;
+    setState(() => _clearingCookies = true);
+    try {
+      if (widget.tab.hasIsolatedProfile) {
+        await const BrowserWebCompatibilityBridge().clearProfileCookies(
+          widget.tab.profileId,
+        );
+      } else {
+        await CookieManager.instance().deleteCookies(
+          url: WebUri(widget.tab.url),
+          domain: _uri?.host.isNotEmpty == true ? _uri!.host : null,
+        );
+      }
+      if (mounted) {
+        BrowserDialogHelper.showFeedback(
+          context,
+          'Cookies eliminadas para ${_uri?.host ?? 'este sitio'}',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        BrowserDialogHelper.showFeedback(
+          context,
+          'No se pudieron eliminar las cookies del sitio',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _clearingCookies = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final schemeColors = Theme.of(context).colorScheme;
+    final shield = ref.watch(browserPrivacyShieldProvider);
+    final shieldActive = shield.isEffectiveForUrl(widget.tab.url);
+    final isHttps = _scheme == 'https';
+    final statusColor = isHttps
+        ? const Color(0xFF10B981)
+        : (_scheme == 'http' ? const Color(0xFFF59E0B) : schemeColors.primary);
+
+    return AlertDialog(
+      scrollable: true,
+      title: _buildConnectionTitle(
+        isHttps: isHttps,
+        scheme: _scheme,
+        statusColor: statusColor,
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isHttps
+                ? 'Conexión cifrada (HTTPS)'
+                : (_scheme == 'http'
+                      ? 'Conexión no cifrada (HTTP)'
+                      : 'Esquema $_scheme'),
+            style: TextStyle(fontWeight: FontWeight.w700, color: statusColor),
           ),
+          const SizedBox(height: 6),
+          SelectableText(
+            widget.tab.url,
+            style: TextStyle(fontSize: 12, color: schemeColors.onSurfaceVariant),
+          ),
+          const Divider(height: 20),
+          if (isHttps)
+            ..._buildCertSection(
+              colors: schemeColors,
+              loadingCert: _loadingCert,
+              cert: _cert,
+            ),
+          if (_scheme == 'http')
+            const Text(
+              'El tráfico HTTP viaja sin cifrado TLS. Evita introducir contraseñas o datos bancarios.',
+              style: TextStyle(fontSize: 13),
+            ),
+          const SizedBox(height: 10),
+          _connInfoRow(
+            'Escudo Nano',
+            shieldActive ? 'Activo (${shield.shieldLevel.name})' : 'Pausado en este sitio',
+          ),
+          _connInfoRow(
+            'Cookies 3P',
+            shield.blockThirdPartyCookies ? 'Bloqueadas' : 'Permitidas',
+          ),
+          _connInfoRow(
+            'HTTPS-First',
+            shield.httpsUpgradeEnabled ? 'Activado' : 'Desactivado',
+          ),
+          _connInfoRow(
+            'Sesión',
+            widget.tab.hasIsolatedProfile ? 'Aislada / Privada' : 'Perfil estándar',
+          ),
+          if (widget.tab.hasError) ...[
+            const SizedBox(height: 10),
+            Text(
+              'La página reportó un error de carga'
+              '${widget.tab.errorMessage != null ? ': ${widget.tab.errorMessage}' : '.'}',
+              style: TextStyle(fontSize: 12.5, color: schemeColors.error),
+            ),
+          ],
         ],
       ),
+      actions: [
+        if (_isHttpLike)
+          TextButton(
+            onPressed: _clearingCookies ? null : _clearSiteCookies,
+            child: Text(_clearingCookies ? 'Borrando…' : 'Borrar cookies del sitio'),
+          ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cerrar'),
+        ),
+      ],
     );
   }
 }

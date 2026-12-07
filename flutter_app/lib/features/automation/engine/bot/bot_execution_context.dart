@@ -15,6 +15,9 @@ import '../../domain/bot/bot_event.dart';
 class BotExecutionContext {
   final BotDefinition bot;
   final BotEvent event;
+
+  /// Procedencia fijada por el punto de entrada local, fuera del payload.
+  final bool ownerInitiated;
   final Map<String, dynamic> memoryFacts;
   final List<String> executionLogs;
   final int startedAtMs;
@@ -22,6 +25,7 @@ class BotExecutionContext {
   BotExecutionContext({
     required this.bot,
     required this.event,
+    this.ownerInitiated = false,
     this.memoryFacts = const {},
     List<String>? logs,
     int? startedAtMs,

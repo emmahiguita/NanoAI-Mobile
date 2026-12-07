@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -11,16 +12,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../browser_ai/application/browser_oauth_helper.dart';
 import '../../application/browser_adblock_provider.dart';
+import '../../application/browser_fullscreen_coordinator.dart';
+import '../../application/browser_network_policy_guard.dart';
 import '../../application/browser_privacy_shield_notifier.dart';
 import '../../application/browser_thermal_guard.dart';
 import '../../application/browser_webview_registry.dart';
 import '../../domain/browser_scheme_origin_trust.dart';
 import '../../domain/browser_tab_model.dart';
 import '../../infrastructure/browser_navigation_privacy.dart';
+import '../../infrastructure/browser_pull_to_refresh.dart';
 import '../../infrastructure/browser_shield_controller_sync.dart';
 import '../../infrastructure/browser_scripts.dart';
 import '../../infrastructure/browser_security_firewall.dart';
 import '../../infrastructure/browser_webkit_bridge.dart';
+import 'browser_context_menu_sheet.dart';
 import 'browser_gesture_arena.dart';
 import 'browser_adblock_status_view.dart';
 import 'browser_keep_alive_wrapper.dart';
@@ -46,6 +51,7 @@ class BrowserWebViewSurface extends ConsumerWidget {
     required this.onProgress,
     required this.onTitle,
     required this.onZoomChanged,
+    this.pullToRefreshController,
     this.onCreateWindow,
     this.onCloseWindow,
   });
@@ -57,6 +63,7 @@ class BrowserWebViewSurface extends ConsumerWidget {
   final bool isFull;
   final bool shouldPause;
   final BrowserWebIdentityCoordinator identity;
+  final PullToRefreshController? pullToRefreshController;
   final ValueChanged<int> onProgress;
   final ValueChanged<String?> onTitle;
   final ValueChanged<double> onZoomChanged;
@@ -104,6 +111,7 @@ class BrowserWebViewSurface extends ConsumerWidget {
         initialUrlRequest: cfg.initialRequest,
         initialSettings: cfg.initialSettings,
         initialUserScripts: cfg.initialScripts,
+        pullToRefreshController: pullToRefreshController,
         gestureRecognizers: BrowserGestureArena.buildGestureRecognizers(
           isMaximized: isFull,
           isInteractive: true,
@@ -121,10 +129,34 @@ class BrowserWebViewSurface extends ConsumerWidget {
             : (controller, _, scale) {
                 if (handler.owns(controller)) onZoomChanged(scale);
               },
-        onLoadStart: (controller, url) { unawaited(filters.refresh()); handler.onLoadStart(controller, url); },
-        onLoadStop: handler.onLoadStop,
+        onLoadStart: (controller, url) {
+          unawaited(filters.refresh());
+          BrowserPullToRefresh.syncForUrl(pullToRefreshController, url?.toString() ?? tab.url);
+          handler.onLoadStart(controller, url);
+        },
+        onLoadStop: (controller, url) {
+          BrowserPullToRefresh.endRefreshing(pullToRefreshController);
+          unawaited(handler.onLoadStop(controller, url));
+        },
         onProgressChanged: (controller, progress) { if (handler.owns(controller)) onProgress(progress); },
         onTitleChanged: (controller, title) { if (handler.owns(controller)) onTitle(title); },
+        onLongPressHitTestResult: (controller, hitTest) {
+          if (!handler.owns(controller)) return;
+          unawaited(BrowserContextMenuSheet.handleHitTest(
+            context: handler.getContext(), ref: ref, tab: tab,
+            controller: controller, hitTest: hitTest, isAlive: handler.isAlive,
+          ));
+        },
+        onEnterFullscreen: (controller) {
+          if (handler.owns(controller)) {
+            ref.read(browserFullscreenVideoTabProvider.notifier).enter(tab.id);
+          }
+        },
+        onExitFullscreen: (controller) {
+          if (handler.owns(controller)) {
+            ref.read(browserFullscreenVideoTabProvider.notifier).exit(tab.id);
+          }
+        },
         shouldOverrideUrlLoading: handler.navigation.shouldOverrideUrlLoading,
         shouldInterceptRequest: (controller, request) =>
             BrowserWebViewRequestHandler.intercept(handler, controller, request),
@@ -135,7 +167,6 @@ class BrowserWebViewSurface extends ConsumerWidget {
         onNavigationResponse: BrowserWebkitBridge.required
             ? BrowserWebkitResponsePolicy.decide
             : null,
-        // WebKit valida la cadena con el almacén de confianza del sistema.
         onReceivedServerTrustAuthRequest: BrowserWebkitBridge.required
             ? null
             : handler.navigation.requestServerTrust,
@@ -145,9 +176,18 @@ class BrowserWebViewSurface extends ConsumerWidget {
         onJsAlert: handler.navigation.requestJsAlert,
         onJsConfirm: handler.navigation.requestJsConfirm,
         onJsPrompt: handler.navigation.requestJsPrompt,
-        onReceivedError: handler.onReceivedError,
+        onReceivedError: (controller, req, err) {
+          BrowserPullToRefresh.endRefreshing(pullToRefreshController);
+          handler.onReceivedError(controller, req, err);
+        },
         onReceivedHttpError: handler.onReceivedHttpError,
-        onUpdateVisitedHistory: handler.onUpdateVisitedHistory,
+        onConsoleMessage: handler.onConsoleMessage,
+        onUpdateVisitedHistory: (controller, url, isReload) {
+          if (handler.owns(controller)) {
+            BrowserPullToRefresh.syncForUrl(pullToRefreshController, url?.toString() ?? tab.url);
+          }
+          unawaited(handler.onUpdateVisitedHistory(controller, url, isReload));
+        },
         onRenderProcessGone: handler.onRenderProcessGone,
         onWebContentProcessDidTerminate: handler.onWebContentProcessDidTerminate,
         onCreateWindow: onCreateWindow,

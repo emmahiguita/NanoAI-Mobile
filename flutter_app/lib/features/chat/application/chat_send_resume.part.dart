@@ -30,8 +30,11 @@ extension ChatSendResumeX on ChatSendUseCase {
     required bool Function() isMounted,
     required ChatActionListener listener,
   }) async {
+    final displayText = message.text
+        .replaceAll(RegExp(r'\[NANO_IMAGE:[^\]]+\]'), '')
+        .trim();
     final completed = await ChatProgressiveReveal.streamText(
-      fullText: message.text,
+      fullText: displayText.isEmpty ? message.text : displayText,
       generationId: generationId,
       isMounted: isMounted,
       streamSession: streamSession,
@@ -72,7 +75,7 @@ extension ChatSendResumeX on ChatSendUseCase {
       sessionId: sessionId,
       temperature: settings.temperature,
       topP: settings.topP,
-      maxTokens: settings.maxTokens.clamp(32, 4096),
+      maxTokens: settings.maxTokens < 32 ? 32 : settings.maxTokens,
       getEnginePhase: () => engine.phase,
       getEngineLive: () => engine.isLive,
       isMounted: isMounted,

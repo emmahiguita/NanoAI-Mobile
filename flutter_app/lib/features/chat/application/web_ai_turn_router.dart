@@ -20,7 +20,7 @@ class WebAiTurnRouter {
   const WebAiTurnRouter();
 
   static final _regex = RegExp(
-    r'^(?:@|(?:(?:consulta|pregunta|busca|averigua|pide|dile|usa)(?:\s+(?:en|a|con))?\s+)?@?)(chat\s*gpt|gpt|deep\s*seek|gemini|claude|kimi|qwen|perplexity|copilot|mistral|le\s+chat|openai|ia|la\s+ia)(?:\s*[:,\-]\s*|\s+)(.+)$',
+    r'^(?:@|(?:(?:consulta|pregunta|busca|averigua|pide|dile|usa)(?:\s+(?:en|a|con))?\s+)?@?)(chat\s*gpt|gpt|deep\s*seek|gemini|claude|kimi|qwen|perplexity|copilot|mistral|le\s+chat|openai|ia|la\s+ia)(?![A-Za-z0-9_])(?:\s*[:,\-]\s*|\s+)(.+)$',
     caseSensitive: false,
   );
 

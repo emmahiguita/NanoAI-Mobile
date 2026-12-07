@@ -10,7 +10,7 @@ import 'product_media_picker.dart';
 part 'product_dialog_media_section.part.dart';
 part 'product_dialog_form_sections.part.dart';
 
-/// Organiza la ficha comercial y mantiene sus campos accesibles con teclado.
+/// Organiza la ficha comercial (Producto o Servicio) y mantiene sus campos accesibles con teclado.
 class ProductDialogForm extends StatefulWidget {
   const ProductDialogForm({
     super.key,
@@ -23,7 +23,11 @@ class ProductDialogForm extends StatefulWidget {
     required this.variants,
     required this.contact,
     required this.isAvailable,
+    required this.isService,
+    required this.isBasePrice,
     required this.onAvailabilityChanged,
+    required this.onTypeChanged,
+    required this.onBasePriceChanged,
     this.imagePath,
     this.mediaPaths = const [],
     this.attachmentPaths = const [],
@@ -39,22 +43,12 @@ class ProductDialogForm extends StatefulWidget {
     this.scrollable = true,
   });
 
-  final TextEditingController name,
-      details,
-      price,
-      stock,
-      sku,
-      category,
-      variants,
-      contact;
-  final bool isAvailable, isSaving, scrollable;
-  final ValueChanged<bool> onAvailabilityChanged;
+  final TextEditingController name, details, price, stock, sku, category, variants, contact;
+  final bool isAvailable, isService, isBasePrice, isSaving, scrollable;
+  final ValueChanged<bool> onAvailabilityChanged, onTypeChanged, onBasePriceChanged;
   final String? imagePath, error, errorField;
   final List<String> mediaPaths, attachmentPaths;
-  final VoidCallback onPickMedia,
-      onRemoveMedia,
-      onAddExtraMedia,
-      onAddAttachments;
+  final VoidCallback onPickMedia, onRemoveMedia, onAddExtraMedia, onAddAttachments;
   final ValueChanged<String> onRemoveExtraMedia, onRemoveAttachment;
 
   @override
@@ -63,19 +57,17 @@ class ProductDialogForm extends StatefulWidget {
 
 class _ProductDialogFormState extends State<ProductDialogForm> {
   final _focus = {
-    'name': FocusNode(debugLabel: 'Nombre del producto'),
-    'price': FocusNode(debugLabel: 'Precio del producto'),
-    'stock': FocusNode(debugLabel: 'Stock del producto'),
+    'name': FocusNode(debugLabel: 'Nombre comercial'),
+    'price': FocusNode(debugLabel: 'Precio'),
+    'stock': FocusNode(debugLabel: 'Stock o cupos'),
   };
   final _saveError = GlobalKey();
 
-  /// Lleva la validación al campo correspondiente o al aviso de persistencia.
   @override
   void didUpdateWidget(covariant ProductDialogForm oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.error == null ||
-        (oldWidget.error == widget.error &&
-            oldWidget.errorField == widget.errorField)) {
+        (oldWidget.error == widget.error && oldWidget.errorField == widget.errorField)) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -87,7 +79,6 @@ class _ProductDialogFormState extends State<ProductDialogForm> {
     });
   }
 
-  /// Libera el foco al cerrar el editor o volver a la tienda.
   @override
   void dispose() {
     for (final field in _focus.values) {
@@ -96,17 +87,13 @@ class _ProductDialogFormState extends State<ProductDialogForm> {
     super.dispose();
   }
 
-  /// Agrupa los campos por tarea y usa el scroll de la página si ya existe.
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
     final enabled = !widget.isSaving;
     final content = Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
-        NanoSpacing.md,
-        NanoSpacing.md,
-        NanoSpacing.md,
-        NanoSpacing.lg,
+        NanoSpacing.md, NanoSpacing.md, NanoSpacing.md, NanoSpacing.lg,
       ),
       child: Center(
         child: ConstrainedBox(
@@ -114,10 +101,10 @@ class _ProductDialogFormState extends State<ProductDialogForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (widget.error != null &&
-                  !_focus.containsKey(widget.errorField))
+              if (widget.error != null && !_focus.containsKey(widget.errorField))
                 ProductFormError(key: _saveError, message: widget.error!),
               ...buildProductInfoPriceContactSections(
+                visual: visual,
                 name: widget.name,
                 category: widget.category,
                 details: widget.details,
@@ -126,6 +113,10 @@ class _ProductDialogFormState extends State<ProductDialogForm> {
                 sku: widget.sku,
                 variants: widget.variants,
                 contact: widget.contact,
+                isService: widget.isService,
+                isBasePrice: widget.isBasePrice,
+                onTypeChanged: widget.onTypeChanged,
+                onBasePriceChanged: widget.onBasePriceChanged,
                 enabled: enabled,
                 nameFocus: _focus['name'],
                 priceFocus: _focus['price'],
@@ -162,6 +153,5 @@ class _ProductDialogFormState extends State<ProductDialogForm> {
     );
   }
 
-  String? _errorFor(String field) =>
-      widget.errorField == field ? widget.error : null;
+  String? _errorFor(String field) => widget.errorField == field ? widget.error : null;
 }

@@ -1,3 +1,12 @@
+// desktop_overlay_pill_button.dart — Botón circular y divisor de la barra superior VNC.
+//
+// QUÉ HACE: Provee [DesktopOverlayPillButton] y [DesktopOverlayPillDivider]
+//   para las acciones rápidas de la píldora superior del escritorio remoto.
+// CÓMO FUNCIONA: Envuelve el botón en [Material] + [InkWell] con semántica
+//   accesible y valida [Overlay.maybeOf] antes de instanciar [Tooltip].
+// POR QUÉ EXISTE: Corrige el error visual "No Overlay" (cajas rojas con texto
+//   amarillo) si el componente se monta fuera de un ancestro [Overlay].
+
 import 'package:flutter/material.dart';
 
 /// Divisor vertical translúcido entre grupos de acciones de la píldora.
@@ -39,41 +48,44 @@ class DesktopOverlayPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        label: tooltip,
-        button: true,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              width: size,
-              height: size,
-              alignment: Alignment.center,
-              decoration: selected
-                  ? BoxDecoration(
-                      color: activeColor.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: activeColor.withValues(alpha: 0.6),
-                        width: 0.8,
-                      ),
-                    )
-                  : null,
-              child: Icon(
-                icon,
-                size: iconSize,
-                color: selected
-                    ? activeColor
-                    : Colors.white.withValues(alpha: 0.88),
-              ),
+    final button = Semantics(
+      label: tooltip,
+      button: true,
+      selected: selected,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          splashColor: activeColor.withValues(alpha: 0.24),
+          child: Container(
+            width: size,
+            height: size,
+            alignment: Alignment.center,
+            decoration: selected
+                ? BoxDecoration(
+                    color: activeColor.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: activeColor.withValues(alpha: 0.6),
+                      width: 0.8,
+                    ),
+                  )
+                : null,
+            child: Icon(
+              icon,
+              size: iconSize,
+              color: selected
+                  ? activeColor
+                  : Colors.white.withValues(alpha: 0.88),
             ),
           ),
         ),
       ),
     );
+
+    // Protege contra el error "No Overlay widget found" cuando no existe Overlay.
+    if (Overlay.maybeOf(context) == null) return button;
+    return Tooltip(message: tooltip, child: button);
   }
 }

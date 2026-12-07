@@ -142,17 +142,19 @@ Future<void> _syncControllersThermalEco({
     final isMedia = registry.isTabMediaActive?.call(entry.key) ?? false;
     final isActive = entry.key == activeTabId;
     if (!isActive && !isMedia) continue;
-    // En iOS no degradar calidad a 'tiny' al ocultar el navegador: el cambio de stream
-    // detiene la decodificación en segundo plano de WKWebView; en su lugar, reanuda audio.
-    final isIos = !kIsWeb && Platform.isIOS;
-    final enableEco = effectiveHot || (!isIos && browserHidden && isMedia);
+    // Solo aplicar CSS eco global cuando hay presión térmica real (>= 46 °C);
+    // inyectar `* { animation-duration: .001ms }` al salir del navegador provocaba
+    // recálculos de estilo y micro-cortes de audio en YouTube.
+    final enableEco = effectiveHot;
     try {
       await entry.value.evaluateJavascript(
         source: 'window.__nanoSetThermalEco?.(${enableEco ? 'true' : 'false'});',
       );
-      if (isIos && browserHidden && isMedia) {
+      // Arma la ventana acotada anti-pausa (3.5 s, máx 2 intentos) sin forzar
+      // llamadas redundantes a `play()` ni tormentas de `requestAudioFocus()`.
+      if (browserHidden && isMedia) {
         await entry.value.evaluateJavascript(
-          source: 'window.__nanoMediaBridge?.ensureBackgroundPlay?.();',
+          source: 'window.__nanoMediaBridge?.markBackground?.();',
         );
       }
     } catch (_) {}

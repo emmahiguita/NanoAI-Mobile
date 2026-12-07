@@ -51,10 +51,16 @@ class IosResourceOptimizer with WidgetsBindingObserver {
     unawaited(trimAllCaches());
   }
 
+  /// Conserva las texturas en caché al pausar en Android medio/alto para evitar
+  /// re-decodificaciones al reanudar; solo purga en iOS, gama baja o modo eco.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
-      unawaited(trimAllCaches());
+      if (Platform.isIOS ||
+          NanoDevicePerformanceTier.instance.isLowRam ||
+          isEcoMode) {
+        unawaited(trimAllCaches());
+      }
     } else if (state == AppLifecycleState.resumed && Platform.isIOS) {
       unawaited(_syncDeviceState());
     }

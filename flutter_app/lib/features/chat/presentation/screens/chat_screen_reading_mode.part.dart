@@ -35,7 +35,7 @@ class _ReadingModeState extends State<_ReadingMode> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
-    final isDark = colors is NanoDarkColors;
+    final isDark = NanoPaletteBrightness.isDark(colors);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final surface = Stack(
