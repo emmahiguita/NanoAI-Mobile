@@ -163,13 +163,12 @@ class _BrowserOAuthPopupLayerState extends State<BrowserOAuthPopupLayer> {
                             'url=${request.url}',
                           );
                         },
-                        onClose: (ctrl) {
+                        onClose: (_) {
                           debugPrint(
                             '[NanoBrowser] popup closed por la página.',
                           );
-                          unawaited(
-                            BrowserGoogleWebSession.syncFromController(ctrl),
-                          );
+                          // `onLoadStop` ya sincronizó cookies mientras el canal seguía vivo;
+                          // consultar `ctrl.getUrl()` aquí causaba MissingPluginException al desmontar.
                           widget.onPopupCompleted();
                         },
                       ),

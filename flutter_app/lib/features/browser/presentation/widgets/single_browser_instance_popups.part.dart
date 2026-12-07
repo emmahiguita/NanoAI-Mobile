@@ -44,12 +44,19 @@ extension _BrowserInstancePopups on _SingleBrowserInstanceWidgetState {
         return false;
       }
       final shield = ref.read(browserPrivacyShieldProvider);
-      if (shield.shieldEnabled &&
-          BrowserPrivacyShieldRules.shouldBlockUrl(
-            uri,
-            pageHost: site?.host,
-            allowlistedHosts: shield.allowlistedHosts,
-          )) {
+      final blockedPopup = shield.isEffectiveForUrl(site?.toString()) &&
+          (BrowserBraveBindings.blocks(
+                uri.toString(),
+                site?.toString() ?? uri.toString(),
+                'document',
+                'GET',
+              ) ??
+              BrowserPrivacyShieldRules.shouldBlockUrl(
+                uri,
+                pageHost: site?.host,
+                allowlistedHosts: shield.allowlistedHosts,
+              ));
+      if (blockedPopup) {
         ref
             .read(browserPrivacyShieldProvider.notifier)
             .recordBlocked(widget.tab.id);
@@ -85,16 +92,13 @@ extension _BrowserInstancePopups on _SingleBrowserInstanceWidgetState {
 
   /// El popup terminó (`window.close()` o cierre manual del usuario).
   ///
-  /// [completedByPage] indica que la página cerró el popup tras completar el
-  /// login; entonces se recarga el marco principal para que aplique la sesión.
+  /// Nunca recarga la pestaña padre al cerrarse el popup: las SPAs (X, DeepSeek,
+  /// Notion, etc.) reciben el token vía `window.opener.postMessage` y completan
+  /// el intercambio de sesión de forma asíncrona; un `reload()` abortaba el login.
   void _onPopupClosed({bool completedByPage = false}) {
     debugPrint(
       '[NanoBrowser] popup layer retirada (completado=$completedByPage).',
     );
-    final controller = _registry.controllerFor(widget.tab.id);
-    if (completedByPage && controller != null) {
-      controller.reload();
-    }
     if (!mounted) return;
     setState(() => _pendingPopup = null);
   }
