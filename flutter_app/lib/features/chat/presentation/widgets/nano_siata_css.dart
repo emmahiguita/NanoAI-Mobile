@@ -28,8 +28,9 @@ html,body,#map{width:100%;height:100%;margin:0;padding:0;background:$bg;font-fam
 :root{--m3-ease:cubic-bezier(0.20,0.00,0.00,1.00)}
 @keyframes m3Pop{from{opacity:0;transform:translateY(8px) scale(0.97)}to{opacity:1;transform:none}}
 #wind-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
-#layer-bar{position:absolute;top:8px;left:8px;right:48px;z-index:905;display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#layer-bar{position:absolute;top:8px;left:8px;right:8px;z-index:905;display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 #layer-bar::-webkit-scrollbar{display:none}
+@media (max-width:440px){#layer-bar{gap:3px}.lyr-pill{padding:3.5px 7px;font-size:9.5px}}
 body.low-ram *{animation:none!important;transition:none!important;box-shadow:none!important}
 .lyr-pill,#cam-btn,#vid-btn,#hud-toggle,#hud-hide,#cam-min,#cam-fly,#cam-full,#radar-play,#cam-tl,#cam-ref{transition:transform 140ms var(--m3-ease),background-color 180ms var(--m3-ease),border-color 180ms var(--m3-ease)}
 .lyr-pill:active,#cam-btn:active,#vid-btn:active,#hud-toggle:active,#hud-hide:active,#cam-min:active,#cam-fly:active,#cam-full:active,#radar-play:active{transform:scale(0.96)}

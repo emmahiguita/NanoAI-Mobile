@@ -45,8 +45,8 @@ function prepareWxFrame(i){
 // El fundido simétrico evita que el eco se corte o se quede duplicado al pausar.
 function applyWxOpacity(previous,animate){
   if(wxOutgoing!==previous&&wxOutgoing!==wxIdx)setWxOpacity(wxOutgoing,0,0);
-  // Fundido suave para movimiento fluido en Lluvia y Nubes (450 ms en lowRam para ahorrar GPU).
-  var duration=animate&&(wxMode==='radar'||wxMode==='nubes')&&!wxReduced?(lowRam?450:700):0;
+  // Fundido suave para movimiento fluido en Lluvia y Nubes (220 ms en lowRam para evitar saturar GPU).
+  var duration=animate&&(wxMode==='radar'||wxMode==='nubes')&&!wxReduced?(lowRam?220:600):0;
   if(previous!==wxIdx)setWxOpacity(previous,0,duration);
   setWxOpacity(wxIdx,targetOpacity(),duration);
   wxOutgoing=duration?previous:-1;
@@ -114,7 +114,7 @@ function stepWx(d){scrubWx(wxIdx+d);}
 function scrubWx(i){wxPlaying=false;syncPlayBtn();stopWxAnim();showWxFrame(i,false);}
 // NOWCAST real: estima el vector global entre 2 barridos SIATA (block-matching sobre intensidad)
 // y genera cuadros intermedios por ADVECCIÓN (R_k desplazado α·d). Si no hay vector claro, no inventa.
-function _ncGrid(img,gw,gh){try{var c=document.createElement('canvas');c.width=gw;c.height=gh;var x=c.getContext('2d');x.drawImage(img,0,0,gw,gh);var d=x.getImageData(0,0,gw,gh).data,g=new Float32Array(gw*gh);for(var i=0;i<gw*gh;i++)g[i]=d[i*4+3]/255;return g;}catch(_){return null;}}
+function _ncGrid(img,gw,gh){try{var c=document.createElement('canvas');c.width=gw;c.height=gh;var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,gw,gh);var d=x.getImageData(0,0,gw,gh).data,g=new Float32Array(gw*gh);for(var i=0;i<gw*gh;i++)g[i]=d[i*4+3]/255;return g;}catch(_){return null;}}
 function _ncMotion(a,b,gw,gh,D){if(!a||!b)return[0,0];var best=1e18,bx=0,by=0;for(var dy=-D;dy<=D;dy++)for(var dx=-D;dx<=D;dx++){var s=0,n=0;for(var y=D;y<gh-D;y++)for(var x=D;x<gw-D;x++){var av=a[y*gw+x],bv=b[(y-dy)*gw+(x-dx)],w=av+bv;if(w>0.05){var e=av-bv;s+=w*e*e;n+=w;}}if(n>0){var sc=s/n;if(sc<best){best=sc;bx=dx;by=dy;}}}return[bx,by];}
 function _ncWarp(a,b,dx,dy,alpha){try{var c=document.createElement('canvas');c.width=a.naturalWidth;c.height=a.naturalHeight;var x=c.getContext('2d');x.drawImage(a,dx,dy);x.globalAlpha=alpha;x.drawImage(b,0,0);return c.toDataURL('image/webp',0.82);}catch(_){return null;}}
 function buildNowcast(frames,done){

@@ -149,7 +149,7 @@ abstract final class NanoMapQueryParser {
     // 5. Solicitud o respuesta de mapa/radar meteorológico en vivo.
     if (weatherMode) {
       return const NanoMapTarget(
-        label: 'Mapa meteorológico en vivo',
+        label: 'Clima y radar en vivo',
         mode: NanoMapMode.weatherRadar,
       );
     }

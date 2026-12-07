@@ -59,7 +59,7 @@ function buildRealMapStyle(){
     ]
   };
 }
-var map=new maplibregl.Map({container:'map',style:buildRealMapStyle(),center:[curLon,curLat],zoom:$initZoom,minZoom:2,maxZoom:18,pixelRatio:lowRam?1:Math.min(window.devicePixelRatio||1,1.5),maxTileCacheSize:lowRam?6:12,fadeDuration:lowRam?0:200,dragPan:true,doubleClickZoom:true,touchZoomRotate:true,dragRotate:false,attributionControl:false,pitchWithRotate:false,maxPitch:0,touchPitch:false,bearing:0,pitch:0});
+var map=new maplibregl.Map({container:'map',style:buildRealMapStyle(),center:[curLon,curLat],zoom:$initZoom,minZoom:2,maxZoom:18,pixelRatio:lowRam?1:Math.min(window.devicePixelRatio||1,1.5),maxTileCacheSize:lowRam?6:12,maxParallelImageRequests:lowRam?4:8,refreshExpiredTiles:false,preserveDrawingBuffer:false,fadeDuration:lowRam?0:180,dragPan:true,doubleClickZoom:true,touchZoomRotate:true,dragRotate:false,attributionControl:false,pitchWithRotate:false,maxPitch:0,touchPitch:false,bearing:0,pitch:0});
 window.map=map;if(map.touchZoomRotate)map.touchZoomRotate.disableRotation();
 function syncUserMarker(){
   if(!hasFix)return;
