@@ -46,9 +46,25 @@ abstract final class BrowserAdblockCatalog {
     'luckyorange.com',
     'freshmarketer.com',
     'ads-twitter.com',
+    'ads-api.twitter.com',
     'analytics.twitter.com',
     'analytics.tiktok.com',
     'ads.tiktok.com',
+    'ads-sg.tiktok.com',
+    'business-api.tiktok.com',
+    'mon.tiktokv.com',
+    'an.facebook.com',
+    'pixel.facebook.com',
+    'alb.reddit.com',
+    'events.redditmedia.com',
+    'px.ads.linkedin.com',
+    'ads.linkedin.com',
+    'ct.pinterest.com',
+    'log.pinterest.com',
+    'media.net',
+    'revcontent.com',
+    'mgid.com',
+    'adroll.com',
     'tr.snapchat.com',
     'sc-static.net',
     'amazon-adsystem.com',
@@ -61,6 +77,18 @@ abstract final class BrowserAdblockCatalog {
     'exoclick.com',
     'juicyads.com',
     'trafficjunky.net',
+    'trafficjunky.com',
+    'adtng.com',
+    'adtng.net',
+    'realsrv.com',
+    'tsyndicate.com',
+    'magsrv.com',
+    'exosrv.com',
+    'betteradsystem.com',
+    'adsco.re',
+    'onclickalgo.com',
+    'hilltopads.net',
+    'a-ads.com',
   };
 
   /// Parámetros de seguimiento que invaden la privacidad del usuario en enlaces externos.
@@ -80,6 +108,11 @@ abstract final class BrowserAdblockCatalog {
     'yclid',
     '_hsenc',
     '_hsmi',
+    'igsh',
+    'igshid',
+    'rdt_cid',
+    'tt_medium',
+    'tt_content',
   };
 
   /// Oculta anuncios cosméticos sin ocultar los botones para omitir el anuncio del vídeo.
@@ -87,13 +120,24 @@ abstract final class BrowserAdblockCatalog {
       'ins.adsbygoogle, [id^="google_ads_iframe_"], [id^="div-gpt-ad"], '
       '[class*="taboola-"], [class*="outbrain-"], .ad-banner, .ad-slot, '
       '.advertisement-container, [data-ad-client], [data-ad-slot], '
+      '[class*="adsby"], [id*="adsby"], [class*="adOverlay"], '
+      '[class*="ad-overlay"], [class*="player-ad"], [class*="video-ad"], '
+      '.adsbytrafficjunky, .adsbyexoclick, .exo-ipp, .mgbox, '
+      '.remove-ads, .removeAds, .ad-link, '
+      'iframe[src*="adtng"], iframe[src*="trafficjunky"], '
+      'iframe[src*="exoclick"], iframe[src*="juicyads"], '
       // Selectores cosméticos para YouTube Web / Mobile
       'ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer, '
       'ytm-promoted-sparkles-web-renderer, ytm-companion-ad-renderer, '
       '#player-ads, #masthead-ad, '
       'ytd-promoted-video-renderer, ytd-compact-promoted-video-renderer, '
       'ytd-display-ad-renderer, ytm-promoted-video-renderer, '
-      'ytm-companion-slot, .ytp-ad-message-container';
+      'ytm-companion-slot, .ytp-ad-message-container, '
+      // Selectores cosméticos para redes sociales y web general
+      'shreddit-ad-post, shreddit-comments-page-ad, shreddit-sidebar-ad, '
+      '.promotedlink, [data-testid="placementTracking"], '
+      '[aria-label="Advertisement"], [aria-label="Publicidad"], '
+      '.sponsored-post, .promoted-tweet, [data-ad-banner]';
 
   /// Expresión regular para interceptar rutas de scripts de anuncios incrustados en primer plano.
   static final RegExp adPathRegex = RegExp(

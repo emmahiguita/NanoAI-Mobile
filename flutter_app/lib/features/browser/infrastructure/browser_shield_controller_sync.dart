@@ -11,6 +11,7 @@ import '../domain/browser_privacy_shield_state.dart';
 import '../domain/browser_scheme_origin_trust.dart';
 import '../domain/browser_scriptlets_engine.dart';
 import '../domain/browser_shield_user_scripts.dart';
+import '../domain/browser_social_adblock_script.dart';
 import '../domain/browser_thermal_saver_script.dart';
 import 'browser_shield_settings_patch.dart';
 import 'browser_webkit_bridge.dart';
@@ -154,6 +155,7 @@ abstract final class BrowserShieldControllerSync {
       BrowserFingerprintGuardScript.scriptGroup,
       BrowserEphemeralStorageScript.scriptGroup,
       BrowserScriptletsEngine.scriptGroup,
+      BrowserSocialAdblockScript.scriptGroup,
       BrowserDataSaverScript.scriptGroup,
       BrowserThermalSaverScript.scriptGroup,
       'nano_yt_music_mode',
