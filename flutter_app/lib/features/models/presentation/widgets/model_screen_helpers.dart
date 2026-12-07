@@ -86,19 +86,17 @@ class _PermissionMessage extends StatelessWidget {
             Text(
               'Acceso al almacenamiento',
               style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w600,
                 color: colors.onSurface,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
-              'Detecta archivos .gguf locales sin duplicar espacio.',
+              'Detecta modelos locales en tu almacenamiento sin duplicar espacio.',
               style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 11.5,
-                height: 1.25,
+                fontSize: 12.5,
+                height: 1.3,
                 color: colors.onSurfaceVariant,
               ),
             ),
@@ -143,19 +141,19 @@ class IosEmptyState extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               title,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
+              style: TextStyle(
+                fontSize: 15,
                 fontWeight: FontWeight.w700,
+                color: colors.onSurface,
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               subtitle,
               style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 11,
+                fontSize: 12.5,
+                height: 1.35,
                 color: colors.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,

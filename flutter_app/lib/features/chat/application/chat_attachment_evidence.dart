@@ -9,6 +9,7 @@ abstract final class ChatAttachmentEvidence {
   static String? unavailableReason(
     List<ChatAttachment> attachments, {
     bool allowRemoteMultimodal = false,
+    bool allowVideo = false,
   }) {
     for (final attachment in attachments) {
       switch (attachment.kind) {
@@ -19,6 +20,7 @@ abstract final class ChatAttachmentEvidence {
           return 'No se pudo transcribir este archivo de audio localmente ni en la nube. '
               'Verifica que contenga voz audible o usa el dictado directo.';
         case ChatAttachmentKind.video:
+          if (allowVideo) break;
           return 'Este motor de chat todavía no analiza video. '
               'Adjunta texto o una imagen con observaciones locales disponibles.';
         case ChatAttachmentKind.photo:

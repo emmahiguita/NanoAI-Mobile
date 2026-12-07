@@ -16,6 +16,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/theme/nano_motion.dart';
 import '../automation_visual_theme.dart';
 import '../widgets/nano_qa_report_sheet.dart';
@@ -98,6 +99,13 @@ class AutomationToolsGroupedCard extends StatelessWidget {
           title: isDesktopHost ? 'Terminal y Shell' : 'Terminal Linux',
           subtitle: 'Comandos y entorno de ejecución',
           onTap: onTerminalTap,
+        ),
+      if (isDesktopHost)
+        _DesktopToolEntry(
+          icon: CupertinoIcons.videocam,
+          title: 'Estudio de Video',
+          subtitle: 'Edición local con FFmpeg en tu PC',
+          onTap: () => context.push('/video-studio'),
         ),
       if (onSettingsTap != null) ...[
         _DesktopToolEntry(

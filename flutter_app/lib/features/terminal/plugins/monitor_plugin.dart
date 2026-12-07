@@ -1,4 +1,3 @@
-import 'dart:io';
 import '../../../core/services/proc_fs.dart';
 import '../terminal_types.dart';
 import '../terminalservices.dart';

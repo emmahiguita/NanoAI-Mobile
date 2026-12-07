@@ -50,6 +50,14 @@ extension _ModelsScreenActions on _ModelsScreenState {
   }
 
   void _openBenchmark(List<LocalModel> models) {
+    if (Platform.isIOS) {
+      NanoNotice.info(
+        context,
+        title: 'Comparación no disponible en iOS',
+        message: 'La comparativa GGUF vs LiteRT solo aplica en Android. En iOS se usa GGUF con Metal.',
+      );
+      return;
+    }
     final gguf = models
         .where(
           (m) =>

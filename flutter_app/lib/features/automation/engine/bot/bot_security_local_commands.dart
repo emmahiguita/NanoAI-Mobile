@@ -15,6 +15,7 @@ import 'bot_local_credentials.dart';
 import 'bot_security_drift.dart';
 import 'bot_security_evidence_writer.dart';
 import 'bot_security_access.dart';
+import 'bot_security_playbook.dart';
 import 'bot_security_react_tools.dart';
 import 'bot_web_bug_nav_tool.dart';
 import 'bot_wifi_audit_tool.dart';
@@ -67,6 +68,11 @@ abstract final class BotSecurityLocalCommands {
         lower == 'probe') {
       toolName = 'security.capability_probe';
       output = await BotSecurityDrift.runCapabilityProbe();
+    } else if (lower == 'auditoria' ||
+        lower == 'auditoria:' ||
+        lower == 'full_audit') {
+      toolName = 'security.full_defensive_audit';
+      output = await BotSecurityPlaybook.runDeviceAndNetworkAudit();
     }
 
     if (toolName == null || output == null) return null;

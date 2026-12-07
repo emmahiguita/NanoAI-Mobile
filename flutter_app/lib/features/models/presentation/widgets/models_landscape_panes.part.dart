@@ -16,7 +16,7 @@ extension _ModelsLandscapePanes on ModelsLandscapeView {
     child: ListView(
       padding: EdgeInsets.only(right: gutter, bottom: bottomReserve),
       children: [
-        if (!state.allFilesGranted)
+        if (Platform.isAndroid && !state.allFilesGranted)
           IosPermissionBanner(
             onRequestAccess: () => notifier.requestAllFilesAccess(),
           ),

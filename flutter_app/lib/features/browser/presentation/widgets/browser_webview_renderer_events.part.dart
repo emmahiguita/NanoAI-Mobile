@@ -156,7 +156,7 @@ extension BrowserWebViewRendererEvents on BrowserWebViewLifecycleHandler {
         ctrl.evaluateJavascript(
           source: useDesktop && !identity.usesAdaptiveDesktop(urlStr)
               ? BrowserScripts.desktopViewportAdapterScript
-              : BrowserScripts.mobileViewportAdapterScript,
+              : BrowserScripts.platformMobileViewportAdapterScript,
         ),
       );
       if (ref.read(browserWebViewRegistryProvider).screenshotFor(tab.id) == null) {

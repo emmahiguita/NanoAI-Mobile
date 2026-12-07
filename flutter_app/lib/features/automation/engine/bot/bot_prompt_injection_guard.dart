@@ -112,7 +112,25 @@ abstract final class BotPromptInjectionGuard {
       return '[BLOQUEADO POR BOTGUARD · ${verdict.category}] La salida de "$tool" contenía '
           'instrucciones sospechosas de secuestro de agente y fue neutralizada + registrada con SHA-256.';
     }
-    return _clip(raw, maxChars);
+    return _clip(_redactSensitiveData(raw), maxChars);
+  }
+
+  /// Enmascara secretos, tokens y claves privadas antes de devolver observaciones al LLM (OWASP LLM02).
+  static String _redactSensitiveData(String text) {
+    var out = text;
+    final patterns = <RegExp>[
+      RegExp(r'-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----'),
+      RegExp(r'\bAKIA[0-9A-Z]{16}\b'),
+      RegExp(r'\bAIza[0-9A-Za-z\-_]{35}\b'),
+      RegExp(r'\b(?:ghp_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{22,})\b'),
+      RegExp(r'\bsk-(?:proj-|ant-|live_)?[0-9A-Za-z\-_]{24,}\b'),
+      RegExp(r'\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b'),
+      RegExp(r'\bBearer\s+[A-Za-z0-9\-._~+/]+=*', caseSensitive: false),
+    ];
+    for (final re in patterns) {
+      out = out.replaceAll(re, '[REDACTED_SECRET]');
+    }
+    return out;
   }
 
   static String _clip(String text, int limit) {

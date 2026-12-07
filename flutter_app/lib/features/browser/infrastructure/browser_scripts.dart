@@ -2,6 +2,8 @@ import 'browser_zoom_scripts.dart';
 import 'browser_auth_scripts.dart';
 import 'browser_pinch_zoom_engine.dart';
 import 'browser_media_script.dart';
+import 'browser_viewport_scripts.dart';
+import 'browser_webkit_bridge.dart';
 
 export 'browser_zoom_scripts.dart';
 export 'browser_auth_scripts.dart';
@@ -138,6 +140,11 @@ class BrowserScripts {
   static const String desktopUserAgent =
       'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36';
 
+  /// User Agent de escritorio Safari macOS para WKWebView en iOS.
+  static const String iosDesktopUserAgent =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 '
+      '(KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+
   // --- Delegaciones de Zoom y Viewport ---
   static String get pinchZoomEngineScript =>
       BrowserPinchZoomEngine.pinchZoomScript;
@@ -147,6 +154,10 @@ class BrowserScripts {
       BrowserZoomScripts.fitToScreenOverviewScript;
   static const String mobileViewportAdapterScript =
       BrowserZoomScripts.mobileViewportAdapterScript;
+  static String get platformMobileViewportAdapterScript =>
+      BrowserWebkitBridge.required
+          ? BrowserViewportScripts.mobileIos
+          : BrowserZoomScripts.mobileViewportAdapterScript;
   static const String adaptiveDesktopViewportAdapterScript =
       BrowserZoomScripts.adaptiveDesktopViewportAdapterScript;
   static const String desktopViewportAdapterScript =

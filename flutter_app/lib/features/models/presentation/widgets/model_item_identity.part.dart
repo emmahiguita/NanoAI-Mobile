@@ -7,7 +7,7 @@ extension ModelItemIdentity on UnifiedModelItem {
   // QUÉ HACE: Resuelve la empresa/familia del modelo por nombre.
   // POR QUÉ: Centraliza la detección de familia para secciones y filtros.
   String get company {
-    if (!isCatalog) return 'Tarjeta SD / Local';
+    if (!isCatalog) return Platform.isIOS ? 'Archivos / Local' : 'Tarjeta SD / Local';
     final n = catalog!.name.toLowerCase();
     // Una destilación de Qwen pertenece a DeepSeek: comprobarla antes de Qwen.
     if (n.contains('cactus') || n.contains('needle')) return 'Cactus Compute';
@@ -34,7 +34,11 @@ extension ModelItemIdentity on UnifiedModelItem {
     if (categoryKey == 'razonamiento') {
       return 'RAZONAMIENTO · ANÁLISIS DE TEXTO';
     }
-    if (!isCatalog) return 'ALMACENAMIENTO LOCAL • TARJETA SD';
+    if (!isCatalog) {
+      return Platform.isIOS
+          ? 'ALMACENAMIENTO LOCAL • ARCHIVOS'
+          : 'ALMACENAMIENTO LOCAL • TARJETA SD';
+    }
     final cat = catalog!;
     final n = cat.name.toLowerCase();
     if (n.contains('needle') || n.contains('cactus')) {

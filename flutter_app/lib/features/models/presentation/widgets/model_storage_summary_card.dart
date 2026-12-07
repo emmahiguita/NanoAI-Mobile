@@ -54,7 +54,6 @@ class ModelStorageSummaryCard extends StatelessWidget {
               : Text(
                   'Escanear',
                   style: TextStyle(
-                    fontFamily: 'Inter',
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: colors.primary,
@@ -96,7 +95,6 @@ class ModelStorageSummaryCard extends StatelessWidget {
           trailing: Text(
             'Cambiar',
             style: TextStyle(
-              fontFamily: 'Inter',
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
               color: colors.primary,

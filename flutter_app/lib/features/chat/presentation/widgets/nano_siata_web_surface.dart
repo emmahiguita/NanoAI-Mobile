@@ -172,8 +172,13 @@ class _NanoSiataWebSurfaceState extends State<NanoSiataWebSurface> {
             }
           },
           shouldOverrideUrlLoading: (_, action) async {
-            final url = action.request.url?.toString() ?? '';
-            return BrowserSecurityFirewall.isAllowedUrl(url) ? NavigationActionPolicy.ALLOW : NavigationActionPolicy.CANCEL;
+            final url = action.request.url?.toString().trim() ?? '';
+            if (url.isEmpty || url == 'about:blank' || url == 'about:srcdoc') {
+              return NavigationActionPolicy.ALLOW;
+            }
+            return BrowserSecurityFirewall.isAllowedUrl(url)
+                ? NavigationActionPolicy.ALLOW
+                : NavigationActionPolicy.CANCEL;
           },
         ),
         if (_loadError != null)

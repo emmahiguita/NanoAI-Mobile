@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'core/widgets/error/nano_error_widget_builder.dart';
 import 'core/linux/linux_init.dart';
@@ -51,6 +53,12 @@ late final BrowserAudioHandler audioHandler;
 
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
+  // `sqflite` solo trae plugin para Android/iOS/macOS. En Windows/Linux el
+  // almacén de ciclo de vida necesita la fábrica FFI o `openDatabase` falla.
+  if (!kIsWeb && (Platform.isWindows || Platform.isLinux)) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
   ErrorWidget.builder = buildNanoErrorWidget;
   await NanoDevicePerformanceTier.instance.init();
   IosResourceOptimizer.instance.attach();

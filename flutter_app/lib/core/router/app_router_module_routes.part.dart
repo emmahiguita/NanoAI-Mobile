@@ -75,6 +75,12 @@ List<GoRoute> _nanoStandaloneRoutes() => [
     pageBuilder: (_, state) =>
         nanoRoutePage(state, const DocumentStudioScreen(), expressiveSlide: true),
   ),
+  // /video-studio → edición de video local con FFmpeg (escritorio)
+  GoRoute(
+    path: '/video-studio',
+    pageBuilder: (_, state) =>
+        nanoRoutePage(state, const VideoStudioScreen(), expressiveSlide: true),
+  ),
   // /business → Hub comercial completo de Nano Negocio (Capa 3)
   GoRoute(
     path: '/promotions',

@@ -66,9 +66,12 @@ class NanoDevicePerformanceTier {
   bool get allowEagerOwlPrecache => _tier == NanoDeviceTier.high;
 
   /// Límite de pestañas WebView mantenidas vivas simultáneamente en memoria.
+  /// Se subió para no expulsar (y recargar) pestañas al alternar: antes 1-2.
   int get maxBrowserKeepAlives => switch (_tier) {
-    NanoDeviceTier.ultraLow || NanoDeviceTier.low || NanoDeviceTier.mid => 1,
-    NanoDeviceTier.high => 2,
+    NanoDeviceTier.ultraLow => 1,
+    NanoDeviceTier.low => 2,
+    NanoDeviceTier.mid => 3,
+    NanoDeviceTier.high => 5,
   };
 
   /// Ancho de captura de miniaturas del navegador adaptado a la RAM real.

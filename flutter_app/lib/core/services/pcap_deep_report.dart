@@ -46,12 +46,16 @@ class PcapDeepReport {
     _section(b, 'Consultas DNS', dns);
     _section(b, 'SNI TLS', sni);
     _section(b, 'Hosts HTTP', http);
+    if (http.isNotEmpty) {
+      b.writeln('\n[WARN] Tráfico HTTP sin cifrar (en claro) detectado en ${http.length} host(s): '
+          'verifica que no viajen credenciales o tokens sin TLS.');
+    }
     b.writeln('\nAlertas de identidad ARP (indicador, no prueba):');
     if (arpAlerts.isEmpty) {
       b.writeln('- (sin cambios)');
     } else {
       for (final alert in arpAlerts) {
-        b.writeln('- $alert');
+        b.writeln('- [WARN] $alert');
       }
     }
     return b.toString().trim();

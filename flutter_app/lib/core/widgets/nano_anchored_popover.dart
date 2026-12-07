@@ -90,19 +90,17 @@ Future<T?> showNanoAnchoredPopover<T>({
                 // (cajas rojas con texto amarillo) en Tooltips, TextFields e IconButtons hijos.
                 child: Material(
                   type: MaterialType.transparency,
-                  child: Overlay.wrap(
-                    child: GlassSurface(
-                      interactive: false,
-                      radius: 22,
-                      blur: 16,
-                      borderWidth: borderWidth,
-                      padding: const EdgeInsets.all(8),
-                      child: AnimatedSize(
-                        duration: reduced ? Duration.zero : const Duration(milliseconds: 170),
-                        curve: Curves.easeOutCubic,
-                        alignment: scaleAlign,
-                        child: Builder(builder: builder),
-                      ),
+                  child: GlassSurface(
+                    interactive: false,
+                    radius: 22,
+                    blur: 16,
+                    borderWidth: borderWidth,
+                    padding: const EdgeInsets.all(8),
+                    child: AnimatedSize(
+                      duration: reduced ? Duration.zero : const Duration(milliseconds: 170),
+                      curve: Curves.easeOutCubic,
+                      alignment: scaleAlign,
+                      child: Builder(builder: builder),
                     ),
                   ),
                 ),

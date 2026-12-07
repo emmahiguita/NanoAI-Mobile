@@ -55,29 +55,30 @@ html.nano-wa-desktop-native .two {
   min-width: 0 !important; min-height: 0 !important; height: 100% !important;
   top: 0 !important; margin: 0 !important; box-shadow: none !important;
 }
-/* Columnas flexibles: cada panel cede ancho en lugar de salirse del marco. */
-html.nano-wa-desktop-native #side {
+/* Columnas flexibles: solo cuando ya existe la lista de chats. En la pantalla
+   de login de WhatsApp no hay #pane-side y estas reglas recortaban el panel. */
+html.nano-wa-desktop-native.nano-wa-chat #side {
   flex: 0 0 auto !important;
   min-width: 0 !important;
   max-width: 42% !important;
 }
-html.nano-wa-desktop-native #main {
+html.nano-wa-desktop-native.nano-wa-chat #main {
   flex: 1 1 auto !important;
   min-width: 0 !important;
   overflow: hidden !important;
 }
-html.nano-wa-desktop-native #main > div,
-html.nano-wa-desktop-native #main header { min-width: 0 !important; }
+html.nano-wa-desktop-native.nano-wa-chat #main > div,
+html.nano-wa-desktop-native.nano-wa-chat #main header { min-width: 0 !important; }
 /* Pestañas/chips de filtro (Todos, No leídos, Favoritos): encogen con elipsis. */
-html.nano-wa-desktop-native #side [role="tablist"] {
+html.nano-wa-desktop-native.nano-wa-chat #side [role="tablist"] {
   min-width: 0 !important;
   overflow-x: auto !important;
   scrollbar-width: none !important;
 }
-html.nano-wa-desktop-native #side [role="tablist"]::-webkit-scrollbar {
+html.nano-wa-desktop-native.nano-wa-chat #side [role="tablist"]::-webkit-scrollbar {
   display: none !important;
 }
-html.nano-wa-desktop-native #side [role="tablist"] [role="tab"] {
+html.nano-wa-desktop-native.nano-wa-chat #side [role="tablist"] [role="tab"] {
   min-width: 0 !important;
   flex: 1 1 auto !important;
   overflow: hidden !important;
@@ -85,21 +86,21 @@ html.nano-wa-desktop-native #side [role="tablist"] [role="tab"] {
   white-space: nowrap !important;
 }
 /* El compositor y los medios nunca invaden la cabecera ni el borde derecho. */
-html.nano-wa-desktop-native #main footer {
+html.nano-wa-desktop-native.nano-wa-chat #main footer {
   position: relative !important;
   z-index: 2 !important;
 }
-html.nano-wa-desktop-native #main img,
-html.nano-wa-desktop-native #main video {
+html.nano-wa-desktop-native.nano-wa-chat #main img,
+html.nano-wa-desktop-native.nano-wa-chat #main video {
   max-width: 100% !important;
   height: auto !important;
 }
 /* Ventana angosta: lista y conversación se reparten sin solaparse. */
-html.nano-wa-desktop-native.nano-wa-compact #side {
+html.nano-wa-desktop-native.nano-wa-chat.nano-wa-compact #side {
   max-width: 52% !important;
 }
-html.nano-wa-desktop-native.nano-wa-compact #side header,
-html.nano-wa-desktop-native.nano-wa-compact #main header {
+html.nano-wa-desktop-native.nano-wa-chat.nano-wa-compact #side header,
+html.nano-wa-desktop-native.nano-wa-chat.nano-wa-compact #main header {
   padding-inline: 6px !important;
 }
 html.nano-wa-desktop-native [data-testid="download-windows-banner"],
@@ -120,6 +121,12 @@ window.__nanoWaFitHost = function() {
     var html = document.documentElement;
     var w = html.clientWidth || window.innerWidth || 0;
     html.classList.toggle('nano-wa-compact', w > 0 && w < 760);
+    // Solo el chat real (lista + conversación) habilita las reglas de columnas.
+    // En login puede existir un `#pane-side` oculto en caché; `#main` no.
+    html.classList.toggle(
+      'nano-wa-chat',
+      !!document.getElementById('pane-side') && !!document.getElementById('main')
+    );
     html.style.setProperty('--nano-wa-host-width', w + 'px');
   } catch (_) {}
 };''';

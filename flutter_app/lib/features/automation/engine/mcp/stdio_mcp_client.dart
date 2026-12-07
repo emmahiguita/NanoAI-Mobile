@@ -4,6 +4,7 @@ import 'dart:io';
 
 import '../../../terminal/agy_session_helper.dart';
 import 'mcp_client_port.dart';
+import 'stdio_endpoint_parser.dart';
 
 /// Cliente MCP sobre transporte `stdio` (JSON-RPC 2.0 por líneas en stdin/stdout).
 ///
@@ -23,29 +24,10 @@ class StdioMcpClient implements McpClientPort {
   @override
   McpConnectionState get state => _state;
 
-  static final RegExp _unsafeShellChars = RegExp(r'[;&|`$<>\r\n]');
-  static const Set<String> _blockedCommands = {
-    'rm', 'rmdir', 'dd', 'mkfs', 'chmod', 'chown', 'kill', 'pkill', 'su', 'sh', 'bash', 'ash',
-  };
-
   /// Valida y divide `stdio://<cmd> [args]` en ejecutable + argumentos.
-  static List<String> parseCommand(String? rawEndpoint) {
-    final raw = (rawEndpoint ?? '').trim();
-    if (!raw.startsWith('stdio://')) {
-      throw const FormatException('stdio_endpoint_must_start_with_stdio');
-    }
-    final cmd = raw.substring('stdio://'.length).trim();
-    if (cmd.isEmpty || _unsafeShellChars.hasMatch(cmd)) {
-      throw const FormatException('unsafe_stdio_command');
-    }
-    final parts = cmd.split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
-    if (parts.isEmpty) throw const FormatException('empty_stdio_command');
-    final exeName = parts.first.split('/').last.toLowerCase();
-    if (_blockedCommands.contains(exeName)) {
-      throw const FormatException('blocked_stdio_executable');
-    }
-    return parts;
-  }
+  /// Delega en [StdioEndpointParser], que admite rutas entre comillas.
+  static List<String> parseCommand(String? rawEndpoint) =>
+      StdioEndpointParser.parse(rawEndpoint);
 
   @override
   Future<McpConnectionResult> connect() async {

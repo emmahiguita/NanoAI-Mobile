@@ -5,6 +5,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import 'browser_shield_settings_patch.dart';
+
 /// Compila primero en Swift y enlaza cada WKWebView antes de permitir navegación.
 abstract final class BrowserWebkitBridge {
   static const _channel = MethodChannel('nano/browser_adblock');
@@ -48,5 +50,19 @@ abstract final class BrowserWebkitBridge {
         .timeout(const Duration(seconds: 10));
     if (ok != true) throw StateError('No se pudo proteger el WebView.');
     _bound[controller] = true;
+  }
+
+  /// Aplica zoom nativo `WKWebView.pageZoom` en iOS sin romper layouts con CSS transform.
+  static Future<void> applyPageZoom(
+    InAppWebViewController controller,
+    double scale,
+  ) async {
+    if (!required) return;
+    final settings = await controller.getSettings();
+    if (settings == null) return;
+    settings.pageZoom = scale;
+    await controller.setSettings(
+      settings: BrowserShieldSettingsPatch(settings),
+    );
   }
 }

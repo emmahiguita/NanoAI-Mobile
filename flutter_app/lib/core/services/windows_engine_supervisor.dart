@@ -16,10 +16,9 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
-import 'engine_liveness_contract.dart';
+import 'windows_engine_health_probe.dart';
 import 'windows_engine_port_allocator.dart';
 import 'windows_engine_model_resolver.dart';
 
@@ -34,6 +33,11 @@ class WindowsEngineSupervisor {
   String? _resolvedGgufPath;
   String? _reason;
   void Function(Map<dynamic, dynamic> state)? _listener;
+  /// Serializa `start()`: dos llamadas concurrentes (boot + selección de
+  /// modelo) no deben lanzar dos procesos ni competir por el puerto.
+  Future<bool>? _startInFlight;
+  int _requestedPort = 8080;
+  String? _requestedModel;
 
   void setListener(void Function(Map<dynamic, dynamic> state)? listener) {
     _listener = listener;
@@ -54,32 +58,38 @@ class WindowsEngineSupervisor {
     _listener?.call(getState());
   }
 
-  /// Verifica mediante HTTP si el endpoint local `/health` responde `200`.
-  Future<Map<String, Object?>?> checkHealth({int? port}) async {
-    final targetPort = port ?? _port;
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
-    try {
-      final req = await client.getUrl(Uri.parse('http://127.0.0.1:$targetPort/health'));
-      final resp = await req.close().timeout(const Duration(seconds: 2));
-      final body = await resp
-          .transform(utf8.decoder)
-          .join()
-          .timeout(const Duration(seconds: 2));
-      if (engineLivenessIsHealthy(statusCode: resp.statusCode, body: body)) {
-        return <String, Object?>{'status': 'ok', 'httpCode': resp.statusCode};
-      }
-    } catch (_) {
-    } finally {
-      client.close(force: true);
-    }
-    return null;
-  }
+  /// Liveness: `/health` responde 200 con `{"status":"ok"}`.
+  Future<Map<String, Object?>?> checkHealth({int? port}) =>
+      const WindowsEngineHealthProbe().liveness(port ?? _port);
+
+  /// Readiness real: `/readiness` 200 con `state=MODEL_READY`.
+  Future<Map<String, Object?>?> checkReady({int? port}) =>
+      const WindowsEngineHealthProbe().readiness(port ?? _port);
 
   /// Indica si existe un binario local (`nanortime.exe` / `llama-server.exe`) usable en este equipo.
   bool get hasEngineBinary => WindowsEngineModelResolver.findEngineBinary() != null;
 
-  /// Inicia o reinicia el motor GGUF local en escritorio cuando cambia el modelo o puerto.
-  Future<bool> start({int port = 8080, String? modelPath}) async {
+  /// Inicia o reinicia el motor GGUF local en escritorio cuando cambia el
+  /// modelo o puerto. Las llamadas concurrentes comparten la misma operación.
+  Future<bool> start({int port = 8080, String? modelPath}) {
+    final inFlight = _startInFlight;
+    if (inFlight != null) {
+      if (_requestedPort == port && _requestedModel == modelPath) {
+        return inFlight;
+      }
+      // Distinto destino: esperar el arranque actual y luego aplicar el nuevo.
+      return inFlight.then((_) => start(port: port, modelPath: modelPath));
+    }
+    _requestedPort = port;
+    _requestedModel = modelPath;
+    final operation = _startInternal(port: port, modelPath: modelPath);
+    _startInFlight = operation.whenComplete(() {
+      _startInFlight = null;
+    });
+    return _startInFlight!;
+  }
+
+  Future<bool> _startInternal({required int port, String? modelPath}) async {
     final normalizedModel =
         (modelPath != null && modelPath.isNotEmpty) ? modelPath : null;
     final resolved = WindowsEngineModelResolver.resolve(normalizedModel);
@@ -91,6 +101,11 @@ class WindowsEngineSupervisor {
     final sameTarget = _process != null &&
         _port == port &&
         (nextGguf == null || nextGguf == _resolvedGgufPath);
+    if (sameTarget && _state == 'starting') {
+      // El proceso ya está cargando el mismo destino: no matarlo para
+      // reiniciar. `_pollUntilReady` sigue reportando el estado.
+      return true;
+    }
 
     late final int selectedPort;
     try {
@@ -105,10 +120,11 @@ class WindowsEngineSupervisor {
     if (normalizedModel != null) _modelPath = normalizedModel;
     if (resolved.ggufPath != null) _resolvedGgufPath = resolved.ggufPath;
 
-    // 1. Reutiliza el servidor activo solo si corre el mismo GGUF solicitado.
+    // 1. Reutiliza el servidor activo solo si corre el mismo GGUF solicitado
+    //    y ya reporta MODEL_READY (no solo socket vivo).
     if (sameTarget || (_process == null && normalizedModel == null)) {
-      final alreadyLive = await checkHealth(port: selectedPort);
-      if (alreadyLive != null) {
+      final alreadyReady = await checkReady(port: selectedPort);
+      if (alreadyReady != null) {
         _emit('ready');
         return true;
       }
@@ -128,9 +144,12 @@ class WindowsEngineSupervisor {
     try {
       final hasModel = _resolvedGgufPath != null && _resolvedGgufPath!.isNotEmpty;
       final args = binary.toLowerCase().endsWith('llama-server.exe')
-          ? <String>['--port', '$selectedPort', if (hasModel) ...['-m', _resolvedGgufPath!]]
+          ? <String>[
+              '--host', '127.0.0.1', '--port', '$selectedPort',
+              if (hasModel) ...['-m', _resolvedGgufPath!],
+            ]
           : <String>[
-              '--server', '--port', '$selectedPort',
+              '--server', '--bind', '127.0.0.1', '--port', '$selectedPort',
               if (hasModel) ...['--model', _resolvedGgufPath!] else '--no-model',
             ];
       final proc = await Process.start(binary, args, workingDirectory: File(binary).parent.path);
@@ -155,10 +174,12 @@ class WindowsEngineSupervisor {
   }
 
   Future<void> _pollUntilReady(int port) async {
-    for (var i = 0; i < 60; i++) {
+    // 180s: un GGUF de 2-3 GB en un portátil puede tardar 30-90s en cargar;
+    // 30s cortaba cargas legítimas. El estado debe seguir 'starting'.
+    for (var i = 0; i < 360; i++) {
       if (_state != 'starting') return;
-      final h = await checkHealth(port: port);
-      if (h != null) {
+      final ready = await checkReady(port: port);
+      if (ready != null) {
         _emit('ready');
         return;
       }
@@ -167,7 +188,7 @@ class WindowsEngineSupervisor {
     if (_state == 'starting') {
       await _terminateProcess(_process);
       _process = null;
-      _emit('failed', reason: 'Timeout esperando /health del motor local.');
+      _emit('failed', reason: 'Timeout esperando /readiness del motor local.');
     }
   }
 

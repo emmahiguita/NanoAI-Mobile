@@ -31,6 +31,9 @@ class BrowserWebViewRegistry {
   final Set<String> _capturingThumbnails = {};
   final Set<String> _initializedTabs = {};
   final Set<String> _pausedTabs = {};
+  /// Pestañas suspendidas por la política (no por el usuario); solo estas se
+  /// reanudan automáticamente al dejar de necesitar la suspensión.
+  final Set<String> _policyPausedTabs = {};
   final Set<String> _evictedTabs = {};
   final Map<String, List<VoidCallback>> _evictionListeners = {};
   final Map<String, Object> _pauseRequests = {};
@@ -96,13 +99,15 @@ class BrowserWebViewRegistry {
       _pausedTabs.contains(tabId) ? resumeTab(tabId) : Future.value();
 
   /// Limpia la marca de pausa y reanuda únicamente la vista restaurada.
+  /// No toca el multimedia de otras pestañas: la música de fondo del usuario
+  /// debe sobrevivir al cambio de pestaña (comportamiento de navegador real).
   Future<void> resumeTab(String tabId) async {
     _pauseRequests.remove(tabId);
     _pausedTabs.remove(tabId);
+    _policyPausedTabs.remove(tabId);
     final controller = _controllers[tabId];
     if (controller == null) return;
     _touchLru(tabId);
-    unawaited(pauseOtherTabsMedia(tabId));
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return;
     try {
       await controller.resume();
@@ -113,6 +118,7 @@ class BrowserWebViewRegistry {
     onMediaSourceRemoved?.call(tabId);
     _pauseRequests.remove(tabId);
     _pausedTabs.remove(tabId);
+    _policyPausedTabs.remove(tabId);
     final ctrl = _controllers.remove(tabId);
     _tabScreenshots.remove(tabId);
     _tabProgress.remove(tabId)?.dispose();

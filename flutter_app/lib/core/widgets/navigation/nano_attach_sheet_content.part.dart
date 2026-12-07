@@ -31,6 +31,7 @@ class _AttachSheet extends StatelessWidget {
     ),
     (CupertinoIcons.search, 'Búsqueda web', '@buscar '),
     (CupertinoIcons.arrow_branch, 'Estado de Git', '@git status'),
+    (CupertinoIcons.videocam, 'Editar video local', '@video '),
     (
       CupertinoIcons.square_grid_2x2,
       'Resumen de aplicaciones',

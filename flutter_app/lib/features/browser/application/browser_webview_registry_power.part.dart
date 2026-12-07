@@ -19,18 +19,6 @@ extension BrowserWebViewRegistryPower on BrowserWebViewRegistry {
   bool get _isDesktopWebView =>
       Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
-  /// En escritorio pausa `<video>`/`<audio>` en todas las pestañas distintas a [activeTabId]
-  /// para evitar reproducción doble o desincronizada entre pestañas en `IndexedStack`.
-  Future<void> pauseOtherTabsMedia(String activeTabId) async {
-    if (!_isDesktopWebView) return;
-    final entries = _controllers.entries.toList(growable: false);
-    for (final entry in entries) {
-      if (entry.key == activeTabId) continue;
-      try {
-        await entry.value.evaluateJavascript(source: _desktopPauseMediaJs);
-      } catch (_) {}
-    }
-  }
   /// Escucha el progreso de carga [0.0..1.0] de [tabId] sin reconstruir la ventana completa.
   ValueListenable<double> progressListenableFor(String tabId) =>
       _tabProgress.putIfAbsent(tabId, () => ValueNotifier<double>(0.0));
@@ -83,13 +71,15 @@ extension BrowserWebViewRegistryPower on BrowserWebViewRegistry {
     return false;
   }
 
-  /// Pausa el motor WebView de [tabId] respetando únicamente audio/búfer activo y mensajería.
+  /// Pausa el motor WebView de [tabId] respetando audio/búfer activo y mensajería.
   ///
-  /// Las pestañas de YouTube/Spotify en pausa o en feed inactivo SÍ se pausan para
-  /// liberar decodificadores nativos, CPU y superficies GL mtrack (~180 MB).
+  /// [hardPause] congela el WebView nativo (Android) o pausa medios (escritorio).
+  /// Solo se usa en térmico crítico o presión real de memoria: en uso normal se
+  /// evita porque `controller.pause()` corta timers y WebSockets de mensajería.
   Future<bool> _pauseTabInternal(
     String tabId, {
     required bool allowPauseLiveMessaging,
+    bool hardPause = true,
   }) async {
     final ctrl = _controllers[tabId];
     if (ctrl == null) return false;
@@ -102,10 +92,12 @@ extension BrowserWebViewRegistryPower on BrowserWebViewRegistry {
     final request = Object();
     _pauseRequests[tabId] = request;
     try {
-      if (_isDesktopWebView) {
-        await ctrl.evaluateJavascript(source: _desktopPauseMediaJs);
-      } else {
-        await ctrl.pause();
+      if (hardPause) {
+        if (_isDesktopWebView) {
+          await ctrl.evaluateJavascript(source: _desktopPauseMediaJs);
+        } else {
+          await ctrl.pause();
+        }
       }
       if (!identical(_pauseRequests[tabId], request) ||
           !identical(_controllers[tabId], ctrl)) {
@@ -126,6 +118,9 @@ extension BrowserWebViewRegistryPower on BrowserWebViewRegistry {
     required String protectedTabId,
     String? attachingTabId,
   }) async {
+    // En escritorio no hay keepAlive nativo (WebView2): expulsar equivale a
+    // recargar la página al volver. Se conservan todas las pestañas vivas.
+    if (_isDesktopWebView) return 0;
     var evicted = 0;
     while (_initializedTabs.length > _activeKeepAliveLimit &&
         (_activeKeepAliveLimit == 0 || _lruOrder.length > 1)) {
@@ -153,12 +148,14 @@ extension BrowserWebViewRegistryPower on BrowserWebViewRegistry {
     required bool pauseInactive,
     required bool allowPauseLiveMessaging,
   }) async {
-    // Permite bajar a 0 keep-alives sin audio cuando la app está oculta/bajo presión,
-    // manteniendo 1 keep-alive en uso normal en <= 4 GB para liberar gralloc.
-    _activeKeepAliveLimit = maxKeepAlives.clamp(
-      activeTabId == null ? 0 : 1,
-      BrowserWebViewRegistry.maxActiveKeepAlives,
-    );
+    // En escritorio no se aplica LRU (sin keepAlive sería recarga segura).
+    // En móvil el límite protege RAM, pero nunca por debajo de la pestaña activa.
+    _activeKeepAliveLimit = _isDesktopWebView
+        ? BrowserWebViewRegistry.maxActiveKeepAlives
+        : maxKeepAlives.clamp(
+            activeTabId == null ? 0 : 1,
+            BrowserWebViewRegistry.maxActiveKeepAlives,
+          );
     final evicted = await _evictLeastRecentlyUsedIfNeeded(
       protectedTabId: activeTabId ?? '',
     );
@@ -174,18 +171,24 @@ extension BrowserWebViewRegistryPower on BrowserWebViewRegistry {
     if (pauseInactive) {
       for (final id in List<String>.from(_initializedTabs)) {
         if (id == activeTabId) continue;
-        await _pauseTabInternal(
+        final wasPaused = _pausedTabs.contains(id);
+        final paused = await _pauseTabInternal(
           id,
           allowPauseLiveMessaging: allowPauseLiveMessaging,
+          hardPause: allowPauseLiveMessaging,
         );
+        if (paused && !wasPaused) _policyPausedTabs.add(id);
       }
       if (activeTabId != null && _pausedTabs.contains(activeTabId)) {
         await resumeTab(activeTabId);
       }
     } else {
-      for (final id in List<String>.from(_pausedTabs)) {
+      // Reanuda solo lo que suspendió la política; una pestaña minimizada por
+      // el usuario debe seguir suspendida hasta que la restaure explícitamente.
+      for (final id in List<String>.from(_policyPausedTabs)) {
         await resumeTab(id);
       }
+      _policyPausedTabs.clear();
     }
 
     return (paused: _pausedTabs.length, evicted: evicted);

@@ -3,6 +3,7 @@
 // CÓMO FUNCIONA: Usa Overlay raíz, respeta tokens del tema y permite volver al modal completo.
 // POR QUÉ: Conecta el modo PiP con el visor modal y tarjetas del Chat (< 199 líneas).
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:nanoai/core/theme/nano_motion.dart';
 import 'package:nanoai/core/widgets/glass_surface.dart';
 
@@ -29,8 +30,14 @@ class _NanoSiataFloatingWindowState extends State<NanoSiataFloatingWindow> {
   final NanoSiataMapController _map = NanoSiataMapController();
   NanoFloatingMode _mode = NanoFloatingMode.window;
   Offset _position = const Offset(8, 100);
+  bool _dragging = false;
   int _progress = 0;
   bool _locationShared = false;
+
+  void _setMode(NanoFloatingMode next) {
+    HapticFeedback.selectionClick();
+    setState(() => _mode = next);
+  }
 
   Future<void> _locateUser() async {
     final ok = await _map.locateUser();
@@ -55,24 +62,36 @@ class _NanoSiataFloatingWindowState extends State<NanoSiataFloatingWindow> {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final size = MediaQuery.sizeOf(context);
+    final pad = MediaQuery.paddingOf(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final isPill = _mode == NanoFloatingMode.pill;
     final winWidth =
-        isPill ? 224.0 : (size.width > 640 ? 480.0 : size.width - 16);
+        isPill ? 224.0 : (size.width > 640 ? 480.0 : size.width - pad.horizontal - 16);
     final winHeight = isPill ? 52.0 : (size.height * 0.58).clamp(360.0, 540.0);
-    final clampedPos = Offset(
-      _position.dx.clamp(8.0, (size.width - winWidth - 4).clamp(0.0, double.infinity)),
-      _position.dy.clamp(30.0, (size.height - winHeight - 20).clamp(0.0, double.infinity)),
-    );
+    final clampedPos = NanoSiataFloatingOverlay.clampPosition(_position, size, pad, winWidth, winHeight);
+    final animDuration = (_dragging || reduceMotion)
+        ? Duration.zero
+        : NanoMotion.adapt(context, NanoMotionDurations.hero);
 
-    return Positioned(
+    return AnimatedPositioned(
+      duration: animDuration,
+      curve: NanoMotionCurves.glassSpring,
       left: clampedPos.dx,
       top: clampedPos.dy,
       child: Material(
         type: MaterialType.transparency,
         child: GestureDetector(
+          onPanStart: (_) => setState(() => _dragging = true),
           onPanUpdate: (details) => setState(() => _position += details.delta),
+          onPanEnd: (_) {
+            HapticFeedback.selectionClick();
+            setState(() {
+              _dragging = false;
+              _position = NanoSiataFloatingOverlay.snapToNearestEdge(_position, size, pad, winWidth);
+            });
+          },
           child: AnimatedContainer(
-            duration: NanoMotion.adapt(context, NanoMotionDurations.hero),
+            duration: animDuration,
             curve: NanoMotionCurves.glassSpring,
             width: winWidth,
             height: winHeight,
@@ -109,7 +128,7 @@ class _NanoSiataFloatingWindowState extends State<NanoSiataFloatingWindow> {
         IconButton(
           tooltip: 'Restaurar',
           icon: const Icon(Icons.open_in_full_rounded, size: 16),
-          onPressed: () => setState(() => _mode = NanoFloatingMode.window),
+          onPressed: () => _setMode(NanoFloatingMode.window),
         ),
         const IconButton(tooltip: 'Cerrar', icon: Icon(Icons.close_rounded, size: 16), onPressed: NanoSiataFloatingOverlay.hide),
       ],
@@ -130,7 +149,7 @@ class _NanoSiataFloatingWindowState extends State<NanoSiataFloatingWindow> {
           ),
           IconButton(
             icon: const Icon(Icons.remove_rounded, size: 18),
-            onPressed: () => setState(() => _mode = NanoFloatingMode.pill),
+            onPressed: () => _setMode(NanoFloatingMode.pill),
             tooltip: 'Minimizar a píldora',
           ),
           const IconButton(

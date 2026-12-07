@@ -124,11 +124,10 @@ class BrowserWebViewSurface extends ConsumerWidget {
           prepareInitial: prepareInitial,
           pause: shouldPause,
         ),
-        onZoomScaleChanged: BrowserPinchZoomEngine.usesCssPinch
+        // En iOS scrollView.zoomScale es independiente de pageZoom; realimentarlo causaría doble zoom.
+        onZoomScaleChanged: (BrowserPinchZoomEngine.usesCssPinch || BrowserWebkitBridge.required)
             ? null
-            : (controller, _, scale) {
-                if (handler.owns(controller)) onZoomChanged(scale);
-              },
+            : (c, _, scale) { if (handler.owns(c)) onZoomChanged(scale); },
         onLoadStart: (controller, url) {
           unawaited(filters.refresh());
           BrowserPullToRefresh.syncForUrl(pullToRefreshController, url?.toString() ?? tab.url);

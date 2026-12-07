@@ -3,7 +3,6 @@ import '../../domain/bot/bot_definition.dart';
 import '../../domain/bot/bot_event.dart';
 import '../execution/agent_tool_dispatcher.dart';
 import 'bot_capability_router.dart';
-import 'bot_conversational_prompt_builder.dart';
 import 'bot_execution_context.dart';
 import 'bot_execution_result.dart';
 import 'bot_react_runner.dart';

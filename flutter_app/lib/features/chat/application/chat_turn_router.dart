@@ -27,6 +27,7 @@ import 'chat_weather_radar_fast_path.dart';
 import 'chat_messaging_turn_router.dart';
 import 'chat_needle_turn_router.dart';
 import 'chat_turn_pipeline_executor.dart';
+import 'chat_video_fast_path.dart';
 import 'chat_voice_action_interceptor.dart';
 import 'web_ai_turn_router.dart';
 import '../domain/chat_context_builder.dart';
@@ -48,6 +49,7 @@ class ChatTurnRouter {
     required bool engineOnline,
     required String? activeModelPath,
     required String? lastLinuxFilePath,
+    String? lastVideoPath,
     bool preferConfiguredApi = false,
     bool hasAttachments = false,
     List<ChatMessage> chatHistory = const [],
@@ -99,7 +101,14 @@ class ChatTurnRouter {
       }
     }
 
-    // 2. Comandos `@` directos
+    // 2. Edición de video local por prompt (`@video …` o «recorta el video…»).
+    final videoRes = await const ChatVideoFastPath().tryRoute(
+      text: text,
+      lastVideoPath: lastVideoPath,
+    );
+    if (videoRes != null) return videoRes;
+
+    // 2.1 Comandos `@` directos
     if (AgentToolDispatcher.isToolCommand(text)) {
       final result = await coordinator.runCommand(text);
       return ChatTurnRouteResult.completed(

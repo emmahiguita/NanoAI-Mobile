@@ -101,10 +101,12 @@ extension ChatNotifierAttachments on ChatNotifier {
   }
 
   /// Borra únicamente archivos temporales creados por el adaptador en caché.
+  /// El video se referencia en su ruta original del usuario: nunca se borra.
   Future<void> _deleteAttachmentMedia(
     Iterable<ChatAttachment> attachments,
   ) async {
     for (final attachment in attachments) {
+      if (attachment.kind == ChatAttachmentKind.video) continue;
       final path = attachment.mediaPath;
       if (path == null || path.isEmpty) continue;
       try {

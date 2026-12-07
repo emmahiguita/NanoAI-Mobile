@@ -2,7 +2,6 @@
 library;
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:flutter/services.dart';
 import 'api_provider_models.dart';
 import 'nano_keystore_storage.dart';
 
@@ -63,19 +62,9 @@ final class ApiProviderSettingsStore {
     return next;
   }
 
-  /// Trata -25299 como éxito idempotente o lo convierte a error legible sin borrar datos.
-  Future<void> _writeRecoveringDuplicate(String key, String value) async {
-    try {
-      await _storage.write(key: key, value: value);
-    } on PlatformException catch (error) {
-      if (error.code != '-25299') rethrow;
-      final previous = await _storage.read(key: key);
-      if (previous == value) return;
-      throw const ApiProviderException(
-        'iOS detectó un conflicto en el llavero seguro. Los datos guardados se conservaron; cierra y vuelve a abrir NanoAI antes de reintentar.',
-      );
-    }
-  }
+  /// Trata `-25299` (errSecDuplicateItem en iOS) eliminando la entrada en conflicto y reescribiendo.
+  Future<void> _writeRecoveringDuplicate(String key, String value) =>
+      NanoKeystoreStorage.safeWrite(_storage, key, value);
 
   /// Divide múltiples claves separadas por salto de línea, coma o punto y coma.
   static List<String> splitApiKeys(String value) => value

@@ -51,7 +51,7 @@ abstract final class ExcelDataEncoder {
           '<sheets><sheet name="Datos" sheetId="1" r:id="rId1"/></sheets></workbook>',
     );
     add('xl/worksheets/sheet1.xml', _worksheet(table));
-    return ZipEncoder().encode(archive)!;
+    return ZipEncoder().encode(archive);
   }
 
   /// Define el enlace entre las partes estándar del libro.

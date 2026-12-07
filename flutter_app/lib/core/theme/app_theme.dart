@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import '../widgets/nano_liquid_button_surface.dart';
 import 'design_tokens.dart';
@@ -18,10 +19,12 @@ class AppTheme {
     double glassBlur = 18.0,
   }) {
     final isDark = NanoPaletteBrightness.isDark(c);
+    final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     final textTheme = _buildNanoTextTheme(c);
     final base = ThemeData(
       useMaterial3: true,
-      fontFamily: 'Inter',
+      fontFamily: isIos ? null : 'Inter',
+      visualDensity: VisualDensity.adaptivePlatformDensity,
       brightness: isDark ? Brightness.dark : Brightness.light,
       colorScheme: isDark
           ? ColorScheme.dark(
@@ -89,7 +92,9 @@ class AppTheme {
         ),
       ),
       iconTheme: IconThemeData(color: c.onSurface, size: 24),
-      splashFactory: InkSparkle.splashFactory,
+      splashFactory: isIos
+          ? NoSplash.splashFactory
+          : InkSparkle.splashFactory,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
           TargetPlatform.android: NanoPredictiveBackPageTransitionsBuilder(),

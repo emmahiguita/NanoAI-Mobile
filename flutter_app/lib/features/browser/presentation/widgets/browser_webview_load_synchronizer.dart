@@ -15,6 +15,7 @@ import 'package:nanoai/features/browser/domain/browser_zoom_range.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_google_web_session.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_scripts.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_system_web_session.dart';
+import 'package:nanoai/features/browser/infrastructure/browser_webkit_bridge.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_youtube_music_mode_script.dart';
 
 /// Sincroniza el estado del navegador tras cargar una página.
@@ -166,15 +167,17 @@ class BrowserWebViewLoadSynchronizer {
       final isMusicMode =
           ref.read(browserPrivacyShieldProvider).audioOnlyMusicEnabled;
       final pageUri = Uri.tryParse(currentTab?.url ?? tab.url);
+      final isIos = defaultTargetPlatform == TargetPlatform.iOS;
       // Agrupamos viewport, grid, zoom, música y tema oscuro en un único evaluateJavascript
       // aislando cada bloque en try/catch para no abortar los siguientes.
       final batch = <String>[
         if (!isNativeDesktop)
           isDesktopMode
               ? BrowserScripts.desktopViewportAdapterScript
-              : BrowserScripts.mobileViewportAdapterScript,
-        if (isGrid && !isNativeDesktop) BrowserZoomScripts.setGridModeScript(true),
-        if ((zoom - 1.0).abs() > 0.0001 || isNativeDesktop)
+              : BrowserScripts.platformMobileViewportAdapterScript,
+        if (isGrid && !isNativeDesktop && !isIos)
+          BrowserZoomScripts.setGridModeScript(true),
+        if (!isIos && ((zoom - 1.0).abs() > 0.0001 || isNativeDesktop))
           BrowserScripts.setZoomLevelScript(zoom),
         if (isMusicMode &&
             pageUri != null &&
@@ -182,6 +185,9 @@ class BrowserWebViewLoadSynchronizer {
           BrowserYouTubeMusicModeScript.setEnabledScript(true),
         if (isDarkModeWeb) BrowserScripts.setDarkModeWebScript(true),
       ];
+      if (isIos && (zoom - 1.0).abs() > 0.0001) {
+        unawaited(BrowserWebkitBridge.applyPageZoom(controller, zoom));
+      }
       await controller.evaluateJavascript(
         source: batch.map((s) => 'try {\n$s\n} catch (_) {}').join('\n'),
       );

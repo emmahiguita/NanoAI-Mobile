@@ -45,6 +45,8 @@ extension _ChatScreenAttachments on _ChatScreenState {
                 'El modelo local actual no puede procesar video todavía; se envía como referencia.',
             kind: ChatAttachmentKind.video,
             sizeBytes: picked.sizeBytes,
+            // Ruta original: el comando @video del chat la usa para editar.
+            mediaPath: picked.path,
           ),
         );
       case NanoAttachKind.audio:

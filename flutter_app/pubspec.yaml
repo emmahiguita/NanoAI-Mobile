@@ -28,6 +28,9 @@ dependencies:
   pdf: ^3.11.1
   printing: ^5.13.2
   path_provider: ^2.1.4
+  # SQLite: plugin nativo en móvil/macOS y FFI en Windows/Linux (ver main.dart).
+  sqflite: ^2.4.2
+  sqflite_common_ffi: ^2.3.4
   # Canonicalización y confinamiento de rutas para el workspace de proyectos.
   path: ^1.9.0
   share_plus: ^12.0.2

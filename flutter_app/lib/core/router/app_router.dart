@@ -20,6 +20,7 @@ import '../../features/automation/presentation/business/nano_store_route_page.da
 import '../../features/automation/presentation/business/business_library_section_tabs.dart';
 import '../../features/automation/presentation/promotions/nano_promotions_hub_screen.dart';
 import '../../features/automation/presentation/document_studio/document_studio_screen.dart';
+import '../../features/video_studio/presentation/video_studio_screen.dart';
 import '../../features/browser/presentation/screens/browser_screen.dart';
 import '../../features/database/presentation/screens/database_studio_screen.dart';
 import '../../features/home/presentation/charm/nano_charm_screen.dart';

@@ -27,7 +27,6 @@ String _zipRun(String path) {
     archive.addFile(ArchiveFile(name, bytes.length, bytes));
   }
   final bytes = ZipEncoder().encode(archive);
-  if (bytes == null) throw StateError('No se generó el ZIP.');
   final result = File('$path/report.zip');
   result.writeAsBytesSync(bytes, flush: true);
   return result.path;

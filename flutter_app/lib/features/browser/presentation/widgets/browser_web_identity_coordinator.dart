@@ -184,9 +184,15 @@ class BrowserWebIdentityCoordinator {
   static UserScript get viewportScript =>
       BrowserViewportScripts.buildUserScript(BrowserViewportScripts.desktop);
   static UserScript get mobileViewportScript =>
-      BrowserViewportScripts.buildUserScript(BrowserViewportScripts.mobile);
+      BrowserViewportScripts.buildUserScript(
+        BrowserWebkitBridge.required
+            ? BrowserViewportScripts.mobileIos
+            : BrowserViewportScripts.mobile,
+      );
   static UserScript get adaptiveDesktopViewportScript =>
       BrowserViewportScripts.buildUserScript(
-        BrowserViewportScripts.adaptiveDesktop,
+        BrowserWebkitBridge.required
+            ? BrowserViewportScripts.mobileIos
+            : BrowserViewportScripts.adaptiveDesktop,
       );
 }

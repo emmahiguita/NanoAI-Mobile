@@ -4,6 +4,7 @@
 // POR QUÉ: Permite navegación ergonómica en pantallas apaisadas sin jank ni solapamiento (< 199 líneas).
 library;
 
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';

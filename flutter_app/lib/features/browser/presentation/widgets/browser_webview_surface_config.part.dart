@@ -67,7 +67,9 @@ part of 'browser_webview_surface.dart';
       isDesktopMode: desktop,
       forceMobileLayout: deviceWidth,
       userAgent: desktop
-          ? BrowserScripts.desktopUserAgent
+          ? (BrowserWebkitBridge.required
+                ? BrowserScripts.iosDesktopUserAgent
+                : BrowserScripts.desktopUserAgent)
           : (BrowserSchemeOriginTrust.isAuthCapableHost(host)
               ? BrowserOAuthHelper.safeMobileUserAgent
               : null),

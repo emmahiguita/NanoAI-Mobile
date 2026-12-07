@@ -1,3 +1,4 @@
+import '../../../../core/services/security_backends.dart';
 import '../../application/bot/bot_security_scope_store.dart';
 import '../../domain/bot/bot_definition.dart';
 import '../execution/agent_tool_dispatcher.dart';
@@ -10,6 +11,7 @@ import 'bot_lan_probe_tool.dart';
 import 'bot_privacy_net_tool.dart';
 import 'bot_security_access.dart';
 import 'bot_security_drift.dart';
+import 'bot_security_playbook.dart';
 import 'bot_secret_password_tool.dart';
 import 'bot_web_bug_nav_tool.dart';
 import 'bot_wifi_audit_tool.dart';
@@ -156,6 +158,10 @@ abstract final class BotSecurityReactTools {
       case 'security.mdns_discovery':
       case 'security.lan_sweep':
         return BotLanProbeTool.runTool(tool, packageName: package);
+      case 'security.capability_matrix':
+        return SecurityBackends.report();
+      case 'security.full_defensive_audit':
+        return BotSecurityPlaybook.runDeviceAndNetworkAudit();
       default:
         return null;
     }

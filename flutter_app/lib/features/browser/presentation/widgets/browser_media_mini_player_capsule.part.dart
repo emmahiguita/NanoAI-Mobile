@@ -55,12 +55,12 @@ class _MiniPlayerCapsuleState extends State<_MiniPlayerCapsule> {
       direction: DismissDirection.horizontal,
       onDismissed: (_) => setState(() => _dismissedMediaId = widget.item.id),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(12, 2, 12, bottomReserve + 6),
+        padding: EdgeInsets.fromLTRB(12, 2, 14, bottomReserve + 10),
         child: Align(
-          alignment: Alignment.bottomCenter,
+          alignment: Alignment.bottomRight,
           heightFactor: 1.0,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
+            constraints: const BoxConstraints(maxWidth: 380),
             child: RepaintBoundary(
               child: Material(
                 elevation: isDark ? 4 : 2,

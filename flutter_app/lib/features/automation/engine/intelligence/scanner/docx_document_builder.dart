@@ -15,16 +15,19 @@ import 'document_scanner_contracts.dart';
 final class DocxDocumentBuilder {
   const DocxDocumentBuilder();
 
-  static const _wNs = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  static const _wNs =
+      'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
   /// Genera los bytes binarios de un archivo `.docx` válido.
   Uint8List buildBytes(String text, {StructuredDocumentData? data}) {
     final archive = Archive()
       ..addFile(_utf8File('[Content_Types].xml', _contentTypesXml))
       ..addFile(_utf8File('_rels/.rels', _relsXml))
-      ..addFile(_utf8File('word/document.xml', _buildDocumentXml(text, data: data)));
+      ..addFile(
+        _utf8File('word/document.xml', _buildDocumentXml(text, data: data)),
+      );
     final encoded = ZipEncoder().encode(archive);
-    return Uint8List.fromList(encoded ?? const []);
+    return Uint8List.fromList(encoded);
   }
 
   ArchiveFile _utf8File(String name, String content) {
@@ -34,45 +37,62 @@ final class DocxDocumentBuilder {
 
   String _buildDocumentXml(String text, {StructuredDocumentData? data}) {
     final builder = XmlBuilder();
-    builder.processing('xml', 'version="1.0" encoding="UTF-8" standalone="yes"');
-    builder.element('w:document', attributes: {'xmlns:w': _wNs}, nest: () {
-      builder.element('w:body', nest: () {
-        final lines = text.replaceAll('\r\n', '\n').split('\n');
-        if (lines.isEmpty || (lines.length == 1 && lines.first.trim().isEmpty)) {
-          _addParagraph(builder, '');
-        } else {
-          for (final line in lines) {
-            _addParagraph(builder, line);
-          }
-        }
-        if (data != null && data.items.isNotEmpty) {
-          _addParagraph(builder, '');
-          _addParagraph(builder, '--- Detalle de ítems ---', bold: true);
-          for (final item in data.items) {
-            final row =
-                '${item.name}  |  Cant: ${item.quantity.toStringAsFixed(1)}  |  Unit: ${item.unitPrice.toStringAsFixed(2)}  |  Total: ${item.totalPrice.toStringAsFixed(2)}';
-            _addParagraph(builder, row);
-          }
-        }
-        builder.element('w:sectPr');
-      });
-    });
+    builder.processing(
+      'xml',
+      'version="1.0" encoding="UTF-8" standalone="yes"',
+    );
+    builder.element(
+      'w:document',
+      attributes: {'xmlns:w': _wNs},
+      nest: () {
+        builder.element(
+          'w:body',
+          nest: () {
+            final lines = text.replaceAll('\r\n', '\n').split('\n');
+            if (lines.isEmpty ||
+                (lines.length == 1 && lines.first.trim().isEmpty)) {
+              _addParagraph(builder, '');
+            } else {
+              for (final line in lines) {
+                _addParagraph(builder, line);
+              }
+            }
+            if (data != null && data.items.isNotEmpty) {
+              _addParagraph(builder, '');
+              _addParagraph(builder, '--- Detalle de ítems ---', bold: true);
+              for (final item in data.items) {
+                final row =
+                    '${item.name}  |  Cant: ${item.quantity.toStringAsFixed(1)}  |  Unit: ${item.unitPrice.toStringAsFixed(2)}  |  Total: ${item.totalPrice.toStringAsFixed(2)}';
+                _addParagraph(builder, row);
+              }
+            }
+            builder.element('w:sectPr');
+          },
+        );
+      },
+    );
     return builder.buildDocument().toXmlString();
   }
 
   void _addParagraph(XmlBuilder builder, String text, {bool bold = false}) {
-    builder.element('w:p', nest: () {
-      builder.element('w:r', nest: () {
-        if (bold) {
-          builder.element('w:rPr', nest: () => builder.element('w:b'));
-        }
+    builder.element(
+      'w:p',
+      nest: () {
         builder.element(
-          'w:t',
-          attributes: {'xml:space': 'preserve'},
-          nest: () => builder.text(text),
+          'w:r',
+          nest: () {
+            if (bold) {
+              builder.element('w:rPr', nest: () => builder.element('w:b'));
+            }
+            builder.element(
+              'w:t',
+              attributes: {'xml:space': 'preserve'},
+              nest: () => builder.text(text),
+            );
+          },
         );
-      });
-    });
+      },
+    );
   }
 
   static const _contentTypesXml =

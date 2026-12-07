@@ -86,16 +86,25 @@ class _NanoModelDropdownMenuState extends ConsumerState<NanoModelDropdownMenu> {
           _buildOriginFilterRow(),
           const SizedBox(height: 4),
           Flexible(
+            fit: FlexFit.loose,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 320),
+              constraints: BoxConstraints(maxHeight: compact ? 220 : 300),
               child: modelsAsync.when(
                 loading: () => const Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: EdgeInsets.symmetric(vertical: 16),
                   child: Center(child: CircularProgressIndicator.adaptive()),
                 ),
                 error: (err, _) => Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text('Error: $err', style: const TextStyle(fontSize: 12)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Text(
+                    'No se pudieron cargar los modelos: $err',
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
                 ),
                 data: (models) => AnimatedSwitcher(
                   duration: MediaQuery.disableAnimationsOf(context)

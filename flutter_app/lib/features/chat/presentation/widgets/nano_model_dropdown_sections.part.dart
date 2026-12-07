@@ -1,13 +1,13 @@
 part of 'nano_model_dropdown_menu.dart';
 
 extension _NanoModelDropdownSections on _NanoModelDropdownMenuState {
-  /// Fila de filtros por origen (Todos, En dispositivo, API, CLI / Agentes).
+  /// Fila de filtros por origen (Todos, Local, API, Agentes).
   Widget _buildOriginFilterRow() {
     const tabs = <(ChatModelOrigin?, String)>[
       (null, 'Todos'),
-      (ChatModelOrigin.device, 'En dispositivo'),
+      (ChatModelOrigin.device, 'Local'),
       (ChatModelOrigin.api, 'API'),
-      (ChatModelOrigin.cli, 'CLI / Agentes'),
+      (ChatModelOrigin.cli, 'Agentes'),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,

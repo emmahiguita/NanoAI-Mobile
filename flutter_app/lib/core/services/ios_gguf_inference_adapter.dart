@@ -150,8 +150,9 @@ final class IosGgufInferenceAdapter implements GenerativeInferencePort {
                 );
               }
             },
-            onError: (Object error, StackTrace trace) =>
-                request.output.addError(error, trace),
+            onError: (Object error, StackTrace trace) {
+              if (!request.output.isClosed) request.output.addError(error, trace);
+            },
             onDone: () => unawaited(_finishRequest(id, request)),
           );
     } catch (error, trace) {

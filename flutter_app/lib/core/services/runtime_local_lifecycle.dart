@@ -67,15 +67,12 @@ mixin _RuntimeLocalLifecycle
       _watchdog.start();
       return _startGguf(modelPath: path);
     }
-    if (target != ModelBackendType.litertlm &&
-        (defaultTargetPlatform == TargetPlatform.windows ||
-            defaultTargetPlatform == TargetPlatform.linux ||
-            defaultTargetPlatform == TargetPlatform.macOS)) {
+    final unsupported = _unsupportedBackendReason(target);
+    if (unsupported != null) {
       return state = state.copyWith(
         phase: EnginePhase.failed,
         modelPath: path,
-        reason:
-            'El motor ${target.name} solo corre en móvil. En PC selecciona un modelo GGUF, Ollama o LiteRT-LM.',
+        reason: unsupported,
       );
     }
     if (target == ModelBackendType.litertlm &&

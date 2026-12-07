@@ -12,6 +12,8 @@ abstract final class BotReactProtocolBuilder {
   ) {
     final isSecurity = BotSecurityAccess.isEnabled(bot);
     final examples = <String>[
+      if (isSecurity && tools.contains('security.full_defensive_audit'))
+        '- Auditoría integral dispositivo y red: {"action":"security.full_defensive_audit","args":{}}',
       if (isSecurity && tools.contains('security.wifi_audit'))
         '- Auditoría Wi-Fi pasiva: {"action":"security.wifi_audit","args":{}}',
       if (isSecurity && tools.contains('security.capability_probe'))

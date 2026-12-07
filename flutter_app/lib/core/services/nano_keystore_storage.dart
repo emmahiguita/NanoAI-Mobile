@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,7 +42,25 @@ class NanoKeystoreStorage {
       : _storage = storage ?? instance;
 
   Future<void> write(String key, String value) =>
-      _storage.write(key: key, value: value);
+      safeWrite(_storage, key, value);
+
+  /// Escribe en Keychain/Keystore recuperando conflictos `-25299` (errSecDuplicateItem en iOS).
+  static Future<void> safeWrite(
+    FlutterSecureStorage storage,
+    String key,
+    String value,
+  ) async {
+    try {
+      await storage.write(key: key, value: value);
+    } on PlatformException catch (e) {
+      final isDup = e.code == '-25299' ||
+          e.details?.toString() == '-25299' ||
+          (e.message?.contains('-25299') ?? false);
+      if (!isDup) rethrow;
+      await storage.delete(key: key);
+      await storage.write(key: key, value: value);
+    }
+  }
 
   Future<String?> read(String key) => _storage.read(key: key);
 

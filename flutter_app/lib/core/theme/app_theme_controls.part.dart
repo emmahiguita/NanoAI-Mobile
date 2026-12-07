@@ -24,7 +24,6 @@ ThemeData _nanoThemeControls(
       side: BorderSide.none,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       textStyle: const TextStyle(
-        fontFamily: 'Inter',
         fontSize: 14,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.1,
@@ -50,7 +49,6 @@ ThemeData _nanoThemeControls(
       side: BorderSide.none,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       textStyle: const TextStyle(
-        fontFamily: 'Inter',
         fontSize: 14,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.1,
@@ -76,7 +74,6 @@ ThemeData _nanoThemeControls(
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       textStyle: const TextStyle(
-        fontFamily: 'Inter',
         fontSize: 14,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.1,
@@ -88,7 +85,6 @@ ThemeData _nanoThemeControls(
     style: TextButton.styleFrom(
       foregroundColor: c.onSurface,
       textStyle: const TextStyle(
-        fontFamily: 'Inter',
         fontSize: 14,
         fontWeight: FontWeight.w600,
       ),

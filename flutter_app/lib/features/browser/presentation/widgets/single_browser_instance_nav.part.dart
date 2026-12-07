@@ -93,10 +93,16 @@ extension _BrowserInstanceNavigation on _BrowserInstanceLifecycle {
         source: BrowserZoomScripts.setGridModeScript(widget.tab.isGridView),
       );
     }
-    if (widget.currentZoom != oldWidget.currentZoom) {
-      controller?.evaluateJavascript(
-        source: BrowserScripts.setZoomLevelScript(widget.currentZoom),
-      );
+    if (widget.currentZoom != oldWidget.currentZoom && controller != null) {
+      if (BrowserWebkitBridge.required) {
+        unawaited(
+          BrowserWebkitBridge.applyPageZoom(controller, widget.currentZoom),
+        );
+      } else {
+        controller.evaluateJavascript(
+          source: BrowserScripts.setZoomLevelScript(widget.currentZoom),
+        );
+      }
     }
     if (widget.isDarkModeWeb != oldWidget.isDarkModeWeb) {
       controller?.evaluateJavascript(

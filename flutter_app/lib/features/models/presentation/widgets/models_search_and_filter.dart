@@ -4,6 +4,7 @@
 // POR QUÉ: Diseño iOS profesional, sin bordes pesados de Material y tipografía Inter (< 130 líneas).
 library;
 
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/theme/nano_icons.dart';
@@ -46,8 +47,11 @@ class ModelsSearchAndFilter extends StatelessWidget {
     if (!showFilters) return const SizedBox.shrink();
 
     final pills = filterOptions.map((option) {
+      final label = Platform.isIOS && option == 'SD / Local'
+          ? 'Archivos / Local'
+          : option;
       return IosSegmentPill(
-        label: option,
+        label: label,
         icon: _iconForFilter(option),
         selected: activeFilter == option,
         onTap: () {

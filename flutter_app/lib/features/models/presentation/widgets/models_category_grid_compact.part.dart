@@ -53,7 +53,7 @@ extension _ModelsCategoryGridCompact on ModelsCategoryGrid {
         },
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7.5),
           child: Row(
             children: [
               SizedBox.square(
@@ -76,7 +76,6 @@ extension _ModelsCategoryGridCompact on ModelsCategoryGrid {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontFamily: 'Inter',
                         fontSize: 14.5,
                         fontWeight: FontWeight.w500,
                         color: colors.onSurface,
@@ -88,7 +87,6 @@ extension _ModelsCategoryGridCompact on ModelsCategoryGrid {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontFamily: 'Inter',
                         fontSize: 12,
                         color: colors.onSurfaceVariant,
                       ),

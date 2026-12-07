@@ -52,7 +52,7 @@ extension _BrowserWebIdentityPlatform on BrowserWebIdentityCoordinator {
     return true;
   }
 
-  /// Cambia la identidad nativa de WebKit sin tocar sus listas de bloqueo.
+  /// Cambia identidad y User-Agent en WebKit (iPhone/iPad) sin tocar listas de bloqueo.
   Future<bool> _applyWebKitMode(
     InAppWebViewController controller,
     bool desktop,
@@ -62,6 +62,9 @@ extension _BrowserWebIdentityPlatform on BrowserWebIdentityCoordinator {
     settings.preferredContentMode = desktop
         ? UserPreferredContentMode.DESKTOP
         : UserPreferredContentMode.MOBILE;
+    settings.userAgent = desktop
+        ? BrowserScripts.iosDesktopUserAgent
+        : BrowserOAuthHelper.safeMobileIosUserAgent;
     await controller.setSettings(
       settings: BrowserShieldSettingsPatch(settings),
     );

@@ -30,4 +30,21 @@ class NanoSiataFloatingOverlay {
   static void toggle(BuildContext context, {NanoMapTarget? target}) {
     isShowing ? hide() : show(context, target: target);
   }
+
+  /// Limita la posición respetando Dynamic Island, notch y Home Indicator de iOS/Android.
+  static Offset clampPosition(Offset pos, Size size, EdgeInsets pad, double w, double h) {
+    final minX = pad.left + 8.0;
+    final maxX = (size.width - w - pad.right - 8.0).clamp(minX, double.infinity);
+    final minY = pad.top + 8.0;
+    final maxY = (size.height - h - pad.bottom - 12.0).clamp(minY, double.infinity);
+    return Offset(pos.dx.clamp(minX, maxX), pos.dy.clamp(minY, maxY));
+  }
+
+  /// Calcula el borde horizontal más cercano para anclaje magnético estilo PiP iOS.
+  static Offset snapToNearestEdge(Offset pos, Size size, EdgeInsets pad, double w) {
+    final minX = pad.left + 8.0;
+    final maxX = (size.width - w - pad.right - 8.0).clamp(minX, double.infinity);
+    final snappedX = (pos.dx + w / 2) < size.width / 2 ? minX : maxX;
+    return Offset(snappedX, pos.dy);
+  }
 }

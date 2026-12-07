@@ -4,6 +4,7 @@
 // POR QUÉ: Evita jank en scroll, protege el margen del Dock y cumple < 199 líneas.
 library;
 
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/theme/nano_motion_progress_expressions.dart';
@@ -88,7 +89,7 @@ class ModelsPortraitView extends StatelessWidget {
           ),
           sliver: SliverList.list(
             children: [
-              if (!state.allFilesGranted)
+              if (Platform.isAndroid && !state.allFilesGranted)
                 IosPermissionBanner(
                   onRequestAccess: () => notifier.requestAllFilesAccess(),
                 ),
@@ -122,7 +123,9 @@ class ModelsPortraitView extends StatelessWidget {
                 ),
               if (isCategorySelected) ...[
                 ModelsCategoryHeader(
-                  title: activeFilter,
+                  title: Platform.isIOS && activeFilter == 'SD / Local'
+                      ? 'Archivos / Local'
+                      : activeFilter,
                   count: items.length,
                   onBack: () => onFilterChanged('Todos'),
                 ),
@@ -146,8 +149,7 @@ class ModelsPortraitView extends StatelessWidget {
                   child: Text(
                     state.scanError!,
                     style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 11,
+                      fontSize: 12,
                       color: colors.error,
                     ),
                   ),

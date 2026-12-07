@@ -30,6 +30,8 @@ const nanoSecuritySkill = BotSkill(
     'security.ssdp_discovery',
     'security.mdns_discovery',
     'security.lan_sweep',
+    'security.capability_matrix',
+    'security.full_defensive_audit',
   ],
   requiresPrivilege: true,
 );

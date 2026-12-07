@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'design_tokens.dart';
 
@@ -21,9 +22,10 @@ class NanoUniversalTextScope extends StatelessWidget {
     final colors = NanoThemeExtension.of(context).colors;
     final baseStyle = Theme.of(context).textTheme.bodyMedium;
 
+    final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     return DefaultTextStyle.merge(
       style: (baseStyle ?? const TextStyle()).copyWith(
-        fontFamily: 'Inter',
+        fontFamily: isIos ? null : 'Inter',
         color: colors.onSurface,
         decoration: TextDecoration.none,
       ),

@@ -62,27 +62,30 @@ class ModelFloatingWindow extends ConsumerWidget {
                   activeName.toLowerCase() == shown.name.toLowerCase());
     final theme = Theme.of(context);
     final colors = NanoThemeExtension.of(context).colors;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 480,
-            maxHeight: MediaQuery.sizeOf(context).height * .84,
-          ),
-          child: GlassSurface(
-            radius: 22,
-            blur: 24,
-            opacity: .94,
-            clarity: .96,
-            intensity: .65,
-            depth: 1.0,
-            interactive: false,
-            padding: EdgeInsets.zero,
-            child: Material(
-              color: colors.surface.withValues(alpha: 0.92),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(18),
+    return SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 480,
+              maxHeight: MediaQuery.sizeOf(context).height * .84,
+            ),
+            child: GlassSurface(
+              radius: 22,
+              blur: 24,
+              opacity: .94,
+              clarity: .96,
+              intensity: .65,
+              depth: 1.0,
+              interactive: false,
+              padding: EdgeInsets.zero,
+              child: Material(
+                color: colors.surface.withValues(alpha: 0.92),
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.all(18),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,6 +158,7 @@ class ModelFloatingWindow extends ConsumerWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

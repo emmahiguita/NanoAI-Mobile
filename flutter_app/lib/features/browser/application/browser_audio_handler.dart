@@ -25,6 +25,7 @@ import 'browser_audio_data_parser.dart';
 import 'browser_webview_registry.dart';
 
 part 'browser_audio_handler_commands.part.dart';
+part 'browser_audio_audible.part.dart';
 
 /// Handler de `audio_service` conectado al WebView multimedia activo de Nano Browser.
 class BrowserAudioHandler extends BaseAudioHandler with _BrowserAudioCommandsMixin {
@@ -32,10 +33,12 @@ class BrowserAudioHandler extends BaseAudioHandler with _BrowserAudioCommandsMix
     _registry = container.read(browserWebViewRegistryProvider);
     _registry.onMediaSourceRemoved = detachSource;
     _registry.isTabMediaActive = (tabId) =>
-        (_sourceId == tabId || playingTabIdNotifier.value == tabId) &&
-        (playbackState.value.playing ||
-            playbackState.value.processingState == AudioProcessingState.buffering ||
-            _endGraceTimer != null);
+        isTabAudible(tabId) ||
+        ((_sourceId == tabId || playingTabIdNotifier.value == tabId) &&
+            (playbackState.value.playing ||
+                playbackState.value.processingState ==
+                    AudioProcessingState.buffering ||
+                _endGraceTimer != null));
   }
 
   @override
@@ -56,6 +59,12 @@ class BrowserAudioHandler extends BaseAudioHandler with _BrowserAudioCommandsMix
   @override
   final ValueNotifier<String?> playingTabIdNotifier = ValueNotifier<String?>(null);
   String? get playingTabId => playingTabIdNotifier.value;
+
+  /// Rastreador de audio por pestaña: mantiene el icono y protege la reproducción
+  /// cuando el foco multimedia cambia entre pestañas.
+  final _audible = BrowserAudioAudibleTracker();
+  ValueNotifier<int> get audibleRevision => _audible.revision;
+  bool isTabAudible(String tabId) => _audible.isAudible(tabId);
   final Map<String, InAppWebViewController> _sources = {};
 
   @override
@@ -97,6 +106,7 @@ class BrowserAudioHandler extends BaseAudioHandler with _BrowserAudioCommandsMix
 
   void _update(String sourceId, InAppWebViewController controller, Map data) {
     final playing = data['playing'] == true;
+    _audible.mark(sourceId, playing: playing);
     if (sourceId != _sourceId && !playing) return;
     if (data['present'] != true || data['ended'] == true) {
       if (_sourceId == sourceId && _endGraceTimer == null) {
@@ -153,6 +163,7 @@ class BrowserAudioHandler extends BaseAudioHandler with _BrowserAudioCommandsMix
   /// Limpia la sesión multimedia al cerrarse o reemplazarse la pista activa.
   @override
   void clearSource(String sourceId) {
+    _audible.remove(sourceId);
     if (_sourceId != sourceId) return;
     _cancelTimers();
     ++_commandGeneration;

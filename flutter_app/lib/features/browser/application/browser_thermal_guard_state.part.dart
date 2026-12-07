@@ -97,16 +97,21 @@ _resolveBrowserPowerBudget({
   final thermalCap = criticalHot
       ? 1
       : (effectiveHot ? 2 : (guardOn && dataOrAudio ? 2 : baseCap));
+  final desktop = !kIsWeb &&
+      (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
   final visibilityCap = (!browserVisible || appInBackground) && tier.isLowRam
       ? 1
       : thermalCap;
-  final maxKeepAlives = math.min(baseCap, visibilityCap);
-  final activeId = (appInBackground || !browserVisible)
-      ? null
-      : requestedActiveId;
+  final maxKeepAlives = desktop
+      ? BrowserWebViewRegistry.maxActiveKeepAlives
+      : math.min(baseCap, visibilityCap);
+  // La pestaña solicitada sigue protegida aunque el navegador esté oculto:
+  // antes se ponía `null` y la LRU podía expulsar justo la que usabas.
+  final activeId = requestedActiveId;
   return (
     maxKeepAlives: maxKeepAlives,
-    pauseInactive: guardOn,
+    // Solo se suspende por calor real; en uso normal no se pausa nada.
+    pauseInactive: guardOn && effectiveHot,
     activeId: activeId,
   );
 }

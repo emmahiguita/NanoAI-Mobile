@@ -17,10 +17,34 @@ import '../domain/browser_zoom_range.dart';
 /// Garantiza que la Vista Escritorio mantenga ancho real de PC (1280px) ajustado a pantalla
 /// (`loadWithOverviewMode`) sin conflictos con el zoom CSS ni desbordamientos.
 abstract final class BrowserViewportScripts {
-  /// Restaura el viewport móvil 1:1 conservando la geometría nativa del sitio.
+  /// Restaura el viewport móvil 1:1 en Android donde el pinch CSS gestiona el zoom.
   static const String mobile = """
   (function() {
     const content = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+    const applyViewport = function() {
+      const head = document.head;
+      if (!head) return false;
+      const viewports = document.querySelectorAll('meta[name="viewport"]');
+      let vp = viewports.length ? viewports[0] : null;
+      if (!vp) {
+        vp = document.createElement('meta');
+        vp.name = 'viewport';
+        head.prepend(vp);
+      }
+      if (vp.getAttribute('content') !== content) vp.setAttribute('content', content);
+      for (let i = 1; i < viewports.length; i++) viewports[i].remove();
+      return true;
+    };
+    applyViewport();
+    document.addEventListener('DOMContentLoaded', applyViewport, { once: true });
+    window.addEventListener('pageshow', applyViewport, { once: true });
+  })();
+  """;
+
+  /// Viewport móvil iOS: permite pinch-to-zoom nativo en WKWebView/UIScrollView.
+  static const String mobileIos = """
+  (function() {
+    const content = 'width=device-width, initial-scale=1, minimum-scale=0.5, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover';
     const applyViewport = function() {
       const head = document.head;
       if (!head) return false;
@@ -48,8 +72,15 @@ abstract final class BrowserViewportScripts {
   static const String desktop = """
   (function() {
     const applyDesktopViewport = function() {
-      const w = (window.screen && window.screen.height > window.screen.width) ? 1024 : 1280;
-      const content = 'width=' + w + ', minimum-scale=${BrowserZoomRange.minimum}, maximum-scale=${BrowserZoomRange.maximum}, user-scalable=yes, viewport-fit=cover';
+      const isLandscape = window.matchMedia
+        ? window.matchMedia('(orientation: landscape)').matches
+        : (window.innerWidth > window.innerHeight);
+      const w = isLandscape ? 1280 : 1024;
+      const scrW = window.screen?.width || 390;
+      const scrH = window.screen?.height || 844;
+      const sw = isLandscape ? Math.max(scrW, scrH) : Math.min(scrW, scrH);
+      const initScale = Math.max(${BrowserZoomRange.minimum}, Math.min(1, sw / w)).toFixed(3);
+      const content = 'width=' + w + ', initial-scale=' + initScale + ', minimum-scale=${BrowserZoomRange.minimum}, maximum-scale=${BrowserZoomRange.maximum}, user-scalable=yes, viewport-fit=cover';
       const container = document.head || document.documentElement;
       if (!container) return false;
       const viewports = document.querySelectorAll('meta[name="viewport"]');

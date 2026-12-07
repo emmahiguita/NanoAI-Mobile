@@ -20,9 +20,9 @@ import 'browser_zoom_scripts.dart';
 class BrowserPinchZoomEngine {
   const BrowserPinchZoomEngine._();
 
+  /// En iOS WKWebView gestiona pinch-to-zoom nativo en UIKit; el motor CSS aplica solo en Android.
   static bool get usesCssPinch =>
-      defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS;
+      defaultTargetPlatform == TargetPlatform.android;
 
   static String get pinchZoomScript => usesCssPinch
       ? '$_viewportScript\n$_androidGesture\n${BrowserMiniatureTapGuard.script}'

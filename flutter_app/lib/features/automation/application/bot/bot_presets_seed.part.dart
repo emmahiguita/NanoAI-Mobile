@@ -167,20 +167,23 @@ extension _BotPresetsSeed on BotRepository {
     return added;
   }
 
-  /// Migra una sola vez los perfiles auditores guardados antes de la Skill CyberRange.
+  /// Migra perfiles auditores en caché para incorporar `skill_security`, `skill_browser_ai` y `skill_memory`.
   Future<bool> _migrateSecuritySkills() async {
+    const v2Key = 'nano_auditor_skills_v2_migrated';
+    const requiredSkills = ['skill_security', 'skill_browser_ai', 'skill_memory'];
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(BotRepository._securitySkillMigrationKey) == true) {
-      return false;
-    }
+    if (prefs.getBool(v2Key) == true) return false;
     var changed = false;
     for (final id in ['bot_cybersecurity_auditor', 'bot_web_bug_nav_auditor']) {
       final bot = _cache[id];
-      if (bot == null || bot.skillIds.contains('skill_security')) continue;
-      _cache[id] = bot.copyWith(skillIds: [...bot.skillIds, 'skill_security']);
+      if (bot == null) continue;
+      final missing = requiredSkills.where((s) => !bot.skillIds.contains(s)).toList();
+      if (missing.isEmpty) continue;
+      _cache[id] = bot.copyWith(skillIds: [...bot.skillIds, ...missing]);
       changed = true;
     }
     if (changed && !await _persist()) return false;
+    await prefs.setBool(v2Key, true);
     await prefs.setBool(BotRepository._securitySkillMigrationKey, true);
     return changed;
   }

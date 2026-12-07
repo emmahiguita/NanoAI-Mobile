@@ -34,7 +34,6 @@ class ModelsCatalogHeader extends ConsumerWidget {
     final remoteConfig = ref.watch(remoteInferenceConfigProvider);
     final titleSpan = TextSpan(
       style: TextStyle(
-        fontFamily: 'Inter',
         fontSize: 22,
         fontWeight: FontWeight.w800,
         height: 1.15,

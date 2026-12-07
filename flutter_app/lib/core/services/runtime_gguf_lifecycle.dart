@@ -142,6 +142,10 @@ mixin _RuntimeGgufLifecycle on StateNotifier<EngineStatus> {
     return ok;
   }
 
+  /// Sondea el motor con reintentos y respaldo de salud nativo.
+  /// Implementa el contrato de `_RuntimeEngineStateLifecycle`; se conserva
+  /// aunque hoy no tenga llamadas directas en esta capa.
+  // ignore: unused_element
   Future<bool> _isOnlineWithNativeFallback() async {
     for (var attempt = 0; attempt < 3; attempt++) {
       if (await _client.isOnline(

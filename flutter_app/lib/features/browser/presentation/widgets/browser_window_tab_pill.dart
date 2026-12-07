@@ -110,17 +110,25 @@ class BrowserWindowTabPill extends StatelessWidget {
             ),
           ),
           // Indicador de audio activo con pausa rápida al tocar (estilo laptop):
-          ValueListenableBuilder<String?>(
-            valueListenable: audioHandler.playingTabIdNotifier,
-            builder: (context, playingId, _) {
-              if (playingId != tab.id) return const SizedBox.shrink();
+          ValueListenableBuilder<int>(
+            valueListenable: audioHandler.audibleRevision,
+            builder: (context, _, __) {
+              if (!audioHandler.isTabAudible(tab.id)) {
+                return const SizedBox.shrink();
+              }
               return Tooltip(
-                message: 'Pausar audio de la pestaña',
+                message: audioHandler.activeSourceId == tab.id
+                    ? 'Pausar audio de la pestaña'
+                    : 'Ir a la pestaña que reproduce',
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () {
                     HapticFeedback.lightImpact();
-                    audioHandler.pause();
+                    if (audioHandler.activeSourceId != tab.id) {
+                      onSelectTab(tab.id);
+                    } else {
+                      audioHandler.pause();
+                    }
                   },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),

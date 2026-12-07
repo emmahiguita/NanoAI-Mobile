@@ -21,7 +21,13 @@ extension _NanoDesktopSplitLayout on NanoDesktopSplitWorkspace {
         if (totalWidth < NanoBreakpoints.mediumMax) return primary;
         final minPaneWidth = nanoDesktopPaneMinWidth(context);
         final minPanelWidth = minPaneWidth.clamp(220.0, 280.0).toDouble();
-        final maxPanelW = (totalWidth - 200.0)
+        // La vista principal nunca debe quedar por debajo de 420 px (o 45 % en
+        // ventanas justas): antes podía reducirse a ~320 px y el navegador
+        // perdía la barra de direcciones y la pestaña activa.
+        final reservePrimary = 420.0 < totalWidth * 0.45
+            ? 420.0
+            : totalWidth * 0.45;
+        final maxPanelW = (totalWidth - reservePrimary)
             .clamp(minPanelWidth, totalWidth * 0.88)
             .toDouble();
         final panelWidth = visible
