@@ -24,8 +24,7 @@ function setWxBar(text,badgeTxt,badgeCls){
 }
 function clearWxLayers(){
   wxVersion++;stopWxAnim();wxIdx=-1;wxSig='';
-  if(typeof lastGoesBounds!=='undefined')lastGoesBounds=null;
-  if(typeof lastGoesZoom!=='undefined')lastGoesZoom=null;
+  if(typeof lastSatProvider!=='undefined')lastSatProvider='';
   if(wxAbort)try{wxAbort.abort();}catch(_){}wxAbort=null;
   if(wxBlobs.length){wxBlobs.forEach(function(u){try{URL.revokeObjectURL(u);}catch(_){}});wxBlobs=[];}
   if(!map)return;
@@ -84,10 +83,10 @@ function mountWxFrames(frames,srcLabel){
   if(sc){sc.min=0;sc.max=Math.max(0,frames.length-1);sc.value=0;}
   frames.forEach(function(f,i){
     if(f.imgUrl){map.addSource(wxSrcId(i),{type:'image',url:f.imgUrl,coordinates:f.coords});}
-    else{map.addSource(wxSrcId(i),{type:'raster',tiles:[f.tileUrl],tileSize:256,maxzoom:f.maxz||7});}
+    else{map.addSource(wxSrcId(i),{type:'raster',tiles:[f.tileUrl],tileSize:f.tileSize||256,maxzoom:f.maxz||7});}
     var paint={'raster-opacity':0,'raster-opacity-transition':{duration:0},'raster-fade-duration':0,'raster-resampling':'linear'};
     // Nubes: contraste suave (NOAA GeoColor o IR global) para nitidez sin barro.
-    if(wxMode==='nubes'){paint['raster-contrast']=f.imgUrl?0.35:0.22;paint['raster-brightness-min']=0.02;}
+    if(wxMode==='nubes'){paint['raster-contrast']=(f.imgUrl||f.isGeoColor)?0.32:0.22;paint['raster-brightness-min']=0.02;}
     map.addLayer({id:wxLayerId(i),type:'raster',source:wxSrcId(i),paint:paint},before);
   });
   if(map.getLayer('nano-cam-points'))map.moveLayer('nano-cam-points');

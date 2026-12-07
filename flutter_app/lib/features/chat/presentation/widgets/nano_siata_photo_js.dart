@@ -105,7 +105,12 @@ async function loadCamPhoto(){
     photoStatus='Imagen recibida a las '+new Date().toLocaleTimeString('es-CO');
     rememberPhoto(url,img,stamp);
   }catch(e){
-    if(ticket===photoTicket)photoStatus='Sin imagen en esta consulta. Elige otra cámara o pulsa Actualizar.';
+    if(ticket===photoTicket){
+      var isSimm=/medellin\.gov\.co/i.test(url);
+      photoStatus=isSimm
+        ?'Servidor de cámaras viales SIMM sin respuesta en este momento. Prueba una cámara SIATA o pulsa Actualizar.'
+        :'Sin imagen en esta consulta. Elige otra cámara o pulsa Actualizar.';
+    }
   }finally{
     clearTimeout(fetchTimeout);if(objectUrl)URL.revokeObjectURL(objectUrl);
     if(ticket===photoTicket){photoPending=false;photoAbort=null;nextPhotoAt=Date.now()+60000;paintPhotoStatus();}
