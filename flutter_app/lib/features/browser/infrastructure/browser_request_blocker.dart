@@ -82,6 +82,8 @@ abstract final class BrowserRequestBlocker {
     'fonts.gstatic.com',
     'fonts.googleapis.com',
     'jnn-pa.googleapis.com',
+    'abs.twimg.com',
+    'pbs.twimg.com',
   };
 
   /// Permite en O(1) miniaturas, fuentes y BotGuard/PoToken de YouTube sin cruzar FFI.

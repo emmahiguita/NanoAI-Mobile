@@ -53,8 +53,6 @@ abstract final class BrowserWebViewRequestHandler {
       return null;
     }
     final state = handler.ref.read(browserPrivacyShieldProvider);
-    final thermal = handler.ref.read(browserThermalGuardProvider);
-    final netPolicy = handler.ref.read(browserNetworkPolicyProvider);
     final pageUrl = handler.reportedUrl ?? handler.tab.url;
     var blockedReason = '';
 
@@ -62,7 +60,9 @@ abstract final class BrowserWebViewRequestHandler {
       request,
       pageUrl: pageUrl,
       enabled: state.isEffectiveForUrl(pageUrl),
-      dataSaver: state.dataSaverEnabled || thermal.isThermalEco || netPolicy.isMetered,
+      dataSaver: state.dataSaverEnabled ||
+          BrowserThermalGuardNotifier.currentThermalEco ||
+          BrowserNetworkPolicyGuard.currentMetered,
       audioOnlyMusic: state.audioOnlyMusicEnabled,
       onBlocked: () {
         blockedReason = 'Escudo Nano';

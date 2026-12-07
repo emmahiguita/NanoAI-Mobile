@@ -67,11 +67,12 @@ abstract final class BrowserDataSaverScript {
   }
 
   function prepare(node) {
-    if (!window.__nanoDataPolicyCfg?.ds) return;
+    const cfg = window.__nanoDataPolicyCfg;
+    if (!cfg || (!cfg.ds && !(cfg.music && youtube))) return;
     if (node instanceof HTMLImageElement) {
       if (!node.loading) node.loading = 'lazy';
       node.decoding = 'async';
-      if (node.srcset) {
+      if (cfg.ds && node.srcset) {
         const small = pickSmallestSrc(node.srcset);
         if (small && !node.getAttribute('src')) node.setAttribute('src', small);
         node.removeAttribute('srcset');
@@ -80,6 +81,8 @@ abstract final class BrowserDataSaverScript {
       if (youtube && /i\d*\.ytimg\.com\/vi\/[^/]+\/(maxresdefault|sddefault|hq720|hqdefault)\.(jpg|webp)/i.test(curSrc)) {
         node.setAttribute('src', curSrc.replace(/(maxresdefault|sddefault|hq720|hqdefault)\.(jpg|webp)/i, 'mqdefault.jpg'));
       }
+    } else if (!cfg.ds) {
+      return;
     } else if (node instanceof HTMLSourceElement && node.parentElement?.tagName === 'PICTURE') {
       if (node.srcset) {
         const small = pickSmallestSrc(node.srcset);
@@ -96,9 +99,10 @@ abstract final class BrowserDataSaverScript {
   }
 
   function inspect(root) {
-    if (!root || !window.__nanoDataPolicyCfg?.ds) return;
+    const cfg = window.__nanoDataPolicyCfg;
+    if (!root || !cfg || (!cfg.ds && !(cfg.music && youtube))) return;
     prepare(root);
-    root.querySelectorAll?.('img,picture > source,iframe,video').forEach(prepare);
+    root.querySelectorAll?.(cfg.ds ? 'img,picture > source,iframe,video' : 'img').forEach(prepare);
   }
 
   if (youtube) {
@@ -137,7 +141,8 @@ abstract final class BrowserDataSaverScript {
   }
 
   const observer = new MutationObserver(records => {
-    if (!window.__nanoDataPolicyCfg?.ds) return;
+    const cfg = window.__nanoDataPolicyCfg;
+    if (!cfg || (!cfg.ds && !(cfg.music && youtube))) return;
     for (const record of records) {
       for (const node of record.addedNodes) {
         if (node.nodeType === 1 && node.isConnected) inspect(node);
@@ -145,14 +150,16 @@ abstract final class BrowserDataSaverScript {
     }
   });
   function watch() {
-    if (!document.body) return;
-    stripSpeculativeLinks(document.head);
+    const cfg = window.__nanoDataPolicyCfg;
+    if (!document.body || !cfg || (!cfg.ds && !(cfg.music && youtube))) return;
+    if (cfg.ds) stripSpeculativeLinks(document.head);
     inspect(document.body);
     observer.observe(document.body, { childList: true, subtree: true });
   }
   window.__nanoRefreshDataPolicy = () => {
     syncSaveDataFlag();
-    if (window.__nanoDataPolicyCfg?.ds && document.body) watch();
+    const cfg = window.__nanoDataPolicyCfg;
+    if (cfg && (cfg.ds || (cfg.music && youtube)) && document.body) watch();
     else observer.disconnect();
   };
   if (document.body) watch();

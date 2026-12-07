@@ -17,11 +17,18 @@ abstract final class BrowserDataSaverBlocker {
       return null;
     }
 
+    if (dataSaver || musicMode) {
+      final lowerPath = path.toLowerCase();
+      if (_isBackgroundTelemetryPath(lowerPath)) return _noContent();
+      final ytImage = host == 'ytimg.com' || host.endsWith('.ytimg.com');
+      if (ytImage && (path.startsWith('/sb/') || path.startsWith('/an_webp/'))) {
+        return _noContent();
+      }
+    }
+
     if (dataSaver) {
       final lowerPath = path.toLowerCase();
-      if (_isHeavyFontPath(lowerPath) ||
-          lowerPath.endsWith('.gif') ||
-          _isBackgroundTelemetryPath(lowerPath)) {
+      if (_isHeavyFontPath(lowerPath) || lowerPath.endsWith('.gif')) {
         return _noContent();
       }
       for (final header in request.headers?.entries ??
@@ -41,13 +48,6 @@ abstract final class BrowserDataSaverBlocker {
         if (value.contains('prefetch') || value.contains('prerender')) {
           return _noContent();
         }
-      }
-    }
-
-    if (dataSaver || musicMode) {
-      final ytImage = host == 'ytimg.com' || host.endsWith('.ytimg.com');
-      if (ytImage && (path.startsWith('/sb/') || path.startsWith('/an_webp/'))) {
-        return _noContent();
       }
     }
     return null;
