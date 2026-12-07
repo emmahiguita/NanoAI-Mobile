@@ -33,8 +33,6 @@ function clearWxLayers(){
     if(map.getLayer(wxLayerId(i)))map.removeLayer(wxLayerId(i));
     if(map.getSource(wxSrcId(i)))map.removeSource(wxSrcId(i));
   }
-  if(map.getLayer('wx-cov-lyr'))map.removeLayer('wx-cov-lyr');
-  if(map.getSource('wx-cov-src'))map.removeSource('wx-cov-src');
   wxFrames=[];syncSiataVisibility();
 }
 // Respeta el orden real del estilo: los rótulos y las estaciones quedan encima.
@@ -74,7 +72,7 @@ function showWxFrame(nextIdx,animate){
   if(typeof syncDataMode==='function')syncDataMode();if(window.wxHistorical&&typeof toggleWindLayer==='function')toggleWindLayer(false);
 }
 function syncPlayBtn(){var p=document.getElementById('radar-play');if(p)p.textContent=wxPlaying?'||':'▶';}
-function mountWxFrames(frames,srcLabel,covUrl){
+function mountWxFrames(frames,srcLabel){
   if(!map||!frames.length){setWxBar('Sin cuadros disponibles','SIN SEÑAL','badge-stale');return;}
   var nextSig=wxSig;if(wxFrames.length)clearWxLayers();wxSig=nextSig;
   // Adopta los blobs de ESTE lote DESPUÉS de limpiar los anteriores, para no revocarlos
@@ -84,17 +82,13 @@ function mountWxFrames(frames,srcLabel,covUrl){
   wxFrames=frames;wxSource=srcLabel;syncPlayBtn();
   var before=wxBeforeId(),sc=document.getElementById('radar-scrub');
   if(sc){sc.min=0;sc.max=Math.max(0,frames.length-1);sc.value=0;}
-  if(covUrl){
-    map.addSource('wx-cov-src',{type:'raster',tiles:[covUrl],tileSize:256,maxzoom:8});
-    map.addLayer({id:'wx-cov-lyr',type:'raster',source:'wx-cov-src',paint:{'raster-opacity':0.12}},before);
-  }
   frames.forEach(function(f,i){
     if(f.imgUrl){map.addSource(wxSrcId(i),{type:'image',url:f.imgUrl,coordinates:f.coords});}
     else{map.addSource(wxSrcId(i),{type:'raster',tiles:[f.tileUrl],tileSize:256,maxzoom:f.maxz||7});}
     var paint={'raster-opacity':0,'raster-opacity-transition':{duration:0},'raster-fade-duration':0,'raster-resampling':'linear'};
-    // Nubes: alleen contraste suave para reducir el "barro" sin perder el color.
-    if(wxMode==='nubes'){paint['raster-contrast']=0.35;paint['raster-brightness-min']=0.02;}
-      map.addLayer({id:wxLayerId(i),type:'raster',source:wxSrcId(i),paint:paint},before);
+    // Nubes: contraste suave (NOAA GeoColor o IR global) para nitidez sin barro.
+    if(wxMode==='nubes'){paint['raster-contrast']=f.imgUrl?0.35:0.22;paint['raster-brightness-min']=0.02;}
+    map.addLayer({id:wxLayerId(i),type:'raster',source:wxSrcId(i),paint:paint},before);
   });
   if(map.getLayer('nano-cam-points'))map.moveLayer('nano-cam-points');
   syncPlayBtn();
@@ -116,16 +110,20 @@ function nearAburraRadar(){
   var mc=map?map.getCenter():null;
   return !!(mc&&mc.lat>=5.78&&mc.lat<=6.65&&mc.lng>=-75.98&&mc.lng<=-75.02);
 }
-// Dentro del valle se muestra reflectividad local con sus límites publicados.
+// Solo cambia a SIATA a zoom urbano (>=9.0) y si el último barrido tiene <=25 min,
+// evitando que un barrido caducado borre el radar global fresco al acercar.
 function inSiataRadarScope(){
   var mc=map?map.getCenter():null;
-  return !!(mc&&map.getZoom()>=7.5&&nearAburraRadar());
+  return !!(mc&&map.getZoom()>=9.0&&nearAburraRadar());
+}
+function isSiataRadarFresh(rd){
+  if(!rd||!rd.isFresh||!rd.frames||!rd.frames.length)return false;
+  var ts=siataFrameEpoch(rd.frames[rd.frames.length-1].time);
+  return ts>0&&(Date.now()/1000-ts)<=1500;
 }
 function syncRadarScope(){
   if(wxMode!=='radar'||!map)return;
-  var rd=siataState&&siataState.radar;
-  var hasFreshSiata=!!(rd&&rd.isFresh&&rd.frames&&rd.frames.length>=1);
-  var wantSiata=inSiataRadarScope()&&hasFreshSiata;
+  var wantSiata=inSiataRadarScope()&&isSiataRadarFresh(siataState&&siataState.radar);
   if(wantSiata!==(wxSig.indexOf('SIATA|')===0))loadWxLayer(false);
 }
 function loadWxLayer(force){
@@ -134,8 +132,8 @@ function loadWxLayer(force){
   if(typeof syncSiataVisibility==='function')syncSiataVisibility();
   if(wxMode==='radar'&&inSiataRadarScope()){
     var rd=siataState&&siataState.radar;
-    // SIATA nítido cuando hay >=1 barrido fresco; si está sin señal, cae al radar global (RainViewer/LibreWXR).
-    if(rd&&rd.isFresh&&rd.frames.length>=1){
+    // SIATA nítido solo si tiene barrido real <=25 min; si está caducado, conserva RainViewer/LibreWXR.
+    if(isSiataRadarFresh(rd)){
       var b=rd.bounds,sig='SIATA|'+rd.lastFrameTime;
       if(!force&&sig===wxSig&&wxFrames.length)return;
       clearWxLayers();wxSig=sig;
@@ -166,11 +164,11 @@ function loadGlobalRadar(force){
     var sig=src+'|'+wxWindow+'|'+all.map(function(f){return f.path;}).join('|');
     if(!force&&sig===wxSig&&wxFrames.length)return true;
     clearWxLayers();ver=wxVersion;wxSig=sig;
-    // LibreWXR sirve el detalle nativo hasta z12. RainViewer deja de servir mosaicos en z7.
+    // Sin capa v2/coverage (devolvía marca de agua "Zoom Level Not Supported" en z>6).
+    // RainViewer entrega mosaicos limpios hasta z7 y MapLibre los escala con resampling lineal.
     var maxZoom=withCov?7:12;
     var frms=all.map(function(f){return{tileUrl:host+f.path+'/256/{z}/{x}/{y}/'+cs+'/1_1.png',maxz:maxZoom,time:f.time,nowcast:f.nowcast};});
-    var cov=withCov?'https://tilecache.rainviewer.com/v2/coverage/0/256/{z}/{x}/{y}/0/0_0.png':null;
-    mountWxFrames(frms,src,cov);return true;
+    mountWxFrames(frms,src);return true;
   }
   fetch('https://api.rainviewer.com/public/weather-maps.json',opt).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
     .then(function(d){if(!apply(d,'RainViewer','https://tilecache.rainviewer.com',2,true))throw new Error('empty');})

@@ -63,6 +63,9 @@ function stopWxAnim(){
   wxPrepared=-1;wxOutgoing=-1;wxDeadline=0;wxReadySince=0;
 }
 
+// Cadencia fluida: nubes satelitales avanzan más ágil (1.35 s) que el radar (1.8 s).
+function wxStepDelay(){return wxMode==='nubes'?1350:1800;}
+
 // Mantiene la cadencia y conserva el eco actual si el siguiente tarda más.
 function startWxAnim(fromStart){
   stopWxAnim();
@@ -77,26 +80,27 @@ function startWxAnim(fromStart){
   if(!wxPlaying||wxFrames.length<2||document.hidden||(map.isMoving&&map.isMoving()))return;
   var candidate=nextWxInSeries(wxIdx);
   if(candidate===wxIdx)return;
-  prepareWxFrame(candidate);wxDeadline=Date.now()+2400;wxReadySince=0;
+  prepareWxFrame(candidate);wxDeadline=Date.now()+wxStepDelay();wxReadySince=0;
   wxTimer=setInterval(function(){
     if(!wxPlaying||!map||document.hidden||(map.isMoving&&map.isMoving())){stopWxAnim();return;}
     var now=Date.now();if(now<wxDeadline)return;
     if(wxPrepared<0||wxPrepared===wxIdx){prepareWxFrame(nextWxInSeries(wxIdx));wxReadySince=now;}
-    if(!map.isSourceLoaded(wxSrcId(wxPrepared))){
-      // MapLibre no siempre marca las fuentes 'image' (blob: URL) como cargadas.
-      // Tras 1.2 s forzamos el avance para que la animación NUNCA quede estática.
+    var pf=wxFrames[wxPrepared];
+    // Los blob: URL ya están precargados en memoria; no bloquean 1.2 s esperando isSourceLoaded.
+    var isBlob=!!(pf&&pf.imgUrl&&pf.imgUrl.indexOf('blob:')===0);
+    if(!isBlob&&!map.isSourceLoaded(wxSrcId(wxPrepared))){
       if(!wxReadySince)wxReadySince=now;
-      if(now-wxReadySince>=1200){
+      if(now-wxReadySince>=1000){
         var forced=wxPrepared;wxHold=0;wxWait=0;wxReadySince=0;
         showWxFrame(forced,true);prepareWxFrame(nextWxInSeries(forced));
-        wxDeadline=Date.now()+2400;
+        wxDeadline=Date.now()+wxStepDelay();
       }
       return;
     }
     var next=wxPrepared;
     wxHold=0;wxWait=0;wxReadySince=0;showWxFrame(next,true);
     prepareWxFrame(nextWxInSeries(next));
-    wxDeadline=Date.now()+2400;
+    wxDeadline=Date.now()+wxStepDelay();
   },120);
 }
 
