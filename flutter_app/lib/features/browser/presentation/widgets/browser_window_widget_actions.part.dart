@@ -43,10 +43,6 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
       );
       return;
     }
-    if (uri != null && BrowserSystemWebSession.isGoogleAccountService(uri)) {
-      unawaited(BrowserSystemSessionNotice.open(context, uri));
-      return;
-    }
     final current = state.tabs.where((tab) => tab.id == id).firstOrNull;
     if (current == null) return;
     final controller = ref.read(browserWebViewRegistryProvider).controllerFor(id);

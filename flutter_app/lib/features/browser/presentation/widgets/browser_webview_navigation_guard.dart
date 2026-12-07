@@ -119,13 +119,6 @@ class BrowserWebViewNavigationGuard {
 
     switch (targetType) {
       case NavigationTargetType.web:
-        // Google bloquea `accounts.google.com` en WebView embebido (rrk=46): deriva a Custom Tabs.
-        if (action.isForMainFrame &&
-            (BrowserSystemWebSession.isGoogleAccountService(uri) ||
-                BrowserSystemWebSession.isYouTubeSignIn(uri, source: currentWebUri?.uriValue))) {
-          unawaited(BrowserSystemWebSession.open(uri));
-          return NavigationActionPolicy.CANCEL;
-        }
         final shield = await _applyPrivacyShield(
           controller,
           uri,

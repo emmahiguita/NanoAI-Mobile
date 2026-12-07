@@ -32,8 +32,13 @@ internal class BrowserIdentityHelper {
     ): Boolean {
         if (targets.isEmpty()) return false
         val supportsMetadata = WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)
+        val supportsReqWith = WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)
         for ((key, webView) in targets) {
             val settings = webView.settings
+            if (supportsReqWith) {
+                // Oculta `X-Requested-With: dev.nanoai.mobile` para permitir login Google dentro de Nano.
+                WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, emptySet())
+            }
             if (supportsMetadata) {
                 val original = originalIdentities.getOrPut(key) {
                     IdentityState(WebSettingsCompat.getUserAgentMetadata(settings))
