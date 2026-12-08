@@ -130,7 +130,9 @@ abstract final class BrowserShieldControllerSync {
     if (BrowserWebkitBridge.required) {
       await BrowserWebkitBridge.bind(controller, enabled: options.enabled);
     } else {
-      current.contentBlockers = const [];
+      current.contentBlockers = options.enabled
+          ? options.blockers
+          : const <ContentBlocker>[];
     }
     current.thirdPartyCookiesEnabled = options.cookies;
     current.cacheMode = options.dataSaver

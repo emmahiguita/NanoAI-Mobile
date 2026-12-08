@@ -58,14 +58,17 @@ pub unsafe extern "C" fn nano_adblock_load(
         let mut filters = FilterSet::new(webkit);
         filters.add_filter_list(rules.to_owned(), ParseOptions::default());
         let json = if webkit {
-            let Ok((converted, _)) = filters.clone().into_content_blocking() else {
-                return std::ptr::null_mut();
-            };
-            if converted.is_empty() || converted.len() > 150_000 {
-                return std::ptr::null_mut();
+            // Nunca abortar antes de cargar Engine: la cosmética adblock-rust debe seguir viva
+            // incluso si WebKit limita las reglas de red. Tope seguro de 145k reglas (divididas en chunks en iOS).
+            match filters.clone().into_content_blocking() {
+                Ok((mut converted, _)) if !converted.is_empty() => {
+                    if converted.len() > 145_000 {
+                        converted.truncate(145_000);
+                    }
+                    serde_json::to_string(&converted).unwrap_or_else(|_| "[]".to_owned())
+                }
+                _ => "[]".to_owned(),
             }
-            let Ok(json) = serde_json::to_string(&converted) else { return std::ptr::null_mut(); };
-            json
         } else { "[]".to_owned() };
         let mut candidate = Engine::new_with_filter_set(filters);
         candidate.use_resources(core_resources());

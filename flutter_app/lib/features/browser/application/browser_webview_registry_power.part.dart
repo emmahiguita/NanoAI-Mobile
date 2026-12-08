@@ -93,7 +93,9 @@ extension BrowserWebViewRegistryPower on BrowserWebViewRegistry {
     _pauseRequests[tabId] = request;
     try {
       if (hardPause) {
-        if (_isDesktopWebView) {
+        // En iOS/escritorio `controller.pause()` es solo Android (lanza UnimplementedError);
+        // pausamos `<video>`/`<audio>` vía JS para evitar tormentas MediaSession y sobrecalentamiento.
+        if (_isDesktopWebView || Platform.isIOS) {
           await ctrl.evaluateJavascript(source: _desktopPauseMediaJs);
         } else {
           await ctrl.pause();

@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/performance/nano_device_performance_tier.dart';
 import '../../../core/performance/nano_performance_engine.dart';
 import '../../../core/services/device_metrics.dart';
+import '../../../core/services/ios_resource_optimizer.dart';
 import 'browser_network_policy_guard.dart';
 import 'browser_privacy_shield_notifier.dart';
 import 'browser_tab_notifier.dart';
@@ -70,6 +71,9 @@ class BrowserThermalGuardNotifier extends StateNotifier<BrowserThermalGuardState
       _thermalSub = NanoPerformanceEngine.instance.thermalEvents.listen(
         _onThermalEvent,
       );
+    } else if (!kIsWeb && Platform.isIOS) {
+      IosResourceOptimizer.instance.ecoModeNotifier.addListener(_onIosEcoChanged);
+      _onIosEcoChanged(applyNow: false);
     }
     await enforcePolicy();
   }
@@ -77,6 +81,23 @@ class BrowserThermalGuardNotifier extends StateNotifier<BrowserThermalGuardState
   void _syncSnapshots() {
     currentThermalEco = state.isThermalEco;
     currentBatteryGuard = state.autoBatteryThermalGuardEnabled;
+  }
+
+  void _onIosEcoChanged({bool applyNow = true}) {
+    if (!mounted) return;
+    final opt = IosResourceOptimizer.instance;
+    final status = opt.isThermalThrottled
+        ? NanoThermalStatus.severe
+        : (opt.isEcoMode ? NanoThermalStatus.moderate : NanoThermalStatus.none);
+    _onThermalEvent(
+      ThermalEvent(
+        status: status,
+        rawStatus: status.index,
+        name: status.name,
+        threadScale: opt.isThermalThrottled ? 0.5 : (opt.isEcoMode ? 0.75 : 1.0),
+      ),
+      applyNow: applyNow,
+    );
   }
 
   void _onThermalEvent(ThermalEvent ev, {bool applyNow = true}) {
@@ -172,19 +193,17 @@ class BrowserThermalGuardNotifier extends StateNotifier<BrowserThermalGuardState
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (!kIsWeb && Platform.isIOS) {
+      IosResourceOptimizer.instance.ecoModeNotifier.removeListener(_onIosEcoChanged);
+    }
     unawaited(_thermalSub?.cancel());
     if (_ecoModeApplied && !kIsWeb && Platform.isAndroid) {
-      unawaited(
-        NanoPerformanceEngine.instance.setMode(
-          _previousMode ?? NanoPerformanceMode.balanced,
-        ),
-      );
+      unawaited(NanoPerformanceEngine.instance.setMode(_previousMode ?? NanoPerformanceMode.balanced));
     }
     super.dispose();
   }
 }
 
-final browserThermalGuardProvider =
-    StateNotifierProvider<BrowserThermalGuardNotifier, BrowserThermalGuardState>(
-      (ref) => BrowserThermalGuardNotifier(ref),
-    );
+final browserThermalGuardProvider = StateNotifierProvider<BrowserThermalGuardNotifier, BrowserThermalGuardState>(
+  (ref) => BrowserThermalGuardNotifier(ref),
+);

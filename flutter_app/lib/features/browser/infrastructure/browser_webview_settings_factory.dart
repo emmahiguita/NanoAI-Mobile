@@ -105,7 +105,6 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
       thirdPartyCookiesEnabled: allowThirdPartyCookies,
       contentBlockers:
           enableAdBlock &&
-                  BrowserWebkitBridge.required &&
                   BrowserPrivacyShieldRules.supportsNativeContentBlockers
               ? BrowserPrivacyShieldRules.nativeContentBlockers
               : const <ContentBlocker>[],

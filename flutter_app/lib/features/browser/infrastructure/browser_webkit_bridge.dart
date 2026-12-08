@@ -16,14 +16,23 @@ abstract final class BrowserWebkitBridge {
   static String? _generation;
   static bool get required => Platform.isIOS;
 
-  /// Solo publica una generación tras confirmación de WKContentRuleListStore.
+  static const _maxRulesPerChunk = 40000;
+
+  /// Divide reglas en bloques seguros (<= 40k) y compila en WKContentRuleListStore antes de activar.
   static Future<void> prepare(List<Map<String, dynamic>> rules) async {
-    if (!required) return;
-    final json = jsonEncode(rules);
-    final id = 'nano_brave_${sha256.convert(utf8.encode(json))}';
+    if (!required || rules.isEmpty) return;
+    final chunks = <String>[];
+    for (var i = 0; i < rules.length; i += _maxRulesPerChunk) {
+      final end = (i + _maxRulesPerChunk > rules.length)
+          ? rules.length
+          : i + _maxRulesPerChunk;
+      chunks.add(jsonEncode(rules.sublist(i, end)));
+    }
+    final id = 'nano_brave_${sha256.convert(utf8.encode(chunks.join('|')))}';
     final ok = await _channel.invokeMethod<bool>('prepare', {
       'id': id,
-      'json': json,
+      'chunks': chunks,
+      'json': chunks.first,
     });
     if (ok != true) throw StateError('WebKit no confirmó los filtros.');
     _generation = id;

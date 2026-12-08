@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import '../platform/desktop_rust_bindings.dart';
 import '../services/ios_resource_optimizer.dart';
 
+part 'nano_device_ram_probe.part.dart';
+
 /// Nivel de capacidad real de hardware para adaptar la UI sin configuración manual.
 enum NanoDeviceTier { ultraLow, low, mid, high }
 
@@ -47,32 +49,41 @@ class NanoDevicePerformanceTier {
     return !Platform.isAndroid || _tier == NanoDeviceTier.high;
   }
 
-  /// Máximo de sigma para `BackdropFilter` en tarjetas `GlassSurface`.
-  double get maxGlassBlurSigma => switch (_tier) {
-    NanoDeviceTier.ultraLow || NanoDeviceTier.low => 0.0,
-    NanoDeviceTier.mid => 10.0,
-    NanoDeviceTier.high => 16.0,
-  };
+  /// Máximo de sigma para `BackdropFilter` en tarjetas `GlassSurface` (en iOS tope 10 para proteger GPU/batería).
+  double get maxGlassBlurSigma {
+    final base = switch (_tier) {
+      NanoDeviceTier.ultraLow || NanoDeviceTier.low => 0.0,
+      NanoDeviceTier.mid => 10.0,
+      NanoDeviceTier.high => 16.0,
+    };
+    return (!kIsWeb && Platform.isIOS) ? (base > 10.0 ? 10.0 : base) : base;
+  }
 
-  /// Desactiva el `setState` de inclinación 3D en `onPointerMove` para scroll fluido.
+  /// Desactiva el `setState` de inclinación 3D en `onPointerMove` y bucles de reflejo en iOS (sin ratón).
   bool get allowGlassPointerTilt =>
-      _tier == NanoDeviceTier.high && !IosResourceOptimizer.instance.isEcoMode;
+      (!kIsWeb && !Platform.isIOS) &&
+      _tier == NanoDeviceTier.high &&
+      !IosResourceOptimizer.instance.isEcoMode;
 
-  /// Evita el bucle infinito a 60/120 FPS en reposo del búho/dock en gama baja, media o modo eco iOS.
+  /// Evita bucles infinitos a 60/120 FPS en reposo en iOS/gama baja/media para evitar sobrecalentamiento.
   bool get allowIdleContinuousOwlLoop =>
-      _tier == NanoDeviceTier.high && !IosResourceOptimizer.instance.isEcoMode;
+      (!kIsWeb && !Platform.isIOS) &&
+      _tier == NanoDeviceTier.high &&
+      !IosResourceOptimizer.instance.isEcoMode;
 
   /// Evita ráfagas de 12 `precacheImage` en el arranque en equipos con poca RAM.
   bool get allowEagerOwlPrecache => _tier == NanoDeviceTier.high;
 
-  /// Límite de pestañas WebView mantenidas vivas simultáneamente en memoria.
-  /// Se subió para no expulsar (y recargar) pestañas al alternar: antes 1-2.
-  int get maxBrowserKeepAlives => switch (_tier) {
-    NanoDeviceTier.ultraLow => 1,
-    NanoDeviceTier.low => 2,
-    NanoDeviceTier.mid => 3,
-    NanoDeviceTier.high => 5,
-  };
+  /// Límite de pestañas WebView vivas en RAM (en iOS máx. 2 para evitar presión 82%/728 MB y Jetsam).
+  int get maxBrowserKeepAlives {
+    final base = switch (_tier) {
+      NanoDeviceTier.ultraLow => 1,
+      NanoDeviceTier.low => 2,
+      NanoDeviceTier.mid => 3,
+      NanoDeviceTier.high => 5,
+    };
+    return (!kIsWeb && Platform.isIOS) ? (base > 2 ? 2 : base) : base;
+  }
 
   /// Ancho de captura de miniaturas del navegador adaptado a la RAM real.
   double get browserThumbnailWidth => switch (_tier) {
@@ -175,28 +186,5 @@ class NanoDevicePerformanceTier {
     PaintingBinding.instance.imageCache
       ..maximumSizeBytes = imageCacheMaxBytes
       ..maximumSize = imageCacheMaxCount;
-  }
-
-  Future<double> _readChannelTotalRamGb() async {
-    try {
-      final map = await const MethodChannel('com.nanoai/device_metrics').invokeMapMethod<String, dynamic>('getMetrics');
-      final mb = (map?['ramTotalMb'] as num?)?.toDouble() ?? 0;
-      return mb > 0 ? mb / 1024.0 : 0;
-    } catch (e) {
-      debugPrint('[NanoDevicePerformanceTier] channel RAM check unavailable: $e');
-      return 0;
-    }
-  }
-
-  Future<double> _readAndroidTotalRamGb() async {
-    try {
-      final text = await File('/proc/meminfo').readAsString();
-      final match = RegExp(r'MemTotal:\s+(\d+)\s+kB').firstMatch(text);
-      if (match == null) return 0;
-      return (double.tryParse(match.group(1)!) ?? 0) / (1024.0 * 1024.0);
-    } catch (e) {
-      debugPrint('[NanoDevicePerformanceTier] /proc/meminfo unavailable: $e');
-      return 0;
-    }
   }
 }
