@@ -128,13 +128,10 @@ class BrowserSecurityFirewall {
 
     final base = evaluateUri(uri);
     if (!base.isAllowed) return base;
-    if (BrowserNavigationPolicy.isOAuthProviderHost(uri.host) || authOrigin) {
-      return _ok;
-    }
-    return _deny(
-      FirewallSecurityCode.blockedScheme,
-      'Ventana emergente no permitida: solo proveedores OAuth federados.',
-    );
+    // Un navegador debe abrir cualquier destino http(s) que ya pasó el firewall
+    // (login, pagos, ayudas, visores). El escudo sigue filtrando anuncios antes
+    // de crear la ventana; los esquemas peligrosos ya fueron rechazados arriba.
+    return _ok;
   }
 
   static bool isPopupNavigationAllowed(Uri uri) {
