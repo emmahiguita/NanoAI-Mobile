@@ -38,11 +38,23 @@ class CatalogLocalModelRepository implements LocalModelRepository {
     }
   }
 
+  /// iOS solo ejecuta GGUF de texto con llama.cpp; LiteRT, MNN, Cactus y
+  /// Whisper.cpp no tienen runtime nativo en el dispositivo.
+  static bool _runnableOnIos(LmCatalogEntry entry) =>
+      entry.kind == ModelKind.llm &&
+      entry.backendType == ModelBackendType.gguf;
+
+  /// Catálogo visible por plataforma. En iOS no ofrece motores exclusivos de
+  /// Android que el usuario descargaría para descubrir que no puede cargarlos.
+  static Iterable<LmCatalogEntry> get _visibleCatalog => Platform.isIOS
+      ? NeuralCatalog.models.where(_runnableOnIos)
+      : NeuralCatalog.models;
+
   // QUÉ HACE: Devuelve la lista inicial síncrona de modelos del catálogo.
-  // CÓMO FUNCIONA: Mapea NeuralCatalog.models a LocalModel sin esperar I/O de disco.
+  // CÓMO FUNCIONA: Mapea el catálogo visible a LocalModel sin esperar I/O de disco.
   // POR QUÉ: Garantiza que la pantalla nunca arranque vacía ni parpadee.
   static List<LocalModel> initialCatalog() {
-    return NeuralCatalog.models
+    return _visibleCatalog
         .map((e) => _entryToModel(e, null, false))
         .toList();
   }
@@ -52,7 +64,7 @@ class CatalogLocalModelRepository implements LocalModelRepository {
     try {
       final dirPath = await modelsDir();
       final models = <LocalModel>[];
-      for (final entry in NeuralCatalog.models) {
+      for (final entry in _visibleCatalog) {
         models.add(await _toModel(entry, dirPath));
       }
       return models;
