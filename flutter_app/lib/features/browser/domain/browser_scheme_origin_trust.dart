@@ -30,6 +30,8 @@ class BrowserSchemeOriginTrust {
     'github.com',
     'login.microsoftonline.com',
     'login.live.com',
+    'facebook.com',
+    'fb.com',
     'auth.openai.com',
     'auth0.openai.com',
     'openai.com',
@@ -113,6 +115,14 @@ class BrowserSchemeOriginTrust {
     }
     if (s == 'tg' || s == 'telegram') {
       return _matchesDomain(host, 'telegram.org') || _matchesDomain(host, 't.me');
+    }
+    if (s == 'facebook' || s == 'fb') {
+      return _matchesDomain(host, 'facebook.com') ||
+          _matchesDomain(host, 'fb.com');
+    }
+    if (s == 'fb-messenger') {
+      return _matchesDomain(host, 'facebook.com') ||
+          _matchesDomain(host, 'messenger.com');
     }
     if (s == 'instagram') return _matchesDomain(host, 'instagram.com');
     if (s == 'twitter' || s == 'x') {
