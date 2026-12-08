@@ -46,6 +46,7 @@ class _NanoNavSearchPanelState extends ConsumerState<NanoNavSearchPanel> {
   StreamSubscription<String>? _voiceSubscription;
   bool _hasText = false;
   bool _dictating = false;
+  int _dictationGeneration = 0;
 
   TextEditingController get _controller =>
       widget.inputConfig?.controller ?? _internalController;
@@ -139,7 +140,8 @@ class _NanoNavSearchPanelState extends ConsumerState<NanoNavSearchPanel> {
     }
     await _voiceSubscription?.cancel();
     if (!mounted) return;
-    if (mounted) setState(() => _dictating = true);
+    final generation = ++_dictationGeneration;
+    setState(() => _dictating = true);
     _voiceSubscription = NanoRuntimeApi.instance.voicePartialStream.listen(
       (text) {
         if (!mounted || !_dictating) return;
@@ -155,14 +157,14 @@ class _NanoNavSearchPanelState extends ConsumerState<NanoNavSearchPanel> {
     );
     try {
       final recognized = await NanoRuntimeApi.instance.startVoiceRecognition();
-      if (!mounted || !_dictating) return;
+      if (!mounted || generation != _dictationGeneration) return;
       final finalText = recognized?.trim();
       if (finalText != null && finalText.isNotEmpty) {
         _controller.text = finalText;
         _controller.selection = TextSelection.collapsed(
           offset: finalText.length,
         );
-      } else {
+      } else if (_dictating) {
         _showDictationNotice('No se detectó voz. Intenta hablar más cerca del micrófono.');
       }
     } catch (_) {
@@ -170,9 +172,7 @@ class _NanoNavSearchPanelState extends ConsumerState<NanoNavSearchPanel> {
         _showDictationNotice('No se pudo iniciar el reconocimiento de voz.');
       }
     } finally {
-      await _voiceSubscription?.cancel();
-      _voiceSubscription = null;
-      if (mounted) setState(() => _dictating = false);
+      if (generation == _dictationGeneration) await _stopDictation();
     }
   }
 

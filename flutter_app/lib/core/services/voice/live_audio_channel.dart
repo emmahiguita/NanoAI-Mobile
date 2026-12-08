@@ -45,8 +45,14 @@ class LiveAudioChannel {
   final Future<bool> Function()? _requestPermissions;
 
   /// Stream continuo de frames PCM (~20ms) con su RMS normalizado (0..1).
+  ///
+  /// Android e iOS comparten el mismo EventChannel: el handler nativo de iOS
+  /// (`NanoLiveAudioHandler`) ya emite `pcm`/`rms` desde `AVAudioEngine`. Antes
+  /// se excluía iOS aquí y la conversación de voz quedaba sin micrófono.
   Stream<LiveMicFrame> get micFrames {
-    if (kIsWeb || !Platform.isAndroid) return const Stream.empty();
+    if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) {
+      return const Stream.empty();
+    }
     return _micStream
         .receiveBroadcastStream()
         .where((event) => event is Map)

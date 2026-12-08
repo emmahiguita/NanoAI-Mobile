@@ -69,6 +69,9 @@ internal final class NanoSpeechHandler: NSObject, NanoChannelHandler, FlutterStr
       recognition.start(language: language, partial: { [weak self] text in
         self?.eventSink?(text)
       }, result: result)
+    case "finishListening":
+      recognition.finish()
+      result(nil)
     case "transcribeAudioFile":
       let path = arguments?["path"] as? String ?? ""
       recognition.transcribeFile(path: path, language: language, result: result)
