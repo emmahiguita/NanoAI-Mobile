@@ -43,10 +43,10 @@ android {
         resourceConfigurations += listOf("es", "en")
 
         ndk {
-            // APK universal: 64 bits (arm64-v8a) + 32 bits (armeabi-v7a).
-            // Flutter, CMake (nanoshell/nanoroot) y Rust (nano_adblock) compilan ambas ABIs;
-            // los binarios exclusivos de proot/LLM local permanecen en arm64-v8a.
-            abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a"))
+            // Lee target-platform desde `-P` o `local.properties` para evitar ~17 MB muertos de armeabi-v7a.
+            val lp = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
+            val tp = (project.findProperty("target-platform") as? String) ?: lp.getProperty("target-platform") ?: ""
+            abiFilters.addAll(if (tp == "android-arm64") listOf("arm64-v8a") else listOf("arm64-v8a", "armeabi-v7a"))
         }
     }
 
@@ -127,6 +127,8 @@ android {
             // Bibliotecas de terceros ya vienen stripped; omitir llvm-strip acelera el build.
             keepDebugSymbols += listOf("**/liblitertlm_jni.so", "**/libmlkit*.so", "**/libbarhopper_v3.so")
             excludes += packagingList("jniLibs")
+            val tpProp = (project.findProperty("target-platform") as? String)?.trim().orEmpty()
+            if (tpProp == "android-arm64") excludes += "lib/armeabi-v7a/**"
         }
         resources {
             excludes += packagingList("resources")
@@ -137,11 +139,12 @@ android {
 
     buildTypes {
         configureEach {
-            // Fuerza 32 y 64 bits en toda variante, incluso en el run de Android Studio,
-            // donde Flutter puede reducir abiFilters al ABI detectado del dispositivo.
+            // Respeta `target-platform=android-arm64` (ahorra ~17 MB); en universal mantiene 32+64 bits.
+            val lp = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
+            val tp = (project.findProperty("target-platform") as? String) ?: lp.getProperty("target-platform") ?: ""
             ndk {
                 abiFilters.clear()
-                abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a"))
+                abiFilters.addAll(if (tp == "android-arm64") listOf("arm64-v8a") else listOf("arm64-v8a", "armeabi-v7a"))
             }
         }
         release {

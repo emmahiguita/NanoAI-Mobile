@@ -150,23 +150,11 @@ extension _MobileLinuxActions on _MobileLinuxScreenState {
       );
       if (mounted) {
         setState(() {});
-        final colors = NanoThemeExtension.of(context).colors;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${dist.name} instalado correctamente'),
-            backgroundColor: colors.accentMint,
-          ),
-        );
+        NanoSnackBar.show(context, '${dist.name} instalado correctamente');
       }
     } catch (e) {
       if (mounted) {
-        final colors = NanoThemeExtension.of(context).colors;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error al instalar ${dist.name}: $e'),
-            backgroundColor: colors.error,
-          ),
-        );
+        NanoSnackBar.showError(context, 'Error al instalar ${dist.name}: $e');
       }
     }
   }
@@ -176,22 +164,13 @@ extension _MobileLinuxActions on _MobileLinuxScreenState {
       await dist.uninstall();
       if (mounted) {
         setState(() {});
-        final colors = NanoThemeExtension.of(context).colors;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${dist.name} desinstalado'),
-            backgroundColor: colors.accentSky,
-          ),
-        );
+        NanoSnackBar.show(context, '${dist.name} desinstalado');
       }
     } catch (e) {
       if (mounted) {
-        final colors = NanoThemeExtension.of(context).colors;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error al desinstalar ${dist.name}: $e'),
-            backgroundColor: colors.error,
-          ),
+        NanoSnackBar.showError(
+          context,
+          'Error al desinstalar ${dist.name}: $e',
         );
       }
     }

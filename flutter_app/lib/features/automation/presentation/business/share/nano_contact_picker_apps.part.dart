@@ -3,52 +3,79 @@ part of 'nano_contact_picker_sheet.dart';
 /// Sección de accesos directos a aplicaciones (WhatsApp Personal, Business y Sistema).
 ///
 /// QUÉ HACE:
-/// - Muestra botones para abrir directamente WhatsApp sin contacto fijado o delegar al sistema.
+/// - Detecta WhatsApp Normal (`com.whatsapp`) y WA Business (`com.whatsapp.w4b`) instalados.
+/// - Sin contactos seleccionados abre directo esa app; con contactos seleccionados permite elegir el destino.
 ///
 /// POR QUÉ:
-/// - Desacopla los destinos rápidos de la estructura principal (< 90 líneas).
-class _NanoContactPickerApps extends StatelessWidget {
+/// - Evita forzar Business cuando el usuario usa WhatsApp Normal o tiene ambos instalados (< 130 líneas).
+class _NanoContactPickerApps extends ConsumerWidget {
   final NanoSharePayload payload;
+  final bool hasSelectedContacts;
+  final String? preferredPackage;
+  final ValueChanged<String> onSelectPackage;
 
-  const _NanoContactPickerApps({required this.payload});
+  const _NanoContactPickerApps({
+    required this.payload,
+    required this.hasSelectedContacts,
+    required this.preferredPackage,
+    required this.onSelectPackage,
+  });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pkgs = ref.watch(installedWhatsAppPackagesProvider).valueOrNull;
+    final hasPersonal = pkgs == null || pkgs['personal'] == true || pkgs['business'] != true;
+    final hasBusiness = pkgs == null || pkgs['business'] == true || pkgs['personal'] != true;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Row(
         children: [
-          Expanded(
-            child: _buildAppChip(
-              icon: Icons.chat_rounded,
-              label: 'WhatsApp',
-              color: const Color(0xFF25D366),
-              onTap: () {
-                Navigator.of(context).pop();
-                NanoShareCoordinator.dispatchDirectApp(
-                  context: context,
-                  payload: payload,
-                  isBusiness: false,
-                );
-              },
+          if (hasPersonal)
+            Expanded(
+              child: _buildAppChip(
+                icon: Icons.chat_rounded,
+                label: 'WhatsApp',
+                color: const Color(0xFF25D366),
+                isActive: preferredPackage == 'com.whatsapp',
+                onTap: () {
+                  if (hasSelectedContacts) {
+                    HapticFeedback.selectionClick();
+                    onSelectPackage('com.whatsapp');
+                    return;
+                  }
+                  Navigator.of(context).pop();
+                  NanoShareCoordinator.dispatchDirectApp(
+                    context: context,
+                    payload: payload,
+                    isBusiness: false,
+                  );
+                },
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _buildAppChip(
-              icon: Icons.store_rounded,
-              label: 'WA Business',
-              color: const Color(0xFF128C7E),
-              onTap: () {
-                Navigator.of(context).pop();
-                NanoShareCoordinator.dispatchDirectApp(
-                  context: context,
-                  payload: payload,
-                  isBusiness: true,
-                );
-              },
+          if (hasPersonal && hasBusiness) const SizedBox(width: 8),
+          if (hasBusiness)
+            Expanded(
+              child: _buildAppChip(
+                icon: Icons.store_rounded,
+                label: 'WA Business',
+                color: const Color(0xFF128C7E),
+                isActive: preferredPackage == 'com.whatsapp.w4b',
+                onTap: () {
+                  if (hasSelectedContacts) {
+                    HapticFeedback.selectionClick();
+                    onSelectPackage('com.whatsapp.w4b');
+                    return;
+                  }
+                  Navigator.of(context).pop();
+                  NanoShareCoordinator.dispatchDirectApp(
+                    context: context,
+                    payload: payload,
+                    isBusiness: true,
+                  );
+                },
+              ),
             ),
-          ),
           const SizedBox(width: 8),
           _buildSystemShareChip(context),
         ],
@@ -60,6 +87,7 @@ class _NanoContactPickerApps extends StatelessWidget {
     required IconData icon,
     required String label,
     required Color color,
+    required bool isActive,
     required VoidCallback onTap,
   }) {
     return Builder(
@@ -72,16 +100,18 @@ class _NanoContactPickerApps extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
             decoration: BoxDecoration(
-              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+              color: isActive
+                  ? color.withValues(alpha: 0.22)
+                  : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: isDark ? Colors.white12 : Colors.black12,
+                color: isActive ? color : (isDark ? Colors.white12 : Colors.black12),
               ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 14, color: fg.withValues(alpha: 0.8)),
+                Icon(icon, size: 14, color: isActive ? color : fg.withValues(alpha: 0.8)),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(

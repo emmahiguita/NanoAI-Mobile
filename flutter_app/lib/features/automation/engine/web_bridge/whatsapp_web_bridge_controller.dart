@@ -88,10 +88,12 @@ final class WhatsAppWebBridgeController {
   }
 
   /// Activa o pausa la observación en tiempo real del listado de chats.
+  /// Al desactivar, purga también la caché local de previews en SharedPreferences.
   Future<void> setConversationFeedEnabled(bool enabled) async {
     _conversationFeedEnabled = enabled;
     if (!enabled) {
       _publishConversations(const []);
+      unawaited(WhatsAppWebConversationCache.clear());
     } else if (_currentConversations.isEmpty) {
       final cached = await WhatsAppWebConversationCache.restore();
       if (cached != null && _currentConversations.isEmpty && _conversationFeedEnabled) {
@@ -125,9 +127,12 @@ final class WhatsAppWebBridgeController {
     if (!_sessionController.isClosed) _sessionController.add(info);
   }
 
-  /// Inyecta el script de observación cuando la página termina de cargar.
+  /// Inyecta el script de observación únicamente si el origen HTTPS es `web.whatsapp.com`.
   Future<void> onPageFinished(String? url) async {
-    if (url != null && url.contains('web.whatsapp.com')) {
+    final uri = url == null ? null : Uri.tryParse(url.trim());
+    final host = uri?.host.toLowerCase() ?? '';
+    if (uri?.scheme.toLowerCase() == 'https' &&
+        (host == 'web.whatsapp.com' || host.endsWith('.web.whatsapp.com'))) {
       await _controller?.evaluateJavascript(
         source: WhatsAppWebJsBridge.sessionObserverScript,
       );

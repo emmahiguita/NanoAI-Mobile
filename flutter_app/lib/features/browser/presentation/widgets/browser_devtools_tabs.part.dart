@@ -44,21 +44,13 @@ extension _BrowserDevToolsTabs on _BrowserServiceInspectorSheetState {
             child: Row(
               children: [
                 for (final s in sections)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: ChoiceChip(
-                      showCheckmark: false,
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      shape: const StadiumBorder(),
-                      side: BorderSide(
-                        color: (activeSection == s.$1 ? scheme.primary : scheme.outlineVariant).withValues(alpha: activeSection == s.$1 ? 0.65 : 0.5),
-                      ),
-                      label: Text(s.$2, style: TextStyle(fontFamily: 'Inter', fontSize: 11, fontWeight: activeSection == s.$1 ? FontWeight.w700 : FontWeight.w500)),
-                      selected: activeSection == s.$1,
-                      onSelected: (_) => _selectSection(s.$1),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () => _selectSection(s.$1),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: activeSection == s.$1 ? scheme.onSurface : Colors.transparent, width: 1.8))),
+                      child: Text(s.$2, style: TextStyle(fontFamily: 'Inter', fontSize: 11.5, fontWeight: activeSection == s.$1 ? FontWeight.w600 : FontWeight.w400, color: activeSection == s.$1 ? scheme.onSurface : scheme.onSurfaceVariant)),
                     ),
                   ),
               ],
@@ -116,26 +108,30 @@ extension _BrowserDevToolsTabs on _BrowserServiceInspectorSheetState {
               for (final f in [('all', 'Todo'), ('err', 'Errores'), ('warn', 'Avisos')])
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
-                  child: ChoiceChip(
-                    showCheckmark: false, visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-                    shape: const StadiumBorder(),
-                    label: Text(f.$2, style: const TextStyle(fontFamily: 'Inter', fontSize: 10.5)),
-                    selected: _consoleFilter == f.$1,
-                    onSelected: (_) => _setConsoleFilter(f.$1),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () => _setConsoleFilter(f.$1),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: _consoleFilter == f.$1 ? scheme.onSurface.withValues(alpha: 0.11) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(f.$2, style: TextStyle(fontFamily: 'Inter', fontSize: 11, fontWeight: _consoleFilter == f.$1 ? FontWeight.w600 : FontWeight.w400, color: _consoleFilter == f.$1 ? scheme.onSurface : scheme.onSurfaceVariant)),
+                    ),
                   ),
                 ),
               for (final expr in ['document.title', 'navigator.connection?.saveData', 'location.href'])
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
-                  child: ActionChip(
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-                    shape: const StadiumBorder(),
-                    label: Text(expr, style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 10)),
-                    onPressed: () { _jsCtrl.text = expr; _evalConsoleJs(); },
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () { _jsCtrl.text = expr; _evalConsoleJs(); },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                      decoration: BoxDecoration(color: scheme.onSurface.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(6)),
+                      child: Text(expr, style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 10, color: scheme.onSurfaceVariant)),
+                    ),
                   ),
                 ),
             ],
@@ -158,15 +154,8 @@ extension _BrowserDevToolsTabs on _BrowserServiceInspectorSheetState {
                         : (e.isWarn ? const Color(0xFFF59E0B) : scheme.onSurface);
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.3)),
-                        ),
-                      ),
-                      child: SelectableText(
-                        e.formattedLine,
-                        style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 11, color: c),
-                      ),
+                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.22), width: 0.5))),
+                      child: SelectableText(e.formattedLine, style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 11, color: c)),
                     );
                   },
                 ),
@@ -183,8 +172,8 @@ extension _BrowserDevToolsTabs on _BrowserServiceInspectorSheetState {
                 isDense: true, filled: true,
                 fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45))),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
                 suffixIcon: IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.play_arrow_rounded, size: 18), onPressed: _evalConsoleJs),
               ),
               onSubmitted: (_) => _evalConsoleJs(),

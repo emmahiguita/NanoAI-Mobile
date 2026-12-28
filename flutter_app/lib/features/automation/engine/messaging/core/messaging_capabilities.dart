@@ -65,20 +65,22 @@ final class MessagingCapabilities {
   );
 
   /// Preset para WhatsApp Web Bridge (Headless / WebView).
+  /// Refleja únicamente capacidades reales del puente DOM (texto y adjuntos soportados);
+  /// no declara descarga de adjuntos, envío de audio, reacciones ni marcado de lectura.
   static const MessagingCapabilities whatsappWeb = MessagingCapabilities(
     canReceiveText: true,
     canSendText: true,
-    canReceiveImages: true,
+    canReceiveImages: false,
     canSendImages: true,
-    canReceiveVideo: true,
+    canReceiveVideo: false,
     canSendVideo: true,
-    canReceiveAudio: true,
-    canSendAudio: true,
-    canReceiveDocuments: true,
+    canReceiveAudio: false,
+    canSendAudio: false,
+    canReceiveDocuments: false,
     canSendDocuments: true,
     canReply: true,
-    canReact: true,
-    canMarkRead: true,
+    canReact: false,
+    canMarkRead: false,
     canSendAutomatically: true,
   );
 

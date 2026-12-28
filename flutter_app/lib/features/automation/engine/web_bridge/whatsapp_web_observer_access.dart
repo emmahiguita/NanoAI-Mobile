@@ -7,8 +7,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 abstract final class WhatsAppWebObserverAccess {
+  static const _androidChannelPrefix =
+      'com.pichillilorenzo/flutter_inappwebview_';
+
   /// Un commit irreversible se invoca una sola vez. Un resultado null no
   /// permite repetir: el primer script podría haber hecho el clic sin ACK.
+  /// Si el canal interno del plugin cambiara (`MissingPluginException`), degrada
+  /// una sola vez a `controller.evaluateJavascript` antes de tocar el DOM.
   static Future<Object?> executeOnce(
     InAppWebViewController controller,
     String source,
@@ -18,14 +23,16 @@ abstract final class WhatsAppWebObserverAccess {
     }
     final viewId = controller.getViewId();
     if (viewId == null) throw StateError('WebView Android sin identidad');
-    final raw =
-        await MethodChannel(
-          'com.pichillilorenzo/flutter_inappwebview_$viewId',
-        ).invokeMethod<Object?>('evaluateJavascript', {
-          'source': source,
-          'contentWorld': null,
-        });
-    return raw is String ? jsonDecode(raw) : raw;
+    try {
+      final raw = await MethodChannel('$_androidChannelPrefix$viewId')
+          .invokeMethod<Object?>('evaluateJavascript', {
+            'source': source,
+            'contentWorld': null,
+          });
+      return raw is String ? jsonDecode(raw) : raw;
+    } on MissingPluginException {
+      return controller.evaluateJavascript(source: source);
+    }
   }
 
   /// Los scripts del feed devuelven true como confirmación de ejecución.
@@ -50,15 +57,17 @@ abstract final class WhatsAppWebObserverAccess {
     if (defaultTargetPlatform != TargetPlatform.android) return null;
     final viewId = controller.getViewId();
     if (viewId == null) return null;
-    // Invoca el canal nativo existente de la versión integrada del plugin.
-    // No registra otro handler, no cambia cookies y no crea una segunda sesión.
-    final raw =
-        await MethodChannel(
-          'com.pichillilorenzo/flutter_inappwebview_$viewId',
-        ).invokeMethod<Object?>('evaluateJavascript', {
-          'source': source,
-          'contentWorld': null,
-        });
-    return raw is String ? jsonDecode(raw) : raw;
+    try {
+      // Invoca el canal nativo existente de la versión integrada del plugin.
+      // No registra otro handler, no cambia cookies y no crea una segunda sesión.
+      final raw = await MethodChannel('$_androidChannelPrefix$viewId')
+          .invokeMethod<Object?>('evaluateJavascript', {
+            'source': source,
+            'contentWorld': null,
+          });
+      return raw is String ? jsonDecode(raw) : raw;
+    } on MissingPluginException {
+      return null;
+    }
   }
 }

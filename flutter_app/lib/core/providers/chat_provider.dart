@@ -17,13 +17,13 @@ import '../../features/chat/application/chat_voice_action_interceptor.dart';
 import '../../features/chat/application/chat_voice_coordinator.dart';
 import '../../features/chat/domain/chat_vision_adapter.dart';
 import '../../features/chat/domain/stream_sanitizer.dart';
-import '../models/catalog_models.dart';
+import '../../features/models/data/catalog_local_model_repository.dart';
 import '../models/chat_models.dart';
 import '../services/chat_history_store.dart';
 import '../services/llm_engine_client.dart';
 import '../services/runtime_engine.dart';
 import '../services/voice/nano_hybrid_stt_service.dart';
-
+import 'shared_voice_session_provider.dart';
 part '../../features/chat/application/chat_notifier_actions.dart';
 part '../../features/chat/application/chat_notifier_attachments.part.dart';
 part '../../features/chat/application/chat_notifier_voice.part.dart';
@@ -60,7 +60,7 @@ class ChatNotifier extends StateNotifier<ChatState>
     bool autoInit = true,
   }) : _msgManager = ChatMessageManager(historyStore),
        _modelService = ChatModelService(ref),
-       _voiceCoordinator = ChatVoiceCoordinator(ref),
+       _voiceCoordinator = ChatVoiceCoordinator(ref, voiceSession: ref.read(sharedVoiceSessionProvider)),
        _visionAdapter = visionAdapter ?? MlKitChatVisionAdapter(),
        _getEngine = (() => ref.read(runtimeEngineProvider.notifier).client),
        _sendUseCase = ChatSendUseCase.create(
@@ -70,7 +70,9 @@ class ChatNotifier extends StateNotifier<ChatState>
        ),
        super(
          initialState ??
-             ChatState(availableModels: [for (final m in NeuralCatalog.chatModels) m.name]),
+             ChatState(
+               availableModels: CatalogLocalModelRepository.runnableChatModelNames,
+             ),
        ) {
     if (autoInit) _initFuture = _initAsync();
   }

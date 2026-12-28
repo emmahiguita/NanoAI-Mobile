@@ -36,7 +36,8 @@ class _NanoVoiceWaveState extends State<NanoVoiceWave>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion =
-        MediaQuery.disableAnimationsOf(context) || !TickerMode.of(context);
+        MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled;
     _syncMotion();
   }
 

@@ -20,7 +20,7 @@ abstract final class BrowserViewportScripts {
   /// Restaura el viewport móvil 1:1 en Android donde el pinch CSS gestiona el zoom.
   static const String mobile = """
   (function() {
-    const content = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+    const content = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content';
     const applyViewport = function() {
       const head = document.head;
       if (!head) return false;
@@ -38,13 +38,24 @@ abstract final class BrowserViewportScripts {
     applyViewport();
     document.addEventListener('DOMContentLoaded', applyViewport, { once: true });
     window.addEventListener('pageshow', applyViewport, { once: true });
+    if (window.visualViewport && !window.__nanoVvKeyboardGuard) {
+      window.__nanoVvKeyboardGuard = true;
+      window.visualViewport.addEventListener('resize', function() {
+        const s = window.__nanoZoomLevel || 1;
+        if (s < 1) window.__nanoZoomHeightSync?.syncHeight?.(s, true);
+        const ae = document.activeElement;
+        if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) {
+          try { ae.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) {}
+        }
+      }, { passive: true });
+    }
   })();
   """;
 
   /// Viewport móvil iOS: permite pinch-to-zoom nativo en WKWebView/UIScrollView.
   static const String mobileIos = """
   (function() {
-    const content = 'width=device-width, initial-scale=1, minimum-scale=0.5, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover';
+    const content = 'width=device-width, initial-scale=1, minimum-scale=0.5, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover, interactive-widget=resizes-content';
     const applyViewport = function() {
       const head = document.head;
       if (!head) return false;
@@ -62,6 +73,17 @@ abstract final class BrowserViewportScripts {
     applyViewport();
     document.addEventListener('DOMContentLoaded', applyViewport, { once: true });
     window.addEventListener('pageshow', applyViewport, { once: true });
+    if (window.visualViewport && !window.__nanoVvKeyboardGuard) {
+      window.__nanoVvKeyboardGuard = true;
+      window.visualViewport.addEventListener('resize', function() {
+        const s = window.__nanoZoomLevel || 1;
+        if (s < 1) window.__nanoZoomHeightSync?.syncHeight?.(s, true);
+        const ae = document.activeElement;
+        if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) {
+          try { ae.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) {}
+        }
+      }, { passive: true });
+    }
   })();
   """;
 
@@ -80,7 +102,7 @@ abstract final class BrowserViewportScripts {
       const scrH = window.screen?.height || 844;
       const sw = isLandscape ? Math.max(scrW, scrH) : Math.min(scrW, scrH);
       const initScale = Math.max(${BrowserZoomRange.minimum}, Math.min(1, sw / w)).toFixed(3);
-      const content = 'width=' + w + ', initial-scale=' + initScale + ', minimum-scale=${BrowserZoomRange.minimum}, maximum-scale=${BrowserZoomRange.maximum}, user-scalable=yes, viewport-fit=cover';
+      const content = 'width=' + w + ', initial-scale=' + initScale + ', minimum-scale=${BrowserZoomRange.minimum}, maximum-scale=${BrowserZoomRange.maximum}, user-scalable=yes, viewport-fit=cover, interactive-widget=resizes-content';
       const container = document.head || document.documentElement;
       if (!container) return false;
       const viewports = document.querySelectorAll('meta[name="viewport"]');
@@ -125,10 +147,11 @@ abstract final class BrowserViewportScripts {
   })();
   """;
 
-  /// Construye un `UserScript` temprano (`AT_DOCUMENT_START`) agrupado bajo [viewportGroup].
+  /// Construye un `UserScript` temprano (`AT_DOCUMENT_START`) solo en el marco principal.
   static UserScript buildUserScript(String source) => UserScript(
     groupName: viewportGroup,
     source: source,
     injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+    forMainFrameOnly: true,
   );
 }

@@ -14,8 +14,9 @@ class _PendingPopup {
 extension _BrowserInstancePopups on _SingleBrowserInstanceWidgetState {
   /// Decide si un `window.open` del WebView puede materializarse como popup.
   ///
-  /// Solo proveedores OAuth federados (y popups en blanco con gesto, que usa
-  /// Google Identity Services) pasan el firewall; todo lo demás se niega.
+  /// Cualquier destino http(s) que pase el firewall puede abrirse; el escudo
+  /// filtra anuncios antes de crear la ventana. Los popups en blanco sin gesto
+  /// ni origen de autenticación siguen bloqueados.
   /// Para conservar el comportamiento legado de `target=_blank` en enlaces
   /// normales, prepara el destino antes de cargarlo en el marco principal.
   Future<bool?> _handleCreateWindow(
@@ -43,28 +44,11 @@ extension _BrowserInstancePopups on _SingleBrowserInstanceWidgetState {
       if (!userGesture || uri == null) {
         return false;
       }
-      final shield = ref.read(browserPrivacyShieldProvider);
-      final blockedPopup = shield.isEffectiveForUrl(site?.toString()) &&
-          (BrowserBraveBindings.blocks(
-                uri.toString(),
-                site?.toString() ?? uri.toString(),
-                'document',
-                'GET',
-              ) ??
-              BrowserPrivacyShieldRules.shouldBlockUrl(
-                uri,
-                pageHost: site?.host,
-                allowlistedHosts: shield.allowlistedHosts,
-              ));
-      if (blockedPopup) {
-        ref
-            .read(browserPrivacyShieldProvider.notifier)
-            .recordBlocked(widget.tab.id);
-        return false;
-      }
+      if (_isBlockedPopup(uri, site)) return false;
       if (BrowserSecurityFirewall.evaluateUri(uri).isAllowed &&
           BrowserNavigationPolicy.classifyUri(uri) ==
               NavigationTargetType.web) {
+        final shield = ref.read(browserPrivacyShieldProvider);
         final cleanUri = BrowserNavigationPrivacy.prepare(
           uri,
           shield,
@@ -77,12 +61,36 @@ extension _BrowserInstancePopups on _SingleBrowserInstanceWidgetState {
       return false;
     }
 
+    // Los popups permitidos también pasan por el escudo: evita que un anuncio
+    // abra una ventana aunque el firewall ya haya validado el destino.
+    if (uri != null && _isBlockedPopup(uri, site)) return false;
     if (!mounted || _pendingPopup != null) return false;
 
     setState(() {
       _pendingPopup = _PendingPopup(action: action);
     });
     return true;
+  }
+
+  /// Consulta el escudo y registra el bloqueo si el popup es publicidad.
+  bool _isBlockedPopup(Uri uri, Uri? site) {
+    final shield = ref.read(browserPrivacyShieldProvider);
+    if (!shield.isEffectiveForUrl(site?.toString())) return false;
+    final blocked = BrowserBraveBindings.blocks(
+          uri.toString(),
+          site?.toString() ?? uri.toString(),
+          'document',
+          'GET',
+        ) ??
+        BrowserPrivacyShieldRules.shouldBlockUrl(
+          uri,
+          pageHost: site?.host,
+          allowlistedHosts: shield.allowlistedHosts,
+        );
+    if (blocked) {
+      ref.read(browserPrivacyShieldProvider.notifier).recordBlocked(widget.tab.id);
+    }
+    return blocked;
   }
 
   void _offerGoogleSignIn() {

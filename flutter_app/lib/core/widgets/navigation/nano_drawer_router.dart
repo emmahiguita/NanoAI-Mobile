@@ -12,5 +12,9 @@ void navigateFromNanoDrawer(NanoDestination destination) {
       AppRouter.router.go('/terminal');
     case NanoDestination.settings:
       AppRouter.router.go('/settings');
+    case NanoDestination.browser:
+      AppRouter.router.go('/browser');
+    case NanoDestination.chat:
+      AppRouter.router.go('/chat');
   }
 }

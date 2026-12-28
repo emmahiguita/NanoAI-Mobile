@@ -130,7 +130,9 @@ abstract final class BrowserShieldControllerSync {
     if (BrowserWebkitBridge.required) {
       await BrowserWebkitBridge.bind(controller, enabled: options.enabled);
     } else {
-      current.contentBlockers = const [];
+      current.contentBlockers = options.enabled
+          ? options.blockers
+          : const <ContentBlocker>[];
     }
     current.thirdPartyCookiesEnabled = options.cookies;
     current.cacheMode = options.dataSaver
@@ -185,10 +187,9 @@ abstract final class BrowserShieldControllerSync {
     }
     try {
       await controller.evaluateJavascript(
-        source: BrowserDataSaverScript.build(
-          dataSaver: options.dataSaver,
-          audioOnlyMusic: options.audioOnlyMusic,
-        ),
+        source:
+            'window.__nanoMusicAudioEco = ${options.audioOnlyMusic ? 'true' : 'false'};\n'
+            '${BrowserDataSaverScript.build(dataSaver: options.dataSaver, audioOnlyMusic: options.audioOnlyMusic)}',
       );
     } catch (_) {}
   }

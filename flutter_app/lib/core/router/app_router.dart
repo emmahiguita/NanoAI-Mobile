@@ -15,6 +15,7 @@ import '../../features/automation/presentation/multimedia_composer/multimedia_co
 import '../../features/automation/presentation/screens/whatsapp_onboarding_screen.dart';
 import '../../features/automation/presentation/whatsapp_web/whatsapp_web_screen.dart';
 import '../../features/automation/presentation/screens/mcp_skills_hub_screen.dart';
+import '../../features/automation/presentation/bot_studio/bot_studio_screen.dart';
 import '../../features/automation/presentation/business/nano_business_screen.dart';
 import '../../features/automation/presentation/business/nano_store_route_page.dart';
 import '../../features/automation/presentation/business/business_library_section_tabs.dart';
@@ -88,6 +89,7 @@ class AppRouter {
               ),
               GoRoute(
                 path: '/automation',
+                redirect: (_, __) => '/dashboard',
                 pageBuilder: (_, __) =>
                     const NoTransitionPage(child: DashboardScreen()),
               ),

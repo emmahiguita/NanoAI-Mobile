@@ -1,15 +1,16 @@
-// automation_tools_grouped_card.dart — Lista abierta de Herramientas sin card.
+// automation_tools_grouped_card.dart — Lista abierta de accesos diarios en Inicio.
 //
 // QUÉ HACE:
-// Despliega las herramientas operativas principales de Nano Mobile en una lista abierta
-// con iconos vectoriales limpios sin fondo y separadores físicos de 1px.
+// Despliega únicamente los accesos de uso diario que NO duplican el Dock inferior,
+// el FAB del búho ni el hub técnico de Ajustes (Chat IA, Navegador, WhatsApp Web y
+// Estudio de Video en escritorio).
 //
 // CÓMO FUNCIONA:
-// Renderiza filas [AutomationRowItem] en Column directa con divisores alineados
-// al inicio del texto.
+// Renderiza filas monocromas [AutomationRowItem] en móvil o grilla Bento en pantallas
+// >= 480dp, manteniendo el diseño ejecutivo limpio y sin submenús técnicos repetidos.
 //
-// POR QUÉ:
-// Mantiene la sección Herramientas limpia, sin tarjetas ni opciones no solicitadas (< 200 líneas).
+// POR QUÉ EXISTE:
+// Conserva Inicio simple y enfocado en operación diaria (< 120 líneas, SRP).
 library;
 
 import 'package:flutter/cupertino.dart';
@@ -19,7 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/nano_motion.dart';
 import '../automation_visual_theme.dart';
-import '../widgets/nano_qa_report_sheet.dart';
+import '../whatsapp_web/whatsapp_web_screen.dart';
 import 'automation_row_item.dart';
 
 part 'automation_tools_desktop_grid.part.dart';
@@ -44,6 +45,7 @@ class AutomationToolsGroupedCard extends StatelessWidget {
   final VoidCallback? onTerminalTap;
   final VoidCallback? onSettingsTap;
 
+  /// Construye únicamente accesos diarios sin duplicar Dock, FAB ni Ajustes.
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
@@ -69,58 +71,36 @@ class AutomationToolsGroupedCard extends StatelessWidget {
 
     final entries = <_DesktopToolEntry>[
       _DesktopToolEntry(
-        icon: CupertinoIcons.link,
-        title: 'Conexiones y API',
-        subtitle: 'Proveedores, claves y MCP',
-        onTap: onMcpTap,
-      ),
-      _DesktopToolEntry(
         icon: CupertinoIcons.chat_bubble_2,
         title: 'Chat IA',
-        subtitle: 'Conversaciones con modelos y agentes',
-        onTap: onChatTap,
+        subtitle: 'Conversación y asistentes',
+        onTap: onChatTap ?? () => context.go('/chat'),
       ),
-      if (onWhatsAppWebTap != null)
-        _DesktopToolEntry(
-          icon: CupertinoIcons.chat_bubble,
-          title: 'WhatsApp Web',
-          subtitle: 'Automatización y sincronización web',
-          onTap: onWhatsAppWebTap,
-        ),
       _DesktopToolEntry(
         icon: CupertinoIcons.compass,
         title: 'Navegador',
-        subtitle: 'Explora la web con asistencia',
-        onTap: onBrowserTap,
+        subtitle: 'Web, Escudos y Modo Música',
+        onTap: onBrowserTap ?? () => context.go('/browser'),
       ),
-      if (onTerminalTap != null)
-        _DesktopToolEntry(
-          icon: CupertinoIcons.chevron_left_slash_chevron_right,
-          title: isDesktopHost ? 'Terminal y Shell' : 'Terminal Linux',
-          subtitle: 'Comandos y entorno de ejecución',
-          onTap: onTerminalTap,
-        ),
+      _DesktopToolEntry(
+        icon: CupertinoIcons.sparkles,
+        title: 'Studio Bot',
+        subtitle: 'Bots personalizados y automatizaciones',
+        onTap: () => context.push('/automation/bot-studio'),
+      ),
+      _DesktopToolEntry(
+        icon: CupertinoIcons.globe,
+        title: 'WhatsApp Web',
+        subtitle: 'Sesión sincronizada',
+        onTap: onWhatsAppWebTap ?? () => WhatsAppWebScreen.navigateTo(context),
+      ),
       if (isDesktopHost)
         _DesktopToolEntry(
           icon: CupertinoIcons.videocam,
           title: 'Estudio de Video',
-          subtitle: 'Edición local con FFmpeg en tu PC',
+          subtitle: 'Edición local con FFmpeg',
           onTap: () => context.push('/video-studio'),
         ),
-      if (onSettingsTap != null) ...[
-        _DesktopToolEntry(
-          icon: CupertinoIcons.checkmark_shield,
-          title: 'Estudio QA y Flujos',
-          subtitle: 'Escanea apps, scripts e historial QA',
-          onTap: () => NanoQaReportSheet.show(context),
-        ),
-        _DesktopToolEntry(
-          icon: CupertinoIcons.slider_horizontal_3,
-          title: 'Ajustes del sistema',
-          subtitle: 'Configuración y preferencias',
-          onTap: onSettingsTap,
-        ),
-      ],
     ];
 
     return LayoutBuilder(
@@ -135,6 +115,7 @@ class AutomationToolsGroupedCard extends StatelessWidget {
               if (i > 0) buildDivider(),
               AutomationRowItem(
                 icon: entries[i].icon,
+                iconColor: entries[i].iconColor,
                 title: entries[i].title,
                 subtitle: entries[i].subtitle,
                 onTap: entries[i].onTap,

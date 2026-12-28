@@ -32,7 +32,7 @@ mixin NanoAnimationPolicy<T extends StatefulWidget> on State<T> {
   void _syncMotionPolicy() {
     final enabled =
         _motionForeground &&
-        TickerMode.of(context) &&
+        TickerMode.valuesOf(context).enabled &&
         !MediaQuery.disableAnimationsOf(context);
     if (enabled == motionEnabled) return;
     motionEnabled = enabled;

@@ -71,8 +71,10 @@ class WhatsAppShareMediaBackend(private val context: Context) {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
 
-            val targetPackage = requestedPackage.takeIf {
-                Intent(intent).setPackage(it).resolveActivity(context.packageManager) != null
+            // Si el paquete solicitado no está instalado, cae automáticamente al otro WhatsApp disponible.
+            val alternatePackage = if (requestedPackage == "com.whatsapp.w4b") "com.whatsapp" else "com.whatsapp.w4b"
+            val targetPackage = listOf(requestedPackage, alternatePackage).firstOrNull { pkg ->
+                Intent(intent).setPackage(pkg).resolveActivity(context.packageManager) != null
             } ?: return false
             context.grantUriPermission(targetPackage, fileUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
 

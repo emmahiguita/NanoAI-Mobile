@@ -28,6 +28,7 @@ class ChatVoiceCoordinator {
   final Ref _ref;
   final SpeechRecognitionBackend _recognition;
   final SpeechSynthesisBackend _synthesis;
+  final bool _ownsVoiceSession;
   VoiceSessionManager? _voiceSessionCache;
   LiveVoiceSession? _liveSession;
   OmniVoiceSynthesisBackend? _activeOmniBackend;
@@ -42,9 +43,12 @@ class ChatVoiceCoordinator {
     Ref ref, {
     SpeechRecognitionBackend? recognition,
     SpeechSynthesisBackend? synthesis,
+    VoiceSessionManager? voiceSession,
   }) : _ref = ref,
        _recognition = recognition ?? const AndroidSpeechRecognitionBackend(),
-       _synthesis = synthesis ?? _buildDefaultSynthesis(ref);
+       _synthesis = synthesis ?? _buildDefaultSynthesis(ref),
+       _voiceSessionCache = voiceSession,
+       _ownsVoiceSession = voiceSession == null;
 
   static SpeechSynthesisBackend _buildDefaultSynthesis(Ref ref) {
     final android = AndroidSpeechSynthesisBackend();
@@ -166,17 +170,19 @@ class ChatVoiceCoordinator {
     _activeOmniBackend = null;
     await _activeOpenAiSpeech?.stop();
     _activeOpenAiSpeech = null;
-    if (_synthesis is SherpaTtsSynthesisBackend) {
-      _synthesis.dispose();
+    if (_ownsVoiceSession) {
+      if (_synthesis is SherpaTtsSynthesisBackend) {
+        _synthesis.dispose();
+      }
+      final session = _voiceSessionCache;
+      _voiceSessionCache = null;
+      if (session != null) {
+        await session.dispose();
+      }
     }
     _liveSession?.dispose();
     _liveSession = null;
     liveAudioLevel.dispose();
     liveStatusText.dispose();
-    final session = _voiceSessionCache;
-    _voiceSessionCache = null;
-    if (session != null) {
-      await session.dispose();
-    }
   }
 }

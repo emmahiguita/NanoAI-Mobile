@@ -132,14 +132,15 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
     final buffer = StringBuffer();
     bool? lastIsUser;
 
-    void flushBufferedTurn() {
-      final text = buffer.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+    void flushBufferedTurn({bool truncated = false}) {
+      var text = buffer.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
       final isUser = lastIsUser;
       buffer.clear();
-      if (text.isNotEmpty && isUser != null) {
-        onLiveTranscript?.call(text, isUser: isUser);
-      }
+      if (text.isEmpty || isUser == null) return;
+      if (truncated && !isUser && !text.endsWith('…')) text = '$text…';
+      onLiveTranscript?.call(text, isUser: isUser);
     }
+    void onInterrupted() => flushBufferedTurn(truncated: true);
 
     void syncRms() {
       liveAudioLevel.value = live.state == LiveVoiceState.speaking
@@ -168,6 +169,7 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
 
     live.micRms.addListener(syncRms);
     live.speakerRms.addListener(syncRms);
+    live.interruptedCount.addListener(onInterrupted);
     live.addListener(onSessionChange);
     liveStatusText.value = 'Voz en vivo activa · habla con naturalidad';
     try {
@@ -186,6 +188,7 @@ extension ChatVoiceLiveExtension on ChatVoiceCoordinator {
       await txSub.cancel();
       live.micRms.removeListener(syncRms);
       live.speakerRms.removeListener(syncRms);
+      live.interruptedCount.removeListener(onInterrupted);
       live.removeListener(onSessionChange);
       liveAudioLevel.value = 0.0;
       liveStatusText.value = '';

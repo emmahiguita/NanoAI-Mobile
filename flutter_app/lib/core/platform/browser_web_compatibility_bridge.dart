@@ -43,13 +43,25 @@ class BrowserWebCompatibilityBridge {
     InAppWebViewController controller, {
     required bool enabled,
     bool forceMobileLayout = false,
-  }) async {
-    return _invokeBool('setDesktopIdentity', {
-      'viewId': controller.getViewId()?.toString() ?? '',
-      'enabled': enabled,
-      'forceMobileLayout': forceMobileLayout,
-    });
-  }
+  }) => setDesktopIdentityForViewId(
+    controller.getViewId()?.toString() ?? '',
+    enabled: enabled,
+    forceMobileLayout: forceMobileLayout,
+  );
+
+  /// Aplica identidad de escritorio por identificador nativo de WebView (`viewId`).
+  Future<bool> setDesktopIdentityForViewId(
+    String viewId, {
+    required bool enabled,
+    bool forceMobileLayout = false,
+  }) => _invokeBool('setDesktopIdentity', {
+    'viewId': viewId,
+    'enabled': enabled,
+    'forceMobileLayout': forceMobileLayout,
+  });
+
+  /// Solicita a Android ocultar el teclado virtual asociado a un PlatformView WebView.
+  Future<bool> hideSoftKeyboard() => _invokeBool('hideSoftKeyboard');
 
   /// Solicita al sistema solo cámara/micrófono pedidos por la página aprobada.
   Future<bool> requestMediaPermissions({
@@ -155,15 +167,12 @@ class BrowserWebCompatibilityBridge {
   }
 
   /// Solicita terminar el proceso renderer congelado de una pestaña concreta.
-  Future<bool> terminateRenderer(String tabId) async {
-    if (!Platform.isAndroid || tabId.isEmpty) return false;
-    return _invokeBool('terminateRenderer', {'tabId': tabId});
-  }
+  Future<bool> terminateRenderer(String tabId) async =>
+      Platform.isAndroid && tabId.isNotEmpty && await _invokeBool('terminateRenderer', {'tabId': tabId});
 
   /// Libera las referencias nativas del monitor al cerrar una pestaña.
   Future<void> detachRendererMonitor(String tabId) async {
-    if (!Platform.isAndroid || tabId.isEmpty) return;
-    await _invokeBool('detachRendererMonitor', {'tabId': tabId});
+    if (Platform.isAndroid && tabId.isNotEmpty) await _invokeBool('detachRendererMonitor', {'tabId': tabId});
   }
 
   /// Inspecciona localmente un archivo descargado (SHA-256, MIME real y manifiesto APK).

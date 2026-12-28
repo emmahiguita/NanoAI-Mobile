@@ -16,8 +16,10 @@ class TerminalTopBar extends StatelessWidget {
   final VoidCallback? onOpenAgyControl;
   /// Reduce la altura vertical (38dp vs 48dp) en modo horizontal o pantallas compactas.
   final bool compact;
-  /// En modo embebido (panel lateral PC) oculta el botón atrás y el drawer para evitar doble cabecera.
+  /// En modo embebido (panel lateral PC o Chat móvil) oculta el drawer para evitar doble cabecera.
   final bool embedded;
+  /// Callback opcional para volver desde Terminal embebida en móvil hacia el hilo de Chat.
+  final VoidCallback? onEmbeddedBack;
   /// Acciones opcionales anexadas al extremo derecho cuando se incrusta en el workspace Chat+Terminal.
   final Widget? extraTrailing;
 
@@ -31,6 +33,7 @@ class TerminalTopBar extends StatelessWidget {
     this.onOpenAgyControl,
     this.compact = false,
     this.embedded = false,
+    this.onEmbeddedBack,
     this.extraTrailing,
   });
 
@@ -41,7 +44,8 @@ class TerminalTopBar extends StatelessWidget {
       child: SizedBox(
         height: compact ? 40 : 48,
         child: NanoTopBar(
-          showBack: !embedded,
+          showBack: !embedded || onEmbeddedBack != null,
+          onBack: onEmbeddedBack,
           drawerInHeader: !embedded,
           fallbackRoute: '/terminal',
           padding: const EdgeInsets.symmetric(horizontal: 4),

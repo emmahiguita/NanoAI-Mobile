@@ -15,6 +15,7 @@ import 'bot_security_playbook.dart';
 import 'bot_secret_password_tool.dart';
 import 'bot_web_bug_nav_tool.dart';
 import 'bot_wifi_audit_tool.dart';
+import 'purple_ai_security_lab.dart';
 
 /// Enruta las acciones ReAct de seguridad al mismo backend usado por comandos locales.
 abstract final class BotSecurityReactTools {
@@ -106,7 +107,7 @@ abstract final class BotSecurityReactTools {
         .toString();
     String? output;
     try {
-      output = await _run(call.tool, path: path, package: package);
+      output = await _run(bot, call.tool, path: path, package: package);
     } catch (_) {
       return const ToolOutcome(
         verdict: PolicyVerdict.allow,
@@ -128,6 +129,7 @@ abstract final class BotSecurityReactTools {
 
   /// Convierte cada nombre publicado en el catálogo en una operación real existente.
   static Future<String?> _run(
+    BotDefinition bot,
     String tool, {
     required String path,
     required String package,
@@ -162,6 +164,8 @@ abstract final class BotSecurityReactTools {
         return SecurityBackends.report();
       case 'security.full_defensive_audit':
         return BotSecurityPlaybook.runDeviceAndNetworkAudit();
+      case 'security.purple_ai_eval':
+        return PurpleAiSecurityLab.run(bot);
       default:
         return null;
     }

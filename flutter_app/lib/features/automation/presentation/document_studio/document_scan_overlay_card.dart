@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'document_pro_workspace.dart';
+
 /// QUÉ HACE: Muestra la vista previa del documento o foto real y ejecuta una
 ///   animación de haz láser de escaneo con marco de 4 esquinas mientras el motor
 ///   ejecuta OCR local (ML Kit / PDFBox) y extracción estructurada.
@@ -26,9 +28,12 @@ class DocumentScanOverlayCard extends StatefulWidget {
   State<DocumentScanOverlayCard> createState() => _DocumentScanOverlayCardState();
 }
 
+enum _ScanFilter { original, document, bw }
+
 class _DocumentScanOverlayCardState extends State<DocumentScanOverlayCard>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
+  _ScanFilter _filter = _ScanFilter.document;
 
   @override
   void initState() {
@@ -94,14 +99,24 @@ class _DocumentScanOverlayCardState extends State<DocumentScanOverlayCard>
                     color: Colors.black87,
                     child: Padding(
                       padding: const EdgeInsets.all(10),
-                      child: Image.file(file, fit: BoxFit.contain),
+                      child: switch (_filter) {
+                        _ScanFilter.original => Image.file(file, fit: BoxFit.contain),
+                        _ScanFilter.document => ColorFiltered(
+                          colorFilter: const ColorFilter.matrix(DocumentScanFilterMatrices.doc),
+                          child: Image.file(file, fit: BoxFit.contain),
+                        ),
+                        _ScanFilter.bw => ColorFiltered(
+                          colorFilter: const ColorFilter.matrix(DocumentScanFilterMatrices.bw),
+                          child: Image.file(file, fit: BoxFit.contain),
+                        ),
+                      },
                     ),
                   )
                 else
                   Center(child: Icon(Icons.description_outlined, size: 46, color: scheme.primary.withValues(alpha: 0.55))),
                 if (showPreview && widget.scanning)
                   ColoredBox(color: Colors.black.withValues(alpha: 0.28)),
-                CustomPaint(painter: _ScanCornerPainter(color: widget.scanning ? scheme.primary : Colors.green.shade400)),
+                CustomPaint(painter: DocumentScanCornerPainter(color: widget.scanning ? scheme.primary : Colors.green.shade400)),
                 if (widget.scanning && !reducedMotion)
                   AnimatedBuilder(
                     animation: _ctrl,
@@ -139,6 +154,22 @@ class _DocumentScanOverlayCardState extends State<DocumentScanOverlayCard>
                     style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
+                if (showPreview && !widget.scanning)
+                  SegmentedButton<_ScanFilter>(
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 6)),
+                    ),
+                    segments: const [
+                      ButtonSegment(value: _ScanFilter.original, label: Text('Orig', style: TextStyle(fontSize: 10.5))),
+                      ButtonSegment(value: _ScanFilter.document, label: Text('Doc', style: TextStyle(fontSize: 10.5))),
+                      ButtonSegment(value: _ScanFilter.bw, label: Text('B&N', style: TextStyle(fontSize: 10.5))),
+                    ],
+                    selected: {_filter},
+                    onSelectionChanged: (s) => setState(() => _filter = s.first),
+                  ),
               ],
             ),
           ),
@@ -146,36 +177,4 @@ class _DocumentScanOverlayCardState extends State<DocumentScanOverlayCard>
       ),
     );
   }
-}
-
-/// Dibuja las 4 esquinas de encuadre tipo escáner documental sobre el preview.
-class _ScanCornerPainter extends CustomPainter {
-  const _ScanCornerPainter({required this.color});
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 2.6
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    const m = 12.0;
-    const len = 18.0;
-    final r = size.width - m;
-    final b = size.height - m;
-
-    canvas.drawPath(
-      Path()
-        ..moveTo(m, m + len)..lineTo(m, m)..lineTo(m + len, m)
-        ..moveTo(r - len, m)..lineTo(r, m)..lineTo(r, m + len)
-        ..moveTo(m, b - len)..lineTo(m, b)..lineTo(m + len, b)
-        ..moveTo(r - len, b)..lineTo(r, b)..lineTo(r, b - len),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ScanCornerPainter oldDelegate) =>
-      oldDelegate.color != color;
 }

@@ -133,7 +133,10 @@ class DatabaseSqlConsole extends StatelessWidget {
                     minLines: 1,
                     decoration: const InputDecoration(
                       hintText: 'Escribe una consulta SQL',
+                      filled: false,
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
                       isDense: true,
                       contentPadding: EdgeInsets.symmetric(vertical: 8),
                     ),

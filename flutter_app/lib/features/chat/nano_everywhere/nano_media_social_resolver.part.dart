@@ -26,7 +26,7 @@ extension _NanoMediaSocialResolver on NanoMediaDetector {
             'url': source.toString(),
             'audioOnly': audioOnly,
           })
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 28));
       if (raw?['ok'] != true) return const [];
       final service = raw?['sourceService']?.toString() ?? 'Web';
       final rawFormats = raw?['formats'];

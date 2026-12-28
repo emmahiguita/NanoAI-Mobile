@@ -18,19 +18,20 @@ class BrowserCredentialSaveBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFA0B1626),
+        color: scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: Colors.white12,
-          width: 0.8,
+          color: scheme.outlineVariant.withValues(alpha: 0.55),
+          width: 0.9,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.45),
+            color: scheme.shadow.withValues(alpha: 0.22),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -43,13 +44,13 @@ class BrowserCredentialSaveBanner extends StatelessWidget {
             height: 34,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0xFF0284C7).withValues(alpha: 0.18),
+              color: scheme.primary.withValues(alpha: 0.14),
             ),
             alignment: Alignment.center,
             child: Icon(
               BrowserSiteTheme.getBrandIcon(domain),
               size: 17,
-              color: const Color(0xFF38BDF8),
+              color: scheme.primary,
             ),
           ),
           const SizedBox(width: 10),
@@ -58,14 +59,14 @@ class BrowserCredentialSaveBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.vpn_key_rounded, size: 12, color: Color(0xFF38BDF8)),
-                    SizedBox(width: 4),
+                    Icon(Icons.vpn_key_rounded, size: 12, color: scheme.primary),
+                    const SizedBox(width: 4),
                     Text(
                       '¿Guardar contraseña?',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: scheme.onSurface,
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold,
                       ),
@@ -77,8 +78,8 @@ class BrowserCredentialSaveBanner extends StatelessWidget {
                   '$domain${username.isNotEmpty ? ' • $username' : ''}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF94A3B8),
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
                     fontSize: 11,
                   ),
                 ),
@@ -93,15 +94,15 @@ class BrowserCredentialSaveBanner extends StatelessWidget {
               minimumSize: const Size(50, 28),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: const Text(
+            child: Text(
               'No ahora',
-              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11.5),
             ),
           ),
           const SizedBox(width: 4),
-          ElevatedButton(
+          FilledButton.tonal(
             onPressed: onSave,
-            style: ElevatedButton.styleFrom(
+            style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               minimumSize: const Size(60, 28),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,

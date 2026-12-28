@@ -132,6 +132,7 @@ class ModelFilterHelper {
         'Granite' => item.company.contains('Granite'),
         'Liquid AI' => item.company == 'Liquid AI',
         'DeepSeek' => item.company == 'DeepSeek AI',
+        'Llama' => item.company.contains('Llama'),
         'Visión / OCR' =>
           item.isCatalog &&
               (item.catalog!.isMultimodal ||

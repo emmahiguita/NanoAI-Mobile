@@ -26,13 +26,16 @@ Future<void> _showBrowserContextMenu({
   final isHttpLink =
       linkUrl != null && (linkUrl.startsWith('http://') || linkUrl.startsWith('https://'));
 
+  final scheme = Theme.of(context).colorScheme;
   await showModalBottomSheet<void>(
     context: context,
-    backgroundColor: const Color(0xFF0F172A),
+    backgroundColor: scheme.surfaceContainerHigh,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
-    builder: (sheetCtx) => SafeArea(
+    builder: (sheetCtx) {
+      final s = Theme.of(sheetCtx).colorScheme;
+      return SafeArea(
       top: false,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
@@ -43,7 +46,7 @@ Future<void> _showBrowserContextMenu({
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white24,
+                color: s.outlineVariant,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -53,10 +56,10 @@ Future<void> _showBrowserContextMenu({
                 headerText,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                style: TextStyle(color: s.onSurfaceVariant, fontSize: 12),
               ),
             ),
-            const Divider(height: 1, color: Colors.white12),
+            Divider(height: 1, color: s.outlineVariant.withValues(alpha: 0.45)),
             if (isHttpLink) ...[
               _contextTile(
                 sheetCtx,
@@ -140,7 +143,7 @@ Future<void> _showBrowserContextMenu({
                 },
               ),
             ],
-            const Divider(height: 1, color: Colors.white12),
+            Divider(height: 1, color: s.outlineVariant.withValues(alpha: 0.45)),
             _contextTile(
               sheetCtx,
               icon: Icons.ads_click_rounded,
@@ -167,7 +170,8 @@ Future<void> _showBrowserContextMenu({
           ],
         ),
       ),
-    ),
+    );
+    },
   );
 }
 
@@ -176,12 +180,15 @@ Widget _contextTile(
   required IconData icon,
   required String label,
   required VoidCallback onTap,
-}) => ListTile(
-  dense: true,
-  leading: Icon(icon, color: const Color(0xFF38BDF8), size: 20),
-  title: Text(label, style: const TextStyle(color: Colors.white, fontSize: 13.5)),
-  onTap: () {
-    Navigator.of(sheetContext).pop();
-    onTap();
-  },
-);
+}) {
+  final scheme = Theme.of(sheetContext).colorScheme;
+  return ListTile(
+    dense: true,
+    leading: Icon(icon, color: scheme.primary, size: 20),
+    title: Text(label, style: TextStyle(color: scheme.onSurface, fontSize: 13.5)),
+    onTap: () {
+      Navigator.of(sheetContext).pop();
+      onTap();
+    },
+  );
+}

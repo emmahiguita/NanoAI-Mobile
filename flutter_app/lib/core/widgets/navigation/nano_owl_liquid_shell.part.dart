@@ -9,13 +9,9 @@ class _OwlLiquidFaceShell extends StatelessWidget {
     required this.repaint,
     required this.reduced,
     required this.elapsed,
-    required this.pulse,
     required this.forcedPose,
     required this.resolveDirection,
-    required this.jelly,
   });
-
-  final _OwlJellySpring jelly;
 
   final NanoNavigationOwlFace face;
   final NanoOwlEmotion emotion;
@@ -23,7 +19,6 @@ class _OwlLiquidFaceShell extends StatelessWidget {
   final Listenable repaint;
   final bool reduced;
   final Duration Function() elapsed;
-  final (Duration, double) Function() pulse;
   final String? forcedPose;
   final NanoOwlDirection Function(Offset look) resolveDirection;
 
@@ -68,51 +63,19 @@ class _OwlLiquidFaceShell extends StatelessWidget {
               builder: (context, _) {
                 final secs = reduced ? 0.0 : elapsed().inMicroseconds / 1e6;
                 final phase = secs * (math.pi * 2 / 4.8);
-                final gyro = reduced || sleeping
-                    ? Offset.zero
-                    : NanoOwlGyroscope.instance.tilt;
-                final gyroBlend = ((gyro.distance - 0.06) / 0.28).clamp(
-                  0.0,
-                  1.0,
-                );
-                final idleWithGyro = Offset.lerp(
-                  _idleOwlLook(secs),
-                  gyro,
-                  gyroBlend,
-                )!;
                 final look = reduced || sleeping
                     ? Offset.zero
                     : tracking
                     ? target
-                    : Offset.lerp(smoothLook, idleWithGyro, weights.dy)!;
-                final waterVec = tracking ? look : gyro;
+                    : smoothLook;
                 final breathCurve = reduced ? 0.0 : _owlSleepBreath(secs);
                 final breathing = reduced
                     ? 1.0
-                    : 1.0 + (sleeping ? .024 : .011) * breathCurve;
-                final breathLift = reduced
-                    ? 0.0
-                    : -(sleeping ? 1.3 : 0.45) * breathCurve;
-                final (age, strength) = pulse();
-                final secondsSincePulse = age.inMicroseconds / 1e6;
-                final bounce = reduced
-                    ? 0.0
-                    : (strength *
-                              math.exp(-secondsSincePulse * 6.5) *
-                              math.sin(secondsSincePulse * 22))
-                          .clamp(-0.06, 0.09);
-                final motionDrive = tracking
-                    ? look.distance * 1.18
-                    : gyro.distance * .72;
-                // En reposo suave (0.10) para mostrar vida; al arrastrar o pulsar
-                // sube rápido a 1.0 y estira la membrana viscosa blanca sin tocar ojos.
+                    : 1.0 + (sleeping ? .012 : .005) * breathCurve;
+                final breathLift = 0.0;
                 final waterEnergy = reduced
                     ? 0.0
-                    : ((sleeping ? 0.04 : 0.10) +
-                              motionDrive +
-                              weights.dx * .68 +
-                              bounce.abs() * 6.5)
-                          .clamp(0.0, 1.0);
+                    : (weights.dx * 0.35).clamp(0.0, 0.35);
                 final blink = reduced || sleeping || gesture
                     ? 0.0
                     : _owlBlink(secs);
@@ -138,23 +101,12 @@ class _OwlLiquidFaceShell extends StatelessWidget {
                         emotion: emotion,
                       )
                     : basePose;
-                // Escala isotrópica acotada y desplazamiento sutil para mantener el rostro
-                // anclado al contorno de la membrana sin saltos aparentes de tamaño.
-                final isoScale = (breathing + bounce * 0.45).clamp(0.96, 1.045);
-                final lateral = tracking
-                    ? waterVec.dx.abs().clamp(0.0, 1.0)
-                    : 0.0;
-                final faceShift = reduced
-                    ? Offset.zero
-                    : Offset(
-                        waterVec.dx * face.size * 0.024,
-                        waterVec.dy * face.size * 0.022 + breathLift * 0.65,
-                      );
+                final isoScale = breathing.clamp(0.985, 1.015);
                 final water = _OwlWaterBody(
                   face: face,
-                  direction: waterVec,
-                  energy: jelly.step(waterEnergy, secs, reduced),
-                  lateral: lateral,
+                  direction: Offset.zero,
+                  energy: waterEnergy,
+                  lateral: 0.0,
                   scale: isoScale,
                   lift: breathLift,
                   time: secs,
@@ -166,19 +118,16 @@ class _OwlLiquidFaceShell extends StatelessWidget {
                   alignment: Alignment.center,
                   children: [
                     water.layer(),
-                    Transform.translate(
-                      offset: faceShift,
-                      child: Transform.scale(
-                        scale: isoScale,
-                        child: _OwlPortrait(
-                          pose: pose,
-                          size: face.size * 1.04,
-                          cacheWidth: cacheWidth,
-                          reduced: reduced,
-                          look: look,
-                          phase: phase,
-                          blink: blink,
-                        ),
+                    Transform.scale(
+                      scale: isoScale,
+                      child: _OwlPortrait(
+                        pose: pose,
+                        size: face.size * 1.04,
+                        cacheWidth: cacheWidth,
+                        reduced: reduced,
+                        look: look,
+                        phase: phase,
+                        blink: blink,
                       ),
                     ),
                   ],

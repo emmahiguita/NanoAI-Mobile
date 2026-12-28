@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
 import 'package:nanoai/core/theme/nano_breakpoint.dart';
 import 'package:nanoai/core/widgets/markdown/adaptive_markdown_renderer.dart';
@@ -9,6 +10,7 @@ import '../../../engine/business/business_document_library.dart';
 import '../../../engine/business/business_product.dart';
 import '../../../engine/business/store_media_storage.dart';
 import '../business_document_preview_viewer.dart';
+import '../nano_business_new_order_dialog.dart';
 import 'business_store_media_view.dart';
 import 'business_store_stock_status.dart';
 
@@ -18,7 +20,7 @@ part 'business_store_product_detail_body.part.dart';
 part 'business_store_product_detail_contact.part.dart';
 part 'business_store_product_detail_extras.part.dart';
 
-enum _ProductDetailAction { edit, share, delete }
+enum _ProductDetailAction { sell, edit, share, delete }
 
 /// Página de producto con lectura desplazable y acceso fijo a editar y compartir.
 class BusinessStoreProductDetailSheet extends StatelessWidget {
@@ -42,6 +44,26 @@ class BusinessStoreProductDetailSheet extends StatelessWidget {
       ),
     );
     if (!context.mounted) return;
+    if (action == _ProductDetailAction.sell) {
+      final order = await NanoBusinessNewOrderDialog.show(
+        context,
+        initialProductId: product.id,
+      );
+      if (order != null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Pedido ${order.orderReference} creado (\$${order.totalAmount.toStringAsFixed(0)}).',
+            ),
+            action: SnackBarAction(
+              label: 'Ver Pedidos',
+              onPressed: () => GoRouter.maybeOf(context)?.push('/business?tab=2'),
+            ),
+          ),
+        );
+      }
+      return;
+    }
     if (action == _ProductDetailAction.edit) onEdit(product);
     if (action == _ProductDetailAction.share) onShare(product);
     if (action == _ProductDetailAction.delete) onDelete(product);
@@ -52,6 +74,9 @@ class BusinessStoreProductDetailSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final actions = _ProductDetailActions(
+      onSell: product.isAvailable
+          ? () => Navigator.pop(context, _ProductDetailAction.sell)
+          : null,
       onEdit: () => Navigator.pop(context, _ProductDetailAction.edit),
       onShare: () => Navigator.pop(context, _ProductDetailAction.share),
       onDelete: () => Navigator.pop(context, _ProductDetailAction.delete),

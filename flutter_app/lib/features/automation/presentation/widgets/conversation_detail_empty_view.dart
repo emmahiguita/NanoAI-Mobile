@@ -57,7 +57,7 @@ extension ConversationDetailEmptyView on _ConversationDetailSheetState {
               boxShadow: [BoxShadow(color: const Color(0xFF25D366).withValues(alpha: 0.35), blurRadius: isLandscape ? 10 : 16, offset: const Offset(0, 4))],
             ),
             child: Center(
-              child: Text(title.isNotEmpty ? title[0].toUpperCase() : 'W', style: TextStyle(color: Colors.white, fontSize: isLandscape ? 18 : 24, fontWeight: FontWeight.w800)),
+              child: Text(title.isNotEmpty ? title.characters.first.toUpperCase() : 'W', style: TextStyle(color: Colors.white, fontSize: isLandscape ? 18 : 24, fontWeight: FontWeight.w800)),
             ),
           ),
         ),

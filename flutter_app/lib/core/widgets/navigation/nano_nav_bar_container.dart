@@ -23,6 +23,7 @@ class NanoNavBarContainer extends StatelessWidget {
     this.compact = false,
     this.transparent = false,
     this.showHandle = false,
+    this.allowBackdropBlur = true,
     this.radius = 999,
   });
 
@@ -33,7 +34,8 @@ class NanoNavBarContainer extends StatelessWidget {
       isProcessing,
       compact,
       transparent,
-      showHandle;
+      showHandle,
+      allowBackdropBlur;
   final double radius;
 
   /// Construye la cápsula flotante Liquid Glass con refracción óptica y sombra ambiente orgánica.
@@ -145,9 +147,10 @@ class NanoNavBarContainer extends StatelessWidget {
           ],
         );
 
-        // Evita BackdropFilter sigma=30 sobre WebViews/Android ≤ 8 GB: causaba
-        // readback GPU completo por frame y caídas por debajo de 1 FPS en Mali.
-        if (glassEnabled && NanoDevicePerformanceTier.instance.allowDockBackdropBlur) {
+        // Evita BackdropFilter sobre WebViews vivos (evita readback GPU Mali por frame).
+        if (glassEnabled &&
+            allowBackdropBlur &&
+            NanoDevicePerformanceTier.instance.allowDockBackdropBlur) {
           surface = BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
             child: surface,

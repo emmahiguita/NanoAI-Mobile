@@ -22,7 +22,11 @@ abstract final class NanoVoiceRouteCatalog {
     'centro de mensajeria': (path: '/automation/messages', label: 'Centro de Mensajería', isShellTab: false),
     'mensajeria': (path: '/automation/messages', label: 'Centro de Mensajería', isShellTab: false),
     'mensajes': (path: '/automation/messages', label: 'Centro de Mensajería', isShellTab: false),
-    'whatsapp web': (path: '/automation/whatsapp-onboarding', label: 'WhatsApp Web', isShellTab: false),
+    'whatsapp web': (path: '/whatsapp-web', label: 'WhatsApp Web', isShellTab: false),
+    'web whatsapp': (path: '/whatsapp-web', label: 'WhatsApp Web', isShellTab: false),
+    'bot studio': (path: '/automation/bot-studio', label: 'Bot Studio', isShellTab: false),
+    'studio bot': (path: '/automation/bot-studio', label: 'Bot Studio', isShellTab: false),
+    'bots': (path: '/automation/bot-studio', label: 'Bot Studio', isShellTab: false),
     'conexiones': (path: '/automation/skills-mcp', label: 'Conexiones y API', isShellTab: false),
     'conexiones y api': (path: '/automation/skills-mcp', label: 'Conexiones y API', isShellTab: false),
     'api': (path: '/automation/skills-mcp', label: 'Conexiones y API', isShellTab: false),
@@ -60,10 +64,14 @@ abstract final class NanoVoiceRouteCatalog {
         .trim();
     if (norm.isEmpty) return null;
     if (_routes.containsKey(norm)) return _routes[norm];
-    // V34: ante varias subcadenas, gana la MÁS LARGA para que "ajustes del sistema"
-    // no colisione con "ajustes" (clave más corta insertada antes en el mapa).
+    // Coincidencia de límites de palabra: evita falsos positivos por subcadena
+    // dentro de palabras normales (p. ej. "rápido" con "api" o "cuéntame" con "cuenta").
     final candidates = _routes.entries
-        .where((e) => norm == e.key || norm.contains(e.key))
+        .where(
+          (e) =>
+              norm == e.key ||
+              RegExp('(?:^|\\s)${RegExp.escape(e.key)}(?:\\s|\$)').hasMatch(norm),
+        )
         .toList(growable: false);
     if (candidates.isEmpty) return null;
     candidates.sort((a, b) => b.key.length.compareTo(a.key.length));

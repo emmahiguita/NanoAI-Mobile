@@ -19,6 +19,18 @@ typedef _MusicGenreEntry = ({
 
 const List<_MusicGenreEntry> _musicRapBeatCatalog = [
   (
+    tag: 'rap_improvisacion',
+    label: 'Rap para Improvisar / Freestyle & Batalla',
+    keywords: ['improvisar', 'improvisacion', 'inprovisacion', 'rapear', 'para rapear', 'para improvisar', 'batalla de gallos', 'fms', 'minuto libre', 'base para rapear'],
+    neighbors: ['boombap', 'rapflow', 'conciencia_beat', 'trap', 'westcoast'],
+    queries: [
+      'base de rap para improvisar rapear 90 bpm instrumental',
+      'instrumental rap beat para improvisacion freestyle 2026',
+      'pista de rap para rapear estilo fms batalla de gallos',
+      'hard freestyle rap beat para improvisar doble tempo',
+    ],
+  ),
+  (
     tag: 'boombap',
     label: 'Boom Bap / Freestyle 90 BPM',
     keywords: ['boom bap', 'boombap', 'bombo y caja', 'freestyle', 'cypher', 'underground'],
@@ -56,23 +68,25 @@ const List<_MusicGenreEntry> _musicRapBeatCatalog = [
   (
     tag: 'detroit',
     label: 'Detroit / Flint Hard Beat',
-    keywords: ['detroit', 'flint', 'yn jay', 'rio da yung'],
+    keywords: ['detroit', 'ditroit', 'flint', 'michigan', 'detroit flow', 'yn jay', 'rio da yung'],
     neighbors: ['drill', 'trap', 'rapflow', 'westcoast'],
     queries: [
-      'hard detroit flint type beat instrumental',
-      'uptempo detroit piano trap flow beat',
-      'aggressive michigan detroit 808 rap beat',
+      'hard detroit flint type beat instrumental 2026',
+      'uptempo detroit michigan piano 808 flow beat',
+      'detroit trap latino freestyle beat instrumental',
+      'aggressive michigan detroit 808 rap beat pro',
     ],
   ),
   (
     tag: 'drill',
-    label: 'UK / NY Drill Instrumental',
-    keywords: ['uk drill', 'ny drill', 'sample drill', 'drill'],
-    neighbors: ['detroit', 'trap', 'rapflow', 'phonk'],
+    label: 'UK / NY / Latino Drill Instrumental',
+    keywords: ['uk drill', 'ny drill', 'brooklyn drill', 'sample drill', 'drill latino', 'jersey drill', 'drill', 'dril'],
+    neighbors: ['detroit', 'trap', 'rapflow', 'phonk', 'uk_garage'],
     queries: [
-      'melodic sample drill type beat instrumental',
+      'melodic sample drill type beat instrumental 2026',
       'hard uk ny drill 808 slide beat pro',
-      'dark drill freestyle flow instrumental 142 bpm',
+      'drill latino oscuro freestyle flow instrumental 142 bpm',
+      'jersey brooklyn drill bounce type beat instrumental',
     ],
   ),
   (
@@ -108,6 +122,18 @@ const List<_MusicGenreEntry> _musicRapBeatCatalog = [
       'west coast gangsta rap freestyle pista 95 bpm',
     ],
   ),
+  (
+    tag: 'conciencia_beat',
+    label: 'Rap Conciencia / Storytelling Beat',
+    keywords: ['conciencia', 'rap conciencia', 'reflexivo', 'storytelling', 'conscious rap', 'profundo', 'inspirador'],
+    neighbors: ['boombap', 'rapflow', 'piano', 'lofi', 'rnb'],
+    queries: [
+      'rap conciencia reflexivo beat instrumental 2026',
+      'conscious storytelling boom bap soul beat instrumental',
+      'base de rap conciencia piano guitarra 90 bpm',
+      'deep conscious hip hop freestyle type beat pro',
+    ],
+  ),
 ];
 
 const _MusicGenreEntry _musicTrapFallback = (
@@ -124,7 +150,10 @@ const _MusicGenreEntry _musicTrapFallback = (
 );
 
 /// Catálogo unificado ordenado de subgéneros específicos a generales (`trap` al final).
+/// El tropical va primero: sus claves compuestas ("dembow freestyle") no deben caer en rap.
 const List<_MusicGenreEntry> _musicDiscoveryCatalog = [
+  ..._musicTropicalBeatCatalog,
+  ..._musicWorldBeatCatalog,
   ..._musicRapBeatCatalog,
   ..._musicUrbanMelodicCatalog,
   ..._musicGlobalCatalog,

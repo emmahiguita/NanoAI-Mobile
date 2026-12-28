@@ -127,7 +127,7 @@ class BusinessLibraryHeader extends StatelessWidget {
           ),
         ),
         if (isStore && onAddProduct != null)
-          FilledButton.tonalIcon(
+          FilledButton.icon(
             style: FilledButton.styleFrom(
               visualDensity: VisualDensity.compact,
               minimumSize: const Size(0, 34),
@@ -135,12 +135,9 @@ class BusinessLibraryHeader extends StatelessWidget {
             ),
             onPressed: onAddProduct,
             icon: const Icon(Icons.add_rounded, size: 16),
-            label: Text(
+            label: const Text(
               'Agregar',
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: colors.onSecondaryContainer,
-              ),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
             ),
           )
         else if (!isStore)

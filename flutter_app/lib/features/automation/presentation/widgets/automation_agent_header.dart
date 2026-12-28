@@ -1,10 +1,9 @@
-// automation_agent_header.dart — Cabecera principal con acciones superiores e Historial.
+// automation_agent_header.dart — Cabecera principal de Inicio con Historial.
 // La botonera pasa a una fila propia cuando el título necesita más espacio.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/widgets/navigation/nano_drawer_header.dart';
-import '../../../chat/nano_everywhere/nano_floating_wrapper.dart';
 import '../../domain/automation_policy.dart';
 import 'automation_header_action.dart';
 import 'automation_header_identity.dart';
@@ -40,19 +39,23 @@ class AgentHeaderWidget extends StatelessWidget {
       running: isRunning,
     );
 
-    // Omite voz/mic aquí porque la barra de navegación inferior ya los ofrece.
+    // Restaura acceso visible al Asistente de Voz y salida hablada junto a Historial.
     final actions = <Widget>[
-      if (onDevTap != null)
+      if (onConversationTap != null)
         AutomationHeaderAction(
-          label: 'Herramientas técnicas',
-          actionType: AutomationHeaderActionType.devTools,
-          onTap: onDevTap,
+          label: isConversationActive ? 'Detener asistente de voz' : 'Asistente de voz',
+          actionType: AutomationHeaderActionType.mic,
+          active: isConversationActive,
+          onTap: onConversationTap,
         ),
-      AutomationHeaderAction(
-        label: 'Abrir asistente Nano Búho',
-        actionType: AutomationHeaderActionType.assistant,
-        onTap: () => NanoFloatingWrapper.expand(),
-      ),
+      if (onVoiceOutputTap != null)
+        AutomationHeaderAction(
+          label: isVoiceOutputEnabled ? 'Silenciar voz' : 'Activar voz de respuestas',
+          actionType: AutomationHeaderActionType.voice,
+          active: isVoiceOutputEnabled,
+          muted: !isVoiceOutputEnabled,
+          onTap: onVoiceOutputTap,
+        ),
       if (onHistoryTap != null)
         AutomationHeaderAction(
           label: 'Historial',

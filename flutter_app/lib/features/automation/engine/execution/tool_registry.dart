@@ -31,6 +31,7 @@ part 'tool_definitions_3.dart';
 part 'tool_definitions_4.dart';
 part 'tool_definitions_5.dart';
 part 'tool_definitions_6.dart';
+part 'tool_definitions_7.dart';
 
 enum ToolRisk { none, read, device, externalWrite }
 
@@ -109,6 +110,13 @@ class ToolRegistry {
       'fb': 'messenger.open_chat',
       'facebook': 'messenger.open_chat',
       'contactos': 'whatsapp.contacts',
+      'whatsapp.send': 'whatsapp.send_message',
+      'whatsapp.sendMedia': 'whatsapp.share_file',
+      'android.tap': 'tap',
+      'android.scroll': 'scroll',
+      'android.type': 'write',
+      'android.screenshot': 'screen',
+      'contact.style': 'personal.getStyle',
       'compartir': 'whatsapp.share_file',
       'enviar_archivo': 'whatsapp.share_file',
       'alarma': 'device.set_alarm',
@@ -144,6 +152,7 @@ class ToolRegistry {
     ..._toolDefinitions4,
     ..._toolDefinitions5,
     ..._toolDefinitions6,
+    ..._toolDefinitions7,
   ];
 
   /// Resuelve [name] (con alias) al registro canónico; null si no existe.

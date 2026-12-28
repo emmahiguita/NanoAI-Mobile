@@ -1,45 +1,39 @@
+// automation_tools_settings_section.dart — Diagnóstico y Consola de desarrollo en Ajustes.
+//
+// QUÉ HACE:
+// Expone exclusivamente la Consola de desarrollo y el diagnóstico de segundo plano dentro
+// del bloque "Avanzado y diagnóstico" de Ajustes.
+//
+// CÓMO FUNCIONA:
+// Enlaza con [AutomationDevScreen] y [BackgroundAutomationCard(diagnosticsOnly: true)]
+// sin repetir herramientas de creación que ahora viven únicamente en el Menú Lateral.
+//
+// POR QUÉ EXISTE:
+// Mantiene Ajustes enfocado 100% en configuración y diagnóstico técnico (< 50 líneas, SRP).
+library;
+
 import 'package:flutter/cupertino.dart';
 import '../../../../core/theme/nano_transitions.dart';
 import '../../../automation/presentation/automation_visual_theme.dart';
-import '../../../automation/presentation/widgets/settings_tile_components.dart';
-import '../../../automation/presentation/screens/mcp_skills_hub_screen.dart';
 import '../../../automation/presentation/screens/automation_dev_screen.dart';
-import '../../../automation/presentation/bot_studio/bot_studio_screen.dart';
+import '../../../automation/presentation/widgets/settings_tile_components.dart';
+import '../../../automation/presentation/widgets/whatsapp_integration_cards.dart';
 
-/// Accesos canonicos a herramientas y diagnostico; no reconstruye sus pantallas.
+/// Sección técnica pura de diagnóstico y Consola de desarrollo dentro de Ajustes.
 class AutomationToolsSettingsSection extends StatelessWidget {
   const AutomationToolsSettingsSection({super.key});
 
-  /// Mantiene la navegacion y el retorno existentes desde el unico centro de Ajustes.
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const AutomationSectionLabel('Herramientas y diagnóstico'),
+      const AutomationSectionLabel('Desarrollo'),
       SettingsCard(
         children: [
           SettingsRow(
-            icon: CupertinoIcons.cube_box,
-            title: 'Conexiones y herramientas',
-            subtitle: 'MCP, skills y capacidades disponibles',
-            onTap: () => Navigator.of(context).push(
-              nanoGlassPageRoute<void>(
-                builder: (_) => const McpSkillsHubScreen(),
-              ),
-            ),
-          ),
-          SettingsRow(
-            icon: CupertinoIcons.sparkles,
-            title: 'Agentes personalizados',
-            subtitle: 'Administrar bots especializados',
-            onTap: () => Navigator.of(context).push(
-              nanoGlassPageRoute<void>(builder: (_) => const BotStudioScreen()),
-            ),
-          ),
-          SettingsRow(
             icon: CupertinoIcons.chevron_left_slash_chevron_right,
             title: 'Consola de desarrollo',
-            subtitle: 'Inspección de interfaz y diagnóstico',
+            subtitle: 'Inspección de interfaz, benchmarks y diagnóstico',
             onTap: () => Navigator.of(context).push(
               nanoGlassPageRoute<void>(
                 builder: (_) => const AutomationDevScreen(),
@@ -48,6 +42,9 @@ class AutomationToolsSettingsSection extends StatelessWidget {
           ),
         ],
       ),
+      const SizedBox(height: 12),
+      const AutomationSectionLabel('Diagnóstico de segundo plano'),
+      const BackgroundAutomationCard(diagnosticsOnly: true),
     ],
   );
 }

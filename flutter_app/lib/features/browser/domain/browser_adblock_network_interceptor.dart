@@ -1,3 +1,15 @@
+// browser_adblock_network_interceptor.dart — Interceptor JS de anuncios y eco multimedia en YouTube.
+//
+// QUÉ HACE:
+// Intercepta `fetch` y `XMLHttpRequest` en YouTube para bloquear pings publicitarios y delegar en
+// `browser_adblock_youtube_pruner.part.dart` la poda de anuncios y formatos pesados en Modo Música.
+//
+// POR QUÉ EXISTE:
+// Filtra respuestas JSON antes de entregarlas al reproductor reduciendo tráfico y CPU (< 199 líneas).
+library;
+
+part 'browser_adblock_youtube_pruner.part.dart';
+
 /// Complementa el bloqueo nativo de YouTube con un filtro de datos publicitarios.
 abstract final class BrowserAdblockNetworkInterceptor {
   /// Conserva el getter previo para llamadores que solo activan escudos completos.
@@ -12,17 +24,18 @@ abstract final class BrowserAdblockNetworkInterceptor {
       'window.__nanoAdsOn = ${blockAds ? 'true' : 'false'};\n'
       'window.__nanoMusicAudioEco = ${musicAudioEco ? 'true' : 'false'};\n'
       'window.__nanoMusicUltraSave = ${dataSaver ? 'true' : 'false'};\n'
-      r'''
+      '$_interceptorHead\n$_youtubePayloadPrunerScript\n$_interceptorTail';
+
+  static const String _interceptorHead = r'''
 (function() {
   const youtube = h => /(^|\.)youtube(-nocookie)?\.com$/.test(h);
   const h = location.hostname;
   if (!youtube(h) || window.__nanoNetInterceptorInstalled) return;
   window.__nanoNetInterceptorInstalled = true;
   window.google_ad_status = 1;
-  const AD_PATH = /\/api\/stats\/ads|\/pagead\/|\/get_midroll_info|\/ad_query|\/ytcs\/adinteraction|\/ptracking|\/get_video_info.*ad_flags|adsense_ad|\/api\/stats\/delayplay\?.*ad/;
-  const AD_HOSTS = ['googlesyndication.com','doubleclick.net','googleadservices.com'];
-  const PLAYER_PATH = /\/youtubei\/v1\/(player|next|get_watch|reel\/reel_item_watch)(\/|$)/;
-  const AD_KEYS = new Set(['adPlacements','playerAds','adSlots','adBreakHeartbeatParams']);
+  const AD_PATH = /\/api\/stats\/ads|\/youtubei\/v1\/player\/ad_break|\/_get_ads|\/pagead\/|\/get_midroll_info|\/ad_query|\/ytcs\/adinteraction|\/ptracking|\/get_video_info.*ad_flags|adsense_ad|\/api\/stats\/delayplay\?.*ad/;
+  const AD_HOSTS = ['googlesyndication.com','doubleclick.net','googleadservices.com','ads.youtube.com'];
+  const PLAYER_PATH = /\/youtubei\/v1\/(player|next|get_watch|browse|search|navigation\/resolve_url|reel\/reel_item_watch|reel\/reel_watch_sequence)(\/|$)/;
 
   function urlOf(raw) {
     try { return new URL(typeof raw === 'string' ? raw : raw.url || String(raw), location.href); }
@@ -34,61 +47,9 @@ abstract final class BrowserAdblockNetworkInterceptor {
       (youtube(u.hostname) && AD_PATH.test(u.pathname + u.search)));
   }
   const isPlayer = u => u && youtube(u.hostname) && PLAYER_PATH.test(u.pathname);
-  const nativeParse = JSON.parse;
-  function prune(o, depth, seen, budget) {
-    if (!o || typeof o !== 'object' || depth > 8 || seen.has(o) || ++budget.nodes > 4000) return false;
-    seen.add(o);
-    let hit = false;
-    for (const k of Object.keys(o)) {
-      if (AD_KEYS.has(k)) { delete o[k]; hit = true; }
-      else if (prune(o[k], depth + 1, seen, budget)) hit = true;
-    }
-    return hit;
-  }
-  // En Modo Música poda pistas de vídeo pesadas (720p/1080p) antes del byte #1:
-  // conserva solo el vídeo 144p más ligero (~50 kbps = 0.36 MB/min) + audio Opus (~0.54–1.05 MB/min).
-  function pruneStreamingEco(o) {
-    if (!window.__nanoMusicAudioEco || !o || typeof o !== 'object') return false;
-    const sd = o.streamingData;
-    if (!sd || !Array.isArray(sd.adaptiveFormats) || sd.adaptiveFormats.length < 3) return false;
-    const videos = [], audios = [], others = [];
-    for (const f of sd.adaptiveFormats) {
-      const m = String(f?.mimeType || '');
-      if (m.startsWith('video/')) videos.push(f);
-      else if (m.startsWith('audio/')) audios.push(f);
-      else others.push(f);
-    }
-    if (!audios.length || videos.length <= 1) return false;
-    videos.sort((a, b) => (a.averageBitrate || a.bitrate || 9e9) - (b.averageBitrate || b.bitrate || 9e9));
-    let keptAudios = audios;
-    if (window.__nanoMusicUltraSave) {
-      const lite = audios.filter(a => {
-        const bps = a.averageBitrate || a.bitrate || 0;
-        return bps >= 45000 && bps <= 95000;
-      });
-      if (lite.length) keptAudios = lite;
-    }
-    sd.adaptiveFormats = [videos[0], ...keptAudios, ...others];
-    return true;
-  }
-  function clean(o) {
-    const adHit = window.__nanoAdsOn !== false && prune(o, 0, new WeakSet(), { nodes: 0 });
-    const ecoHit = pruneStreamingEco(o);
-    return adHit || ecoHit;
-  }
-  window.__nanoPruneYouTubeAds = clean;
-  function notify() {
-    try { window.flutter_inappwebview?.callHandler('nanoShieldBlocked', 1); } catch (_) {}
-  }
-  function pruneText(text) {
-    try {
-      const obj = nativeParse(text);
-      if (!clean(obj)) return text;
-      notify();
-      return JSON.stringify(obj);
-    } catch (_) { return text; }
-  }
+''';
 
+  static const String _interceptorTail = r'''
   const nativeFetch = window.fetch;
   if (nativeFetch) {
     window.fetch = function(input) {
@@ -191,6 +152,27 @@ abstract final class BrowserAdblockNetworkInterceptor {
       });
     } catch (_) {}
   }
+  // Blindaje anti-bypass uBO/AdGuard: evita iframes about:blank sin hooks y onAbnormalityDetected.
+  try {
+    const origAppend = Node.prototype.appendChild;
+    Node.prototype.appendChild = function(node) {
+      const res = origAppend.apply(this, arguments);
+      try {
+        if (node && node.tagName === 'IFRAME' && (!node.src || node.src === 'about:blank') && node.contentWindow) {
+          node.contentWindow.fetch = window.fetch;
+          node.contentWindow.Request = window.Request;
+        }
+      } catch (_) {}
+      return res;
+    };
+    const origThen = Promise.prototype.then;
+    Promise.prototype.then = function(onFulfilled, onRejected) {
+      if (typeof onFulfilled === 'function' && String(onFulfilled).includes('onAbnormalityDetected')) {
+        return origThen.call(this, () => {}, onRejected);
+      }
+      return origThen.apply(this, arguments);
+    };
+  } catch (_) {}
 })();
 ''';
 }

@@ -28,21 +28,22 @@ class EmptyChat extends ConsumerWidget {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(
-          horizontal: NanoSpacing.xl,
-          vertical: NanoSpacing.lg,
+          horizontal: NanoSpacing.lg,
+          vertical: NanoSpacing.md,
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: const BoxConstraints(maxWidth: 440),
           child: Column(
             children: [
               Text(
                 '¿En qué te ayudo?',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontSize: 19,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: NanoSpacing.xl),
+              const SizedBox(height: NanoSpacing.md),
               if (cloudProvider == null && (!engineOnline || !hasModel))
                 _EmptyChatEngineStatus(
                   engineOnline: engineOnline,
@@ -52,10 +53,18 @@ class EmptyChat extends ConsumerWidget {
                 )
               else if (!generating)
                 ExpansionTile(
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
                   tilePadding: EdgeInsets.zero,
                   shape: const Border(),
                   collapsedShape: const Border(),
-                  title: const Text('Ideas para empezar'),
+                  title: Text(
+                    'Ideas para empezar',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   children: [
                     _EmptyChatQuickActionGrid(onSuggestion: onSuggestion),
                   ],

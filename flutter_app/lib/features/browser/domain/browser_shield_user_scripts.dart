@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import 'browser_adblock_network_interceptor.dart';
@@ -71,7 +69,7 @@ abstract final class BrowserShieldUserScripts {
           audioOnlyMusic: audioOnlyMusic,
         ),
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-        forMainFrameOnly: false,
+        forMainFrameOnly: true,
       ),
     if (thermalEco || (batteryGuard && (dataSaver || audioOnlyMusic)))
       UserScript(
@@ -82,7 +80,7 @@ abstract final class BrowserShieldUserScripts {
           batteryGuard: batteryGuard,
         ),
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-        forMainFrameOnly: false,
+        forMainFrameOnly: true,
       ),
     if (audioOnlyMusic)
       UserScript(
@@ -91,8 +89,8 @@ abstract final class BrowserShieldUserScripts {
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
         forMainFrameOnly: true,
       ),
-    // WebKit filtra las peticiones publicitarias en la capa nativa.
-    if (!Platform.isIOS && (shieldEnabled || audioOnlyMusic))
+    // Intercepta anuncios en player JSON/XHR (YouTube adPlacements/playerAds) en iOS y Android.
+    if (shieldEnabled || audioOnlyMusic)
       UserScript(
         groupName: BrowserPrivacyShieldRules.networkInterceptorScriptGroup,
         source: BrowserAdblockNetworkInterceptor.buildScript(
@@ -101,16 +99,16 @@ abstract final class BrowserShieldUserScripts {
           dataSaver: dataSaver,
         ),
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-        forMainFrameOnly: false,
+        forMainFrameOnly: true,
       ),
     if (shieldEnabled)
       UserScript(
         groupName: BrowserPrivacyShieldRules.youtubeSkipperScriptGroup,
         source: BrowserPrivacyShieldRules.buildYouTubeAdSkipperScript(
-          rewritePlayerData: !Platform.isIOS,
+          rewritePlayerData: true,
         ),
         injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-        forMainFrameOnly: false,
+        forMainFrameOnly: true,
       ),
     if (shieldEnabled)
       UserScript(

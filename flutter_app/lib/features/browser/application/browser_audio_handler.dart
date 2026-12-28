@@ -22,6 +22,8 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'browser_audio_data_parser.dart';
+import 'browser_music_history_store.dart';
+import 'browser_offline_music_cache.dart';
 import 'browser_webview_registry.dart';
 
 part 'browser_audio_handler_commands.part.dart';
@@ -91,8 +93,13 @@ class BrowserAudioHandler extends BaseAudioHandler with _BrowserAudioCommandsMix
     final previous = _sources[sourceId];
     if (previous != null && !identical(previous, controller)) {
       previous.removeJavaScriptHandler(handlerName: 'audioState');
+      previous.removeJavaScriptHandler(handlerName: BrowserOfflineMusicCache.jsHandlerName);
     }
     _sources[sourceId] = controller;
+    BrowserOfflineMusicCache.attachWebViewHandler(
+      controller,
+      isCurrent: () => identical(_sources[sourceId], controller),
+    );
     controller.addJavaScriptHandler(
       handlerName: 'audioState',
       callback: (args) {
@@ -109,8 +116,10 @@ class BrowserAudioHandler extends BaseAudioHandler with _BrowserAudioCommandsMix
     _audible.mark(sourceId, playing: playing);
     if (sourceId != _sourceId && !playing) return;
     if (data['present'] != true || data['ended'] == true) {
-      if (_sourceId == sourceId && _endGraceTimer == null) {
-        if (data['ended'] == true) {
+      final isEnded = data['ended'] == true;
+      if (_sourceId == sourceId &&
+          (_endGraceTimer == null || (isEnded && _autoAdvanceTimer == null))) {
+        if (isEnded) {
           playbackState.add(BrowserAudioDataParser.trackTransitionState(playbackState.value));
           _autoAdvanceTimer?.cancel();
           _autoAdvanceTimer = Timer(const Duration(milliseconds: 1600), () async {
@@ -124,7 +133,8 @@ class BrowserAudioHandler extends BaseAudioHandler with _BrowserAudioCommandsMix
             } catch (_) {}
           });
         }
-        final graceSec = data['ended'] == true ? 25 : 8;
+        _endGraceTimer?.cancel();
+        final graceSec = isEnded ? 25 : 8;
         _endGraceTimer = Timer(Duration(seconds: graceSec), () => clearSource(sourceId));
       }
       return;
@@ -137,6 +147,7 @@ class BrowserAudioHandler extends BaseAudioHandler with _BrowserAudioCommandsMix
     final duration = BrowserAudioDataParser.duration(data['duration']);
     final item = BrowserAudioDataParser.toMediaItem(sourceId, data, duration);
     _scheduleMediaItem(item);
+    if (playing) BrowserMusicHistoryStore.recordFromAudioPayload(data);
     final nextState = BrowserAudioDataParser.nextPlaybackState(
       current: playbackState.value, data: data, duration: duration,
     );
@@ -174,9 +185,11 @@ class BrowserAudioHandler extends BaseAudioHandler with _BrowserAudioCommandsMix
     mediaItem.add(null);
   }
 
-  /// Desconecta el callback JS y limpia la sesión al destruirse la pestaña.
+  /// Desconecta los callbacks JS y limpia la sesión al destruirse la pestaña.
   void detachSource(String sourceId) {
-    _sources.remove(sourceId)?.removeJavaScriptHandler(handlerName: 'audioState');
+    final removed = _sources.remove(sourceId);
+    removed?.removeJavaScriptHandler(handlerName: 'audioState');
+    removed?.removeJavaScriptHandler(handlerName: BrowserOfflineMusicCache.jsHandlerName);
     clearSource(sourceId);
   }
 }

@@ -3,6 +3,7 @@
 // POR QUÉ: integra la escritura al dock iOS sin alterar callbacks ni foco.
 library;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'nano_input_tool_controls.dart';
 
@@ -67,7 +68,7 @@ class NanoNavSearchInputRow extends StatelessWidget {
             Builder(
               builder: (anchor) => _action(
                 anchor,
-                Icons.add_rounded,
+                CupertinoIcons.add,
                 'Adjuntos y complementos',
                 processing
                     ? null
@@ -118,31 +119,56 @@ class NanoNavSearchInputRow extends StatelessWidget {
           if (hasText &&
               toolControls == null &&
               MediaQuery.sizeOf(context).width >= 340)
-            _action(context, Icons.clear_rounded, 'Borrar texto', onClear),
+            _action(context, CupertinoIcons.xmark_circle_fill, 'Borrar texto', onClear),
           if (processing)
-            _action(context, Icons.stop_rounded, 'Detener ejecución', onStop)
-          else if (hasText)
             _action(
               context,
-              Icons.arrow_upward_rounded,
-              submitLabel,
-              onSubmitted == null ? null : () => onSubmitted!(controller.text),
+              CupertinoIcons.stop_fill,
+              'Detener ejecución',
+              onStop,
+              color: colors.error,
             )
           else ...[
-            _action(
-              context,
-              listening ? Icons.stop_rounded : Icons.mic_rounded,
-              listening ? 'Detener voz' : 'Dictar por voz',
-              onVoice,
-            ),
-            if (onVoiceConversation != null)
+            if (listening)
               _action(
                 context,
-                voiceConversationActive
-                    ? Icons.stop_rounded
-                    : Icons.graphic_eq_rounded,
-                voiceConversationActive ? 'Detener modo voz' : 'Modo voz',
+                CupertinoIcons.stop_fill,
+                'Detener voz',
+                onVoice,
+                color: colors.error,
+              ),
+            if (hasText)
+              _action(
+                context,
+                CupertinoIcons.arrow_up,
+                submitLabel,
+                onSubmitted == null ? null : () => onSubmitted!(controller.text),
+              )
+            else if (!listening) ...[
+              _action(
+                context,
+                CupertinoIcons.mic_fill,
+                'Dictar por voz',
+                onVoice,
+              ),
+              if (onVoiceConversation != null)
+                _action(
+                  context,
+                  voiceConversationActive
+                      ? CupertinoIcons.stop_fill
+                      : CupertinoIcons.waveform,
+                  voiceConversationActive ? 'Detener modo voz' : 'Modo voz',
+                  onVoiceConversation,
+                  color: voiceConversationActive ? colors.error : null,
+                ),
+            ],
+            if (listening && voiceConversationActive && onVoiceConversation != null)
+              _action(
+                context,
+                CupertinoIcons.stop_fill,
+                'Detener modo voz',
                 onVoiceConversation,
+                color: colors.error,
               ),
           ],
         ],
@@ -154,15 +180,16 @@ class NanoNavSearchInputRow extends StatelessWidget {
     BuildContext context,
     IconData icon,
     String label,
-    VoidCallback? action,
-  ) => Semantics(
+    VoidCallback? action, {
+    Color? color,
+  }) => Semantics(
     button: true,
     label: label,
     child: IconButton(
       onPressed: action,
       icon: Icon(icon, size: 20),
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      color: Theme.of(context).colorScheme.primary,
+      color: color ?? Theme.of(context).colorScheme.primary,
     ),
   );
 }

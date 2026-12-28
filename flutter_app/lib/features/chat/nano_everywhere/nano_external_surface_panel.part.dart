@@ -24,8 +24,9 @@ extension _NanoExternalPanel on _NanoExternalSurfaceState {
       final isLandscape = size.width > size.height;
       final maxPanelWidth = isLandscape ? 700.0 : 420.0;
 
-      return Stack(
-        fit: StackFit.expand,
+      return Overlay.wrap(
+        child: Stack(
+          fit: StackFit.expand,
         children: [
           Positioned.fill(
             child: Semantics(
@@ -66,35 +67,33 @@ extension _NanoExternalPanel on _NanoExternalSurfaceState {
                           data: SliderTheme.of(context).copyWith(
                             showValueIndicator: ShowValueIndicator.never,
                           ),
-                          child: Overlay.wrap(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                AnimatedBuilder(
-                                  animation: session.controller,
-                                  builder: (context, _) => NanoAssistantPanel(
-                                    controller: session.controller,
-                                    input: session.input,
-                                    audioLevel: session.audio,
-                                    onVoice: session.voice.toggle,
-                                    voice: session.voice,
-                                    onSpeak: session.voice.read,
-                                    onCollapse: () => command('collapse'),
-                                    onCollapseForAction: () => command('collapse'),
-                                    onDismiss: () => command('close'),
-                                    onOpenApp: () => command('openNano'),
-                                    onOpenBroadcast: () =>
-                                        NanoExternalSurface.channel.invokeMethod<void>(
-                                          'openNano',
-                                          {'broadcast': true},
-                                        ),
-                                    showHistory: false,
-                                  ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AnimatedBuilder(
+                                animation: session.controller,
+                                builder: (context, _) => NanoAssistantPanel(
+                                  controller: session.controller,
+                                  input: session.input,
+                                  audioLevel: session.audio,
+                                  onVoice: session.voice.toggle,
+                                  voice: session.voice,
+                                  onSpeak: session.voice.read,
+                                  onCollapse: () => command('collapse'),
+                                  onCollapseForAction: () => command('collapse'),
+                                  onDismiss: () => command('close'),
+                                  onOpenApp: () => command('openNano'),
+                                  onOpenBroadcast: () =>
+                                      NanoExternalSurface.channel.invokeMethod<void>(
+                                        'openNano',
+                                        {'broadcast': true},
+                                      ),
+                                  showHistory: false,
                                 ),
-                                const SizedBox(height: 6),
-                                _buildOverlayQaBar(session.controller),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(height: 6),
+                              _buildOverlayQaBar(session.controller),
+                            ],
                           ),
                         ),
                       ),
@@ -105,7 +104,8 @@ extension _NanoExternalPanel on _NanoExternalSurfaceState {
             ),
           ),
         ],
-      );
+      ),
+    );
     },
   );
 

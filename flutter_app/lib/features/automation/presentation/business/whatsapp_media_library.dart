@@ -4,18 +4,22 @@ import '../../application/whatsapp_media_catalog_client.dart';
 import 'whatsapp_media_library_tile.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
 
+part 'whatsapp_media_statuses_banner.part.dart';
+
 /// Biblioteca separada de mensajes: un archivo encontrado no prueba su chat.
 class WhatsAppMediaLibrary extends StatefulWidget {
-  const WhatsAppMediaLibrary({super.key});
-  static Future<void> show(BuildContext context) => showNanoGlassWindow<void>(
-    context: context,
-    useRootNavigator: true,
-    chrome: NanoWindowChrome.contentOwned,
-    builder: (_) => const FractionallySizedBox(
-      heightFactor: .9,
-      child: WhatsAppMediaLibrary(),
-    ),
-  );
+  final String? initialKind;
+  const WhatsAppMediaLibrary({super.key, this.initialKind});
+  static Future<void> show(BuildContext context, {String? initialKind}) =>
+      showNanoGlassWindow<void>(
+        context: context,
+        useRootNavigator: true,
+        chrome: NanoWindowChrome.contentOwned,
+        builder: (_) => FractionallySizedBox(
+          heightFactor: .9,
+          child: WhatsAppMediaLibrary(initialKind: initialKind),
+        ),
+      );
   @override
   State<WhatsAppMediaLibrary> createState() => _WhatsAppMediaLibraryState();
 }
@@ -23,6 +27,9 @@ class WhatsAppMediaLibrary extends StatefulWidget {
 class _WhatsAppMediaLibraryState extends State<WhatsAppMediaLibrary> {
   final _client = WhatsAppMediaCatalogClient();
   final _rows = <String, Map<String, dynamic>>{};
+  List<Map<String, dynamic>> _statusRows = const [];
+  bool _hasStatusPerm = false;
+  late String? _kindFilter = widget.initialKind;
   bool _indexing = false, _reading = false, _more = false;
   bool _reload = false;
   String? _error;
@@ -33,6 +40,27 @@ class _WhatsAppMediaLibraryState extends State<WhatsAppMediaLibrary> {
     // Primero lee SQLite; la enumeración incremental no bloquea la primera pintura.
     unawaited(_read());
     unawaited(_sync());
+    unawaited(_loadStatuses());
+  }
+
+  Future<void> _loadStatuses() async {
+    try {
+      final res = await _client.listStatuses();
+      if (!mounted) return;
+      final list = (res['rows'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(growable: false);
+      setState(() {
+        _hasStatusPerm = res['hasPermission'] == true;
+        _statusRows = list;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _authorizeStatuses(bool business) async {
+    final ok = await _client.requestStatusesAccess(business: business);
+    if (ok && mounted) await _loadStatuses();
   }
 
   /// Solo existe durante esta biblioteca. Cerrar impide solicitar el siguiente lote.
@@ -104,7 +132,12 @@ class _WhatsAppMediaLibraryState extends State<WhatsAppMediaLibrary> {
 
   @override
   Widget build(BuildContext context) {
-    final rows = _ordered;
+    final isStatuses = _kindFilter == 'status';
+    final rows = isStatuses
+        ? _statusRows
+        : (_kindFilter == null
+              ? _ordered
+              : _ordered.where((r) => r['kind'] == _kindFilter).toList(growable: false));
     final colors = Theme.of(context).colorScheme;
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
@@ -112,60 +145,45 @@ class _WhatsAppMediaLibraryState extends State<WhatsAppMediaLibrary> {
         // Hereda el tema activo y aísla el texto del fondo modal.
         color: colors.surface,
         child: Column(
-        children: [
-          ListTile(
-            title: const Text('Multimedia de WhatsApp'),
-            subtitle: const Text(
-              'Archivos autorizados · sin asignación automática a chats',
+          children: [
+            _buildMediaLibraryHeader(
+              context: context,
+              kindFilter: _kindFilter,
+              indexing: _indexing,
+              reading: _reading,
+              hasMore: _more,
+              onSelectKind: (k) {
+                setState(() => _kindFilter = k);
+                if (k == 'status') unawaited(_loadStatuses());
+              },
+              onSync: _sync,
+              onLoadMore: () => _read(earlier: true),
+              onRefreshStatuses: () => unawaited(_loadStatuses()),
+              onAuthorizeStatuses: _authorizeStatuses,
             ),
-            trailing: IconButton(
-              tooltip: 'Cerrar biblioteca',
-              icon: const Icon(Icons.close),
-              onPressed: () => Navigator.pop(context),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              'Solo archivos publicados en MediaStore del almacenamiento principal. No incluye caché privada, archivos ocultos ni todos los PDF.',
-            ),
-          ),
-          Row(
-            children: [
-              TextButton.icon(
-                onPressed: _indexing ? null : _sync,
-                icon: const Icon(Icons.sync),
-                label: const Text('Actualizar índice'),
-              ),
-              if (_more)
-                TextButton(
-                  onPressed: _reading ? null : () => _read(earlier: true),
-                  child: const Text('Más archivos'),
-                ),
-            ],
-          ),
-          if (_indexing) const LinearProgressIndicator(minHeight: 2),
+            if (_indexing) const LinearProgressIndicator(minHeight: 2),
           if (_error != null)
             Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
           Expanded(
             child: rows.isEmpty
-                ? const Center(
-                    child: Text('Sin archivos indexados accesibles.'),
-                  )
+                ? (isStatuses
+                      ? _buildStatusesAccessCard(
+                          context: context,
+                          hasPermission: _hasStatusPerm,
+                          onAuthorize: _authorizeStatuses,
+                        )
+                      : const Center(child: Text('Sin archivos indexados accesibles.')))
                 : GridView.builder(
                     padding: const EdgeInsets.all(12),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 220,
-                          mainAxisSpacing: 8,
-                          crossAxisSpacing: 8,
-                          mainAxisExtent: 190,
-                        ),
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 220,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      mainAxisExtent: 190,
+                    ),
                     itemCount: rows.length,
                     itemBuilder: (_, i) => WhatsAppMediaLibraryTile(
-                      key: ValueKey(
-                        '${rows[i]['uri']}|${rows[i]['generation']}',
-                      ),
+                      key: ValueKey('${rows[i]['uri']}|${rows[i]['generation']}'),
                       row: rows[i],
                       client: _client,
                     ),

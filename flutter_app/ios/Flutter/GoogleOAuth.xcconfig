@@ -1,0 +1,13 @@
+// Configuración de Google Sign-In para iOS.
+//
+// Reemplaza GOOGLE_IOS_CLIENT_ID y GOOGLE_IOS_REVERSED_CLIENT_ID con el cliente
+// OAuth de tipo iOS del proyecto Google Cloud (bundle dev.nanoai.nanoai).
+// GOOGLE_SERVER_CLIENT_ID es el cliente Web que ya usa la app en Android.
+//
+// El cliente iOS es público (no es un secreto), pero debe corresponder al
+// bundle ID y al equipo de firma. Si queda el valor de ejemplo, Google
+// rechazará el login nativo y la app usará el diálogo web de respaldo.
+
+GOOGLE_IOS_CLIENT_ID=1234567890-replace-me.apps.googleusercontent.com
+GOOGLE_SERVER_CLIENT_ID=581501993088-gmge7djilg6k1698vc87nt3ssfcd5n9j.apps.googleusercontent.com
+GOOGLE_IOS_REVERSED_CLIENT_ID=com.googleusercontent.apps.1234567890-replace-me

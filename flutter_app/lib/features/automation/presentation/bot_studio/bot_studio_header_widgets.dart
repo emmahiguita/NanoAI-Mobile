@@ -6,6 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../../../../core/theme/nano_icons.dart';
 import '../../domain/bot/bot_role.dart';
 import '../automation_visual_theme.dart';
 
@@ -42,7 +43,7 @@ class BotStudioHeader extends StatelessWidget {
               ],
             ),
           ),
-          child: Icon(Icons.smart_toy_rounded, color: visual.accent, size: 19),
+          child: Icon(NanoIcons.bot, color: visual.accent, size: 19),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -86,7 +87,7 @@ class BotStudioHeader extends StatelessWidget {
               minimumSize: const Size(40, 40),
             ),
             icon: Icon(
-              Icons.send_rounded,
+              NanoIcons.send,
               size: 18,
               color: telegramBotActive ? const Color(0xFF24A1DE) : visual.text,
             ),
@@ -102,7 +103,7 @@ class BotStudioHeader extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             shape: const StadiumBorder(),
           ),
-          icon: const Icon(Icons.add_rounded, size: 17),
+          icon: const Icon(NanoIcons.add, size: 17),
           label: const Text(
             'Nuevo',
             style: TextStyle(
@@ -182,7 +183,7 @@ class BotStudioEmptyState extends StatelessWidget {
       padding: const EdgeInsets.all(28),
       child: Column(
         children: [
-          Icon(Icons.smart_toy_outlined, size: 36, color: visual.textMuted.withValues(alpha: 0.5)),
+          Icon(NanoIcons.bot, size: 36, color: visual.textMuted.withValues(alpha: 0.5)),
           const SizedBox(height: 8),
           Text(
             'No hay bots para este filtro',

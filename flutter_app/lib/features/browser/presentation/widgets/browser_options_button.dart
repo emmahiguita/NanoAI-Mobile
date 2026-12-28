@@ -32,7 +32,8 @@ class BrowserOptionsButton extends ConsumerWidget {
           ? 'Sesión: $email'
           : 'Opciones del navegador',
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 26, height: 32),
       onPressed: () {
         HapticFeedback.selectionClick();
         onOpen(context);
@@ -41,16 +42,16 @@ class BrowserOptionsButton extends ConsumerWidget {
         interactive: false,
         hasBackdropBlur: false,
         padding: EdgeInsets.zero,
-        borderWidth: hasSession ? 0.8 : 0,
-        radius: 16,
+        borderWidth: 0,
+        radius: 12,
         child: SizedBox.square(
-          dimension: compact ? 28 : 34,
+          dimension: compact ? 22 : 24,
           child: Stack(
             alignment: Alignment.center,
             children: [
               Icon(
                 Icons.more_horiz_rounded,
-                size: compact ? 18 : 20,
+                size: compact ? 14 : 15,
                 color: theme.colorScheme.onSurface,
               ),
               if (hasSession)

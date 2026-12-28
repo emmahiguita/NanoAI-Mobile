@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart' hide DataTable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nanoai/core/widgets/nano_glass_window.dart';
 import '../../engine/connectors/business_connector_models.dart';
 import '../../engine/connectors/business_data_connector_service.dart';
 import '../automation_visual_theme.dart';
-import '../widgets/dialogs/dialog_container_shell.dart';
 import 'business_connector_actions.dart';
 import 'business_source_option_tile.dart';
-import 'package:nanoai/core/widgets/nano_glass_window.dart';
 
 // business_connectors_sheet.dart
 //
@@ -15,24 +14,21 @@ import 'package:nanoai/core/widgets/nano_glass_window.dart';
 //
 // CÓMO FUNCIONA:
 // - Delega selección, autenticación remota y carga a BusinessConnectorActions.
-// - Despliega el panel modal con useRootNavigator y DialogContainerShell.
-// - Mantiene el asistente de importación fuera de la capa visual.
+// - Se presenta directamente dentro de `showNanoGlassWindow` sin envolver otro `Dialog` duplicado.
+// - Usa `SingleChildScrollView` para adaptarse a modo vertical y horizontal sin overflow.
 //
 // POR QUÉ:
-// Ofrece una experiencia limpia, usable y profesional adaptada a Material Expressive 3 (< 200 líneas).
+// Elimina la ventana doble y garantiza una experiencia limpia y adaptable (< 130 líneas).
 
 class BusinessConnectorsSheet extends ConsumerWidget {
   const BusinessConnectorsSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showNanoGlassWindow(
+    return showNanoGlassWindow<void>(
       context: context,
       useRootNavigator: true,
-
-      builder: (_) => const Material(
-        color: Colors.transparent,
-        child: BusinessConnectorsSheet(),
-      ),
+      constraints: const BoxConstraints(maxWidth: 460),
+      builder: (_) => const BusinessConnectorsSheet(),
     );
   }
 
@@ -41,23 +37,24 @@ class BusinessConnectorsSheet extends ConsumerWidget {
     final visual = AutomationVisual.of(context);
     final service = ref.read(businessDataConnectorServiceProvider);
 
-    return DialogContainerShell(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(18, 14, 48, 10),
             child: Row(
               children: [
-                Icon(Icons.hub_rounded, color: visual.accent, size: 24),
-                const SizedBox(width: 12),
+                Icon(Icons.hub_rounded, color: visual.accent, size: 22),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Conectar mis datos',
+                        'Conectar datos',
                         style: TextStyle(
                           color: visual.text,
                           fontWeight: FontWeight.bold,
@@ -65,15 +62,11 @@ class BusinessConnectorsSheet extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        'Nano Business · Fuentes empresariales',
+                        'Importa tu catálogo desde archivos o sistemas',
                         style: TextStyle(color: visual.textMuted, fontSize: 12),
                       ),
                     ],
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
@@ -117,7 +110,6 @@ class BusinessConnectorsSheet extends ConsumerWidget {
               BusinessSourceType.restApi,
             ),
           ),
-          const SizedBox(height: 12),
         ],
       ),
     );

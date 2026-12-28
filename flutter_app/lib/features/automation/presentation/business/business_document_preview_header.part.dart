@@ -75,6 +75,13 @@ class _DocumentPreviewHeader extends StatelessWidget {
               label: Text(saving ? '...' : 'Guardar'),
             ),
           ] else ...[
+            if (document.isBook)
+              IconButton(
+                tooltip: 'Leer libro completo',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => LibraryBookReaderScreen.show(context, document: document),
+                icon: const Icon(Icons.menu_book_rounded, size: 19),
+              ),
             IconButton(
               tooltip: 'Voltear Libro 3D / Lectura',
               visualDensity: VisualDensity.compact,

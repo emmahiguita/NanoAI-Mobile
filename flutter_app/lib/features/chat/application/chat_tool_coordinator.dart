@@ -137,12 +137,22 @@ class ChatToolCoordinator {
       _pendingTaskConfirmation = r.confirmation;
       return ToolApprovalResult(pendingTool: r.pauseTool, pendingToolDescription: automationUserFacingReason(r.reason));
     }
-    final isErr = const {AutomationResultStatus.failed, AutomationResultStatus.outcomeUnknown, AutomationResultStatus.denied, AutomationResultStatus.cancelled}.contains(r.status);
+    return _completedApprovalResult(r, prefix: 'Ejecutado en el dispositivo (sin LLM):\n');
+  }
+
+  /// Convierte un resultado determinista aprobado sin LLM activo en respuesta directa de Chat.
+  ToolApprovalResult _completedApprovalResult(dynamic r, {String prefix = ''}) {
+    final isErr = const {
+      AutomationResultStatus.failed,
+      AutomationResultStatus.outcomeUnknown,
+      AutomationResultStatus.denied,
+      AutomationResultStatus.cancelled,
+    }.contains(r.status);
     return ToolApprovalResult(
       completedMessage: ChatMessage(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         sender: MessageSender.ai,
-        text: 'Ejecutado en el dispositivo (sin LLM):\n${automationUserFacingReason(r.reason)}',
+        text: '$prefix${automationUserFacingReason(r.reason as String)}',
         timestamp: DateTime.now(),
         source: MessageSource.device,
         status: isErr ? MessageStatus.error : MessageStatus.sent,
@@ -168,6 +178,7 @@ class ChatToolCoordinator {
       _pendingPlanConfirmation = r.confirmation;
       return ToolApprovalResult(pendingTool: r.pauseTool, pendingToolDescription: automationUserFacingReason(r.reason));
     }
+    if (callText.isEmpty) return _completedApprovalResult(r);
     return ToolApprovalResult(shouldResumeGeneration: true, resumeUserText: userText, resumeTrace: [...trace, callText, automationUserFacingReason(r.reason)]);
   }
 

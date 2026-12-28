@@ -16,6 +16,8 @@ import 'package:nanoai/features/automation/presentation/automation_visual_theme.
 import 'payment_method_card.dart';
 import 'payment_methods_models.dart';
 
+part 'payment_methods_cash_qr.part.dart';
+
 class PaymentMethodsGuidedView extends StatelessWidget {
   final PaymentMethodsData data;
   final VoidCallback onChanged;
@@ -51,7 +53,7 @@ class PaymentMethodsGuidedView extends StatelessWidget {
                 'Banco',
                 data.bankName,
                 (v) => data.bankName = v,
-                hint: 'Ej. Bancolombia',
+                hint: 'Ej. Banco principal',
               ),
               PaymentMethodField(
                 visual,
@@ -76,17 +78,17 @@ class PaymentMethodsGuidedView extends StatelessWidget {
               ),
               PaymentMethodField(
                 visual,
-                'CC / NIT',
+                'ID fiscal / Documento',
                 data.accountDoc,
                 (v) => data.accountDoc = v,
-                hint: 'Opcional para transferencias',
+                hint: 'Opcional (NIT, RFC, NIF, RUT)',
               ),
             ],
           ),
           const SizedBox(height: 10),
           PaymentMethodCard(
             visual: visual,
-            title: 'Billetera Móvil (Nequi / Daviplata)',
+            title: 'Billetera Digital',
             icon: Icons.phone_android_rounded,
             enabled: data.hasWallet,
             onToggle: (v) {
@@ -99,21 +101,21 @@ class PaymentMethodsGuidedView extends StatelessWidget {
                 'Billetera',
                 data.walletName,
                 (v) => data.walletName = v,
-                hint: 'Nequi / Daviplata / Dale',
+                hint: 'Ej. PayPal, Mercado Pago, Nequi, Zelle',
               ),
               PaymentMethodField(
                 visual,
-                'Número de celular',
+                'Número o identificador',
                 data.walletNumber,
                 (v) => data.walletNumber = v,
-                hint: 'Ej. 300 123 4567',
+                hint: 'Teléfono, correo o alias',
               ),
             ],
           ),
           const SizedBox(height: 10),
           PaymentMethodCard(
             visual: visual,
-            title: 'Enlace de Pago (Wompi / PSE / Bold)',
+            title: 'Enlace de Pago',
             icon: Icons.link_rounded,
             enabled: data.hasLink,
             onToggle: (v) {
@@ -126,7 +128,7 @@ class PaymentMethodsGuidedView extends StatelessWidget {
                 'Pasarela',
                 data.linkProvider,
                 (v) => data.linkProvider = v,
-                hint: 'Wompi / PSE / Bold',
+                hint: 'Ej. Stripe, Mercado Pago, Wompi, PayPal',
               ),
               PaymentMethodField(
                 visual,
@@ -138,56 +140,10 @@ class PaymentMethodsGuidedView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          PaymentMethodCard(
+          ..._buildCashQrAndVerifySection(
             visual: visual,
-            title: 'Contra entrega y QR',
-            icon: Icons.local_shipping_outlined,
-            enabled: data.hasCod || data.hasQr,
-            onToggle: (v) {
-              data.hasCod = v;
-              data.hasQr = v;
-              onChanged();
-            },
-            fields: [
-              PaymentMethodField(
-                visual,
-                'Política contra entrega',
-                data.codNotes,
-                (v) => data.codNotes = v,
-                hint: 'Efectivo al recibir',
-              ),
-              PaymentMethodField(
-                visual,
-                'Instrucción QR',
-                data.qrNotes,
-                (v) => data.qrNotes = v,
-                hint: 'Solicita QR por este chat',
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SwitchListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            value: data.requireHumanVerify,
-            thumbColor: paymentSwitchThumbColor(visual),
-            trackColor: paymentSwitchTrackColor(visual),
-            title: Text(
-              'Pedir comprobante al cliente',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: visual.text,
-              ),
-            ),
-            subtitle: Text(
-              'Instruye enviar comprobante de pago para validar la compra.',
-              style: TextStyle(fontSize: 10.5, color: visual.textMuted),
-            ),
-            onChanged: (v) {
-              data.requireHumanVerify = v;
-              onChanged();
-            },
+            data: data,
+            onChanged: onChanged,
           ),
         ],
       ),

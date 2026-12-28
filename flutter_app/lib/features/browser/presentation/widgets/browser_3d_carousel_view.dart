@@ -15,6 +15,7 @@ class Browser3DCarouselView extends StatefulWidget {
   final String activeTabId;
   final ValueChanged<String> onSelectTab;
   final VoidCallback onOpenFocused;
+  final VoidCallback? onAddTab;
   final ValueChanged<String> onCloseTab, onToggleMaximize, onToggleMinimize;
   final Set<String> minimizedWindowIds;
   final String? maximizedWindowId;
@@ -34,6 +35,7 @@ class Browser3DCarouselView extends StatefulWidget {
     required this.activeTabId,
     required this.onSelectTab,
     required this.onOpenFocused,
+    this.onAddTab,
     required this.onCloseTab,
     required this.onToggleMaximize,
     required this.onToggleMinimize,
@@ -72,18 +74,24 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
     );
   }
 
+  void _goTo(int idx) => _pageController.animateToPage(
+    idx, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic,
+  );
+
   @override
   void didUpdateWidget(covariant Browser3DCarouselView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.tabs.isEmpty) { _currentPage = 0; return; }
+    final clamped = _currentPage.clamp(0, widget.tabs.length - 1);
+    if (clamped != _currentPage) {
+      _currentPage = clamped;
+      if (_pageController.hasClients) _pageController.jumpToPage(clamped);
+    }
     if (widget.activeTabId != oldWidget.activeTabId) {
       final idx = widget.tabs.indexWhere((t) => t.id == widget.activeTabId);
       if (idx >= 0 && idx != _currentPage && _pageController.hasClients) {
         _currentPage = idx;
-        _pageController.animateToPage(
-          idx,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-        );
+        _goTo(idx);
       }
     }
   }
@@ -104,12 +112,7 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
         size.height < 540;
 
     if (widget.tabs.isEmpty) {
-      return const Center(
-        child: Text(
-          'No hay pestañas abiertas',
-          style: TextStyle(color: Color(0xFF94A3B8)),
-        ),
-      );
+      return Center(child: Text('No hay pestañas abiertas', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)));
     }
 
     return Column(
@@ -142,16 +145,16 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
                 controller: _pageController,
                 index: index,
                 currentPage: _currentPage,
-                onActivate: () => _pageController.animateToPage(
-                  index,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                ),
+                dismissKey: (!_isZoomed && widget.tabs.length > 1)
+                    ? ValueKey('carousel-dismiss-${tab.id}')
+                    : null,
+                onDismiss: () {
+                  HapticFeedback.mediumImpact();
+                  widget.onCloseTab(tab.id);
+                },
+                onActivate: () => _goTo(index),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isCompactLand ? 6 : 8,
-                    vertical: isCompactLand ? 4 : 22,
-                  ),
+                  padding: EdgeInsets.symmetric(horizontal: isCompactLand ? 6 : 8, vertical: isCompactLand ? 4 : 22),
                   child: ListenableBuilder(
                     listenable: widget.thumbnailListenable ?? _noThumbnails,
                     builder: (context, _) => BrowserCarouselCard(
@@ -160,22 +163,16 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
                       previewImage: widget.screenshotProvider?.call(tab.id),
                       onSelect: () {
                         if (isCurrent) {
+                          _selectDebounce?.cancel();
+                          widget.onSelectTab(tab.id);
                           widget.onOpenFocused();
                         } else {
-                          _pageController.animateToPage(
-                            index,
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeOutCubic,
-                          );
+                          _goTo(index);
                         }
                       },
                       onClose: () => widget.onCloseTab(tab.id),
                       onZoomChanged: isCurrent
-                          ? (zoomed) {
-                              if (_isZoomed != zoomed) {
-                                setState(() => _isZoomed = zoomed);
-                              }
-                            }
+                          ? (z) { if (_isZoomed != z) setState(() => _isZoomed = z); }
                           : null,
                       child: const SizedBox.shrink(),
                     ),
@@ -190,6 +187,8 @@ class _Browser3DCarouselViewState extends State<Browser3DCarouselView> {
           currentPage: _currentPage,
           isDark: isDark,
           isLandscape: isCompactLand,
+          onAddTab: widget.onAddTab == null ? null : () { HapticFeedback.lightImpact(); widget.onAddTab!(); widget.onOpenFocused(); },
+          onDone: widget.onOpenFocused,
         ),
         // Reserva altura para que los puntos del carrusel no queden bajo el dock flotante.
         SizedBox(height: isCompactLand ? 58 : 82),

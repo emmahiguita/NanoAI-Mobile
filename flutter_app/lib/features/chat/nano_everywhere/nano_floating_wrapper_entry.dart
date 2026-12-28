@@ -1,7 +1,11 @@
 part of 'nano_floating_wrapper.dart';
 
 /// Consume entradas del sistema una vez y liga su presentación al foreground.
-/// El canal no concede permiso para ejecutar: solo prepara el panel/borrador.
+///
+/// QUÉ HACE: Recibe prompts o aperturas pendientes del canal nativo al volver a Nano.
+/// CÓMO FUNCIONA: Descarta solicitudes tardías si la app dejó de estar en primer plano
+/// y nunca reactiva el orbe flotante colapsado dentro de Nano (el dock ya tiene el FAB).
+/// POR QUÉ EXISTE: Evita duplicar el botón del búho dentro de la app sin perder entradas.
 extension _NanoFloatingWrapperEntry on _NanoFloatingWrapperState {
   bool get _canPresentEntry => !const {
     AppLifecycleState.inactive,
@@ -16,18 +20,10 @@ extension _NanoFloatingWrapperEntry on _NanoFloatingWrapperState {
     final revision = _entryRevision;
     if (!mounted || !_canPresentEntry) return;
     try {
-      final externalActive = await const NanoFloatingSystem().active;
-      if (!mounted || revision != _entryRevision || !_canPresentEntry) return;
-      // Al regresar, la esfera Flutter reemplaza al acceso Android activo.
-      // Un servicio cerrado no vuelve a mostrar el búho por sí solo.
-      if (externalActive) controller.showOrb();
       final entry = await const NanoFloatingSystem().takePendingEntry();
-      if (!mounted || entry == null) return;
+      if (!mounted || revision != _entryRevision || !_canPresentEntry) return;
+      if (entry == null) return;
       final prompt = entry['prompt']?.toString() ?? '';
-      if (revision != _entryRevision || !_canPresentEntry) {
-        controller.queuePrompt(prompt, reveal: false);
-        return;
-      }
       controller.selectMode(switch (entry['mode']) {
         'action' => NanoMode.action,
         'media' => NanoMode.media,

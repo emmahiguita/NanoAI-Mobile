@@ -46,6 +46,7 @@ mixin _ModelsNotifierScan on StateNotifier<ModelsState> {
   Future<void> refreshCatalogAndStorage() async {
     final granted = await _scanner.hasAllFilesAccess();
     if (mounted) state = state.copyWith(allFilesGranted: granted);
+    await CatalogLocalModelRepository.syncRemoteCatalog();
     await _load();
     granted ? await scanStorageAll() : await maybeAutoScan();
   }

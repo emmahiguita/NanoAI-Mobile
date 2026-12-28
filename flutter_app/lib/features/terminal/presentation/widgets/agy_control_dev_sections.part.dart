@@ -17,7 +17,9 @@ extension _AgyControlDevSections on AgyControlSheet {
     ColorScheme scheme,
     bool isDark,
   ) {
-    final email = AgySessionHelper.readActiveAccountEmail('');
+    final email =
+        AgyBridgeServer.instance.accountEmail ??
+        AgySessionHelper.readActiveAccountEmail('');
     final hasEmail = email != null && email.isNotEmpty;
     return _buildGroup(
       title: 'CUENTA GOOGLE · NANO RUNTIME & MULTI-CLI',

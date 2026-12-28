@@ -1,24 +1,24 @@
 // browser_media_script.dart — Puente JS de audio continuo en segundo plano y MediaSession inteligente.
 //
 // QUÉ HACE:
-// Expone `window.__nanoMediaBridge` (`command`, `report`, `markBackground`,
-// `ensureBackgroundPlay`, `nextRandom`, `prevTrack`, `autoAdvanceIfEnded`) y
-// sincroniza el elemento `<audio>`/`<video>` real con `BrowserAudioHandler`.
+// Expone `window.__nanoMediaBridge` (`command`, `report`, `markBackground`, `ensureBackgroundPlay`,
+// `nextRandom`, `prevTrack`, `autoAdvanceIfEnded`) y sincroniza el `<audio>`/`<video>` real con
+// `BrowserAudioHandler`.
 //
 // CÓMO FUNCIONA:
 // - Aísla `visibilitychange`/`blur`, resuelve metadatos reales del reproductor YouTube (evitando
 //   títulos genéricos `"YouTube"`) y mantiene activos `next`/`previous` aunque el HUD se oculte.
-// - En `command('next')` y `command('previous')`, combina los controles del reproductor con la
-//   cola inteligente `musicaTE` (`nextRandom` / `prevTrack`) para continuidad total sin lag.
-//
+// - `command('next' | 'previous')` combina el reproductor con la cola `musicaTE`
+//   (`nextRandom` / `prevTrack`); las semillas de búsqueda viven en `_mediaSeedScript`.
 // POR QUÉ EXISTE:
-// Garantiza audio 100 % continuo en segundo plano y pantalla apagada sin ventana PiP (< 199 líneas).
+// Garantiza audio 100 % continuo en segundo plano y pantalla apagada sin ventana PiP (< 200 líneas).
 library;
 
 part 'browser_media_script_bandit.part.dart';
 part 'browser_media_script_candidates.part.dart';
 part 'browser_media_script_taste.part.dart';
 part 'browser_media_script_fresh.part.dart';
+part 'browser_media_script_seed.part.dart';
 part 'browser_media_script_shelf.part.dart';
 part 'browser_media_script_queue.part.dart';
 part 'browser_media_script_events.part.dart';
@@ -27,7 +27,7 @@ part 'browser_media_script_sabr_guard.part.dart';
 /// Generador del script JS inyectado en el WebView para audio continuo y cola inteligente.
 abstract final class BrowserMediaScript {
   static const String sync =
-      '$_core\n$_mediaBanditScript\n$_mediaCandidatesScript\n$_mediaTasteScript\n$_mediaFreshScript\n$_mediaShelfScript\n$_mediaQueueScript\n$_mediaEventsScript\n$_mediaSabrGuardScript';
+      '$_core\n$_mediaBanditScript\n$_mediaCandidatesScript\n$_mediaTasteScript\n$_mediaFreshScript\n$_mediaSeedScript\n$_mediaShelfScript\n$_mediaQueueScript\n$_mediaEventsScript\n$_mediaSabrGuardScript';
 
   static const String _core = r'''
   (() => {
@@ -44,30 +44,31 @@ abstract final class BrowserMediaScript {
       }
     } catch (_) {}
 
-    let bgTransitionUntil = 0, lastBgEventAt = 0, userPaused = false, userMuted = false, lastUserInputAt = 0, bgRetries = 0;
+    let bgTransitionUntil = 0, lastBgEventAt = 0, userPaused = false, userMuted = false, lastUserInputAt = 0, bgRetries = 0, wasPlayingBeforeBg = false, userAllowedPlay = false;
     const bgTimers = [], clearBgTimers = () => { while (bgTimers.length) clearTimeout(bgTimers.pop()); };
-    const markBackground = (ms = 4500) => { bgTransitionUntil = Date.now() + ms; bgRetries = 0; };
+    const markBackground = (ms = 4500) => {
+      const m = selected(), live = !!(m && !m.paused && !m.ended && !m.muted);
+      if (live) { wasPlayingBeforeBg = true; bgTransitionUntil = Date.now() + ms; bgRetries = 0; }
+    };
     const stopVis = e => {
-      lastBgEventAt = Date.now(); markBackground(4500);
+      const m = selected(), live = !!(m && !m.paused && !m.ended && !m.muted);
+      wasPlayingBeforeBg = live;
+      if (live) { lastBgEventAt = Date.now(); bgTransitionUntil = Date.now() + 4500; bgRetries = 0; }
       if (e.type === 'visibilitychange') try { window.dispatchEvent(new Event('nano:visibilitychange')); } catch (_) {}
-      // No detener `pagehide` para que los scripts hermanos liberen observers/timers.
       if (e.type !== 'pagehide') e.stopImmediatePropagation();
     };
     for (const type of ['visibilitychange', 'webkitvisibilitychange', 'pagehide']) {
-      window.addEventListener(type, stopVis, true);
-      document.addEventListener(type, stopVis, true);
+      window.addEventListener(type, stopVis, true); document.addEventListener(type, stopVis, true);
     }
     for (const t of ['pointerdown', 'touchstart', 'keydown']) {
       window.addEventListener(t, e => { if (e.isTrusted) lastUserInputAt = Date.now(); }, { capture: true, passive: true });
     }
     window.addEventListener('blur', stopVis, true);
-    window.addEventListener('focus', () => { bgTransitionUntil = 0; lastBgEventAt = 0; bgRetries = 0; }, true);
-    window.addEventListener('pageshow', () => { bgTransitionUntil = 0; lastBgEventAt = 0; bgRetries = 0; }, true);
+    const resetBg = () => { bgTransitionUntil = 0; lastBgEventAt = 0; bgRetries = 0; };
+    window.addEventListener('focus', resetBg, true); window.addEventListener('pageshow', resetBg, true);
 
-    let current = null, lastUpdate = 0;
-    const ids = new WeakMap();
-    let nextId = 0;
-    const siteHandlers = {};
+    let current = null, lastUpdate = 0, nextId = 0;
+    const ids = new WeakMap(), siteHandlers = {};
     const origSetAction = navigator.mediaSession?.setActionHandler?.bind(navigator.mediaSession);
     if (origSetAction) {
       try {
@@ -155,7 +156,7 @@ abstract final class BrowserMediaScript {
       try {
         const p = ytPlayer();
         if (action === 'play') {
-          userPaused = false; userMuted = false; bgRetries = 0; clearBgTimers();
+          userPaused = false; userMuted = false; userAllowedPlay = true; bgRetries = 0; clearBgTimers();
           if (typeof siteHandlers.play === 'function') try { siteHandlers.play({ action: 'play' }); } catch (_) {}
           attemptUnmuteAndPlay(m);
         } else if (action === 'pause') {

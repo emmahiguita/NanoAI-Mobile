@@ -24,14 +24,26 @@ internal final class NanoAgentHandler: NanoChannelHandler {
   private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "getStatus":
-      // El sandbox de iOS aísla a Nano de la UI de terceros
-      result([
-        "enabled": false,
-        "platform": "ios",
-        "accessibilitySupported": false,
-        "visionOcrSupported": true,
-        "reason": "iOS sandbox restricts cross-app inspection. Local Vision OCR is available."
-      ])
+      probeLocalWda(urlString: "http://127.0.0.1:8100/status") { wdaReady in
+        result([
+          "enabled": wdaReady,
+          "platform": "ios",
+          "accessibilitySupported": wdaReady,
+          "localWdaReady": wdaReady,
+          "visionOcrSupported": true,
+          "reason": wdaReady
+            ? "Local WDA runner active on 127.0.0.1:8100 (sideload loopback mode)."
+            : "iOS sandbox restricts cross-app inspection. Local Vision OCR is available; start WDA on 127.0.0.1:8100 for full UI automation."
+        ])
+      }
+
+    case "probeLocalWda":
+      let args = call.arguments as? [String: Any]
+      let baseUrl = (args?["baseUrl"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+      let target = (baseUrl?.isEmpty == false ? baseUrl! : "http://127.0.0.1:8100") + "/status"
+      probeLocalWda(urlString: target) { ready in
+        result(["ready": ready, "url": target])
+      }
 
     case "dumpScreen", "findNodes":
       // IMPORTANTE: Devuelve lista vacía [Any] para coincidir con Dart invokeListMethod
@@ -128,6 +140,25 @@ internal final class NanoAgentHandler: NanoChannelHandler {
         ]
       ]
     }
+  }
+
+  /// Verifica con timeout corto (1.5s) si existe un runner WDA local escuchando en loopback.
+  private func probeLocalWda(urlString: String, completion: @escaping (Bool) -> Void) {
+    guard let url = URL(string: urlString) else {
+      DispatchQueue.main.async { completion(false) }
+      return
+    }
+    var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 1.5)
+    req.httpMethod = "GET"
+    let cfg = URLSessionConfiguration.ephemeral
+    cfg.timeoutIntervalForRequest = 1.5
+    cfg.timeoutIntervalForResource = 2.0
+    let session = URLSession(configuration: cfg)
+    session.dataTask(with: req) { _, response, error in
+      let ok = error == nil && (response as? HTTPURLResponse)?.statusCode == 200
+      session.finishTasksAndInvalidate()
+      DispatchQueue.main.async { completion(ok) }
+    }.resume()
   }
 
   /// Comparte OCR local entre el agente y los lectores de adjuntos.

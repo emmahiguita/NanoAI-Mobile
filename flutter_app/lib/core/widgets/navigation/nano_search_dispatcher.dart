@@ -4,9 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/chat_provider.dart';
 import '../../router/app_router.dart';
 import '../../router/nano_route_policy.dart';
+import '../../../features/automation/presentation/whatsapp_web/whatsapp_web_screen.dart';
+import '../../../features/automation/presentation/widgets/nano_qa_report_sheet.dart';
 import '../../../features/browser/application/browser_tab_notifier.dart';
 import '../../../features/browser/application/browser_webview_registry.dart';
 import '../../../features/browser/domain/browser_url_resolver.dart';
+import '../../../features/chat/nano_everywhere/nano_floating_wrapper.dart';
+import 'nano_nav_voice_dispatcher.dart';
 
 part 'nano_search_intents.part.dart';
 
@@ -22,15 +26,29 @@ class NanoSearchDispatcher {
 
   /// Indica si [rawQuery] corresponde a navegación directa, URL, búsqueda web o consola.
   static bool isDirectNavigationOrSearch(String rawQuery) {
-    final query = rawQuery.trim();
+    final query = NanoNavVoiceDispatcher.normalizeSpoken(rawQuery);
     if (query.isEmpty) return false;
     final lower = query.toLowerCase();
-    return _isBrowserHomeKeyword(lower) ||
+    return NanoNavVoiceDispatcher.canHandleDirectly(query) ||
+        _isBrowserHomeKeyword(lower) ||
         _isWebSearchOrUrl(query, lower) ||
         _isShellInvocation(query, lower) ||
         _directRoutes.containsKey(lower) ||
+        _isSpecialModuleIntent(lower) ||
         lower == 'chat';
   }
+
+  static bool _isSpecialModuleIntent(String lower) => const {
+    'buho',
+    'búho',
+    'buho ai',
+    'búho ai',
+    'buho flotante',
+    'qa',
+    'pruebas qa',
+    'pruebas de qa',
+    'estudio qa',
+  }.contains(lower);
 
   /// Enruta la consulta al navegador, terminal, pantalla destino o chat IA.
   static void dispatch(
@@ -38,12 +56,16 @@ class NanoSearchDispatcher {
     String rawQuery, {
     WidgetRef? ref,
   }) {
-    final query = rawQuery.trim();
+    final query = NanoNavVoiceDispatcher.normalizeSpoken(rawQuery);
     if (query.isEmpty) return;
     final lower = query.toLowerCase();
 
     if (_isBrowserHomeKeyword(lower)) {
       AppRouter.router.go('/browser');
+      return;
+    }
+
+    if (NanoNavVoiceDispatcher.tryDispatchCommand(context, query, ref: ref)) {
       return;
     }
 
@@ -59,13 +81,34 @@ class NanoSearchDispatcher {
     if (_isShellInvocation(query, lower)) {
       final cleanCmd = query.replaceFirst(RegExp(r'^[/ >\$]+'), '').trim();
       AppRouter.router.push(
-        '/terminal/shell?cmd=${Uri.encodeComponent(cleanCmd.isEmpty ? query : cleanCmd)}',
+        '/chat?terminal=1&cmd=${Uri.encodeComponent(cleanCmd.isEmpty ? query : cleanCmd)}',
       );
+      return;
+    }
+
+    if (lower == 'buho' ||
+        lower == 'búho' ||
+        lower == 'buho ai' ||
+        lower == 'búho ai' ||
+        lower == 'buho flotante') {
+      NanoFloatingWrapper.expand();
+      return;
+    }
+
+    if (lower == 'qa' ||
+        lower == 'pruebas qa' ||
+        lower == 'pruebas de qa' ||
+        lower == 'estudio qa') {
+      NanoQaReportSheet.show(context);
       return;
     }
 
     final route = _directRoutes[lower];
     if (route != null) {
+      if (route.$1 == '/whatsapp-web') {
+        WhatsAppWebScreen.navigateTo(context);
+        return;
+      }
       route.$2
           ? AppRouter.router.go(route.$1)
           : NanoRoutePolicy.pushIfNotCurrent(AppRouter.router, route.$1);

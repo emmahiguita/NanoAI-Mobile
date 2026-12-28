@@ -14,15 +14,21 @@ internal final class NanoSpeechRecognition {
   private var captureSession: (AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)?
   private var tapInstalled = false
   private var generation = 0
+  private var lastPartial = ""
 
-  /// La disponibilidad depende del reconocedor de Apple para el idioma solicitado.
+  /// La disponibilidad acepta el modo offline cuando el idioma ya está
+  /// descargado, aunque Apple no tenga servicio en red en ese momento.
   func isAvailable(language: String) -> Bool {
-    SFSpeechRecognizer(locale: Locale(identifier: language))?.isAvailable == true
+    guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)) else {
+      return false
+    }
+    return recognizer.isAvailable || recognizer.supportsOnDeviceRecognition
   }
 
   /// Conserva la llamada pendiente durante los permisos y la transcripción.
   func start(language: String, partial: @escaping (String) -> Void, result: @escaping FlutterResult) {
     cancel()
+    lastPartial = ""
     let id = generation
     completion = result
     SFSpeechRecognizer.requestAuthorization { [weak self] status in
@@ -51,6 +57,29 @@ internal final class NanoSpeechRecognition {
     complete(nil)
   }
 
+  /// Detiene la captura conservando y devolviendo lo último dictado.
+  ///
+  /// `finishListening` llega cuando el usuario pulsa detener. Si se cancelara
+  /// la tarea aquí, el texto parcial ya mostrado se perdería y Flutter
+  /// recibiría `nil`. Se cierra el audio y se espera el `isFinal` de Apple con
+  /// un respaldo corto para no dejar la llamada pendiente.
+  func finish() {
+    guard completion != nil else { return }
+    if engine.isRunning { engine.stop() }
+    if tapInstalled {
+      engine.inputNode.removeTap(onBus: 0)
+      tapInstalled = false
+    }
+    request?.endAudio()
+    deadline?.cancel()
+    let fallback = DispatchWorkItem { [weak self] in
+      guard let self = self else { return }
+      self.complete(self.lastPartial.isEmpty ? nil : self.lastPartial)
+    }
+    deadline = fallback
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0, execute: fallback)
+  }
+
   /// Transcribe archivos locales con Apple Speech solo cuando el idioma admite modo offline.
   func transcribeFile(path: String, language: String, result: @escaping FlutterResult) {
     guard completion == nil, let file = NanoMessageDocumentHandler.localFile(path),
@@ -77,7 +106,7 @@ internal final class NanoSpeechRecognition {
   /// Valida formato y ruta antes de instalar el tap para evitar fallos nativos.
   private func beginCapture(language: String, id: Int, partial: @escaping (String) -> Void) {
     guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)),
-          recognizer.isAvailable else {
+          recognizer.isAvailable || recognizer.supportsOnDeviceRecognition else {
       fail("speech_unavailable", "El reconocimiento no está disponible para este idioma.")
       return
     }
@@ -128,11 +157,12 @@ internal final class NanoSpeechRecognition {
         } else if error != nil {
           self.complete(nil)
         } else if let text = recognized?.bestTranscription.formattedString, !text.isEmpty {
+          self.lastPartial = text
           partial(text)
         }
       }
     }
-    let timeout = DispatchWorkItem { [weak self] in self?.cancel() }
+    let timeout = DispatchWorkItem { [weak self] in self?.finish() }
     deadline = timeout
     DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: timeout)
   }
@@ -180,5 +210,6 @@ internal final class NanoSpeechRecognition {
       captureSession = nil
     }
     result?(value)
+    lastPartial = ""
   }
 }

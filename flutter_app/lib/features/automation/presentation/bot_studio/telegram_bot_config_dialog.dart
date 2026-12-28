@@ -83,21 +83,20 @@ class _TelegramBotConfigDialogState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const Icon(Icons.send_rounded, size: 19, color: Color(0xFF24A1DE)),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'Telegram Bot API (BotFather)',
-                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+            const Padding(
+              padding: EdgeInsets.only(right: 36, bottom: 4),
+              child: Row(
+                children: [
+                  Icon(Icons.send_rounded, size: 19, color: Color(0xFF24A1DE)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Telegram Bot API (BotFather)',
+                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                    ),
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 20),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
+                ],
+              ),
             ),
             Text(
               tg.configured
@@ -174,22 +173,14 @@ class _TelegramBotConfigDialogState
               children: [
                 if (tg.configured)
                   TextButton(
-                    onPressed: tg.loading
-                        ? null
-                        : () => ref
-                            .read(telegramBotRuntimeProvider.notifier)
-                            .disconnect(),
+                    onPressed: tg.loading ? null : () => ref.read(telegramBotRuntimeProvider.notifier).disconnect(),
                     child: const Text('Desconectar'),
                   ),
                 const Spacer(),
                 FilledButton.icon(
                   onPressed: tg.loading ? null : () => _onConnect(effectiveBotId),
                   icon: tg.loading
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.link_rounded, size: 17),
                   label: Text(tg.configured ? 'Guardar y Reconectar' : 'Conectar Bot'),
                 ),

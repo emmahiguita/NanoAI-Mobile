@@ -28,6 +28,7 @@ class IosResourceOptimizer with WidgetsBindingObserver {
   bool _attached = false;
   bool isEcoMode = false;
   bool isThermalThrottled = false;
+  Timer? _thermalPollTimer;
 
   /// Notifica a shaders y overlays de vidrio cuando iOS entra en ahorro o presión térmica.
   final ValueNotifier<bool> ecoModeNotifier = ValueNotifier<bool>(false);
@@ -37,13 +38,27 @@ class IosResourceOptimizer with WidgetsBindingObserver {
     _attached = true;
     WidgetsBinding.instance.addObserver(this);
     _applyCacheBudget(eco: false);
-    if (Platform.isIOS) unawaited(_syncDeviceState());
+    if (Platform.isIOS) {
+      unawaited(_syncDeviceState());
+      _startThermalPoll();
+    }
   }
 
   void detach() {
     if (!_attached) return;
     _attached = false;
+    _thermalPollTimer?.cancel();
+    _thermalPollTimer = null;
     WidgetsBinding.instance.removeObserver(this);
+  }
+
+  void _startThermalPoll() {
+    _thermalPollTimer?.cancel();
+    // Sondeo ligero cada 25s solo en primer plano iOS para reaccionar a thermalState serious/critical.
+    _thermalPollTimer = Timer.periodic(
+      const Duration(seconds: 25),
+      (_) => unawaited(_syncDeviceState()),
+    );
   }
 
   @override
@@ -56,6 +71,8 @@ class IosResourceOptimizer with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
+      _thermalPollTimer?.cancel();
+      _thermalPollTimer = null;
       if (Platform.isIOS ||
           NanoDevicePerformanceTier.instance.isLowRam ||
           isEcoMode) {
@@ -63,6 +80,7 @@ class IosResourceOptimizer with WidgetsBindingObserver {
       }
     } else if (state == AppLifecycleState.resumed && Platform.isIOS) {
       unawaited(_syncDeviceState());
+      _startThermalPoll();
     }
   }
 

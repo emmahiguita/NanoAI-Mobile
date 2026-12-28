@@ -110,7 +110,7 @@ extension ConversationDetailAttachmentsShare on _ConversationDetailSheetState {
           ? 'No se pudo abrir el archivo en WhatsApp.'
           : autoSend
           ? 'Archivo despachado. Entrega sin confirmar.'
-          : 'Archivo abierto en WhatsApp. Confirma all? el destinatario y el env?o.';
+          : 'Archivo abierto en WhatsApp. Confirma allí el destinatario y el envío.';
     });
     return opened;
   }

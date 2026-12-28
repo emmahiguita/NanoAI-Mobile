@@ -26,18 +26,22 @@ part 'bot_presets_seed.part.dart';
 
 class BotRepository {
   static const _storageKey = 'nano_bots_registry_v1';
+  static const _corruptBackupKey = 'nano_bots_registry_corrupt_backup_v1';
   static const _securitySkillMigrationKey = 'nano_security_skill_migrated_v1';
   static final BotRepository instance = BotRepository._();
   BotRepository._();
 
   final Map<String, BotDefinition> _cache = {};
   bool _initialized = false;
+  Future<void>? _initFuture;
 
-  Future<void> init() async {
-    if (_initialized) return;
+  Future<void> init() => _initialized ? Future<void>.value() : (_initFuture ??= _runInit());
+
+  Future<void> _runInit() async {
+    String? raw;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_storageKey);
+      raw = prefs.getString(_storageKey);
       if (raw != null && raw.isNotEmpty) {
         final list = jsonDecode(raw) as List;
         for (final item in list) {
@@ -47,16 +51,22 @@ class BotRepository {
           }
         }
       }
-      if (_cache.isEmpty) {
-        await _seedDefaultBots();
-      }
+      if (_cache.isEmpty) await _seedDefaultBots();
       await _ensureAutomationPresets();
       await _migrateSecuritySkills();
       _initialized = true;
     } catch (e) {
       debugPrint('[BotRepository] Error cargando bots: $e');
+      if (raw != null && raw.isNotEmpty) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_corruptBackupKey, raw);
+        } catch (_) {}
+      }
       if (_cache.isEmpty) await _seedDefaultBots();
       _initialized = true;
+    } finally {
+      _initFuture = null;
     }
   }
 

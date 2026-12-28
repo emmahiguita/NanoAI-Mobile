@@ -13,15 +13,19 @@ import 'dart:convert';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+part 'browser_media_capture_script.part.dart';
+
 /// Tipo de recurso detectado para elegir icono, extensión y MIME.
 enum BrowserMediaKind { video, audio, image }
 
-/// Candidato descargable encontrado en la página, con etiqueta legible opcional.
+/// Candidato descargable encontrado en la página, con etiqueta, nombre y MIME opcionales.
 class BrowserMediaCandidate {
   const BrowserMediaCandidate({
     required this.url,
     required this.kind,
     this.label,
+    this.filename,
+    this.mimeType,
   });
 
   /// URL absoluta (`https:`, `blob:` o `data:`).
@@ -30,8 +34,14 @@ class BrowserMediaCandidate {
   /// Naturaleza del recurso detectado.
   final BrowserMediaKind kind;
 
-  /// Título, alt o nombre sugerido leído del DOM.
+  /// Título, alt o calidad legible.
   final String? label;
+
+  /// Nombre real sugerido por el resolver nativo (ej. título de canción + extensión).
+  final String? filename;
+
+  /// Tipo MIME real del flujo (`audio/mp4`, `video/mp4`, `audio/mpeg`, etc.).
+  final String? mimeType;
 
   /// Indica si la URL es `blob:`/`data:` y requiere el extensor inline existente.
   bool get isInlineScheme {
@@ -50,7 +60,7 @@ abstract final class BrowserMediaCapture {
   ) async {
     try {
       final result = await controller.callAsyncJavaScript(
-        functionBody: _scanScript,
+        functionBody: _browserMediaScanScript,
       );
       final raw = result?.value;
       final text = raw is String ? raw : (raw == null ? '' : jsonEncode(raw));
@@ -67,10 +77,14 @@ abstract final class BrowserMediaCapture {
               _ => BrowserMediaKind.video,
             };
             final label = (item['label'] ?? '').toString();
+            final filename = (item['filename'] ?? '').toString();
+            final mimeType = (item['mimeType'] ?? '').toString();
             return BrowserMediaCandidate(
               url: url,
               kind: kind,
               label: label.isEmpty ? null : label,
+              filename: filename.isEmpty ? null : filename,
+              mimeType: mimeType.isEmpty ? null : mimeType,
             );
           })
           .where((candidate) => candidate.url.isNotEmpty)
@@ -100,20 +114,31 @@ abstract final class BrowserMediaCapture {
     };
   }
 
-  /// Propone un nombre seguro con extensión coherente cuando la URL no la trae.
+  /// Propone un nombre seguro priorizando el título/filename real del resolver nativo.
   static String suggestedName(BrowserMediaCandidate candidate, Uri? page) {
+    final preferred = candidate.filename?.trim() ?? '';
+    if (preferred.isNotEmpty && preferred.contains('.')) {
+      return preferred.replaceAll(RegExp(r'[/\\\x00-\x1f\x7f]'), '_');
+    }
     final uri = Uri.tryParse(candidate.url);
     var name = (uri != null && uri.pathSegments.isNotEmpty)
         ? uri.pathSegments.last
         : '';
     if (name.isEmpty || !name.contains('.')) {
+      final cleanLabel = (candidate.label ?? '')
+          .split('·')
+          .first
+          .replaceAll(RegExp(r'[^\w\- ]+'), '')
+          .trim()
+          .replaceAll(RegExp(r'\s+'), '_');
       final stamp = DateTime.now().millisecondsSinceEpoch.toString();
-      final host = (page?.host ?? '').replaceAll(RegExp(r'[^a-z0-9.]'), '');
-      final prefix = host.isEmpty ? candidate.kind.name : host;
-      name = 'nano_${prefix}_${stamp.substring(stamp.length - 6)}'
-          '.${_extensionFor(candidate.kind)}';
+      final prefix = cleanLabel.length >= 3
+          ? cleanLabel.substring(0, cleanLabel.length.clamp(3, 44))
+          : ((page?.host ?? '').replaceAll(RegExp(r'[^a-z0-9.]'), '').isEmpty
+              ? candidate.kind.name
+              : (page!.host).replaceAll(RegExp(r'[^a-z0-9.]'), ''));
+      name = '${prefix}_${stamp.substring(stamp.length - 4)}.${_extensionFor(candidate.kind)}';
     }
-    // Reemplaza separadores y controles para evitar rutas inválidas en Android.
     return name.replaceAll(RegExp(r'[/\\\x00-\x1f\x7f]'), '_');
   }
 
@@ -122,78 +147,4 @@ abstract final class BrowserMediaCapture {
     BrowserMediaKind.audio => 'm4a',
     BrowserMediaKind.image => 'jpg',
   };
-
-  /// Script autocontenido: prioriza el media en curso, metadatos y enlaces directos.
-  static const String _scanScript = r'''
-  const out = [];
-  const seen = new Set();
-  const absolute = (value) => {
-    if (!value) return '';
-    try { return new URL(value, location.href).href; } catch (_) { return ''; }
-  };
-  const push = (url, kind, label) => {
-    const resolved = absolute(url);
-    if (!resolved) return;
-    if (!/^(https?|blob|data):/i.test(resolved)) return;
-    if (/^data:/i.test(resolved) && kind !== 'image') return;
-    if (/\.(m3u8|mpd)(\?|#|$)/i.test(resolved)) return;
-    const key = kind + '|' + resolved;
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push({
-      url: resolved,
-      kind: kind,
-      label: String(label || '').replace(/\s+/g, ' ').trim().slice(0, 120)
-    });
-  };
-  document.querySelectorAll('video,audio').forEach((media) => {
-    const kind = media.tagName === 'AUDIO' ? 'audio' : 'video';
-    push(media.currentSrc || media.src || '', kind,
-      media.getAttribute('title') || media.getAttribute('aria-label') || document.title || '');
-  });
-  document.querySelectorAll('video source,audio source').forEach((source) => {
-    const parent = source.parentElement;
-    const kind = parent && parent.tagName === 'AUDIO' ? 'audio' : 'video';
-    push(source.src || source.getAttribute('src') || '', kind, '');
-  });
-  [
-    ['meta[property="og:video"]', 'video'],
-    ['meta[property="og:video:url"]', 'video'],
-    ['meta[property="og:video:secure_url"]', 'video'],
-    ['meta[name="twitter:player:stream"]', 'video'],
-    ['meta[property="og:audio"]', 'audio'],
-    ['meta[property="og:audio:url"]', 'audio'],
-    ['meta[property="og:image"]', 'image'],
-    ['meta[name="twitter:image"]', 'image']
-  ].forEach((entry) => {
-    const node = document.querySelector(entry[0]);
-    if (node) push(node.getAttribute('content') || '', entry[1], document.title || '');
-  });
-  document.querySelectorAll('script[type="application/ld+json"]').forEach((node) => {
-    try {
-      const walk = (value) => {
-        if (!value || typeof value !== 'object') return;
-        if (Array.isArray(value)) { value.forEach(walk); return; }
-        const media = value.contentUrl || value.embedUrl;
-        if (typeof media === 'string') push(media, 'video', value.name || document.title || '');
-        Object.values(value).forEach(walk);
-      };
-      walk(JSON.parse(node.textContent || '{}'));
-    } catch (_) {}
-  });
-  document.querySelectorAll('a[href]').forEach((anchor) => {
-    const href = anchor.getAttribute('href') || '';
-    const isImage = /\.(jpg|jpeg|png|webp|gif)(\?|#|$)/i.test(href);
-    const isAudio = /\.(m4a|mp3|ogg|opus|wav)(\?|#|$)/i.test(href);
-    const isVideo = /\.(mp4|webm|m4v)(\?|#|$)/i.test(href);
-    if (!isImage && !isAudio && !isVideo) return;
-    push(href, isImage ? 'image' : (isAudio ? 'audio' : 'video'),
-      anchor.textContent || anchor.getAttribute('title') || '');
-  });
-  document.querySelectorAll('img').forEach((img) => {
-    if (Math.max(img.naturalWidth || 0, img.width || 0) < 240) return;
-    push(img.currentSrc || img.src || '', 'image', img.alt || '');
-  });
-  return JSON.stringify(out.slice(0, 24));
-  ''';
 }

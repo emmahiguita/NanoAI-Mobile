@@ -21,8 +21,6 @@ class NanoCharmMissionStrip extends StatelessWidget {
     required this.skills,
     required this.missions,
     required this.onRunWeather,
-    required this.onRunHealth,
-    required this.onOpenVoice,
     required this.onToggleRainWatch,
     required this.onToggleSkill,
   });
@@ -33,8 +31,6 @@ class NanoCharmMissionStrip extends StatelessWidget {
   final List<NanoDistilledSkill> skills;
   final List<NanoMissionRecord> missions;
   final VoidCallback onRunWeather;
-  final VoidCallback onRunHealth;
-  final VoidCallback onOpenVoice;
   final ValueChanged<bool> onToggleRainWatch;
   final void Function(NanoDistilledSkill skill, bool enabled) onToggleSkill;
 
@@ -44,15 +40,15 @@ class NanoCharmMissionStrip extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.center,
-          children: [
-            _actionChip(cs, CupertinoIcons.mic_fill, 'Voz 1-toque', cs.primary, busy ? null : onOpenVoice),
-            _actionChip(cs, CupertinoIcons.cloud_rain, 'Clima en vivo', const Color(0xFF0284C7), busy ? null : onRunWeather),
-            _actionChip(cs, CupertinoIcons.shield_lefthalf_fill, 'Chequeo Nano', const Color(0xFF10B981), busy ? null : onRunHealth),
-          ],
+        Center(
+          child: FilledButton.tonalIcon(
+            onPressed: busy ? null : onRunWeather,
+            icon: Icon(CupertinoIcons.cloud_rain, size: 16, color: cs.onSurface),
+            label: Text(
+              'Consultar clima en vivo',
+              style: TextStyle(color: cs.onSurface, fontSize: 12.5, fontWeight: FontWeight.w600),
+            ),
+          ),
         ),
         const SizedBox(height: 12),
         SwitchListTile.adaptive(
@@ -96,22 +92,6 @@ class NanoCharmMissionStrip extends StatelessWidget {
       ],
     );
   }
-
-  Widget _actionChip(ColorScheme cs, IconData icon, String label, Color accent, VoidCallback? onTap) =>
-      OutlinedButton.icon(
-        onPressed: onTap,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: cs.surfaceContainerLow,
-          foregroundColor: cs.onSurface,
-          side: BorderSide(color: accent.withValues(alpha: 0.45)),
-          minimumSize: const Size(0, 36),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        ),
-        icon: Icon(icon, size: 15, color: accent),
-        label: Text(label, style: TextStyle(color: cs.onSurface, fontSize: 12.5, fontWeight: FontWeight.w600)),
-      );
 
   Widget _skillTile(BuildContext context, NanoDistilledSkill s) {
     final cs = Theme.of(context).colorScheme;

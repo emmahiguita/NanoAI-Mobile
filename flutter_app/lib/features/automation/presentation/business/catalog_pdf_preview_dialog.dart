@@ -43,7 +43,7 @@ class _CatalogPdfPreviewDialogState extends State<CatalogPdfPreviewDialog> {
       );
     } on Object {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           const SnackBar(content: Text('No fue posible compartir el catálogo en PDF.')),
         );
       }
@@ -62,7 +62,7 @@ class _CatalogPdfPreviewDialogState extends State<CatalogPdfPreviewDialog> {
       if (mounted) Navigator.of(context).pop();
     } on Object {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           const SnackBar(content: Text('No fue posible abrir el PDF.')),
         );
       }
@@ -111,7 +111,7 @@ class _CatalogPdfPreviewDialogState extends State<CatalogPdfPreviewDialog> {
                         style: TextStyle(color: visual.text, fontWeight: FontWeight.bold, fontSize: 15),
                       ),
                       Text(
-                        '$count productos listos para WhatsApp',
+                        '$count ${count == 1 ? "producto listo" : "productos listos"} para compartir',
                         style: TextStyle(color: visual.textMuted, fontSize: 12),
                       ),
                     ],
@@ -157,7 +157,7 @@ class _CatalogPdfPreviewDialogState extends State<CatalogPdfPreviewDialog> {
                   : const Text('Compartir catálogo'),
               style: FilledButton.styleFrom(
                 backgroundColor: visual.accent,
-                foregroundColor: visual.isDark ? Colors.black : Colors.white,
+                foregroundColor: visual.onAccent,
                 padding: const EdgeInsets.symmetric(vertical: 11),
               ),
             ),

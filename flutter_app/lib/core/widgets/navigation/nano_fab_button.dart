@@ -1,11 +1,9 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../features/chat/nano_everywhere/nano_floating_wrapper.dart';
 import '../../theme/nano_motion.dart';
-import 'nano_liquid_playground.dart';
 import 'nano_navigation_owl_face.dart';
 import 'nano_nav_mode_provider.dart';
 import 'nano_owl_flight.dart';
@@ -92,12 +90,7 @@ class _NanoFabButtonState extends ConsumerState<NanoFabButton> {
             onLongPress: () {
               if (ref.read(nanoOwlFlightProvider).hidden.value) return;
               HapticFeedback.mediumImpact();
-              // En producción abre el Búho Flotante; el playground queda solo para debug.
-              if (kDebugMode) {
-                NanoLiquidPlayground.show(context);
-              } else {
-                NanoFloatingWrapper.expand();
-              }
+              NanoFloatingWrapper.expand();
             },
             onPanStart: _startPan,
             onPanUpdate: _updatePan,

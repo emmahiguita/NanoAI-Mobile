@@ -39,8 +39,11 @@ class DevicePermissionsChannelHandler(
     private val shizukuBridge = ShizukuPermissionBridge(activity)
     private val shizukuNetwork = ShizukuNetworkBridge(activity)
 
-    /** Libera el listener de Shizuku y rechaza resultados pendientes al destruir la Activity. */
-    fun close() = shizukuBridge.close()
+    /** Libera los puentes de Shizuku y rechaza resultados pendientes al destruir la Activity. */
+    fun close() {
+        shizukuBridge.close()
+        shizukuNetwork.close()
+    }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {

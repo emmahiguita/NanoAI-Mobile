@@ -31,6 +31,7 @@ import 'package:nanoai/core/theme/design_tokens.dart';
 import 'package:nanoai/core/theme/nano_breakpoint.dart';
 import 'package:nanoai/core/theme/nano_motion.dart';
 import 'package:nanoai/features/automation/presentation/widgets/nano_glass_dialog.dart';
+import 'package:nanoai/core/widgets/nano_snack_bar.dart';
 import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import 'package:nanoai/core/widgets/live_animations.dart';
 import 'package:nanoai/core/widgets/nano_components.dart';
@@ -63,6 +64,7 @@ part 'chat_screen_composer_controls.part.dart';
 part 'chat_screen_actions.part.dart';
 part 'chat_screen_exports.part.dart';
 part 'chat_screen_landscape.part.dart';
+part 'chat_screen_message_list.part.dart';
 part 'chat_screen_dialogs.part.dart';
 part 'chat_screen_reading_mode.part.dart';
 part 'chat_screen_reading_controls.part.dart';
@@ -71,10 +73,19 @@ part 'chat_screen_attachments_view.part.dart';
 part 'chat_screen_reading_helpers.part.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key, this.startVoiceMode = false});
+  const ChatScreen({
+    super.key,
+    this.startVoiceMode = false,
+    this.openTerminalOnStart = false,
+    this.initialTerminalCommand,
+  });
 
   /// Inicia automáticamente la conversación continua por voz al abrir desde la barra.
   final bool startVoiceMode;
+  /// Abre directamente la terminal integrada dentro del Chat (ej. desde `/chat?terminal=1`).
+  final bool openTerminalOnStart;
+  /// Comando inicial opcional a despachar en la terminal integrada al abrirla.
+  final String? initialTerminalCommand;
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -97,9 +108,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   // el loop vive en ChatNotifier (la voz es I/O del MISMO send()).
   bool _conversationActive = false;
   bool _isReadingMode = false;
-  bool _desktopTerminalOpen = false;
+  bool _terminalOpen = false;
+  bool _terminalMounted = false;
   bool _streamScrollScheduled = false;
   String? _streamedMessageId;
+
+  /// Alterna la consola integrada montando su árbol PTY únicamente bajo demanda.
+  void _toggleTerminal() {
+    setState(() {
+      _terminalOpen = !_terminalOpen;
+      if (_terminalOpen) _terminalMounted = true;
+    });
+  }
+
+  /// Oculta la consola integrada conservando el estado de su sesión en segundo plano.
+  void _closeTerminal() {
+    if (_terminalOpen) setState(() => _terminalOpen = false);
+  }
 
   /// Máximo de caracteres de un archivo adjunto que se insertan en el input.
   static const _maxAttachChars = 8000;
@@ -109,6 +134,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    _terminalOpen = widget.openTerminalOnStart;
+    _terminalMounted = widget.openTerminalOnStart;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // Registra post-frame para evitar notifyListeners durante build del árbol padre.
@@ -125,6 +152,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         unawaited(_toggleConversation());
       }
     });
+  }
+
+  /// Sincroniza la apertura de terminal o voz cuando el router reutiliza esta instancia.
+  @override
+  void didUpdateWidget(covariant ChatScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.openTerminalOnStart &&
+        (!oldWidget.openTerminalOnStart ||
+            widget.initialTerminalCommand != oldWidget.initialTerminalCommand)) {
+      setState(() {
+        _terminalOpen = true;
+        _terminalMounted = true;
+      });
+    }
+    if (widget.startVoiceMode && !oldWidget.startVoiceMode && !_conversationActive) {
+      unawaited(_toggleConversation());
+    }
   }
 
   /// Libera los borradores, registro de drawer y focos del chat.

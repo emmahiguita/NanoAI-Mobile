@@ -3,6 +3,8 @@ package dev.nanoai.mobile.channels
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
@@ -114,6 +116,28 @@ internal object DocumentScannerHelper {
             return
         }
         result.success(null)
+    }
+
+    /** Abre un archivo local en apps externas usando FileProvider (`content://`). */
+    fun openMediaFile(activity: Activity, file: File, result: MethodChannel.Result) {
+        if (!file.exists()) {
+            result.success(false)
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
+            val ext = file.extension.lowercase()
+            val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+                ?: if (ext in setOf("mp4", "mov", "mkv", "webm", "m4v", "3gp")) "video/*" else "*/*"
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            activity.startActivity(intent)
+            result.success(true)
+        } catch (_: Throwable) {
+            result.success(false)
+        }
     }
 
     private fun copyUri(activity: Activity, uri: Uri, target: File): Boolean = try {

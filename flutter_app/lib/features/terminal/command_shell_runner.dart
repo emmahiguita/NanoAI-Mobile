@@ -95,7 +95,9 @@ class CommandShellRunner {
         duration: started.elapsed,
         path: 'bang',
       );
-    } else if (!x.isAndroid && x.realFs?.hasRealShell != true) {
+    } else if (!x.isAndroid && x.realFs?.hasRealShell == true) {
+      await x.realFs!.runShell(shellCmd, out: x.out);
+    } else if (!x.isAndroid) {
       await IosShellInterpreter.runLine(shellCmd, x);
     } else {
       x.out('! : shell no disponible (binarios no extraídos)', Ln.stderr);

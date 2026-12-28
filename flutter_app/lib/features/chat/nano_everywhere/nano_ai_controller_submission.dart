@@ -30,14 +30,20 @@ extension NanoAiControllerSubmission on NanoAiController {
     _turnActive = true;
     _voiceTurnOwner = voice?.owner;
     final token = ++_requestId;
-    // Si el usuario pega un enlace directo en modo Conversar, lo enruta al
-    // detector multimedia sin exigirle cambiar manualmente a «Descargar enlace».
+    // Enlace directo o petición explícita de descarga con URL entra al detector multimedia;
+    // una pregunta normal con URL («resume https://...») permanece en el chat.
     final isBareUrl = RegExp(r'^https?://\S+$', caseSensitive: false)
         .hasMatch(prompt);
+    final isExplicitDownload = RegExp(
+      r'\b(descarg\w*|baja\w*|download|extrae\w*|guarda\w*)\b.*https?://|https?://.*\b(descarg\w*|baja\w*|mp3|mp4)\b',
+      caseSensitive: false,
+    ).hasMatch(prompt);
     final resolvedMode = requestedMode ??
         (voice != null
             ? NanoMode.quick
-            : (mode == NanoMode.quick && isBareUrl ? NanoMode.media : mode));
+            : (mode == NanoMode.quick && (isBareUrl || isExplicitDownload)
+                  ? NanoMode.media
+                  : mode));
     // Permite que comandos de voz explícitos (ej. @dom) soliciten NanoMode.action sin romper quick por defecto.
     final turnMode = switch (resolvedMode) {
       NanoMode.action => NanoMode.action,

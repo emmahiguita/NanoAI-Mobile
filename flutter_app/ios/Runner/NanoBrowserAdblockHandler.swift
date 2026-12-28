@@ -6,14 +6,14 @@ import WebKit
 internal final class NanoBrowserAdblockHandler: NanoChannelHandler {
   private weak var controller: FlutterViewController?
   private var channel: FlutterMethodChannel?
-  private var rules: [String: WKContentRuleList] = [:]
-  private var latestRule: WKContentRuleList?
+  private var rules: [String: [WKContentRuleList]] = [:]
+  private var latestRules: [WKContentRuleList] = []
   private var generations: [String] = []
   private var requestedRuleID: String?
   private var preparations: [String: [FlutterResult]] = [:]
   private var views: [String: WeakBrowserView] = [:]
   private var bindings: [String: BrowserRuleBinding] = [:]
-  private let applied = NSMapTable<WKWebView, WKContentRuleList>(
+  private let applied = NSMapTable<WKWebView, NSArray>(
     keyOptions: .weakMemory, valueOptions: .strongMemory)
 
   /// Limita la búsqueda de WebViews a la jerarquía Flutter de este engine.
@@ -28,46 +28,60 @@ internal final class NanoBrowserAdblockHandler: NanoChannelHandler {
         result(FlutterError(code: "ADBLOCK_ARGUMENTS", message: "Canal no disponible", details: nil))
         return
       }
-      if call.method == "prepare", let id = args["id"] as? String, let json = args["json"] as? String {
-        self.prepare(id: id, json: json, result: result)
+      if call.method == "prepare", let id = args["id"] as? String {
+        let chunks = (args["chunks"] as? [String]) ?? (args["json"] as? String).map { [$0] } ?? []
+        self.prepare(id: id, chunks: chunks, result: result)
       } else if call.method == "bind", let token = args["token"] as? String, let id = args["id"] as? String {
         self.bind(token: token, id: id, enabled: args["enabled"] as? Bool ?? true, result: result)
       } else { result(FlutterMethodNotImplemented) }
     }
   }
 
-  /// Un fallo devuelve error y no altera ninguna lista aplicada a una vista.
-  private func prepare(id: String, json: String, result: @escaping FlutterResult) {
-    guard id.hasPrefix("nano_brave_"), json.utf8.count <= 48 * 1024 * 1024 else {
+  /// Compila bloques <= 40k reglas en paralelo; nunca borra el bloqueo anterior si falla.
+  private func prepare(id: String, chunks: [String], result: @escaping FlutterResult) {
+    let totalBytes = chunks.reduce(0) { $0 + $1.utf8.count }
+    guard id.hasPrefix("nano_brave_"), !chunks.isEmpty, totalBytes <= 48 * 1024 * 1024 else {
       result(FlutterError(code: "ADBLOCK_RULES", message: "Filtros inválidos", details: nil))
       return
     }
     requestedRuleID = id
-    if let rule = rules[id] { activate(rule, id: id); result(true); return }
+    if let cached = rules[id] { activate(cached, id: id); result(true); return }
     if preparations[id] != nil { preparations[id]?.append(result); return }
     preparations[id] = [result]
-    let store = WKContentRuleListStore.default()
-    store?.lookUpContentRuleList(forIdentifier: id) { [weak self] cached, _ in
-      DispatchQueue.main.async {
-        guard let self = self, self.preparations[id] != nil else { return }
+    guard let store = WKContentRuleListStore.default() else {
+      finishPreparation(id: id, compiled: [], error: nil); return
+    }
+    let group = DispatchGroup()
+    var compiled = Array<WKContentRuleList?>(repeating: nil, count: chunks.count)
+    var lastError: Error?
+    for (idx, chunkJson) in chunks.enumerated() {
+      let chunkId = "\(id)_\(idx)"
+      group.enter()
+      store.lookUpContentRuleList(forIdentifier: chunkId) { cached, _ in
         if let cached = cached {
-          self.finishPreparation(id: id, rule: cached, error: nil)
-        } else {
-          store?.compileContentRuleList(forIdentifier: id, encodedContentRuleList: json) { [weak self] rule, error in
-            DispatchQueue.main.async { self?.finishPreparation(id: id, rule: rule, error: error) }
+          DispatchQueue.main.async { compiled[idx] = cached; group.leave() }
+          return
+        }
+        store.compileContentRuleList(forIdentifier: chunkId, encodedContentRuleList: chunkJson) { rule, err in
+          DispatchQueue.main.async {
+            compiled[idx] = rule
+            if let err = err { lastError = err }
+            group.leave()
           }
         }
       }
     }
-    if store == nil { finishPreparation(id: id, rule: nil, error: nil) }
+    group.notify(queue: .main) { [weak self] in
+      self?.finishPreparation(id: id, compiled: compiled.compactMap { $0 }, error: lastError)
+    }
   }
 
-  /// Una compilación antigua o fallida no puede sustituir la generación vigente.
-  private func finishPreparation(id: String, rule: WKContentRuleList?, error: Error?) {
+  /// Una compilación antigua o vacía no puede sustituir la generación vigente.
+  private func finishPreparation(id: String, compiled: [WKContentRuleList], error: Error?) {
     guard let callbacks = preparations.removeValue(forKey: id) else { return }
     let response: Any
-    if let rule = rule, requestedRuleID == id {
-      activate(rule, id: id)
+    if !compiled.isEmpty, requestedRuleID == id {
+      activate(compiled, id: id)
       response = true
     } else {
       response = FlutterError(code: "ADBLOCK_COMPILE",
@@ -77,31 +91,33 @@ internal final class NanoBrowserAdblockHandler: NanoChannelHandler {
   }
 
   /// Actualiza únicamente las vistas con protección activa, incluido el reproductor.
-  private func activate(_ rule: WKContentRuleList, id: String) {
-    rules[id] = rule
-    latestRule = rule
+  private func activate(_ lists: [WKContentRuleList], id: String) {
+    rules[id] = lists
+    latestRules = lists
     generations.removeAll { $0 == id }
     generations.append(id)
     views = views.filter { $0.value.view != nil }
     for entry in views.values where entry.enabled {
-      if let view = entry.view { apply(rule, to: view) }
+      if let view = entry.view { apply(lists, to: view) }
     }
     if generations.count > 2 {
       let old = generations.removeFirst()
-      rules[old] = nil
-      WKContentRuleListStore.default()?.removeContentRuleList(forIdentifier: old) { _ in }
+      let removed = rules.removeValue(forKey: old) ?? []
+      for item in removed {
+        WKContentRuleListStore.default()?.removeContentRuleList(forIdentifier: item.identifier) { _ in }
+      }
     }
   }
 
   /// Identifica la vista por su marcador aislado y conserva su propia preferencia.
   private func bind(token: String, id: String, enabled: Bool, result: @escaping FlutterResult) {
-    guard id.hasPrefix("nano_brave_"), latestRule != nil else {
+    guard id.hasPrefix("nano_brave_"), !latestRules.isEmpty else {
       result(FlutterError(code: "ADBLOCK_GENERATION", message: "Filtros no preparados", details: nil))
       return
     }
     if let entry = views[token], let view = entry.view {
       entry.enabled = enabled
-      apply(enabled ? latestRule : nil, to: view)
+      apply(enabled ? latestRules : [], to: view)
       result(true)
       return
     }
@@ -141,20 +157,20 @@ internal final class NanoBrowserAdblockHandler: NanoChannelHandler {
     if let view = view {
       views = views.filter { $0.value.view != nil }
       views[token] = WeakBrowserView(view, enabled: binding.enabled)
-      apply(binding.enabled ? latestRule : nil, to: view)
+      apply(binding.enabled ? latestRules : [], to: view)
     }
     for callback in binding.callbacks { callback(view != nil) }
   }
 
-  /// Retira únicamente la lista que Nano aplicó a esa vista.
-  private func apply(_ rule: WKContentRuleList?, to view: WKWebView) {
-    let previous = applied.object(forKey: view)
-    if previous?.identifier == rule?.identifier { return }
+  /// Retira únicamente las listas que Nano aplicó a esa vista y añade la nueva generación.
+  private func apply(_ lists: [WKContentRuleList], to view: WKWebView) {
+    let previous = (applied.object(forKey: view) as? [WKContentRuleList]) ?? []
+    if previous.map({ $0.identifier }) == lists.map({ $0.identifier }) { return }
     let content = view.configuration.userContentController
-    if let rule = rule { content.add(rule) }
-    if let previous = previous { content.remove(previous) }
-    if let rule = rule { applied.setObject(rule, forKey: view) }
-    else { applied.removeObject(forKey: view) }
+    for item in lists { content.add(item) }
+    for item in previous { content.remove(item) }
+    if lists.isEmpty { applied.removeObject(forKey: view) }
+    else { applied.setObject(lists as NSArray, forKey: view) }
   }
 
   /// Recorre vistas nativas, sin acceder a propiedades privadas del plugin.
@@ -168,7 +184,7 @@ internal final class NanoBrowserAdblockHandler: NanoChannelHandler {
     channel?.setMethodCallHandler(nil)
     channel = nil
     rules.removeAll()
-    latestRule = nil
+    latestRules.removeAll()
     requestedRuleID = nil
     generations.removeAll()
     views.removeAll()

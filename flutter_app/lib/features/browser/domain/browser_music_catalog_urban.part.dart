@@ -14,7 +14,7 @@ const List<_MusicGenreEntry> _musicUrbanMelodicCatalog = [
     tag: 'afro',
     label: 'Afrotrap / Afrobeats Session',
     keywords: ['afrotrap', 'afrobeats', 'afrobeat', 'amapiano', 'afro'],
-    neighbors: ['reggaeton', 'rnb', 'dembow', 'house'],
+    neighbors: ['tropical_flow', 'dancehall', 'champeta', 'dembow'],
     queries: [
       'afrotrap afrobeats type beat instrumental pro',
       'amapiano afrobeat chill bounce beat studio',
@@ -25,7 +25,7 @@ const List<_MusicGenreEntry> _musicUrbanMelodicCatalog = [
     tag: 'dembow',
     label: 'Dembow / Perreo Club Beat',
     keywords: ['dembow', 'guaracha', 'alofoke'],
-    neighbors: ['reggaeton', 'afro', 'corridos', 'house'],
+    neighbors: ['reggaeton', 'dancehall', 'moombahton', 'afro'],
     queries: [
       'dembow dominicano instrumental pista club',
       'hard dembow perreo flow type beat pro',
@@ -36,7 +36,7 @@ const List<_MusicGenreEntry> _musicUrbanMelodicCatalog = [
     tag: 'reggaeton',
     label: 'Reggaetón / Urbano Melódico',
     keywords: ['reggaeton', 'reggaetón', 'perreo', 'feid', 'mora', 'bad bunny'],
-    neighbors: ['afro', 'dembow', 'rnb', 'trap'],
+    neighbors: ['dembow', 'tropical_flow', 'dancehall', 'bachata_beat'],
     queries: [
       'reggaeton dark perreo type beat instrumental',
       'melodic reggaeton synth flow beat studio',
@@ -83,7 +83,7 @@ const List<_MusicGenreEntry> _musicUrbanMelodicCatalog = [
     neighbors: ['synth', 'afro', 'phonk', 'dembow'],
     queries: [
       'groovy afro deep house instrumental mix',
-      'melodic tech house club session pro',
+      'melodic tech house instrumental beat session pro',
       'underground house bassline groove mix',
     ],
   ),

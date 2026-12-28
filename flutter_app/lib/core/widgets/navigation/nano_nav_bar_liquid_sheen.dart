@@ -57,6 +57,7 @@ class _NanoNavBarLiquidSheenState extends State<NanoNavBarLiquidSheen>
   bool _foreground = true;
   bool _interactive = false;
   bool _running = false;
+  bool _syncScheduled = false;
   double _smoothDeform = 0.0;
 
   @override
@@ -98,7 +99,7 @@ class _NanoNavBarLiquidSheenState extends State<NanoNavBarLiquidSheen>
     final allow =
         _foreground &&
         _interactive &&
-        TickerMode.of(context) &&
+        TickerMode.valuesOf(context).enabled &&
         !MediaQuery.disableAnimationsOf(context) &&
         !IosResourceOptimizer.instance.isEcoMode;
     if (allow == _running) return;
@@ -146,7 +147,15 @@ class _NanoNavBarLiquidSheenState extends State<NanoNavBarLiquidSheen>
     final nowInteractive = targetDeform > 0.01;
     if (nowInteractive != _interactive) {
       _interactive = nowInteractive;
-      _sync();
+      // Difiere la sincronización GPU/giroscopio al post-frame para no ejecutar
+      // efectos secundarios de ticker ni timers durante build().
+      if (!_syncScheduled) {
+        _syncScheduled = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _syncScheduled = false;
+          if (mounted) _sync();
+        });
+      }
     }
     return IgnorePointer(
       child: RepaintBoundary(

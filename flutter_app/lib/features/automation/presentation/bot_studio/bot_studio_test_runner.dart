@@ -1,6 +1,7 @@
 import '../../domain/bot/bot_definition.dart';
 import '../../domain/bot/bot_event.dart';
 import '../../engine/bot/bot_agent_dispatcher.dart';
+import '../../engine/bot/bot_cancellation_token.dart';
 import '../../engine/bot/bot_execution_result.dart';
 import '../../engine/bot/bot_tool_call_extractor.dart';
 
@@ -14,6 +15,7 @@ abstract final class BotStudioTestRunner {
     required List<Map<String, String>> history,
     required BotAgentDispatcher dispatcher,
     bool confirmed = false,
+    BotCancellationToken? cancelToken,
   }) {
     final pending = confirmed
         ? BotToolCallExtractor.pendingPayloadFrom(lastResult)
@@ -37,6 +39,7 @@ abstract final class BotStudioTestRunner {
       recentHistory: List<Map<String, String>>.unmodifiable(history),
       confirmed: confirmed,
       ownerInitiated: true,
+      cancelToken: cancelToken,
     );
   }
 }

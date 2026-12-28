@@ -1,12 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../keyboard_mapper.dart';
 
-/// Barra de accesorios táctiles compacta para terminal interactiva (CLI y Linux).
+/// Barra única de teclas táctiles cuando el PTY está activo en móvil.
 ///
-/// Cada tecla envía la entrada literal que espera la PTY para que la
-/// aplicación interactiva decida cómo responder.
+/// Incluye Enter, Esc, Pegar, cursores, Tab y Ctrl+C/D enviando bytes literales
+/// al PTY y evitando duplicar `TerminalCommandAccessoryBar`.
 class TerminalKeysRow extends StatelessWidget {
   final ValueChanged<List<int>> onWriteBytes;
   final VoidCallback onEnter;
@@ -23,6 +25,7 @@ class TerminalKeysRow extends StatelessWidget {
   static const _keys = [
     ('Enter', LogicalKeyboardKey.enter, false),
     ('Esc', LogicalKeyboardKey.escape, false),
+    ('Pegar', null, false),
     ('↑', LogicalKeyboardKey.arrowUp, false),
     ('↓', LogicalKeyboardKey.arrowDown, false),
     ('←', LogicalKeyboardKey.arrowLeft, false),
@@ -34,8 +37,13 @@ class TerminalKeysRow extends StatelessWidget {
     ('AvPág', LogicalKeyboardKey.pageDown, false),
   ];
 
-  /// Delega Enter al editor y comparte con el teclado físico el mapa de teclas.
-  void _press(LogicalKeyboardKey key, bool control) {
+  /// Delega Enter al editor, pega texto UTF-8 o envía bytes PTY del teclado.
+  Future<void> _press(LogicalKeyboardKey? key, bool control) async {
+    if (key == null) {
+      final clip = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+      if (clip != null && clip.isNotEmpty) onWriteBytes(utf8.encode(clip));
+      return;
+    }
     if (key == LogicalKeyboardKey.enter) {
       onEnter();
       return;

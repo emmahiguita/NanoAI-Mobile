@@ -28,8 +28,10 @@ extension _BrowserDevToolsSectionBody on _BrowserServiceInspectorSheetState {
   }
 
   /// Registra la sonda JS en `AT_DOCUMENT_START` y la ejecuta en vivo sobre el DOM actual.
+  /// Protege el vídeo activo ante el redimensionado del WebView al abrir DevTools.
   void _attachProbe(InAppWebViewController? ctrl) {
     if (ctrl == null) return;
+    ctrl.evaluateJavascript(source: 'window.__nanoMediaBridge?.markBackground?.(3500);');
     ctrl.addUserScript(
       userScript: UserScript(
         groupName: BrowserServiceInspector.scriptGroup,

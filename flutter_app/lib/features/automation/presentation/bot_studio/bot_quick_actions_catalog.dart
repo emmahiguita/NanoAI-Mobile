@@ -152,6 +152,19 @@ abstract final class BotQuickActionsCatalog {
           icon: Icons.terminal_rounded,
           command: 'alpine: cat /etc/os-release && uname -a',
         ),
+      if (skills.contains('skill_sales_catalog')) ...const [
+        BotQuickAction(label: 'Catálogo', icon: Icons.inventory_2_outlined, command: 'catalogo:'),
+        BotQuickAction(label: 'Stock', icon: Icons.fact_check_outlined, command: 'stock:'),
+        BotQuickAction(label: 'Agenda', icon: Icons.calendar_today_outlined, command: 'citas:'),
+      ],
+      if (skills.contains('skill_document_intelligence')) ...const [
+        BotQuickAction(label: 'Calcular', icon: Icons.calculate_outlined, command: 'calcular: ', autoRun: false),
+        BotQuickAction(label: 'Lógica', icon: Icons.rule_rounded, command: 'logica: ', autoRun: false),
+      ],
+      if (skills.contains('skill_mcp'))
+        const BotQuickAction(label: 'Estado MCP', icon: Icons.hub_outlined, command: 'mcp: status'),
+      if (skills.contains('skill_memory'))
+        const BotQuickAction(label: 'Memoria', icon: Icons.bookmark_border_rounded, command: 'memoria:'),
     ];
   }
 }

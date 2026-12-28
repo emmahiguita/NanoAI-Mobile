@@ -17,17 +17,15 @@ abstract final class BrowserDataSaverBlocker {
       return null;
     }
 
-    if (dataSaver || musicMode) {
-      final lowerPath = path.toLowerCase();
-      if (_isBackgroundTelemetryPath(lowerPath)) return _noContent();
-      final ytImage = host == 'ytimg.com' || host.endsWith('.ytimg.com');
-      if (ytImage && (path.startsWith('/sb/') || path.startsWith('/an_webp/'))) {
-        return _noContent();
-      }
+    final lowerPath = path.toLowerCase();
+    // Bloquea siempre telemetría de fondo y sprites hover de YouTube: ahorra Wi-Fi/CPU sin afectar vídeo ni audio.
+    if (_isBackgroundTelemetryPath(lowerPath)) return _noContent();
+    final ytImage = host == 'ytimg.com' || host.endsWith('.ytimg.com');
+    if (ytImage && (path.startsWith('/sb/') || path.startsWith('/an_webp/'))) {
+      return _noContent();
     }
 
     if (dataSaver) {
-      final lowerPath = path.toLowerCase();
       if (_isHeavyFontPath(lowerPath) || lowerPath.endsWith('.gif')) {
         return _noContent();
       }

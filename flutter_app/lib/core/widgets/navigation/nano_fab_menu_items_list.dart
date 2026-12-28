@@ -1,6 +1,6 @@
-// nano_fab_menu_items_list.dart — Columna escalonada de los 7 accesos del Nano FAB.
-// QUÉ HACE: Presenta los 7 destinos del menú del búho con entrada escalonada desde abajo.
-// CÓMO FUNCIONA: Preasigna y libera sus 7 CurvedAnimation en el ciclo de vida del State,
+// nano_fab_menu_items_list.dart — Columna escalonada de los 5 accesos del Nano FAB.
+// QUÉ HACE: Presenta los 5 destinos del menú del búho con entrada escalonada desde abajo.
+// CÓMO FUNCIONA: Preasigna y libera sus 5 CurvedAnimation en el ciclo de vida del State,
 // usando SingleChildScrollView + Column (evita el recálculo intrínseco de shrinkWrap).
 // POR QUÉ EXISTE: Elimina fugas de CurvedAnimation por cuadro que trababan la apertura del FAB.
 library;
@@ -14,19 +14,9 @@ import '../../../features/chat/nano_everywhere/nano_floating_wrapper.dart';
 import '../../../features/automation/presentation/business/business_library_section_tabs.dart';
 import 'nano_fab_menu_item.dart';
 
-/// Columna de 7 accesos contextuales del Nano FAB con entrada escalonada sin fugas.
-///
-/// 1. Qué hace: Construye las 7 filas monocromas del menú FAB en el orden aprobado.
-/// 2. Para qué sirve: Da acceso inmediato a Navegación, Mensajería, Búho Flotante,
-///    Promociones, Negocio, Tienda y Biblioteca sobre el dock.
-/// 3. Cómo funciona: Precalcula una [CurvedAnimation] por fila al montar o cambiar
-///    [progress] y las libera todas en [dispose], evitando crear objetos por frame.
-/// 4. Entradas y salidas: Recibe [progress] y callbacks de cierre, drawer y secciones.
-/// 5. Dependencias: [AppRouter], [NanoFloatingWrapper], [NanoFabMenuItem], [NanoMotion].
-/// 6. Estado modificado: Solo el listado interno de curvas de animación por ítem.
-/// 7. Errores controlados: Omite el escalonado bajo movimiento reducido y permite scroll
-///    vertical cuando la altura disponible se reduce (teclado, horizontal o texto grande).
-/// 8. Responsabilidad arquitectónica: Core/Presentation (lista de destinos del FAB).
+/// Columna de 5 accesos contextuales del Nano FAB con entrada escalonada sin fugas.
+/// Precalcula una [CurvedAnimation] por fila y la libera en [dispose], omitiendo
+/// el escalonado bajo movimiento reducido y permitiendo scroll vertical seguro.
 class NanoFabMenuItemsList extends StatefulWidget {
   const NanoFabMenuItemsList({
     super.key,
@@ -46,7 +36,7 @@ class NanoFabMenuItemsList extends StatefulWidget {
 }
 
 class _NanoFabMenuItemsListState extends State<NanoFabMenuItemsList> {
-  static const int _itemCount = 4;
+  static const int _itemCount = 5;
   final List<CurvedAnimation> _itemCurves = [];
   final List<Animation<Offset>> _itemSlides = [];
 
@@ -66,7 +56,7 @@ class _NanoFabMenuItemsListState extends State<NanoFabMenuItemsList> {
     }
   }
 
-  /// Libera las 7 curvas escalonadas para evitar listeners huérfanos en el controlador.
+  /// Libera las 5 curvas escalonadas para evitar listeners huérfanos en el controlador.
   @override
   void dispose() {
     _disposeAnimations();
@@ -120,7 +110,7 @@ class _NanoFabMenuItemsListState extends State<NanoFabMenuItemsList> {
     );
   }
 
-  /// Presenta los 5 accesos exclusivos del búho (sin duplicar los ítems de Inicio).
+  /// Presenta los 5 accesos únicos del búho flotando sin duplicar Inicio ni Menú Lateral.
   @override
   Widget build(BuildContext context) {
     final reduced = NanoMotion.reduceMotion(context);
@@ -134,11 +124,6 @@ class _NanoFabMenuItemsListState extends State<NanoFabMenuItemsList> {
         },
       ),
       (
-        CupertinoIcons.sparkles,
-        'Nano Charm · Ciclo Vivo',
-        () => _pushRoute('/charm'),
-      ),
-      (
         CupertinoIcons.circle_grid_hex,
         'Búho Flotante',
         () {
@@ -148,37 +133,45 @@ class _NanoFabMenuItemsListState extends State<NanoFabMenuItemsList> {
         },
       ),
       (
-        CupertinoIcons.chat_bubble_2,
-        'Mensajería',
-        () => _pushRoute('/automation/messages'),
+        CupertinoIcons.briefcase,
+        'Nano Negocio',
+        () => _pushRoute('/business'),
+      ),
+      (
+        CupertinoIcons.bag,
+        'Tienda',
+        () => widget.onOpenSection(BusinessLibrarySection.store),
+      ),
+      (
+        CupertinoIcons.tag,
+        'Promociones Nano',
+        () => _pushRoute('/promotions'),
       ),
     ];
 
-    return SizedBox(
-      width: 214,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.56,
-        ),
-        child: SingleChildScrollView(
-          primary: false,
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (var i = 0; i < destinations.length; i++)
-                _wrapStaggered(
-                  i,
-                  reduced,
-                  NanoFabMenuItem(
-                    icon: destinations[i].$1,
-                    label: destinations[i].$2,
-                    onTap: destinations[i].$3,
-                  ),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: 260,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.62,
+      ),
+      child: SingleChildScrollView(
+        primary: false,
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var i = 0; i < destinations.length; i++)
+              _wrapStaggered(
+                i,
+                reduced,
+                NanoFabMenuItem(
+                  icon: destinations[i].$1,
+                  label: destinations[i].$2,
+                  onTap: destinations[i].$3,
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );

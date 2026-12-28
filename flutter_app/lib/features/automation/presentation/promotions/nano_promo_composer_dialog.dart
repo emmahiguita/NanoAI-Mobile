@@ -101,9 +101,10 @@ class _NanoPromoComposerDialogState extends State<NanoPromoComposerDialog> {
     );
 
     if (mounted) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
       setState(() => _isSending = false);
       Navigator.of(context).pop(ok);
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger?.showSnackBar(
         SnackBar(
           content: Text(ok ? '¡Publicidad con imagen enviada!' : 'Error al enviar notificación.'),
           duration: const Duration(seconds: 3),

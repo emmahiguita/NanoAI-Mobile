@@ -36,50 +36,54 @@ class NanoAssistantComposer extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface.withValues(alpha: .35),
-        borderRadius: BorderRadius.circular(25),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 4, 5, 4),
+        padding: const EdgeInsets.fromLTRB(4, 3, 4, 3),
         child: Row(
           children: [
             if (onAdd != null && !screenReaderMode)
               Builder(
                 builder: (anchor) => IconButton(
+                  constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
                   tooltip: 'Adjuntos y complementos',
                   onPressed: busy || isListening ? null : () => onAdd!(anchor),
-                  icon: const Icon(Icons.add_rounded, size: 22),
+                  icon: const Icon(Icons.add_rounded, size: 20),
                 ),
               ),
             Expanded(
               child: screenReaderMode
                   ? Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       child: Text(
                         'Texto accesible de la app activa',
-                        style: TextStyle(color: colors.onSurfaceVariant),
+                        style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
                       ),
                     )
                   : TextField(
                       controller: input,
                       readOnly: busy || isListening,
                       minLines: 1,
-                      maxLines: compact ? 2 : 4,
+                      maxLines: compact ? 2 : 3,
                       textInputAction: TextInputAction.send,
                       onSubmitted: busy || isListening ? null : (_) => onSend(),
                       style: Theme.of(
                         context,
-                      ).textTheme.bodyMedium?.copyWith(color: colors.onSurface),
+                      ).textTheme.bodyMedium?.copyWith(color: colors.onSurface, fontSize: 13.5),
                       decoration: InputDecoration(
+                        isDense: true,
                         hintText: hintText ?? 'Escribe una instrucción…',
-                        hintMaxLines: 2,
-                        hintStyle: TextStyle(color: colors.onSurfaceVariant),
+                        hintMaxLines: 1,
+                        hintStyle: TextStyle(color: colors.onSurfaceVariant, fontSize: 13.5),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
                         filled: false,
                         contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
+                          horizontal: 10,
+                          vertical: 8,
                         ),
                       ),
                     ),
@@ -94,6 +98,9 @@ class NanoAssistantComposer extends StatelessWidget {
                   return Transform.scale(
                     scale: pulse,
                     child: IconButton(
+                      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
                       tooltip: isListening ? 'Detener dictado' : 'Dictar por voz',
                       onPressed: busy ? null : onVoice,
                       style: isListening
@@ -108,7 +115,7 @@ class NanoAssistantComposer extends StatelessWidget {
                         isListening
                             ? Icons.mic_rounded
                             : Icons.mic_none_rounded,
-                        size: 22,
+                        size: 20,
                         color: isListening
                             ? colors.primary
                             : colors.onSurfaceVariant,
@@ -119,25 +126,30 @@ class NanoAssistantComposer extends StatelessWidget {
               ),
             ValueListenableBuilder<TextEditingValue>(
               valueListenable: input,
-              builder: (context, value, _) => IconButton.filled(
-                tooltip: busy ? 'Solicitar detención' : actionLabel,
-                onPressed: isListening
-                    ? null
-                    : busy
-                    ? onCancel
-                    : screenReaderMode || value.text.trim().isNotEmpty
-                    ? onSend
-                    : null,
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  backgroundColor: colors.primary,
-                  foregroundColor: colors.onPrimary,
-                ),
-                icon: Icon(
-                  busy ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-                  size: 22,
-                ),
-              ),
+              builder: (context, value, _) {
+                final btnSize = compact ? 36.0 : 40.0;
+                return IconButton.filled(
+                  tooltip: busy ? 'Solicitar detención' : actionLabel,
+                  onPressed: isListening
+                      ? null
+                      : busy
+                      ? onCancel
+                      : screenReaderMode || value.text.trim().isNotEmpty
+                      ? onSend
+                      : null,
+                  style: IconButton.styleFrom(
+                    minimumSize: Size(btnSize, btnSize),
+                    maximumSize: Size(btnSize, btnSize),
+                    padding: EdgeInsets.zero,
+                    backgroundColor: colors.primary,
+                    foregroundColor: colors.onPrimary,
+                  ),
+                  icon: Icon(
+                    busy ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+                    size: 19,
+                  ),
+                );
+              },
             ),
           ],
         ),

@@ -72,6 +72,8 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <!-- SHIZUKU-01: Permiso obligatorio de Shizuku API para interactuar con Shizuku Manager -->
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23"/>
+    <!-- Puente opcional Termux externo (RUN_COMMAND): el usuario decide si concede el permiso. -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND"/>
     <!-- Permiso de estadísticas de uso para contexto de apps en primer plano -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
     <!-- Acceso a almacenamiento completo para modelos GGUF en SD card (Android 11+) -->
@@ -87,6 +89,9 @@
             <action android:name="android.speech.RecognitionService" />
         </intent>
         <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.MAIN"/>
             <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
@@ -99,8 +104,17 @@
         <intent>
             <action android:name="android.intent.action.SET_ALARM"/>
         </intent>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
         <!-- Visibilidad de PCAPdroid (Android 11+) para controlar su API de captura. -->
         <package android:name="com.emanuelef.remote_capture"/>
+        <!-- Visibilidad de Termux externo (Android 11+) para puente RUN_COMMAND opcional. -->
+        <package android:name="com.termux"/>
+        <!-- Visibilidad explícita de WhatsApp Normal y Business (Android 11+) para compartir desde Biblioteca. -->
+        <package android:name="com.whatsapp"/>
+        <package android:name="com.whatsapp.w4b"/>
     </queries>
 
     <!-- extractNativeLibs=true se aplica vía packaging.jniLibs.useLegacyPackaging=true
@@ -169,13 +183,6 @@
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:windowSoftInputMode="adjustResize" />
-        <!-- Vista nativa interna para cinemática interactiva (no exportada a terceros). -->
-        <activity
-            android:name=".NanoOwlAnimationActivity"
-            android:exported="false"
-            android:label="Nano Hero Cinematic"
-            android:theme="@style/Theme.Nanoai"
-            android:configChanges="orientation|screenSize|screenLayout|density|uiMode" />
         <!-- Worker process for nanoshell: runs fork()+dlopen() in a SEPARATE
              process WITHOUT the GPU/Flutter engine. Fork in the main process
              (with Impeller/Vulkan + Mali driver threads) crashes the GPU
@@ -326,20 +333,4 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"/>
     </application>
-    <!-- Required to query activities that can process text, see:
-         https://developer.android.com/training/package-visibility and
-         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
-
-         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
-    <queries>
-        <!-- Visibilidad acotada a apps con actividad de inicio; no enumera todo paquete instalado. -->
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.PROCESS_TEXT"/>
-            <data android:mimeType="text/plain"/>
-        </intent>
-    </queries>
 </manifest>

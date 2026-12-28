@@ -8,14 +8,21 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../../features/automation/engine/voice/orchestration/voice_action_orchestrator.dart';
+import '../../../features/automation/engine/voice/orchestration/voice_transcript_rescorer.dart';
+import '../../../features/chat/nano_everywhere/nano_floating_wrapper.dart';
+import '../../../features/chat/presentation/widgets/nano_siata_radar_sheet.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/nano_runtime_api.dart';
+import '../../services/voice/nano_hybrid_stt_service.dart';
+import 'nano_attach_sheet.dart';
 import 'nano_nav_search_input_row.dart';
 import 'nano_input_context_bar.dart';
+import 'nano_nav_voice_dispatcher.dart';
 import 'nano_search_dispatcher.dart';
 import 'nano_universal_input.dart';
+part 'nano_nav_dictation.part.dart';
 part 'nano_nav_search_panel_view.dart';
 
 class NanoNavSearchPanel extends ConsumerStatefulWidget {
@@ -44,8 +51,13 @@ class _NanoNavSearchPanelState extends ConsumerState<NanoNavSearchPanel> {
   final _internalController = TextEditingController();
   final _internalFocusNode = FocusNode();
   StreamSubscription<String>? _voiceSubscription;
+  ProviderSubscription<bool>? _dictationSub;
+  ProviderSubscription<bool>? _attachSub;
   bool _hasText = false;
   bool _dictating = false;
+  bool _finishingDictation = false;
+  String _lastPartial = '';
+  int _dictationGeneration = 0;
 
   TextEditingController get _controller =>
       widget.inputConfig?.controller ?? _internalController;
@@ -57,12 +69,30 @@ class _NanoNavSearchPanelState extends ConsumerState<NanoNavSearchPanel> {
     super.initState();
     _applyInitialText();
     _controller.addListener(_onTextChanged);
-    // Solicita foco tras el primer frame o inicia dictado si se pidió desde la barra colapsada.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (ref.read(nanoVoiceDictationRequestProvider)) {
+    _dictationSub = ref.listenManual<bool>(nanoVoiceDictationRequestProvider, (
+      _,
+      requested,
+    ) {
+      if (!requested) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !ref.read(nanoVoiceDictationRequestProvider)) return;
         ref.read(nanoVoiceDictationRequestProvider.notifier).state = false;
         unawaited(_voiceAction());
+      });
+    }, fireImmediately: true);
+    _attachSub = ref.listenManual<bool>(nanoAttachSheetRequestProvider, (
+      _,
+      requested,
+    ) {
+      if (!requested) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !ref.read(nanoAttachSheetRequestProvider)) return;
+        ref.read(nanoAttachSheetRequestProvider.notifier).state = false;
+        unawaited(_defaultAttachAction());
+      });
+    }, fireImmediately: true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _dictating || ref.read(nanoVoiceDictationRequestProvider)) {
         return;
       }
       if (!_focusNode.hasFocus) _focusNode.requestFocus();
@@ -74,11 +104,19 @@ class _NanoNavSearchPanelState extends ConsumerState<NanoNavSearchPanel> {
     super.didUpdateWidget(oldWidget);
     final oldController =
         oldWidget.inputConfig?.controller ?? _internalController;
-    if (!identical(oldController, _controller)) {
+    final switchedController = !identical(oldController, _controller);
+    if (switchedController) {
       // La voz de un módulo no debe escribir en el editor del siguiente.
-      if (_dictating) unawaited(_stopDictation());
+      if (_dictating) unawaited(_cancelDictation());
       oldController.removeListener(_onTextChanged);
       _controller.addListener(_onTextChanged);
+    } else if (identical(_controller, _internalController) &&
+        widget.inputConfig?.initialText == null &&
+        (oldWidget.inputConfig?.hint != widget.inputConfig?.hint ||
+            oldWidget.inputConfig?.toolContext !=
+                widget.inputConfig?.toolContext)) {
+      if (_dictating) unawaited(_cancelDictation());
+      _internalController.clear();
     }
     final next = widget.inputConfig?.initialText;
     if (next != null && next != oldWidget.inputConfig?.initialText) {
@@ -101,15 +139,16 @@ class _NanoNavSearchPanelState extends ConsumerState<NanoNavSearchPanel> {
     widget.inputConfig?.onChanged?.call(_controller.text);
   }
 
-  // Envía al slot activo y respeta sus reglas de limpieza y foco.
+  // Envía al slot activo y aborta cualquier dictado en curso para que parciales tardíos no ensucien.
   void _submit(String raw) {
+    if (_dictating) unawaited(_cancelDictation());
     final text = raw.trim();
     if (text.isEmpty || widget.inputConfig?.isGenerating == true) return;
     final handler = widget.inputConfig?.onSubmit ?? widget.onSearch;
     if (handler != null) {
       handler(text);
     } else {
-      NanoSearchDispatcher.dispatch(context, text);
+      NanoSearchDispatcher.dispatch(context, text, ref: ref);
     }
     if (widget.inputConfig?.clearOnSubmit ?? true) _controller.clear();
     if (!(widget.inputConfig?.keepFocusOnSubmit ?? false)) {
@@ -131,61 +170,14 @@ class _NanoNavSearchPanelState extends ConsumerState<NanoNavSearchPanel> {
     await _toggleDictation();
   }
 
-  // La suscripción se cancela antes de iniciar otra y también en dispose.
-  Future<void> _toggleDictation() async {
-    if (_dictating) {
-      await _stopDictation();
-      return;
-    }
-    await _voiceSubscription?.cancel();
-    if (!mounted) return;
-    if (mounted) setState(() => _dictating = true);
-    _voiceSubscription = NanoRuntimeApi.instance.voicePartialStream.listen(
-      (text) {
-        if (!mounted || !_dictating) return;
-        _controller.text = text;
-        _controller.selection = TextSelection.collapsed(offset: text.length);
-      },
-      onDone: () {
-        if (mounted) setState(() => _dictating = false);
-      },
-      onError: (_) {
-        unawaited(_stopDictation());
-      },
-    );
-    try {
-      final recognized = await NanoRuntimeApi.instance.startVoiceRecognition();
-      if (!mounted || !_dictating) return;
-      final finalText = recognized?.trim();
-      if (finalText != null && finalText.isNotEmpty) {
-        _controller.text = finalText;
-        _controller.selection = TextSelection.collapsed(
-          offset: finalText.length,
-        );
-      } else {
-        _showDictationNotice('No se detectó voz. Intenta hablar más cerca del micrófono.');
-      }
-    } catch (_) {
-      if (mounted) {
-        _showDictationNotice('No se pudo iniciar el reconocimiento de voz.');
-      }
-    } finally {
-      await _voiceSubscription?.cancel();
-      _voiceSubscription = null;
-      if (mounted) setState(() => _dictating = false);
-    }
-  }
-
-  Future<void> _stopDictation() async {
-    await _voiceSubscription?.cancel();
-    _voiceSubscription = null;
-    await NanoRuntimeApi.instance.finishVoiceRecognition(); // Conserva lo dictado.
-    if (mounted) setState(() => _dictating = false);
+  void _setDictating(bool value) {
+    if (mounted) setState(() => _dictating = value);
   }
 
   @override
   void dispose() {
-    // Cancelar eventos Dart no detiene por sí solo el reconocedor de Android.
+    _dictationSub?.close();
+    _attachSub?.close();
     if (_dictating) unawaited(NanoRuntimeApi.instance.cancelVoiceRecognition());
     _voiceSubscription?.cancel();
     _controller.removeListener(_onTextChanged);

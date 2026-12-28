@@ -9,7 +9,7 @@ import 'nano_fab_button.dart';
 import 'nano_nav_destination_item.dart';
 import 'nano_owl_living_controller.dart';
 
-/// Fila de destinos principales (Inicio, Modelos, Terminal) y FAB independiente dentro del dock.
+/// Fila de destinos principales (Inicio, Navegador, Chat IA) y FAB independiente dentro del dock.
 ///
 /// 1. Qué hace: Alinea los 3 destinos en una pista táctil continua (`NanoDockTabStrip`)
 ///    y coloca el FAB de Nano AI a la derecha sin compartir gestos de arrastre.
@@ -23,11 +23,11 @@ import 'nano_owl_living_controller.dart';
 /// 7. Errores controlados: Tolera `selected == null` devolviendo índice `-1` sin excepción.
 /// 8. Responsabilidad arquitectónica: Capa Core/Presentation (fila de destinos del dock Liquid Glass).
 class NanoNavDestinationsDock extends ConsumerWidget {
-  /// Altura ergonómica de la fila del dock (52 + 4 dp de padding vertical = 56 dp efectivos).
-  static const double rowHeight = 52;
+  /// Altura ergonómica compacta de la fila del dock (46 + 4 dp de padding vertical = 50 dp).
+  static const double rowHeight = 46;
 
-  /// Altura de cada celda táctil de destino para evitar aplastamiento tipográfico.
-  static const double tabHeight = 46;
+  /// Altura de cada celda táctil de destino para mantener proporción pulida sin recorte.
+  static const double tabHeight = 42;
 
   const NanoNavDestinationsDock({
     super.key,
@@ -103,11 +103,10 @@ class NanoNavDestinationsDock extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(right: 2),
             child: ConstrainedBox(
-              // Garantiza objetivo táctil accesible >= 48 dp sin agrandar ni deformar el orbe visual.
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 46),
               child: Center(
                 child: NanoFabButton(
-                  size: compact ? 42.0 : 44.0,
+                  size: compact ? 38.0 : 40.0,
                   brightness: brightness,
                   selectedTabIndex: selected == null ? -1 : destinations.indexOf(selected!),
                 ),

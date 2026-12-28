@@ -24,7 +24,10 @@ extension ChatNotifierVoice on ChatNotifier {
       _voiceCoordinator.startVoiceConversation(
         onTranscriptReady: (text) async {
           if (!mounted || state.generating) return null;
-          final intercepted = await ChatVoiceActionInterceptor.tryHandle(text);
+          final intercepted = await ChatVoiceActionInterceptor.tryHandle(
+            text,
+            onStatus: (status) => liveVoiceStatusText.value = status,
+          );
           if (intercepted != null) {
             if (!mounted) return null;
             final now = DateTime.now();

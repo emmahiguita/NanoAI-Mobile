@@ -58,6 +58,21 @@ class _VoiceNotePlayerCardState extends State<VoiceNotePlayerCard> {
     unawaited(_initRealDuration());
   }
 
+  @override
+  void didUpdateWidget(covariant VoiceNotePlayerCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.audioPathOrUrl != widget.audioPathOrUrl) {
+      _pollTimer?.cancel();
+      unawaited(_bridge.stopIfOwner(oldWidget.audioPathOrUrl));
+      _isPlaying = false;
+      _positionMs = 0;
+      _durationMs = 10000;
+      _isTranscribing = false;
+      _transcription = VoiceNoteTranscriber.getCached(widget.audioPathOrUrl);
+      unawaited(_initRealDuration());
+    }
+  }
+
   Future<void> _initRealDuration() async {
     final ms = await NanoRuntimeApi.instance.getAudioDuration(widget.audioPathOrUrl);
     if (mounted && ms > 0) {

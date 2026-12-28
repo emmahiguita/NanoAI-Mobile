@@ -17,6 +17,8 @@ class PcapDeepReport {
   final List<MapEntry<String, int>> sni;
   final List<MapEntry<String, int>> http;
   final List<String> arpAlerts;
+  final List<String> cleartextAlerts;
+  final List<MapEntry<String, int>> appComments;
   final String? error;
 
   const PcapDeepReport({
@@ -32,6 +34,8 @@ class PcapDeepReport {
     required this.sni,
     required this.http,
     required this.arpAlerts,
+    this.cleartextAlerts = const [],
+    this.appComments = const [],
     this.error,
   });
 
@@ -46,9 +50,18 @@ class PcapDeepReport {
     _section(b, 'Consultas DNS', dns);
     _section(b, 'SNI TLS', sni);
     _section(b, 'Hosts HTTP', http);
+    if (appComments.isNotEmpty) {
+      _section(b, 'Atribución PCAPNG (App/Comentarios)', appComments);
+    }
     if (http.isNotEmpty) {
       b.writeln('\n[WARN] Tráfico HTTP sin cifrar (en claro) detectado en ${http.length} host(s): '
           'verifica que no viajen credenciales o tokens sin TLS.');
+    }
+    if (cleartextAlerts.isNotEmpty) {
+      b.writeln('\n=== ALERTAS DE CREDENCIALES / TOKENS EN TEXTO CLARO ===');
+      for (final alert in cleartextAlerts) {
+        b.writeln('- [CRITICAL] $alert');
+      }
     }
     b.writeln('\nAlertas de identidad ARP (indicador, no prueba):');
     if (arpAlerts.isEmpty) {

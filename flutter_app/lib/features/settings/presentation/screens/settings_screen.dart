@@ -8,6 +8,7 @@ import 'package:nanoai/core/widgets/navigation/nano_glyph.dart';
 import 'package:nanoai/core/widgets/navigation/nano_nav_constants.dart'
     show kNanoBarScrollReserve, kNanoBarScrollReserveLandscape;
 import '../widgets/account_settings_card.dart';
+import '../widgets/automation_agents_settings_section.dart';
 import '../widgets/automation_runtime_settings_section.dart';
 import '../widgets/automation_tools_settings_section.dart';
 import '../widgets/ai_engine_settings_card.dart';
@@ -105,7 +106,6 @@ class SettingsScreen extends ConsumerWidget {
                       notifier: notifier,
                       colors: colors,
                     ),
-                    if (!isNanoDesktopHost) const FloatingAssistantSection(),
                   ],
                 ),
               ];
@@ -113,15 +113,22 @@ class SettingsScreen extends ConsumerWidget {
               final col2 = [
                 const SettingsGroup(
                   key: PageStorageKey('settings-automation'),
-                  label: 'Automatización',
-                  description: 'Ejecución y herramientas del agente',
+                  label: 'Agentes y Mensajería',
+                  description: 'Personal, Negocio, canales y segundo plano',
                   icon: NanoGlyphType.automation,
                   cards: [
+                    AutomationAgentsSettingsSection(),
                     AutomationRuntimeSettingsSection(),
-                    AutomationToolsSettingsSection(),
                   ],
                 ),
                 buildPlatformSystemSettingsGroup(),
+                const SettingsGroup(
+                  key: PageStorageKey('settings-advanced'),
+                  label: 'Avanzado y diagnóstico',
+                  description: 'Consola de desarrollo y segundo plano',
+                  icon: NanoGlyphType.terminal,
+                  cards: [AutomationToolsSettingsSection()],
+                ),
               ];
 
               return ListView(
@@ -141,6 +148,10 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(height: 10),
                   const SettingsNoticesSection(),
                   const AccountSettingsSection(),
+                  if (!isNanoDesktopHost) ...[
+                    const SizedBox(height: 6),
+                    const FloatingAssistantSection(),
+                  ],
                   const SizedBox(height: 6),
                   Divider(
                     height: 1,

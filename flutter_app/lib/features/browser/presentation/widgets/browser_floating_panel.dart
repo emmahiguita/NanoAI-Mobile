@@ -65,16 +65,14 @@ Future<T?> showBrowserFloatingPanel<T>({
     constraints: BoxConstraints(maxWidth: safeWidth, maxHeight: safeHeight),
     builder: (_) => Material(
       type: MaterialType.transparency,
-      // Envuelve en Overlay para evitar cajas rojas "No Overlay" en tooltips y campos internos.
-      child: Overlay.wrap(
-        child: GlassSurface(
-          width: safeWidth,
-          radius: 24,
-          borderWidth: 0,
-          interactive: false,
-          padding: const EdgeInsets.all(8),
-          child: Builder(builder: builder),
-        ),
+      // `showNanoGlassWindow` ya provee Overlay raíz; omitir Overlay interno evita inflar altura.
+      child: GlassSurface(
+        width: safeWidth,
+        radius: 24,
+        borderWidth: 0,
+        interactive: false,
+        padding: const EdgeInsets.all(8),
+        child: Builder(builder: builder),
       ),
     ),
   );

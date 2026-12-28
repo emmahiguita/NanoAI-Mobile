@@ -57,7 +57,9 @@ abstract final class BrowserDataModeActions {
       tabs.map((tab) async {
         final ctrl = registry.controllerFor(tab.id);
         await shield.syncController(ctrl, tab.url, profileId: tab.profileId);
-        final uri = Uri.tryParse(tab.url);
+        // Usa la URL viva del controlador si existe para no perder navegaciones SPA en YouTube.
+        final liveUri = ctrl != null ? (await ctrl.getUrl())?.uriValue : null;
+        final uri = liveUri ?? Uri.tryParse(tab.url);
         if (ctrl != null && uri != null && BrowserSystemWebSession.isYouTube(uri)) {
           try {
             await ctrl.evaluateJavascript(source: script);

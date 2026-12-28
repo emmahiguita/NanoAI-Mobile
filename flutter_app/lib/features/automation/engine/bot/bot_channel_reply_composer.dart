@@ -27,6 +27,7 @@ import '../messaging/messaging_channel.dart';
 import '../notifications/conversation_understanding.dart';
 import '../notifications/notification_object.dart';
 import 'bot_agent_dispatcher.dart';
+import 'bot_policy_helpers.dart';
 
 /// Decorador de [ConversationReplyComposer] que enruta canales hacia Bot Studio.
 final class BotChannelReplyComposer implements ConversationReplyComposer {
@@ -50,7 +51,9 @@ final class BotChannelReplyComposer implements ConversationReplyComposer {
     NotificationObject notification, {
     ConversationDecisionContext? decisionContext,
   }) async {
-    final bot = await _matchBotForNotification(notification);
+    final match = await _matchBotForNotification(notification);
+    if (match.mutedByBot) return null;
+    final bot = match.bot;
     if (bot == null) {
       return _delegate.compose(notification, decisionContext: decisionContext);
     }
@@ -121,22 +124,28 @@ final class BotChannelReplyComposer implements ConversationReplyComposer {
     decisionContext: decisionContext,
   );
 
-  /// Selecciona un bot habilitado para el canal sin reemplazar Nano Personal por defecto en WhatsApp.
-  Future<BotDefinition?> _matchBotForNotification(NotificationObject notif) async {
+  /// Selecciona un bot habilitado para el canal y el remitente, respetando listas de silencio.
+  Future<({BotDefinition? bot, bool mutedByBot})> _matchBotForNotification(NotificationObject notif) async {
     final channel = _botChannelKey(notif.packageName);
     final bots = await _repository.listBots();
-    final enabledForChannel = bots
-        .where((b) => b.enabled && b.channels.contains(channel))
-        .toList();
-    if (enabledForChannel.isEmpty) return null;
+    final enabledForChannel = bots.where((b) => b.enabled && b.channels.contains(channel)).toList();
+    if (enabledForChannel.isEmpty) return (bot: null, mutedByBot: false);
 
-    if (channel == 'whatsapp') {
-      final specialized = enabledForChannel
-          .where((b) => b.id != 'bot_personal_default')
-          .firstOrNull;
-      return specialized;
+    final sender = notif.sender.isNotEmpty ? notif.sender : notif.senderKey;
+    final candidates = channel == 'whatsapp'
+        ? enabledForChannel.where((b) => b.id != 'bot_personal_default').toList()
+        : enabledForChannel;
+    if (candidates.isEmpty) return (bot: null, mutedByBot: false);
+
+    for (final b in candidates) {
+      if (b.isContactAllowed(sender) && b.isContactAllowed(notif.senderKey)) {
+        return (bot: b, mutedByBot: false);
+      }
     }
-    return enabledForChannel.first;
+    final explicitlyMuted = candidates.any(
+      (b) => b.mutedContacts.any((m) => sender.toLowerCase().contains(m.toLowerCase())),
+    );
+    return (bot: null, mutedByBot: explicitlyMuted);
   }
 
   static String _botChannelKey(String packageName) {

@@ -24,7 +24,7 @@ extension BrowserDevToolsTelemetryIngest on BrowserDevToolsTelemetry {
     required String message,
     String source = '',
   }) {
-    if (_disposed) return;
+    if (_disposed || !isCaptureActive) return;
     final l = _ledger(tabId);
     final trimmed = message.trim();
     if (trimmed.isEmpty) return;
@@ -50,7 +50,7 @@ extension BrowserDevToolsTelemetryIngest on BrowserDevToolsTelemetry {
     Map<String, String>? headers,
     String blockedReason = '',
   }) {
-    if (_disposed) return;
+    if (_disposed || !isCaptureActive) return;
     final uri = Uri.tryParse(url);
     if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) return;
     final l = _ledger(tabId);
@@ -106,7 +106,7 @@ extension BrowserDevToolsTelemetryIngest on BrowserDevToolsTelemetry {
     required int statusCode,
     required String reason,
   }) {
-    if (_disposed) return;
+    if (_disposed || !isCaptureActive) return;
     final uri = Uri.tryParse(url);
     if (uri == null || uri.host.isEmpty) return;
     final l = _ledger(tabId);

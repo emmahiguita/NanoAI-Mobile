@@ -1,16 +1,9 @@
 // browser_media_script_shelf.part.dart — Estantería visual de música/beats nuevos y curación del feed.
 //
-// QUÉ HACE:
-// Renderiza en YouTube (`m.youtube.com` / `www.youtube.com`) la estantería `✨ Música nueva` con
-// micro-píldoras `Auto · Temas · Beats`, botón `↻ Nuevas` en 1 línea y 8 tarjetas inéditas, además
-// de limpiar enlaces `&list=RD*` y atenuar visualmente las pistas ya escuchadas.
-//
-// CÓMO FUNCIONA:
-// - 100 % Trusted-Types safe (`document.createElement` + `textContent`, cero `innerHTML`).
-// - No elimina nodos de `lazy-list` para conservar intacto el scroll virtual a 90/120 Hz.
-//
-// POR QUÉ EXISTE:
-// Ofrece control instantáneo de música o beats nuevos directamente en YouTube (< 199 líneas físicas).
+// QUÉ HACE: Renderiza en YouTube la estantería `✨` (`Auto · Temas · Beats · 🌴 Tropical` + chips
+// de género + modo radio + 14 tarjetas), limpia `&list=RD*` y atenúa pistas ya escuchadas.
+// CÓMO FUNCIONA: 100 % Trusted-Types safe (`createElement`/`textContent`), preserva scroll 90/120 Hz.
+// POR QUÉ EXISTE: Control directo de música y beats nuevos en YouTube (< 199 líneas).
 
 part of 'browser_media_script.dart';
 
@@ -25,19 +18,24 @@ const String _mediaShelfScript = r'''
           --nf-surface: #f2f2f2;
           --nf-text: #0f0f0f;
           --nf-secondary: #505050;
+          --nf-pill-on: rgba(15,15,15,0.16);
         }
         html[dark] #__nano-fresh-music-shelf {
           --nf-surface: #212121;
           --nf-text: #f1f1f1;
           --nf-secondary: #aaa;
+          --nf-pill-on: rgba(255,255,255,0.24);
         }
         #__nano-fresh-music-shelf{margin:8px 10px 10px;padding:10px 12px;border-radius:14px;background:var(--yt-spec-raised-background,var(--nf-surface));color:var(--yt-spec-text-primary,var(--nf-text));border:1px solid rgba(128,128,128,0.18);font-family:Roboto,system-ui,sans-serif}
         #__nano-fresh-music-shelf .nf-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
         #__nano-fresh-music-shelf .nf-tt{font-size:13px;font-weight:700;opacity:.94;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
         #__nano-fresh-music-shelf .nf-btn{border:none;border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:600;cursor:pointer;background:rgba(128,128,128,0.20);color:inherit;white-space:nowrap;flex-shrink:0}
-        #__nano-fresh-music-shelf .nf-pills{display:flex;gap:6px;margin-bottom:8px}
-        #__nano-fresh-music-shelf .nf-pill{border:none;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:600;cursor:pointer;background:rgba(128,128,128,0.14);color:inherit;opacity:.75;white-space:nowrap}
-        #__nano-fresh-music-shelf .nf-pill[data-on="1"]{background:rgba(255,255,255,0.22);opacity:1}
+        #__nano-fresh-music-shelf .nf-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+        #__nano-fresh-music-shelf .nf-genres{display:flex;gap:5px;overflow-x:auto;margin-bottom:8px;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+        #__nano-fresh-music-shelf .nf-genres::-webkit-scrollbar{display:none}
+        #__nano-fresh-music-shelf .nf-pill{border:1px solid transparent;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:600;cursor:pointer;background:rgba(128,128,128,0.14);color:inherit;opacity:.78;white-space:nowrap;flex-shrink:0}
+        #__nano-fresh-music-shelf .nf-pill[data-on="1"]{background:var(--nf-pill-on);border-color:rgba(128,128,128,0.38);opacity:1}
+        #__nano-fresh-music-shelf .nf-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}
         #__nano-fresh-music-shelf .nf-row{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
         #__nano-fresh-music-shelf .nf-card{flex:0 0 148px;scroll-snap-align:start;cursor:pointer;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:4px}
         #__nano-fresh-music-shelf .nf-th{position:relative;width:148px;height:83px;border-radius:10px;overflow:hidden;background:rgba(0,0,0,.2)}
@@ -56,15 +54,17 @@ const String _mediaShelfScript = r'''
       const hasMusicCtx = isWatch || window.__nanoYouTubeMusicMode || Object.keys(trackLedger).length > 0;
       if (!hasMusicCtx) return;
       const curId = extractVideoId(location.href);
-      const curIntent = getActiveIntent(resolveTrackMeta(ytPlayer(), navigator.mediaSession?.metadata).title || '');
-      const items = freshPool.filter(x => x.id !== curId && (!x.intent || x.intent === curIntent) && !isBlacklisted(x.id, x.authorKey) && !playedIds.has(x.id) && !trackLedger[x.id]).slice(0, 8);
-      if (!items.length) return;
+      const curMeta = resolveTrackMeta(ytPlayer(), navigator.mediaSession?.metadata);
+      const curIntent = getActiveIntent(curMeta.title || '', curMeta.artist || '');
+      const curGenre = activeGenreFor(curIntent);
+      const items = freshPool.filter(x => x.id !== curId && (!x.intent || x.intent === curIntent) && ((x.genre || '') === curGenre) && !isBlacklisted(x.id, x.authorKey) && !playedIds.has(x.id) && !trackLedger[x.id]).slice(0, 14);
+      let shelf = document.getElementById('__nano-fresh-music-shelf');
+      if (!items.length && !shelf) return;
       const anchor = isWatch
         ? (document.querySelector('#related, #secondary-inner, ytm-item-section-renderer[section-identifier="related-items"], ytm-single-column-watch-next-results-renderer lazy-list'))
         : (document.querySelector('ytm-rich-grid-renderer, ytd-rich-grid-renderer'));
       if (!anchor || !anchor.parentElement) return;
       ensureShelfStyle();
-      let shelf = document.getElementById('__nano-fresh-music-shelf');
       if (!shelf) { shelf = document.createElement('section'); shelf.id = '__nano-fresh-music-shelf'; }
       shelf.style.marginTop = isWatch ? '8px' : '46px';
       if (shelf.nextSibling !== anchor) anchor.parentElement.insertBefore(shelf, anchor);
@@ -73,6 +73,17 @@ const String _mediaShelfScript = r'''
       const hd = document.createElement('div'); hd.className = 'nf-hd';
       const tt = document.createElement('div'); tt.className = 'nf-tt';
       tt.textContent = '✨ ' + freshShelfLabel;
+      const acts = document.createElement('div'); acts.className = 'nf-acts';
+      const rBtn = document.createElement('button'); rBtn.className = 'nf-btn'; rBtn.type = 'button';
+      const rLabels = { vibe: '🎯 Vibe', balanced: '⚖️ Mix', explorer: '🧭 Explorar' };
+      const rOrder = ['vibe', 'balanced', 'explorer'];
+      rBtn.textContent = rLabels[radioMode] || rLabels.balanced;
+      rBtn.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        const nextM = rOrder[(rOrder.indexOf(radioMode) + 1) % rOrder.length];
+        setRadioMode(nextM);
+        rBtn.textContent = rLabels[nextM];
+      });
       const btn = document.createElement('button'); btn.className = 'nf-btn'; btn.type = 'button';
       btn.textContent = '↻ Nuevas';
       btn.addEventListener('click', e => {
@@ -80,19 +91,51 @@ const String _mediaShelfScript = r'''
         btn.textContent = 'Buscando...';
         fetchFreshMusicBatch(true).finally(() => { btn.textContent = '↻ Nuevas'; });
       });
-      hd.appendChild(tt); hd.appendChild(btn); shelf.appendChild(hd);
+      acts.appendChild(rBtn); acts.appendChild(btn);
+      hd.appendChild(tt); hd.appendChild(acts); shelf.appendChild(hd);
 
       const pills = document.createElement('div'); pills.className = 'nf-pills';
-      for (const [mode, label] of [['auto', 'Auto'], ['songs', 'Temas'], ['beats', 'Beats']]) {
+      for (const [mode, label] of [['auto', 'Auto'], ['songs', 'Temas'], ['beats', 'Beats'], ['tropical', '🌴 Tropical']]) {
         const p = document.createElement('button'); p.className = 'nf-pill'; p.type = 'button';
         p.textContent = label;
         if (freshFilterMode === mode) p.setAttribute('data-on', '1');
-        p.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); setFreshFilterMode(mode); });
+        p.addEventListener('click', e => {
+          e.preventDefault(); e.stopPropagation();
+          for (const sib of pills.children) sib.removeAttribute('data-on');
+          p.setAttribute('data-on', '1');
+          setFreshFilterMode(mode);
+        });
         pills.appendChild(p);
       }
       shelf.appendChild(pills);
 
+      if (freshFilterMode === 'beats' || freshFilterMode === 'tropical' || freshFilterMode === 'songs') {
+        const gRow = document.createElement('div'); gRow.className = 'nf-genres';
+        const isSongs = freshFilterMode === 'songs';
+        const list = isSongs ? SONG_GENRES : (freshFilterMode === 'tropical' ? BEAT_GENRES.filter(g => g[2]) : BEAT_GENRES);
+        const curSel = isSongs ? selectedSongGenre : selectedBeatGenre;
+        let activeChip = null;
+        for (const [gTag, gLabel] of list) {
+          const gp = document.createElement('button'); gp.className = 'nf-pill'; gp.type = 'button';
+          gp.textContent = gLabel;
+          if (curSel === gTag) { gp.setAttribute('data-on', '1'); activeChip = gp; }
+          gp.addEventListener('click', e => {
+            e.preventDefault(); e.stopPropagation();
+            isSongs ? setSongGenre(gTag) : setBeatGenre(gTag);
+          });
+          gRow.appendChild(gp);
+        }
+        shelf.appendChild(gRow);
+        if (activeChip && curSel) requestAnimationFrame(() => { try { activeChip.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (_) {} });
+      }
+
       const row = document.createElement('div'); row.className = 'nf-row';
+      if (!items.length) {
+        const msg = document.createElement('div'); msg.className = 'nf-ca';
+        msg.style.padding = '12px 4px';
+        msg.textContent = freshInFlight ? 'Buscando pistas nuevas...' : 'Sin resultados nuevos — toca ↻ Nuevas';
+        row.appendChild(msg);
+      }
       for (const it of items) {
         const card = document.createElement('a'); card.className = 'nf-card';
         card.href = '/watch?v=' + encodeURIComponent(it.id);
@@ -141,9 +184,11 @@ const String _mediaShelfScript = r'''
         if (location.pathname === '/') activateDiscoveryChip();
         curateVisibleFeed();
         const curId = extractVideoId(location.href);
-        const curIntent = getActiveIntent(resolveTrackMeta(ytPlayer(), navigator.mediaSession?.metadata).title || '');
-        const hasStaleIntent = freshPool.some(x => x.intent && x.intent !== curIntent);
-        const avail = freshPool.filter(x => x.id !== curId && (!x.intent || x.intent === curIntent) && !isBlacklisted(x.id, x.authorKey) && !playedIds.has(x.id) && !trackLedger[x.id]);
+        const curMeta = resolveTrackMeta(ytPlayer(), navigator.mediaSession?.metadata);
+        const curIntent = getActiveIntent(curMeta.title || '', curMeta.artist || '');
+        const curGenre = activeGenreFor(curIntent);
+        const hasStaleIntent = freshPool.some(x => (x.intent && x.intent !== curIntent) || ((x.genre || '') !== curGenre));
+        const avail = freshPool.filter(x => x.id !== curId && (!x.intent || x.intent === curIntent) && ((x.genre || '') === curGenre) && !isBlacklisted(x.id, x.authorKey) && !playedIds.has(x.id) && !trackLedger[x.id]);
         if (avail.length >= 6 && !hasStaleIntent) renderFreshMusicShelf();
         else fetchFreshMusicBatch(hasStaleIntent);
       }, delayMs);

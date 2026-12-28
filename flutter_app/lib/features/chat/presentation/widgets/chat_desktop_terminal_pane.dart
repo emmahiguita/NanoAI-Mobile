@@ -10,35 +10,40 @@ import 'package:go_router/go_router.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
 import 'package:nanoai/features/terminal/presentation/screens/terminal_screen.dart';
 
-/// Panel lateral de Terminal integrada para el espacio unificado Chat + Terminal en PC.
+/// Panel de Terminal integrada para el Chat (acoplado en PC o superpuesto en móvil).
 class ChatDesktopTerminalPane extends StatelessWidget {
   const ChatDesktopTerminalPane({
     super.key,
     required this.onClose,
     this.initialCommand,
+    this.isOverlayPane = false,
   });
 
   final VoidCallback onClose;
   final String? initialCommand;
+  final bool isOverlayPane;
 
   @override
   Widget build(BuildContext context) {
     final colors = NanoThemeExtension.of(context).colors;
+    final borderSide = BorderSide(
+      color: colors.outlineVariant.withValues(alpha: 0.24),
+      width: 0.85,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surfaceVariant.withValues(alpha: 0.22),
-        border: Border(
-          left: BorderSide(
-            color: colors.outlineVariant.withValues(alpha: 0.24),
-            width: 0.85,
-          ),
-        ),
+        color: isOverlayPane
+            ? colors.backgroundPrimary
+            : colors.surfaceVariant.withValues(alpha: 0.22),
+        border: isOverlayPane
+            ? Border(top: borderSide)
+            : Border(left: borderSide),
       ),
-      // Unifica la cabecera del panel en la barra de pestañas de TerminalTabScreen
-      // para evitar dos barras apiladas y eliminar la flecha de retorno redundante.
+      // En móvil muestra ← en la única barra superior; en PC lateral muestra X a la derecha.
       child: TerminalTabScreen(
         initialCommand: initialCommand,
         embedded: true,
+        onEmbeddedBack: isOverlayPane ? onClose : null,
         embeddedTrailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -48,20 +53,21 @@ class ChatDesktopTerminalPane extends StatelessWidget {
               onPressed: () => context.push('/database'),
               icon: Icon(
                 CupertinoIcons.table,
-                size: 16,
+                size: 15.5,
                 color: colors.onSurfaceVariant,
               ),
             ),
-            IconButton(
-              tooltip: 'Cerrar terminal',
-              visualDensity: VisualDensity.compact,
-              onPressed: onClose,
-              icon: Icon(
-                CupertinoIcons.xmark,
-                size: 15,
-                color: colors.onSurfaceVariant,
+            if (!isOverlayPane)
+              IconButton(
+                tooltip: 'Cerrar terminal',
+                visualDensity: VisualDensity.compact,
+                onPressed: onClose,
+                icon: Icon(
+                  CupertinoIcons.xmark,
+                  size: 14.5,
+                  color: colors.onSurfaceVariant,
+                ),
               ),
-            ),
           ],
         ),
       ),

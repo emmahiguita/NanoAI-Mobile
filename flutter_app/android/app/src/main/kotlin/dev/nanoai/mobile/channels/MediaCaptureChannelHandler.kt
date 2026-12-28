@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
-import android.webkit.MimeTypeMap
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -47,6 +46,7 @@ class MediaCaptureChannelHandler(
     private var pendingFile: File? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingScanResult: MethodChannel.Result? = null
+    private var scanLaunching = false
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         if (closed) {
@@ -62,17 +62,25 @@ class MediaCaptureChannelHandler(
         }
     }
 
-    /** Lanza el escáner documental ML Kit (bordes, perspectiva, filtros y PDF multipágina). */
+    /** Lanza el escáner documental ML Kit; si no está disponible (offline/sin GMS), cae a cámara + OCR. */
     private fun scanDocument(result: MethodChannel.Result) {
-        if (pendingResult != null || pendingPermissionResult != null || pendingScanResult != null) {
+        if (pendingResult != null || pendingPermissionResult != null || pendingScanResult != null || scanLaunching) {
             result.error("capture_busy", "Ya hay una captura o escaneo en curso", null)
             return
         }
+        scanLaunching = true
         DocumentScannerHelper.launch(
             activity = activity,
             requestCode = REQUEST_SCAN_DOCUMENT,
-            onStarted = { pendingScanResult = result },
-            onError = { code, msg -> pendingScanResult = null; result.error(code, msg, null) },
+            onStarted = {
+                scanLaunching = false
+                pendingScanResult = result
+            },
+            onError = { _, _ ->
+                scanLaunching = false
+                pendingScanResult = null
+                capturePhoto(result)
+            },
         )
     }
 
@@ -125,27 +133,8 @@ class MediaCaptureChannelHandler(
         return File(clean)
     }
 
-    private fun openMediaFile(rawPath: String, result: MethodChannel.Result) {
-        val file = resolveLocalFile(rawPath)
-        if (!file.exists()) {
-            result.success(false)
-            return
-        }
-        try {
-            val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
-            val ext = file.extension.lowercase()
-            val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
-                ?: if (ext in setOf("mp4", "mov", "mkv", "webm", "m4v", "3gp")) "video/*" else "*/*"
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mime)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            activity.startActivity(intent)
-            result.success(true)
-        } catch (_: Throwable) {
-            result.success(false)
-        }
-    }
+    private fun openMediaFile(rawPath: String, result: MethodChannel.Result) =
+        DocumentScannerHelper.openMediaFile(activity, resolveLocalFile(rawPath), result)
 
     private fun generateVideoThumbnail(rawPath: String, result: MethodChannel.Result) =
         VideoThumbnailHelper.generate(

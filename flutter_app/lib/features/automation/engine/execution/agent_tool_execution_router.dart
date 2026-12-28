@@ -125,6 +125,14 @@ extension AgentToolExecutionRouter on AgentToolDispatcher {
         return _linuxHandler.executeLinuxTool(call, registry);
       case 'mcp.read' || 'mcp.device' || 'mcp.externalWrite' || 'mcp.privileged':
         return _mcpHandler.executeMcpTool(call);
+      case 'catalog.search' ||
+          'catalog.getPrice' ||
+          'inventory.check' ||
+          'calendar.available' ||
+          'calendar.book' ||
+          'memory.get' ||
+          'memory.save':
+        return BusinessMemoryToolHandler.execute(call);
       case 'personal.getStyle' ||
           'personal.findExamples' ||
           'conversation.classify' ||

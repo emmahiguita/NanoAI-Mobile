@@ -8,19 +8,19 @@
 // Mantiene intacto el estado de las pestañas y el audio en segundo plano sin desmontar el árbol.
 library;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../platform/nano_desktop_interaction_layer.dart';
-import '../providers/chat_provider.dart';
+import '../providers/shared_voice_session_provider.dart';
 import '../router/app_router.dart';
 import '../theme/design_tokens.dart';
 import '../theme/nano_breakpoint.dart';
 import '../widgets/navigation/desktop/nano_desktop_workspace_provider.dart';
 import '../widgets/navigation/desktop/nano_universal_desktop_navigation.dart'
     show NanoDesktopNavigationScope;
+import '../widgets/navigation/nano_destination.dart';
 import '../widgets/navigation/nano_navigation_panel.dart';
 import '../../features/automation/engine/mcp/nano_phone_mcp_controller.dart';
 import '../../features/browser/application/browser_surface_notifier.dart';
@@ -109,48 +109,35 @@ class ScaffoldShell extends ConsumerWidget {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          if (!isDashboardHome && isDark)
+          if (!isDashboardHome && !isBrowser && isDark)
             const Positioned.fill(
               child: RepaintBoundary(
-                child: BuhoWallpaper(scrimOpacity: 0.45),
+                child: BuhoWallpaper(scrimOpacity: 0.20),
               ),
             ),
           NanoFloatingNavigationFrame(
-            selectedIndex: currentIndex,
+            selectedIndex: isBrowser ? NanoDestination.browser.index : currentIndex,
             slotId: isBrowser
                 ? 'browser'
                 : (branchCanPop ? 'branch_subroute_$currentIndex' : null),
             transparentDock: true,
             reserveDockSpace: usesTerminalEditor,
-            writingVisible: !usesTerminalEditor,
+            writingVisible: false,
             protectTop: !isDashboardHome,
             onDestinationSelected: (index) {
-              if (index == 0 && isBrowser) {
-                context.go('/dashboard');
-                return;
-              }
-              shell.goBranch(
-                index,
-                initialLocation: index == 0 || index == currentIndex,
-              );
+              if (index == NanoDestination.browser.index) return context.go('/browser');
+              if (index == NanoDestination.chat.index) return context.go('/chat');
+              if (index == 0 && isBrowser) return context.go('/dashboard');
+              shell.goBranch(index, initialLocation: index == 0 || index == currentIndex);
             },
             child: NanoFloatingWrapper(
-              enabled: !isBrowser,
-              // Oculta el orbe cuando el rail desktop ya cubre la navegación.
-              showCollapsedOrb:
-                  !NanoBreakpoints.usesDesktopChrome(
-                    width: MediaQuery.sizeOf(context).width,
-                    isWeb: kIsWeb,
-                    platform: defaultTargetPlatform,
-                  ) &&
-                  !isDrawerMode &&
-                  !isDrawerOpen &&
-                  !isFabMenuOpen &&
-                  (currentIndex != 0 || branchCanPop),
+              enabled: true,
+              // Dentro de Nano el dock ya expone el FAB del Búho; nunca duplicar un orbe flotante.
+              showCollapsedOrb: false,
               webProviders: webProviders,
               actions: actionPort,
               audioLevel: audioLevel,
-              voiceSession: ref.read(chatProvider.notifier).voiceSession,
+              voiceSession: ref.read(sharedVoiceSessionProvider),
               child: boundedContent,
             ),
           ),

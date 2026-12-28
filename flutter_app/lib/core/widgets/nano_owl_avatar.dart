@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../performance/nano_device_performance_tier.dart';
 import 'nano_owl_state.dart';
 export 'nano_owl_state.dart';
 part 'nano_owl_avatar_view.dart';
@@ -100,8 +101,12 @@ class _NanoOwlAvatarState extends State<NanoOwlAvatar>
       return;
     }
     if (s == NanoOwlState.sleep) {
-      _spriteController.duration = const Duration(milliseconds: 1800);
-      _spriteController.repeat(reverse: true);
+      if (NanoDevicePerformanceTier.instance.allowIdleContinuousOwlLoop) {
+        _spriteController.duration = const Duration(milliseconds: 1800);
+        _spriteController.repeat(reverse: true);
+      } else {
+        _spriteController.stop();
+      }
     } else if (s == NanoOwlState.fly) {
       _spriteController.duration = const Duration(milliseconds: 560);
       _spriteController.repeat();

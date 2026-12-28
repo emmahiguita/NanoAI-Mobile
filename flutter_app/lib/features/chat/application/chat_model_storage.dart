@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/models/catalog_models.dart';
 import '../../../core/models/model_path_support.dart';
+import '../../models/data/catalog_local_model_repository.dart';
 import '../../models/data/desktop_model_storage_scanner.dart';
 
 /// Almacenamiento y persistencia local de la configuración del modelo de chat.
@@ -91,10 +92,16 @@ class ChatModelStorage {
         }
         return null;
       }
+      final iosDir = Platform.isIOS
+          ? await CatalogLocalModelRepository.modelsDir()
+          : null;
       final probeDirs = <String>[
-        '/sdcard/Model',
-        '/sdcard/NanoAI',
-        '/sdcard/Android/data/dev.nanoai.mobile/files/nano/models',
+        if (iosDir != null && iosDir.isNotEmpty) iosDir,
+        if (!Platform.isIOS) ...[
+          '/sdcard/Model',
+          '/sdcard/NanoAI',
+          '/sdcard/Android/data/dev.nanoai.mobile/files/nano/models',
+        ],
       ];
       for (final dirPath in probeDirs) {
         final dir = Directory(dirPath);
@@ -102,14 +109,19 @@ class ChatModelStorage {
         await for (final entity in dir.list(followLinks: false)) {
           if (entity is! File) continue;
           final name = entity.path.split(Platform.pathSeparator).last;
-          if (name.endsWith('.gguf') || name.endsWith('.litertlm')) {
+          final validExt = Platform.isIOS
+              ? name.endsWith('.gguf')
+              : (name.endsWith('.gguf') || name.endsWith('.litertlm'));
+          if (validExt) {
             final stat = await entity.stat();
             if (stat.size > 50 * 1024 * 1024) {
-              // Mayor a 50MB
+              // Mayor a 50MB; prioriza el nombre del catálogo para mantener metadatos y template.
+              final matched = NeuralCatalog.entryForPath(entity.path);
+              final label = matched?.name ?? name;
               debugPrint(
-                '[ChatModelStorage] Modelo autodescubierto: $name (${entity.path})',
+                '[ChatModelStorage] Modelo autodescubierto: $label (${entity.path})',
               );
-              return (model: name, path: entity.path);
+              return (model: label, path: entity.path);
             }
           }
         }

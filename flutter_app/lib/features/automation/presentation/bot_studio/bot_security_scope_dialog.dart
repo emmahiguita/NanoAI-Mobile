@@ -7,7 +7,11 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
+import '../../../../core/theme/nano_icons.dart';
 import '../../application/bot/bot_security_scope_store.dart';
+import '../../application/bot/purple_evidence_store.dart';
+import '../../domain/bot/security_lab_models.dart';
+import 'bot_security_evidence_list.dart';
 
 /// Modal Liquid Glass para configurar Scope autorizado y revisar evidencias SHA-256.
 class BotSecurityScopeDialog extends StatefulWidget {
@@ -26,6 +30,9 @@ class BotSecurityScopeDialog extends StatefulWidget {
 class _BotSecurityScopeDialogState extends State<BotSecurityScopeDialog> {
   final _hostCtrl = TextEditingController();
   List<String> _scope = const [];
+  List<String> _denied = const [];
+  SecurityEnvironment _env = SecurityEnvironment.production;
+  List<PurpleRunRecord> _purpleRuns = const [];
   List<SecurityEvidenceEntry> _evidence = const [];
 
   @override
@@ -41,21 +48,43 @@ class _BotSecurityScopeDialogState extends State<BotSecurityScopeDialog> {
   }
 
   Future<void> _load() async {
-    final s = await BotSecurityScopeStore.instance.listScope();
-    final e = await BotSecurityScopeStore.instance.listEvidence();
-    if (mounted) setState(() { _scope = s; _evidence = e; });
+    final store = BotSecurityScopeStore.instance;
+    final s = await store.listScope();
+    final d = await store.listDenyHosts();
+    final env = await store.getEnvironment();
+    final p = await PurpleEvidenceStore.listRuns();
+    final e = await store.listEvidence();
+    if (mounted) setState(() { _scope = s; _denied = d; _env = env; _purpleRuns = p; _evidence = e; });
+  }
+
+  Future<void> _setEnv(SecurityEnvironment env) async {
+    final updated = await BotSecurityScopeStore.instance.setEnvironment(env);
+    if (mounted) setState(() => _env = updated);
   }
 
   Future<void> _addHost() async {
     final text = _hostCtrl.text.trim();
     if (text.isEmpty) return;
-    final updated = await BotSecurityScopeStore.instance.addScopeHost(text);
+    final store = BotSecurityScopeStore.instance;
+    if (text.startsWith('!')) {
+      final updated = await store.addDenyHost(text);
+      _hostCtrl.clear();
+      if (mounted) setState(() => _denied = updated);
+      return;
+    }
+    final updated = await store.addScopeHost(text);
     _hostCtrl.clear();
     if (mounted) setState(() => _scope = updated);
   }
 
-  Future<void> _removeHost(String host) async {
-    final updated = await BotSecurityScopeStore.instance.removeScopeHost(host);
+  Future<void> _removeHost(String host, {bool deny = false}) async {
+    final store = BotSecurityScopeStore.instance;
+    if (deny) {
+      final updated = await store.removeDenyHost(host);
+      if (mounted) setState(() => _denied = updated);
+      return;
+    }
+    final updated = await store.removeScopeHost(host);
     if (mounted) setState(() => _scope = updated);
   }
 
@@ -71,43 +100,50 @@ class _BotSecurityScopeDialogState extends State<BotSecurityScopeDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Scope Autorizado & Evidencia',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 20),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
+            const Padding(
+              padding: EdgeInsets.only(right: 36, bottom: 4),
+              child: Text(
+                'Scope Autorizado & Evidencia',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
             ),
             Text(
               _scope.isEmpty
-                  ? 'Sin restricción activa. Agrega tus dominios para bloquear objetivos fuera de alcance.'
-                  : 'Modo estricto activo: solo se auditan los hosts listados y sus subdominios.',
+                  ? 'Modo fail-closed activo: agrega tus dominios autorizados (o !dominio para Deny Rule).'
+                  : 'Scope activo (${_env.code}): solo se auditan hosts permitidos y se bloquean Deny Rules.',
               style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
+            SegmentedButton<SecurityEnvironment>(
+              showSelectedIcon: false,
+              style: const ButtonStyle(visualDensity: VisualDensity.compact),
+              segments: [
+                for (final env in SecurityEnvironment.values)
+                  ButtonSegment(
+                    value: env,
+                    label: Text(env.code, style: const TextStyle(fontSize: 11)),
+                  ),
+              ],
+              selected: {_env},
+              onSelectionChanged: (sel) => _setEnv(sel.first),
+            ),
+            const SizedBox(height: 8),
             TextField(
               controller: _hostCtrl,
               onSubmitted: (_) => _addHost(),
               style: const TextStyle(fontSize: 13),
               decoration: InputDecoration(
-                hintText: 'Ej: example.com o api.midominio.com',
+                hintText: 'Permitir: midominio.com · Excluir: !admin.midominio.com',
                 isDense: true,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 suffixIcon: IconButton(
                   tooltip: 'Agregar al Scope',
-                  icon: Icon(Icons.add_circle_rounded, color: scheme.primary),
+                  icon: Icon(NanoIcons.addCircle, color: scheme.primary),
                   onPressed: _addHost,
                 ),
               ),
             ),
-            if (_scope.isNotEmpty) ...[
+            if (_scope.isNotEmpty || _denied.isNotEmpty) ...[
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
@@ -119,43 +155,20 @@ class _BotSecurityScopeDialogState extends State<BotSecurityScopeDialog> {
                       onDeleted: () => _removeHost(host),
                       visualDensity: VisualDensity.compact,
                     ),
+                  for (final host in _denied)
+                    InputChip(
+                      label: Text('!$host', style: TextStyle(fontSize: 11.5, color: scheme.error)),
+                      onDeleted: () => _removeHost(host, deny: true),
+                      visualDensity: VisualDensity.compact,
+                    ),
                 ],
               ),
             ],
             const SizedBox(height: 14),
-            Text(
-              'Ledger de Evidencias SHA-256 (${_evidence.length})',
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+            BotSecurityEvidenceList(
+              purpleRuns: _purpleRuns,
+              evidence: _evidence,
             ),
-            const SizedBox(height: 6),
-            if (_evidence.isEmpty)
-              Text(
-                'Aún no hay auditorías registradas.',
-                style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
-              )
-            else
-              for (final item in _evidence.take(5))
-                Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Nota ${item.grade} · ${item.target} · ${item.tools}',
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: scheme.primary),
-                      ),
-                      Text(
-                        'SHA-256: ${item.sha256Hex.substring(0, 20)}…',
-                        style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ),
           ],
         ),
       ),

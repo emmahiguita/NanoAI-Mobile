@@ -65,9 +65,9 @@ class BrowserAddressLabel extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 13.5,
+              fontSize: 12.5,
               fontWeight: FontWeight.w600,
-              letterSpacing: -0.2,
+              letterSpacing: -0.25,
               color: scheme.onSurface,
             ),
           ),
@@ -94,7 +94,7 @@ class BrowserAddressLabel extends StatelessWidget {
       );
     }
     if (info.isSecure) {
-      return Icon(CupertinoIcons.lock_fill, size: 13.5, color: activeColor);
+      return Icon(CupertinoIcons.lock_fill, size: 12, color: activeColor);
     }
     return Icon(
       CupertinoIcons.globe,

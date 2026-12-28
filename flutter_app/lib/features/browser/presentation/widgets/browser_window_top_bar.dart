@@ -2,12 +2,10 @@
 // CÓMO: Incluye Omnibox responsivo con expansión al 100% en edición, soporte HTTP/HTTPS y controles iOS.
 // POR QUÉ: Evita malformaciones de ancho, recortes toscos y maximiza el espacio útil de la barra (< 180 líneas).
 
-import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import '../../../../core/performance/nano_device_performance_tier.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_display_mode.dart';
 import 'browser_icon_button.dart';
@@ -24,10 +22,11 @@ class BrowserWindowTopBar extends StatefulWidget {
   final BrowserDisplayMode displayMode;
   final InAppWebViewController? controller;
   final bool isDevToolsOpen;
+  final bool isDesktopMode;
   final VoidCallback onBack, onForward, onReload;
   final ValueChanged<BuildContext> onOpenOptionsMenu;
   final VoidCallback? onExit, onMinimize, onMaximize, onClose, onStop;
-  final VoidCallback? onToggleDevTools, onMinimizePlayer;
+  final VoidCallback? onToggleDevTools, onMinimizePlayer, onToggleDesktopMode;
   final bool showMinimizePlayer;
   final ValueChanged<String> onNavigate;
   final ValueChanged<BrowserDisplayMode> onDisplayMode;
@@ -46,8 +45,10 @@ class BrowserWindowTopBar extends StatefulWidget {
     required this.onNavigate,
     required this.onDisplayMode,
     this.isDevToolsOpen = false,
+    this.isDesktopMode = true,
     this.showMinimizePlayer = false,
     this.onToggleDevTools,
+    this.onToggleDesktopMode,
     this.onMinimizePlayer,
     this.onExit,
     this.onMinimize,
@@ -73,12 +74,10 @@ class _BrowserWindowTopBarState extends State<BrowserWindowTopBar> {
         MediaQuery.orientationOf(context) == Orientation.landscape &&
         size.height < 540;
 
-    final useBlur = NanoDevicePerformanceTier.instance.allowDockBackdropBlur;
+    // Evita BackdropFilter(sigma=24) sobre la superficie de vídeo WebView (evita recalentamiento GPU).
     final bg = isDark
-        ? theme.colorScheme.surface.withValues(alpha: useBlur ? 0.62 : 0.96)
-        : theme.colorScheme.surfaceContainerHigh.withValues(
-            alpha: useBlur ? 0.72 : 0.96,
-          );
+        ? theme.colorScheme.surface.withValues(alpha: 0.96)
+        : theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.96);
 
     final barContent = ColoredBox(
       color: bg,
@@ -87,7 +86,8 @@ class _BrowserWindowTopBarState extends State<BrowserWindowTopBar> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final isWide = constraints.maxWidth >= 520;
-            const showForward = true;
+            // En móvil oculta "Adelante" si no hay historial hacia adelante para dar más ancho a la URL.
+            final showForward = isWide || widget.activeTab.canGoForward;
             final backAction = widget.onBack;
 
             final address = ValueListenableBuilder<double>(
@@ -130,15 +130,7 @@ class _BrowserWindowTopBarState extends State<BrowserWindowTopBar> {
       ),
     );
 
-    // En Android ≤ 8 GB evita BackdropFilter sigma=24 sobre la superficie de WebView.
-    return ClipRect(
-      child: useBlur
-          ? BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-              child: barContent,
-            )
-          : barContent,
-    );
+    return ClipRect(child: barContent);
   }
 
   /// Conserva montado el editor al cambiar los controles de navegación.
@@ -161,7 +153,7 @@ class _BrowserWindowTopBarState extends State<BrowserWindowTopBar> {
               label: 'Adelante',
               onPressed: widget.onForward,
             ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
         ],
         Expanded(key: const ValueKey('browser-address'), child: address),
         if (_isEditingAddress)

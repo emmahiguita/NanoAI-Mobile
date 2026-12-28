@@ -49,6 +49,14 @@ extension _NanoQaReportSheetExtraActions on _NanoQaReportSheetState {
           ),
           'JSON de informe exportado.',
         );
+      case 'jsonl':
+        _runExport(
+          () => NanoQaReportFormatter.exportEventsJsonl(
+            suiteName: _suiteName,
+            results: _results,
+          ),
+          'Traza append-only (.jsonl) exportada.',
+        );
       case 'script':
         _runExport(
           () => NanoQaScriptGenerator.exportScriptJson(suiteName: _suiteName, steps: steps),

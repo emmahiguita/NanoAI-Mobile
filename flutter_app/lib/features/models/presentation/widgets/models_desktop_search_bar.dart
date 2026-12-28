@@ -12,10 +12,9 @@
 // Mantiene `models_landscape_view.dart` por debajo de 200 líneas (SRP) y mejora la ergonomía PC.
 library;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/theme/nano_icons.dart';
 
 /// Campo de búsqueda limpio y contrastado para el catálogo de modelos en escritorio.
 class ModelsDesktopSearchBar extends StatelessWidget {
@@ -30,21 +29,21 @@ class ModelsDesktopSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = NanoThemeExtension.of(context).colors;
+    final scheme = Theme.of(context).colorScheme;
     final isLight = Theme.of(context).brightness == Brightness.light;
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
       builder: (context, value, _) {
         final hasText = value.text.isNotEmpty;
         return Container(
-          height: 34,
+          height: 36,
           decoration: BoxDecoration(
             color: isLight
-                ? Colors.white
-                : c.surfaceVariant.withValues(alpha: 0.42),
-            borderRadius: BorderRadius.circular(10),
+                ? scheme.surfaceContainerLowest
+                : scheme.surfaceContainerHigh.withValues(alpha: 0.65),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: c.outlineVariant.withValues(alpha: isLight ? 0.65 : 0.30),
+              color: scheme.outlineVariant.withValues(alpha: isLight ? 0.65 : 0.35),
               width: 0.85,
             ),
           ),
@@ -53,32 +52,36 @@ class ModelsDesktopSearchBar extends StatelessWidget {
             onChanged: onChanged,
             style: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 12,
-              color: c.onSurface,
+              fontSize: 12.5,
+              color: scheme.onSurface,
             ),
             decoration: InputDecoration(
               isDense: true,
+              filled: false,
               border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(vertical: 8),
               hintText: 'Buscar GGUF, Qwen, Llama, LiteRT…',
               hintStyle: TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 11.5,
-                color: c.onSurfaceVariant.withValues(alpha: 0.72),
+                fontSize: 12,
+                color: scheme.onSurfaceVariant,
               ),
               prefixIcon: Icon(
-                CupertinoIcons.search,
-                size: 14.5,
-                color: c.onSurfaceVariant,
+                NanoIcons.search,
+                size: 15,
+                color: scheme.onSurfaceVariant,
               ),
               prefixIconConstraints: const BoxConstraints(minWidth: 32),
               suffixIcon: hasText
                   ? IconButton(
                       tooltip: 'Limpiar búsqueda',
                       icon: Icon(
-                        CupertinoIcons.xmark_circle_fill,
+                        NanoIcons.closeCircle,
                         size: 16,
-                        color: c.onSurfaceVariant,
+                        color: scheme.onSurfaceVariant,
                       ),
                       onPressed: () {
                         controller.clear();

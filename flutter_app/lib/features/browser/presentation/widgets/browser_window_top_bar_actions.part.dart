@@ -23,11 +23,16 @@ extension _BrowserWindowTopBarActions on _BrowserWindowTopBarState {
         label: widget.isDevToolsOpen ? 'Cerrar DevTools' : 'Abrir DevTools',
         onPressed: widget.onToggleDevTools,
       ),
-    if (isWide)
+    if (widget.onToggleDesktopMode != null)
       BrowserIconButton(
-        icon: Icons.vertical_split_rounded,
-        label: 'Vista dividida multi-pestaña',
-        onPressed: () => widget.onDisplayMode(BrowserDisplayMode.splitView),
+        icon: widget.isDesktopMode
+            ? CupertinoIcons.desktopcomputer
+            : CupertinoIcons.device_phone_portrait,
+        label: widget.isDesktopMode
+            ? 'Modo escritorio activo (toca para cambiar a móvil)'
+            : 'Modo móvil activo (toca para cambiar a escritorio)',
+        isActive: widget.isDesktopMode,
+        onPressed: widget.onToggleDesktopMode,
       ),
     BrowserViewModeButton(
       mode: widget.displayMode,

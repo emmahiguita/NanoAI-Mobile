@@ -107,7 +107,7 @@ extension _BrowserDevToolsSecurityFindings on _BrowserDevToolsSecurityViewState 
             ),
           Text(
             'Puertos TCP abiertos ($openPortCount/${rep.tcpPorts.length}): '
-            '${rep.tcpPorts.where((p) => p.open).map((p) => "${p.port}(${p.elapsedMs}ms)").join(", ")}',
+            '${rep.tcpPorts.where((p) => p.open).map((p) => "${p.port}(${p.elapsedMs}ms${p.banner.isNotEmpty ? " · ${p.banner}" : ""})").join(", ")}',
             style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 10, color: scheme.onSurfaceVariant),
           ),
           if (dom != null)

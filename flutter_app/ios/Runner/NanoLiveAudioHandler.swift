@@ -17,6 +17,7 @@ internal final class NanoLiveAudioHandler: NSObject, NanoChannelHandler, Flutter
   private var playbackFormat: AVAudioFormat?
   private var isRunning = false
   private let writeQueue = DispatchQueue(label: "dev.nanoai.live_audio.write")
+  private let sessionQueue = DispatchQueue(label: "dev.nanoai.live_audio.session")
 
   func register(with messenger: FlutterBinaryMessenger) {
     let methods = FlutterMethodChannel(name: "com.nanoai/live_audio", binaryMessenger: messenger)
@@ -57,7 +58,10 @@ internal final class NanoLiveAudioHandler: NSObject, NanoChannelHandler, Flutter
       if captureMic {
         startDuplexWithPermission(result: result)
       } else {
-        result(startDuplex(captureMic: false))
+        sessionQueue.async { [weak self] in
+          let ok = self?.startDuplex(captureMic: false) ?? false
+          DispatchQueue.main.async { result(ok) }
+        }
       }
     case "writePcm":
       let args = call.arguments as? [String: Any]
@@ -67,8 +71,7 @@ internal final class NanoLiveAudioHandler: NSObject, NanoChannelHandler, Flutter
       flushOutput()
       result(true)
     case "stopDuplex":
-      stopDuplex()
-      result(true)
+      stopDuplexAsync { result(true) }
     case "isRunning":
       result(isRunning)
     default:
@@ -77,15 +80,17 @@ internal final class NanoLiveAudioHandler: NSObject, NanoChannelHandler, Flutter
   }
 
   private func startDuplexWithPermission(result: @escaping FlutterResult) {
-    let session = AVAudioSession.sharedInstance()
-    session.requestRecordPermission { [weak self] granted in
-      DispatchQueue.main.async {
-        guard let self = self else { result(false); return }
-        if !granted {
+    AVAudioSession.sharedInstance().requestRecordPermission { [weak self] granted in
+      guard let self = self else { DispatchQueue.main.async { result(false) }; return }
+      if !granted {
+        DispatchQueue.main.async {
           result(FlutterError(code: "mic_permission_denied", message: "Permiso de micrófono denegado", details: nil))
-          return
         }
-        result(self.startDuplex(captureMic: true))
+        return
+      }
+      self.sessionQueue.async { [weak self] in
+        let ok = self?.startDuplex(captureMic: true) ?? false
+        DispatchQueue.main.async { result(ok) }
       }
     }
   }
@@ -174,6 +179,13 @@ internal final class NanoLiveAudioHandler: NSObject, NanoChannelHandler, Flutter
       guard let player = self?.playerNode else { return }
       player.stop()
       if self?.isRunning == true { player.play() }
+    }
+  }
+
+  private func stopDuplexAsync(_ done: (() -> Void)? = nil) {
+    sessionQueue.async { [weak self] in
+      self?.stopDuplex()
+      if let done = done { DispatchQueue.main.async { done() } }
     }
   }
 

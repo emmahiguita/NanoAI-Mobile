@@ -84,6 +84,9 @@ extension _BrowserDevToolsKaliCard on _BrowserDevToolsSecurityViewState {
                 ('tls', 'CLI TLS x509'),
                 ('nmap_fast', 'CLI Nmap Top20'),
                 ('dns', 'CLI DNS'),
+                ('nuclei_headers', 'CLI Nuclei'),
+                ('subfinder', 'CLI Subfinder'),
+                ('testssl', 'CLI testssl'),
               ])
                 ActionChip(
                   visualDensity: VisualDensity.compact,

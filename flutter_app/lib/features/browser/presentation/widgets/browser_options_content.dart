@@ -17,7 +17,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../domain/browser_tab_model.dart';
-import 'browser_account_identity.dart';
 import 'browser_options_items.dart';
 
 part 'browser_options_quick_grid.part.dart';
@@ -32,12 +31,13 @@ class BrowserOptionsContent extends StatelessWidget {
     required this.isDarkModeWeb,
     required this.isDataSaver,
     this.isMusicMode = false,
+    this.isShieldActive = true,
     required this.externalAppModeLabel,
     required this.onAction,
   });
 
   final BrowserTabModel tab;
-  final bool isBookmarked, isDesktopMode, isDarkModeWeb, isDataSaver, isMusicMode;
+  final bool isBookmarked, isDesktopMode, isDarkModeWeb, isDataSaver, isMusicMode, isShieldActive;
   final String externalAppModeLabel;
   final ValueChanged<String> onAction;
 
@@ -51,40 +51,87 @@ class BrowserOptionsContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final uri = Uri.tryParse(tab.url);
+    final isYt = uri != null &&
+        (uri.host.endsWith('youtube.com') || uri.host == 'youtu.be');
     final display = _buildSectionCard(
       context,
-      'Visualización y música',
+      'Vista y ahorro',
       BrowserOptionsCatalog.displayItems(
         tab: tab,
         isDesktopMode: isDesktopMode,
         isDarkModeWeb: isDarkModeWeb,
         isMusicMode: isMusicMode,
+        isDataSaver: isDataSaver,
       ),
     );
-    final privacy = _buildSectionCard(
+    final advanced = _buildAdvancedSection(
       context,
-      'Herramientas y privacidad',
       BrowserOptionsCatalog.dataItems(
         externalAppModeLabel: externalAppModeLabel,
-        isDataSaver: isDataSaver,
+        isYouTube: isYt,
+        isDarkModeWeb: isDarkModeWeb,
       ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BrowserAccountIdentity(
-          onOpenProfile: () => _select('open_nano_account'),
-        ),
         _BrowserOptionsQuickGrid(
           isBookmarked: isBookmarked,
+          isShieldActive: isShieldActive,
           onSelect: _select,
         ),
         display,
-        const SizedBox(height: 10),
-        privacy,
+        const SizedBox(height: 6),
+        advanced,
       ],
     );
   }
+
+  /// Agrupa solo 4 utilidades secundarias en 1 fila desplegable compacta.
+  Widget _buildAdvancedSection(
+    BuildContext context,
+    List<BrowserOptionItemDef> items,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: theme.copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          dense: true,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+          leading: Icon(CupertinoIcons.slider_horizontal_3, size: 17, color: scheme.onSurfaceVariant),
+          title: Text(
+            'Herramientas',
+            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+          ),
+          children: _buildRows(scheme, items),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildRows(ColorScheme scheme, List<BrowserOptionItemDef> items) => [
+    for (var i = 0; i < items.length; i++) ...[
+      _BrowserOptionRowTile(
+        item: items[i],
+        isActiveToggle:
+            items[i].isHighlighted && _statefulToggleActions.contains(items[i].action),
+        onTap: () => _select(items[i].action),
+      ),
+      if (i < items.length - 1)
+        Divider(
+          height: 1,
+          indent: 58,
+          endIndent: 12,
+          color: scheme.outlineVariant.withValues(alpha: 0.25),
+        ),
+    ],
+  ];
 
   /// Envía la acción seleccionada al despachador con confirmación háptica sutil.
   void _select(String action) {
@@ -116,34 +163,9 @@ class BrowserOptionsContent extends StatelessWidget {
         ),
         Material(
           color: scheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(
-              color: scheme.outlineVariant.withValues(alpha: 0.35),
-              width: 0.8,
-            ),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (var i = 0; i < items.length; i++) ...[
-                _BrowserOptionRowTile(
-                  item: items[i],
-                  isActiveToggle:
-                      items[i].isHighlighted &&
-                      _statefulToggleActions.contains(items[i].action),
-                  onTap: () => _select(items[i].action),
-                ),
-                if (i < items.length - 1)
-                  Divider(
-                    height: 1,
-                    indent: 58,
-                    endIndent: 12,
-                    color: scheme.outlineVariant.withValues(alpha: 0.25),
-                  ),
-              ],
-            ],
-          ),
+          child: Column(children: _buildRows(scheme, items)),
         ),
       ],
     );

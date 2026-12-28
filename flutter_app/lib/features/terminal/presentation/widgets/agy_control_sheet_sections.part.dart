@@ -13,7 +13,9 @@ extension _AgyControlSections on AgyControlSheet {
         ? const Color(0xFF10B981)
         : const Color(0xFFD97706);
     final selectedFg = NanoPaletteBrightness.foreground(scheme.primary);
-    final email = AgySessionHelper.readActiveAccountEmail('');
+    final email =
+        AgyBridgeServer.instance.accountEmail ??
+        AgySessionHelper.readActiveAccountEmail('');
     final hasEmail = email != null && email.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

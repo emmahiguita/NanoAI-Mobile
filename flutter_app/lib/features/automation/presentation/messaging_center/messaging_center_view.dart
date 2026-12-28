@@ -8,7 +8,6 @@ import '../../../../core/widgets/navigation/nano_nav_constants.dart';
 import '../../../../core/widgets/navigation/nano_nav_mode_provider.dart';
 import '../../application/whatsapp_contacts_provider.dart';
 import 'messaging_ambient_backdrop.dart';
-import 'messaging_accounts_section.dart';
 import 'messaging_center_banners.dart';
 import 'messaging_center_header.dart';
 import 'messaging_ios_web_banner.dart';
@@ -108,7 +107,6 @@ class _MessagingCenterViewState extends ConsumerState<MessagingCenterView>
                       const MessagingSearchBar(),
                       const SizedBox(height: 4),
                       const MessagingFilterChips(),
-                      const MessagingAccountsSection(),
                       const MessagingIosWebBanner(),
                       accessAsync?.when(
                         data: (status) {

@@ -19,11 +19,12 @@ class BrowserOptionsSheet extends StatelessWidget {
     required this.isDarkModeWeb,
     required this.isDataSaver,
     this.isMusicMode = false,
+    this.isShieldActive = true,
     required this.externalAppModeLabel,
   });
 
   final BrowserTabModel tab;
-  final bool isBookmarked, isDesktopMode, isDarkModeWeb, isDataSaver, isMusicMode;
+  final bool isBookmarked, isDesktopMode, isDarkModeWeb, isDataSaver, isMusicMode, isShieldActive;
   final String externalAppModeLabel;
 
   /// Devuelve la selección al navegador y adapta el alto en modo horizontal y vertical.
@@ -35,6 +36,7 @@ class BrowserOptionsSheet extends StatelessWidget {
     required bool isDarkModeWeb,
     required bool isDataSaver,
     bool isMusicMode = false,
+    bool isShieldActive = true,
     required String externalAppModeLabel,
   }) {
     final size = MediaQuery.sizeOf(anchor);
@@ -59,6 +61,7 @@ class BrowserOptionsSheet extends StatelessWidget {
         isDarkModeWeb: isDarkModeWeb,
         isDataSaver: isDataSaver,
         isMusicMode: isMusicMode,
+        isShieldActive: isShieldActive,
         externalAppModeLabel: externalAppModeLabel,
       ),
     );
@@ -87,6 +90,7 @@ class BrowserOptionsSheet extends StatelessWidget {
             isDarkModeWeb: isDarkModeWeb,
             isDataSaver: isDataSaver,
             isMusicMode: isMusicMode,
+            isShieldActive: isShieldActive,
             externalAppModeLabel: externalAppModeLabel,
             onAction: (action) {
               if (ModalRoute.of(context)?.isCurrent == true) {

@@ -30,6 +30,11 @@ class _AttachSheet extends StatelessWidget {
       '@mcp call device.diagnostics',
     ),
     (CupertinoIcons.search, 'Búsqueda web', '@buscar '),
+    (
+      CupertinoIcons.chevron_left_slash_chevron_right,
+      'Comando Termux',
+      '@linux ',
+    ),
     (CupertinoIcons.arrow_branch, 'Estado de Git', '@git status'),
     (CupertinoIcons.videocam, 'Editar video local', '@video '),
     (

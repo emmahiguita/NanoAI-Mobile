@@ -94,6 +94,7 @@ final class _ViewOnceMediaCardState extends State<ViewOnceMediaCard> {
         height: 128,
         child: Image.file(
           _file!,
+          cacheWidth: 480,
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) =>
               const Center(child: Icon(Icons.broken_image_outlined, size: 32)),

@@ -121,4 +121,41 @@ extension _ChatGptDrawerTools on _ChatGptDrawerState {
       ],
     ],
   );
+
+  /// Renderiza la sección del menú global permitiendo alternar Terminal sin salir del Chat.
+  Widget _buildNanoNavSection(ColorScheme scheme) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          NanoDrawerLayout.indicatorInset + NanoDrawerLayout.rowInset,
+          8,
+          NanoDrawerLayout.indicatorInset,
+          4,
+        ),
+        child: Text(
+          'MENÚ NANO',
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.7,
+            color: scheme.onSurface.withValues(alpha: 0.48),
+          ),
+        ),
+      ),
+      NanoNavDrawerContent(
+        selected: widget.terminalOpen ? NanoDestination.terminal : null,
+        location: '/chat',
+        onDestinationSelected: (dest) {
+          widget.onCloseDrawer();
+          if (dest == NanoDestination.terminal && widget.onToggleTerminal != null) {
+            widget.onToggleTerminal!();
+            return;
+          }
+          navigateFromNanoDrawer(dest);
+        },
+        onCloseMenu: widget.onCloseDrawer,
+      ),
+    ],
+  );
 }

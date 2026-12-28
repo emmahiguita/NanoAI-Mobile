@@ -46,7 +46,12 @@ abstract final class PcapdroidController {
   }
 
   /// Inicia captura UDP exporter y escribe el pcap en `captures/live_<ts>.pcap`.
-  static Future<PcapLiveResult> start({String? appFilter}) async {
+  /// [dumpExtensions] incluye metadatos de UID/app de PCAPdroid; [blockQuic] fuerza TLS/TCP.
+  static Future<PcapLiveResult> start({
+    String? appFilter,
+    bool dumpExtensions = true,
+    bool blockQuic = false,
+  }) async {
     if (_starting || _active != null) {
       throw StateError(
         'Ya hay una captura activa. Ejecuta captura:stop primero.',
@@ -54,7 +59,11 @@ abstract final class PcapdroidController {
     }
     _starting = true;
     try {
-      return await _startSession(appFilter);
+      return await _startSession(
+        appFilter,
+        dumpExtensions: dumpExtensions,
+        blockQuic: blockQuic,
+      );
     } finally {
       _starting = false;
     }
@@ -62,7 +71,11 @@ abstract final class PcapdroidController {
 
   /// Prepara el receptor antes de solicitar el inicio a Android para conservar
   /// el primer datagrama, que contiene el formato de todos los registros.
-  static Future<PcapLiveResult> _startSession(String? appFilter) async {
+  static Future<PcapLiveResult> _startSession(
+    String? appFilter, {
+    required bool dumpExtensions,
+    required bool blockQuic,
+  }) async {
     if (!await isInstalled()) {
       throw StateError(
         'PCAPdroid no está instalado. Instálalo desde Play Store.',
@@ -94,6 +107,8 @@ abstract final class PcapdroidController {
     try {
       final res = await _channel.invokeMethod<Map>('start', {
         'port': socket.port,
+        'dumpExtensions': dumpExtensions,
+        'blockQuic': blockQuic,
         if (appFilter != null && appFilter.trim().isNotEmpty)
           'appFilter': appFilter.trim(),
       });

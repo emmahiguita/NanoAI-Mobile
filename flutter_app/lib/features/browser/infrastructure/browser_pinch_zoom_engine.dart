@@ -45,13 +45,14 @@ class BrowserPinchZoomEngine {
     if (hasDesktopWidth) return;
     const preserved = viewport.content.split(',').filter(function(value) {
       const key = value.split('=')[0].trim().toLowerCase();
-      return key && !['initial-scale', 'minimum-scale', 'maximum-scale', 'user-scalable'].includes(key);
+      return key && !['initial-scale', 'minimum-scale', 'maximum-scale', 'user-scalable', 'interactive-widget'].includes(key);
     });
     const next = preserved.concat([
       'initial-scale=1',
       'minimum-scale=1',
       'maximum-scale=1',
-      'user-scalable=no'
+      'user-scalable=no',
+      'interactive-widget=resizes-content'
     ]).join(', ');
     if (viewport.content !== next) viewport.content = next;
   })();

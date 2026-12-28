@@ -30,28 +30,25 @@ final class WhatsAppWebJsBridge {
     }
   }
 
-  // Inyectar CSS responsivo para centrar y ampliar el código QR
-  try {
-    var style = document.createElement('style');
-    style.id = 'nano-wa-qr-style';
-    style.innerHTML = `
-      body { zoom: 0.75 !important; }
-      canvas { max-width: 90vw !important; height: auto !important; margin: 0 auto !important; }
-      div[data-ref] { display: flex !important; justify-content: center !important; }
-    `;
-    document.head.appendChild(style);
-    
-    // Forzar viewport para permitir zoom manual al máximo
-    var meta = document.querySelector('meta[name="viewport"]');
-    if (!meta) {
-      meta = document.createElement('meta');
-      meta.name = 'viewport';
-      document.head.appendChild(meta);
-    }
-    meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes';
-  } catch(e) {}
+  function ensureQrStyle(active) {
+    try {
+      var existing = document.getElementById('nano-wa-qr-style');
+      if (!active) {
+        if (existing) existing.remove();
+        return;
+      }
+      if (!existing) {
+        var style = document.createElement('style');
+        style.id = 'nano-wa-qr-style';
+        // Centra el QR sin alterar `body.zoom` ni sobreescribir el viewport del adaptador.
+        style.innerHTML = 'canvas { max-width: 90vw !important; height: auto !important; margin: 0 auto !important; } div[data-ref] { display: flex !important; justify-content: center !important; }';
+        document.head.appendChild(style);
+      }
+    } catch(e) {}
+  }
 
   var lastStatus = null;
+  var lastQrRef = null;
   var checkDelay = 1000;
   function pollSession() {
     var landingContainer = document.querySelector('div[data-ref]');
@@ -64,13 +61,10 @@ final class WhatsAppWebJsBridge {
     var paneSide = document.querySelector('#pane-side') ||
                    document.querySelector('div[data-testid="chat-list"]');
     if (paneSide) {
-      try {
-        var style = document.getElementById('nano-wa-qr-style');
-        if (style) style.remove();
-        if (document.body.style.zoom === '0.75') document.body.style.zoom = '1';
-      } catch(e) {}
+      ensureQrStyle(false);
       if (lastStatus !== 'connected') {
         lastStatus = 'connected';
+        lastQrRef = null;
         notifyFlutter('status_changed', { status: 'connected' });
       }
       // Vigilancia pasiva cada 4s para detectar desconexión o conflicto sin consumir CPU.
@@ -80,6 +74,13 @@ final class WhatsAppWebJsBridge {
     }
 
     if (qrCanvas || qrImg || dataRefString) {
+      ensureQrStyle(true);
+      // Evita re-codificar el canvas a PNG base64 cada 1.5s si el QR no ha cambiado.
+      if (lastStatus === 'waitingForQr' && dataRefString && dataRefString === lastQrRef) {
+        checkDelay = 1500;
+        window.__nanoWaSessionTimer = setTimeout(pollSession, checkDelay);
+        return;
+      }
       if (qrCanvas) {
         try { qrCanvas.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch(e) {}
       }
@@ -99,6 +100,7 @@ final class WhatsAppWebJsBridge {
         }
       }
       lastStatus = 'waitingForQr';
+      lastQrRef = dataRefString;
       notifyFlutter('status_changed', { status: 'waitingForQr', qrDataUrl: qrDataUrl, qrDataRef: dataRefString });
       checkDelay = 1500;
       window.__nanoWaSessionTimer = setTimeout(pollSession, checkDelay);

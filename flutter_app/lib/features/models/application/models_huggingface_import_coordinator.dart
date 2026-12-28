@@ -63,7 +63,8 @@ class ModelsHuggingFaceImportCoordinator {
       );
       final file = File(path);
       final length = await file.length();
-      if (!await _hasGgufMagic(file, length)) {
+      final isLiteRt = artifact.isLiteRt;
+      if (!isLiteRt && !await _hasGgufMagic(file, length)) {
         await file.delete();
         throw const FormatException(
           'El archivo descargado no tiene una cabecera GGUF válida.',
@@ -74,7 +75,7 @@ class ModelsHuggingFaceImportCoordinator {
         name: fileName,
         sizeBytes: length,
         uri: file.uri.toString(),
-        format: DetectedModelFormat.gguf,
+        format: isLiteRt ? DetectedModelFormat.litert : DetectedModelFormat.gguf,
         magicOk: true,
         path: file.path,
       );
@@ -96,13 +97,14 @@ class ModelsHuggingFaceImportCoordinator {
         final file = File(path);
         if (!await file.exists()) continue;
         final length = await file.length();
-        if (!await _hasGgufMagic(file, length)) continue;
+        final isLiteRt = path.toLowerCase().endsWith('.litertlm');
+        if (!isLiteRt && !await _hasGgufMagic(file, length)) continue;
         models.add(
           DetectedModel(
             name: data['name'] as String? ?? file.uri.pathSegments.last,
             sizeBytes: length,
             uri: file.uri.toString(),
-            format: DetectedModelFormat.gguf,
+            format: isLiteRt ? DetectedModelFormat.litert : DetectedModelFormat.gguf,
             magicOk: true,
             path: path,
           ),

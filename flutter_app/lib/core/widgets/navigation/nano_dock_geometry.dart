@@ -31,8 +31,8 @@ double nanoNavigationWidthFor(double screenWidth, {bool searchExpanded = false})
     final target = searchExpanded ? 560.0 : 480.0;
     return math.min(target, screenWidth - 48.0);
   }
-  final minDockWidth = math.min(310.0, math.max(0.0, screenWidth - 24.0));
-  return (screenWidth - 32.0).clamp(minDockWidth, 396.0);
+  final minDockWidth = math.min(300.0, math.max(0.0, screenWidth - 28.0));
+  return (screenWidth - 36.0).clamp(minDockWidth, 376.0);
 }
 
 /// Resuelve el ancho del dock directamente desde el [BuildContext] actual.

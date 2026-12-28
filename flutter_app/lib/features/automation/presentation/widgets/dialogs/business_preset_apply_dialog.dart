@@ -7,7 +7,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nanoai/features/automation/engine/business/business_default_preset.dart';
 import 'package:nanoai/features/automation/engine/business/business_facts_providers.dart';
 import 'package:nanoai/features/automation/engine/business/business_presets.dart';
 import 'package:nanoai/features/automation/engine/messaging/tone_profile.dart';
@@ -53,12 +52,9 @@ Future<void> applyBusinessPreset({
             ),
             const SizedBox(height: 8),
             Text(
-              '${preset.profile.intents.length} intenciones, '
-              '${preset.profile.tools.length} herramientas declaradas y '
-              '${preset.profile.dialogues.length} flujo(s) editables.\n\n'
-              'No reemplaza ni inventa productos, horarios, pagos, '
-              'ubicación o entregas.',
-              style: TextStyle(fontSize: 11, color: visual.textMuted),
+              'Configura el tono y las reglas recomendadas para este rubro.\n\n'
+              'Tus productos, horarios, pagos, ubicación y entregas se conservan intactos.',
+              style: TextStyle(fontSize: 12, color: visual.textMuted),
             ),
           ],
         ),
@@ -85,14 +81,13 @@ Future<void> applyBusinessPreset({
 
   if (confirmed != true || !context.mounted) return;
   final navigator = Navigator.of(context);
-  final messenger = ScaffoldMessenger.of(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
   final notifier = ref.read(businessFactsNotifierProvider.notifier);
-  final stored = preset.id == 'software_engineering'
-      ? await notifier.loadPreset(defaultBusinessFacts)
-      : await notifier.setProfile(preset.profile);
+  // Conserva siempre los datos reales del comerciante (productos, horarios, pagos y sede).
+  final stored = await notifier.setProfile(preset.profile);
   if (!context.mounted) return;
   if (!stored) {
-    messenger.showSnackBar(
+    messenger?.showSnackBar(
       const SnackBar(content: Text('No fue posible guardar la plantilla.')),
     );
     return;
@@ -103,10 +98,10 @@ Future<void> applyBusinessPreset({
         .update(preset.tone);
   } catch (_) {
     if (context.mounted) {
-      messenger.showSnackBar(
+      messenger?.showSnackBar(
         const SnackBar(
           content: Text(
-            'Se guardó la plantilla. El tono anterior sigue activo porque no se pudo guardar el nuevo.',
+            'Se guardó la plantilla, pero el tono anterior sigue activo.',
           ),
         ),
       );
@@ -116,12 +111,9 @@ Future<void> applyBusinessPreset({
   if (!context.mounted) return;
 
   navigator.pop();
-  messenger.showSnackBar(
+  messenger?.showSnackBar(
     SnackBar(
-      content: Text(
-        'Plantilla «${preset.title}» aplicada. Revisa tus datos en '
-        'Negocio, Catálogo y Pagos.',
-      ),
+      content: Text('Plantilla «${preset.title}» aplicada.'),
       behavior: SnackBarBehavior.floating,
     ),
   );

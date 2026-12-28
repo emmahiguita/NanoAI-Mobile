@@ -10,6 +10,7 @@ import 'nano_drawer_menu_tile.dart';
 import 'nano_drawer_profile.dart';
 import 'nano_drawer_layout.dart';
 import 'nano_library_navigation.dart';
+import 'nano_nav_drawer_entries.dart';
 import 'nano_search_dispatcher.dart';
 
 /// Menú lateral con búsqueda local, rutas canónicas y perfil de la sesión real.
@@ -48,93 +49,18 @@ class _NanoNavDrawerContentState extends ConsumerState<NanoNavDrawerContent> {
     section: section,
   );
 
-  /// Selecciona también rutas secundarias y conserva un único destino activo.
-  bool _isOn(String path) =>
-      widget.location == path || widget.location.startsWith('$path/');
-
   /// Construye destinos filtrables con secciones visibles solo al explorar.
   @override
   Widget build(BuildContext context) {
-    final onHome =
-        widget.location == '/dashboard' || widget.location == '/automation';
-    final onChat = _isOn('/chat');
-    final onModels = widget.selected == NanoDestination.models;
-    final onTerminal = widget.selected == NanoDestination.terminal;
-    final onMessages = _isOn('/automation/messages');
-    final onBusiness = _isOn('/business');
-    final onStore = _isOn('/store');
-    final onMcp = _isOn('/automation/skills-mcp');
-    final onBrowser = _isOn('/browser');
-    final onSettings = widget.selected == NanoDestination.settings;
-
-    final entries = <(String, IconData, VoidCallback, bool)>[
-      (
-        'Inicio',
-        onHome ? CupertinoIcons.house_fill : CupertinoIcons.house,
-        () => widget.onDestinationSelected(NanoDestination.automation),
-        onHome,
-      ),
-      (
-        'Chat IA',
-        onChat ? CupertinoIcons.chat_bubble_text_fill : CupertinoIcons.chat_bubble_text,
-        () {
-          widget.onCloseMenu();
-          AppRouter.router.go('/chat');
-        },
-        onChat,
-      ),
-      (
-        'Modelos',
-        onModels ? CupertinoIcons.cube_box_fill : CupertinoIcons.cube_box,
-        () => widget.onDestinationSelected(NanoDestination.models),
-        onModels,
-      ),
-      (
-        'Terminal',
-        CupertinoIcons.chevron_left_slash_chevron_right,
-        () => widget.onDestinationSelected(NanoDestination.terminal),
-        onTerminal,
-      ),
-      (
-        'Mensajería',
-        onMessages ? CupertinoIcons.chat_bubble_2_fill : CupertinoIcons.chat_bubble_2,
-        () => _pushRoute('/automation/messages'),
-        onMessages,
-      ),
-      (
-        'Nano Negocio',
-        onBusiness ? CupertinoIcons.briefcase_fill : CupertinoIcons.briefcase,
-        () => _pushRoute('/business'),
-        onBusiness,
-      ),
-      (
-        'Tienda y Biblioteca',
-        onStore ? CupertinoIcons.bag_fill : CupertinoIcons.bag,
-        () => _openLibrary(BusinessLibrarySection.store),
-        onStore,
-      ),
-      (
-        'Skills y MCP',
-        onMcp ? CupertinoIcons.layers_fill : CupertinoIcons.layers,
-        () => _pushRoute('/automation/skills-mcp'),
-        onMcp,
-      ),
-      (
-        'Navegador Web',
-        onBrowser ? CupertinoIcons.compass_fill : CupertinoIcons.compass,
-        () {
-          widget.onCloseMenu();
-          AppRouter.router.go('/browser');
-        },
-        onBrowser,
-      ),
-      (
-        'Configuración',
-        onSettings ? CupertinoIcons.gear_solid : CupertinoIcons.gear,
-        () => widget.onDestinationSelected(NanoDestination.settings),
-        onSettings,
-      ),
-    ];
+    final entries = buildNanoDrawerEntries(
+      context: context,
+      selected: widget.selected,
+      location: widget.location,
+      onDestinationSelected: widget.onDestinationSelected,
+      onCloseMenu: widget.onCloseMenu,
+      onPushRoute: _pushRoute,
+      onOpenLibrary: _openLibrary,
+    );
     final visible = entries
         .where((entry) => entry.$1.toLowerCase().contains(_query))
         .toList(growable: false);

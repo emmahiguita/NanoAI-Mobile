@@ -14,26 +14,26 @@
 
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:nanoai/core/platform/browser_web_compatibility_bridge.dart';
 
 class WhatsAppWebRtcHelper {
   const WhatsAppWebRtcHelper._();
 
-  static const MethodChannel _browserChannel = MethodChannel(
-    'com.nanoai/browser_compatibility',
-  );
+  /// Aplica identidad Desktop únicamente al WebView de WhatsApp Web.
+  /// Nunca invoca `viewId` vacío para no sobrescribir pestañas móviles de Nano Browser.
   static Future<void> initializeForWebView(
     InAppWebViewController controller, {
     String? keepAliveId,
   }) async {
-    try {
-      await _browserChannel.invokeMethod<bool>('setDesktopIdentity', {
-        'viewId': keepAliveId ?? '',
-        'enabled': true,
-      });
-    } catch (_) {}
+    final viewId = (keepAliveId != null && keepAliveId.isNotEmpty)
+        ? keepAliveId
+        : (controller.getViewId()?.toString() ?? '');
+    if (viewId.isEmpty) return;
+    await const BrowserWebCompatibilityBridge().setDesktopIdentityForViewId(
+      viewId,
+      enabled: true,
+    );
   }
 
   static Future<bool> requestWhatsAppCallPermissions({

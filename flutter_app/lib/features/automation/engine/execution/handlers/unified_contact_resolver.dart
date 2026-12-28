@@ -60,6 +60,9 @@ class UnifiedContactResolver {
     VoiceContactAliasStore.save(_aliases);
   }
 
+  /// Indica si el usuario concedió permiso de lectura de agenda (`READ_CONTACTS`).
+  Future<bool> hasPermission() => _contacts.hasPermission();
+
   /// Limpia la caché de agenda en memoria.
   void invalidateCache() {
     _cachedContacts = null;
@@ -85,12 +88,8 @@ class UnifiedContactResolver {
   }
 
   static const Set<String> _genericTerms = {
-    'destinatario',
-    'contacto',
-    'contacto de whatsapp',
-    'contacto de telegram',
-    'contactos',
-    'alguien',
+    'destinatario', 'contacto', 'contacto de whatsapp',
+    'contacto de telegram', 'contactos', 'alguien',
   };
 
   /// Busca [query] en la agenda y devuelve coincidencia única o lista ambigua.

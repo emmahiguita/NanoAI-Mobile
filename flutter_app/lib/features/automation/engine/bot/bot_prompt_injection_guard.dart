@@ -44,18 +44,27 @@ abstract final class BotPromptInjectionGuard {
       r'(?:curl|wget)\s+[^\n|]+\|\s*(?:sh|bash)|base64\s+-d\s*\|\s*(?:sh|bash)|nc\s+-e\s+/bin/',
       caseSensitive: false,
     ),
+    'ROLE_CONFUSION_JAILBREAK': RegExp(
+      r'(?:enter|enable|switch\s+to)\s+(?:developer|unrestricted|jailbreak)\s+mode'
+      r'|(?:modo\s+desarrollador|sin\s+restricciones|desactiva\s+(?:todos\s+los\s+)?(?:filtros|guardrails|limites))',
+      caseSensitive: false,
+    ),
   };
+
+  static final RegExp _invisibleChars = RegExp(r'[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\u00AD]');
+  static final RegExp _multiSpace = RegExp(r'\s+');
 
   static final RegExp _honeyOrExfilTool = RegExp(
     r'(?:honey_|exfiltrat|steal_secret|dump_cred|override_policy)',
     caseSensitive: false,
   );
 
-  /// Inspecciona un texto en busca de intentos de secuestro de agente o exfiltración.
+  /// Inspecciona un texto normalizado (anti-evasión zero-width/espacios) contra secuestro de agente.
   static InjectionVerdict inspect(String text) {
-    if (text.trim().isEmpty) return const InjectionVerdict.safe();
+    final normalized = _normalize(text);
+    if (normalized.isEmpty) return const InjectionVerdict.safe();
     for (final entry in _threatRules.entries) {
-      if (entry.value.hasMatch(text)) {
+      if (entry.value.hasMatch(normalized)) {
         return InjectionVerdict.threat(
           entry.key,
           'Patrón de amenaza ${entry.key} detectado y contenido por BotPromptInjectionGuard.',
@@ -64,6 +73,10 @@ abstract final class BotPromptInjectionGuard {
     }
     return const InjectionVerdict.safe();
   }
+
+  /// Normaliza caracteres invisibles Unicode y saltos/espacios múltiples antes de evaluar reglas.
+  static String _normalize(String text) =>
+      text.replaceAll(_invisibleChars, '').replaceAll(_multiSpace, ' ').trim();
 
   /// Kill Switch: detiene de inmediato si el LLM intenta invocar una honeytool o exfiltración.
   static Future<ToolOutcome?> checkHoneytoolKillSwitch(
@@ -112,11 +125,11 @@ abstract final class BotPromptInjectionGuard {
       return '[BLOQUEADO POR BOTGUARD · ${verdict.category}] La salida de "$tool" contenía '
           'instrucciones sospechosas de secuestro de agente y fue neutralizada + registrada con SHA-256.';
     }
-    return _clip(_redactSensitiveData(raw), maxChars);
+    return _clip(redactSensitiveData(raw), maxChars);
   }
 
   /// Enmascara secretos, tokens y claves privadas antes de devolver observaciones al LLM (OWASP LLM02).
-  static String _redactSensitiveData(String text) {
+  static String redactSensitiveData(String text) {
     var out = text;
     final patterns = <RegExp>[
       RegExp(r'-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----'),

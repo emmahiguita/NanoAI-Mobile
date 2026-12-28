@@ -167,9 +167,10 @@ class WhatsAppWebScripts {
       window.__nanoWaClickRoot = target;
       window.__nanoWaClickHandler = function(ev) {
         if (window.__nanoIsScrolling) return;
-        var pane = document.getElementById('pane-side');
+        // Acepta toques en la lista principal (#pane-side), resultados de búsqueda o drawers de #side.
+        var side = document.getElementById('side') || document.getElementById('pane-side');
         var row = ev.target?.closest?.('[role="listitem"], [role="row"], [data-testid="cell-frame-container"]');
-        if (!pane || !row || !pane.contains(row)) return;
+        if (!side || !row || !side.contains(row)) return;
         window.__nanoWaForceList = false;
         lastState = null;
         setTimeout(checkActive, 0);

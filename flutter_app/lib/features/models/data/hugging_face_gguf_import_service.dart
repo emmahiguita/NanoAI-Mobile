@@ -25,6 +25,7 @@ class HuggingFaceGgufArtifact {
   });
 
   String get fileName => filePath.split('/').last;
+  bool get isLiteRt => filePath.toLowerCase().endsWith('.litertlm');
 }
 
 /// Imports only individual GGUF files, the format Nano can route to llama.cpp.
@@ -102,7 +103,8 @@ class HuggingFaceGgufImportService {
     for (final raw in decoded['siblings'] as List) {
       if (raw is! Map) continue;
       final name = raw['rfilename']?.toString() ?? '';
-      if (!name.toLowerCase().endsWith('.gguf') ||
+      final lowerName = name.toLowerCase();
+      if (!(lowerName.endsWith('.gguf') || lowerName.endsWith('.litertlm')) ||
           (requestedPath != null && name != requestedPath) ||
           (folderPrefix != null && !name.startsWith(folderPrefix))) {
         continue;
@@ -141,7 +143,7 @@ class HuggingFaceGgufImportService {
     }
     if (candidates.isEmpty) {
       throw const FormatException(
-        'No hay archivos GGUF descargables con checksum verificable en ese enlace. La importación por enlace acepta GGUF; usa las entradas del catálogo para LiteRT y MNN.',
+        'No hay archivos .gguf ni .litertlm descargables con checksum verificable en ese enlace.',
       );
     }
     return candidates;

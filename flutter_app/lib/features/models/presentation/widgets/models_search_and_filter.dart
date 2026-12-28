@@ -7,8 +7,10 @@ library;
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/theme/nano_icons.dart';
 import 'model_action_components.dart';
+import 'model_catalog_surface.dart';
 
 class ModelsSearchAndFilter extends StatelessWidget {
   const ModelsSearchAndFilter({
@@ -41,12 +43,82 @@ class ModelsSearchAndFilter extends StatelessWidget {
     'SD / Local',
   ];
 
-  /// En vistas compactas envuelve las familias para que ninguna quede fuera del panel.
+  /// En vistas compactas envuelve las familias; siempre mantiene búsqueda directa por nombre.
   @override
   Widget build(BuildContext context) {
-    if (!showFilters) return const SizedBox.shrink();
+    final colors = NanoThemeExtension.of(context).colors;
+    const iosOptions = ['Todos', 'Qwen', 'Llama', 'SD / Local'];
+    final options = Platform.isIOS ? iosOptions : filterOptions;
 
-    final pills = filterOptions.map((option) {
+    final searchBox = Container(
+      height: 40,
+      decoration: BoxDecoration(
+        color: modelCatalogSurface(context).withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: 0.35),
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 10),
+          Icon(NanoIcons.search, size: 17, color: colors.onSurfaceVariant),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              textInputAction: TextInputAction.search,
+              onChanged: onSearchChanged,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13,
+                color: colors.onSurface,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                hintText: 'Buscar modelo por nombre…',
+                hintStyle: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  color: colors.onSurfaceVariant,
+                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+              ),
+            ),
+          ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (_, value, _) {
+              if (value.text.isEmpty) return const SizedBox(width: 8);
+              return IconButton(
+                tooltip: 'Limpiar búsqueda',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                icon: Icon(
+                  NanoIcons.closeCircle,
+                  size: 16,
+                  color: colors.onSurfaceVariant,
+                ),
+                onPressed: () {
+                  controller.clear();
+                  onSearchChanged?.call('');
+                },
+              );
+            },
+          ),
+        ],
+      ),
+    );
+
+    if (!showFilters) return searchBox;
+
+    final pills = options.map((option) {
       final label = Platform.isIOS && option == 'SD / Local'
           ? 'Archivos / Local'
           : option;
@@ -60,18 +132,22 @@ class ModelsSearchAndFilter extends StatelessWidget {
         },
       );
     }).toList();
-    if (isCompact) {
-      return Wrap(spacing: 6, runSpacing: 6, children: pills);
-    }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: [
-          for (final pill in pills)
-            Padding(padding: const EdgeInsets.only(right: 6), child: pill),
-        ],
-      ),
+    final filterStrip = isCompact
+        ? Wrap(spacing: 6, runSpacing: 6, children: pills)
+        : SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                for (final pill in pills)
+                  Padding(padding: const EdgeInsets.only(right: 6), child: pill),
+              ],
+            ),
+          );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [searchBox, const SizedBox(height: 8), filterStrip],
     );
   }
 
@@ -83,6 +159,7 @@ class ModelsSearchAndFilter extends StatelessWidget {
     'Granite' => NanoIcons.layers,
     'Liquid AI' => NanoIcons.drop,
     'DeepSeek' => NanoIcons.brain,
+    'Llama' => NanoIcons.brain,
     'SD / Local' => NanoIcons.storage,
     _ => NanoIcons.filter,
   };

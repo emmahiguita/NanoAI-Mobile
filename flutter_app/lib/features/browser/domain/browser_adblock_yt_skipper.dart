@@ -14,18 +14,18 @@ abstract final class BrowserAdblockYtSkipper {
   const host = location.hostname;
   if (!(host === 'youtube.com' || host.endsWith('.youtube.com') ||
         host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com'))) return;
-  if (window.__nanoYtSkipperVersion === 6) return;
+  if (window.__nanoYtSkipperVersion === 7) return;
   window.__nanoYtSkipperInstalled = true;
-  window.__nanoYtSkipperVersion = 6;
+  window.__nanoYtSkipperVersion = 7;
   // El contenedor móvil puede preceder en el DOM al reproductor real.
   function player() {
     return document.getElementById('movie_player') ||
       document.querySelector('.html5-video-player') || document.querySelector('ytm-player');
   }
   function isAd(p) {
-    const marked = p && (p.classList.contains('ad-showing') ||
-      p.classList.contains('ad-interrupting'));
-    return !!marked;
+    if (!p) return false;
+    if (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting')) return true;
+    try { return !!p.getStatsForNerds?.()?.debug_info?.startsWith('SSAP, AD'); } catch (_) { return false; }
   }
   function isAdMedia(media) {
     const p = player();
@@ -61,7 +61,7 @@ abstract final class BrowserAdblockYtSkipper {
       } catch (_) {}
     }
   }''' : ''}
-  const ytCleanCss = '.ytp-ad-player-overlay-layout,.ytp-ad-player-overlay,.ytp-ad-text-overlay,.ytp-ad-image-overlay,.ytp-ce-element,ytm-ad-slot-renderer,ad-slot-renderer,ytm-promoted-sparkles-web-renderer,ytm-promoted-video-renderer,ytm-statement-banner-renderer,ytm-companion-slot-renderer,ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-banner-promo-renderer,ytm-app-banner-renderer,.ytm-app-banner-renderer,ytm-upsell-dialog-renderer,.mobile-topbar-header-upsell,ytm-open-app-button,#app-banner,.open-in-app-dialog{display:none!important;pointer-events:none!important;}.ytm-skip-ad-button{opacity:1!important;pointer-events:auto!important;}ytm-app{overflow-x:clip!important;}#player-container-id,ytm-player,.player-container{max-width:100%!important;}ytm-player video{max-width:100%!important;object-fit:contain!important;}';
+  const ytCleanCss = '.ytp-ad-player-overlay-layout,.ytp-ad-player-overlay,.ytp-ad-text-overlay,.ytp-ad-image-overlay,.ytp-ce-element,ytm-ad-slot-renderer,ad-slot-renderer,lazy-list>ad-slot-renderer,ytm-rich-item-renderer:has(>ad-slot-renderer),ytm-paid-content-overlay-renderer,ytm-promoted-sparkles-web-renderer,ytm-promoted-video-renderer,ytm-statement-banner-renderer,ytm-companion-slot-renderer,ytd-ad-slot-renderer,ytd-rich-item-renderer:has(>#content>ytd-ad-slot-renderer),ytd-search-pyv-renderer,ytd-in-feed-ad-layout-renderer,ytd-banner-promo-renderer,ytm-app-banner-renderer,.ytm-app-banner-renderer,ytm-upsell-dialog-renderer,.mobile-topbar-header-upsell,ytm-open-app-button,#app-banner,.open-in-app-dialog,ytd-enforcement-message-view-model,yt-mealbar-promo-renderer{display:none!important;pointer-events:none!important;}.ytm-skip-ad-button{opacity:1!important;pointer-events:auto!important;}ytm-app{overflow-x:clip!important;}#player-container-id,ytm-player,.player-container{max-width:100%!important;}ytm-player video{max-width:100%!important;object-fit:contain!important;}.html5-video-player.ad-showing,.html5-video-player.ad-interrupting,#movie_player.ad-showing,#movie_player.ad-interrupting,ytm-player.ad-showing,ytm-player.ad-interrupting{visibility:hidden!important;}[class*="ytp-ad"],[class*="ytm-ad"]{display:none!important;pointer-events:none!important;}ytd-engagement-panel-section-list-renderer[target-id*="ads"],[aria-label*="Patrocinado"],[aria-label*="Sponsored"],ytd-ad-slot-renderer,ytd-promoted-sparkles-text-search-renderer{display:none!important;}';
   try {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(ytCleanCss);
@@ -87,7 +87,10 @@ abstract final class BrowserAdblockYtSkipper {
         v.__nanoPrevRate = (v.playbackRate > 0 && v.playbackRate <= 2) ? v.playbackRate : 1;
         v.__nanoAdBoosted = true;
       }
-      if (v.playbackRate < 16) v.playbackRate = 16;
+      v.muted = true;
+      // Salta al final del anuncio (<0.15s) para no recalentar MediaCodec decodificando anuncios.
+      if (Number.isFinite(v.duration) && v.duration > 0.5 && v.duration < 300 && v.currentTime < v.duration - 0.15) v.currentTime = v.duration - 0.1;
+      else if (v.playbackRate < 4) v.playbackRate = 4;
     } catch (_) {}
     skips++;
   }
@@ -108,7 +111,7 @@ abstract final class BrowserAdblockYtSkipper {
         }
       }
       try { if (typeof p?.skipAd === 'function') p.skipAd(); } catch (_) {}
-      if (!fast) fast = setInterval(run, 150);
+      if (!fast) fast = setInterval(run, 180);
     } else {
       restoreRate(v);
       counted = false;
@@ -132,7 +135,7 @@ abstract final class BrowserAdblockYtSkipper {
     try {
       const vid = (typeof p?.getVideoData === 'function'
         ? p.getVideoData()?.video_id : '') || location.href;
-      if (p?.setPlaybackQualityRange && p.__nanoQualityVid !== vid) {
+      if (!(window.__nanoNativeHidden?.() || document.hidden) && p?.setPlaybackQualityRange && p.__nanoQualityVid !== vid) {
         p.setPlaybackQualityRange('small', 'small');
         p.__nanoQualityVid = vid;
       }
@@ -150,8 +153,8 @@ abstract final class BrowserAdblockYtSkipper {
   }
   function schedule() {
     if (throttle || !running) return;
-    // Agrupa ráfagas de mutaciones SPA en un solo ciclo de 120ms sin saturar el hilo UI.
-    throttle = setTimeout(() => { throttle = null; run(); }, 120);
+    // Agrupa ráfagas de mutaciones SPA en un solo ciclo de 150ms sin saturar el hilo UI.
+    throttle = setTimeout(() => { throttle = null; run(); }, 150);
   }
   const mediaEvents = ['play','playing','loadstart','loadedmetadata','durationchange',
     'volumechange','ratechange','emptied','ended'];
@@ -167,7 +170,10 @@ abstract final class BrowserAdblockYtSkipper {
     if (running) return;
     if (!guard) guard = createGuard(isAdMedia);
     running = true;
-    observer = new MutationObserver(schedule);
+    observer = new MutationObserver(() => {
+      if (isAd(player())) { run(); return; }
+      schedule();
+    });
     bindObserver(player());
     for (const type of mediaEvents) document.addEventListener(type, onMedia, true);
     window.addEventListener('yt-navigate-finish', schedule);

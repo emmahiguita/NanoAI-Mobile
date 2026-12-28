@@ -23,6 +23,8 @@ abstract final class WhatsAppWebSessionOwnership {
   static InAppWebViewKeepAlive keepAlive = InAppWebViewKeepAlive();
   static final foreground = ValueNotifier<bool>(false);
   static bool created = false;
+  static int _foregroundOwners = 0;
+  static int generation = 0;
 
   /// En Windows el perfil persistente de WebView2 conserva la sesión sin KeepAlive en RAM.
   static bool get supportsKeepAlive => !Platform.isWindows;
@@ -34,9 +36,24 @@ abstract final class WhatsAppWebSessionOwnership {
   /// Indica si existe una instancia retenida en memoria lista para reutilizarse sin URL inicial.
   static bool get effectiveCreated => supportsKeepAlive && created;
 
-  /// Rota el KeepAlive si el renderer de Chromium/WebKit murió por memoria.
+  /// Registra un dueño visible (ruta, split o visor de historial) y oculta el host en segundo plano.
+  static void acquireForeground() {
+    _foregroundOwners++;
+    if (!foreground.value) foreground.value = true;
+  }
+
+  /// Libera un dueño visible; solo reactiva el host en segundo plano cuando no queda ninguno activo.
+  static void releaseForeground() {
+    if (_foregroundOwners > 0) _foregroundOwners--;
+    if (_foregroundOwners == 0 && foreground.value) {
+      foreground.value = false;
+    }
+  }
+
+  /// Rota el KeepAlive y la generación de Key si el renderer de Chromium/WebKit murió por memoria.
   static void resetAfterRendererCrash() {
     keepAlive = InAppWebViewKeepAlive();
     created = false;
+    generation++;
   }
 }

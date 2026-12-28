@@ -79,6 +79,7 @@ class BotsListNotifier extends AsyncNotifier<List<BotDefinition>> {
       permissions: BotPermissions.forSkills(
         skillIds: updatedSkills,
         allowPaymentCreation: target.permissions.allowPaymentCreation,
+        preserveBlockedTools: target.permissions.blockedTools,
       ),
       updatedAt: DateTime.now(),
     );

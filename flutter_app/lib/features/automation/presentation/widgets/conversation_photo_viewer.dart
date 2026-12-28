@@ -57,10 +57,17 @@ abstract final class ConversationPhotoViewer {
                   ),
                   child: Hero(
                     tag: tag,
-                    child: source.isLocal
-                        ? file != null && file.existsSync()
+                    child: () {
+                      // Limita la decodificación al ancho físico de pantalla para evitar OOM con fotos 12–50 MP.
+                      final maxDecodeWidth = (MediaQuery.sizeOf(dialogCtx).width *
+                              MediaQuery.devicePixelRatioOf(dialogCtx))
+                          .round()
+                          .clamp(1080, 2048);
+                      return source.isLocal
+                          ? file != null && file.existsSync()
                               ? Image.file(
                                   file,
+                                  cacheWidth: maxDecodeWidth,
                                   fit: BoxFit.contain,
                                   errorBuilder: (_, __, ___) =>
                                       _buildErrorWidget(
@@ -70,21 +77,23 @@ abstract final class ConversationPhotoViewer {
                               : _buildErrorWidget(
                                   'La imagen ya no está disponible',
                                 )
-                        : Image.network(
-                            source.value,
-                            fit: BoxFit.contain,
-                            loadingBuilder: (ctx, child, progress) {
-                              if (progress == null) return child;
-                              return const Center(
-                                child: CircularProgressIndicator(
-                                  color: Color(0xFF00FF88),
-                                ),
-                              );
-                            },
-                            errorBuilder: (_, __, ___) => _buildErrorWidget(
-                              'No se pudo cargar la imagen',
-                            ),
-                          ),
+                          : Image.network(
+                              source.value,
+                              cacheWidth: maxDecodeWidth,
+                              fit: BoxFit.contain,
+                              loadingBuilder: (ctx, child, progress) {
+                                if (progress == null) return child;
+                                return const Center(
+                                  child: CircularProgressIndicator(
+                                    color: Color(0xFF00FF88),
+                                  ),
+                                );
+                              },
+                              errorBuilder: (_, __, ___) => _buildErrorWidget(
+                                'No se pudo cargar la imagen',
+                              ),
+                            );
+                    }(),
                   ),
                 ),
               ),

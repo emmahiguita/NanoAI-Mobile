@@ -15,12 +15,19 @@
 library;
 
 import 'nano_qa_advanced_actions.dart';
+import 'nano_qa_auto_wait.dart';
 import 'nano_qa_driver.dart';
 import 'nano_qa_http_action.dart';
 import 'nano_qa_models.dart';
+import 'nano_qa_relational_selector.dart';
+import 'nano_qa_sensitivity_guard.dart';
 
+export 'nano_qa_auto_wait.dart';
 export 'nano_qa_driver.dart';
 export 'nano_qa_models.dart';
+export 'nano_qa_relational_selector.dart';
+export 'nano_qa_result_judge.dart';
+export 'nano_qa_sensitivity_guard.dart';
 
 /// Ejecutor de suites QA paso a paso con reporte consolidado.
 final class NanoQaStepRunner {
@@ -34,6 +41,8 @@ final class NanoQaStepRunner {
     bool stopOnFailure = true,
     Map<String, String> variables = const {},
     bool Function()? isCancelled,
+    NanoSensitivityConfirmCallback? onConfirmSensitiveStep,
+    String activePackage = '',
     int callDepth = 0,
   }) async {
     final ext = driver is NanoQaExtendedDriver ? driver as NanoQaExtendedDriver : null;
@@ -56,6 +65,23 @@ final class NanoQaStepRunner {
         break;
       }
       final step = steps[i].resolveVariables(runtimeVars);
+      if (onConfirmSensitiveStep != null) {
+        final hit = NanoQaSensitivityGuard.evaluate(step, activePackage: activePackage);
+        if (hit != null && !(await onConfirmSensitiveStep(step, hit))) {
+          allPassed = false;
+          results.add(
+            NanoQaStepResult(
+              index: i + 1,
+              step: step,
+              passed: false,
+              elapsedMs: 0,
+              detail: 'Bloqueado por seguridad HITL: ${hit.reason}',
+            ),
+          );
+          if (stopOnFailure) break;
+          continue;
+        }
+      }
       final sw = Stopwatch()..start();
       var ok = false;
       var detail = '';
@@ -119,7 +145,7 @@ final class NanoQaStepRunner {
     final (bool ok, String detail) = switch (step.action) {
       NanoQaAction.openApp => (await driver.openApp(step.target), 'openApp(${step.target})'),
       NanoQaAction.openUrl => (await driver.openUrl(step.target), 'openUrl(${step.target})'),
-      NanoQaAction.tapText => (await driver.tapText(step.target), 'tapText(${step.target})'),
+      NanoQaAction.tapText => await NanoQaRelationalSelector.tapTarget(driver, ext, step.target),
       NanoQaAction.tapById => (await driver.tapById(step.target), 'tapById(${step.target})'),
       NanoQaAction.tapAt => await NanoQaAdvancedActions.runPoint(ext, 'tapAt(${step.target})', step.target, (e, x, y) => e.tapAt(x, y)),
       NanoQaAction.longPress => await NanoQaAdvancedActions.runPoint(ext, 'longPress(${step.target})', step.target, (e, x, y) => e.longPressAt(x, y, durationMs: step.timeoutMs.clamp(400, 3000))),
@@ -129,10 +155,10 @@ final class NanoQaStepRunner {
       NanoQaAction.swipe => (await driver.swipe(step.value.isEmpty ? 'up' : step.value), 'swipe(${step.value})'),
       NanoQaAction.back => (await driver.pressBack(), 'back'),
       NanoQaAction.waitForVisible => (await driver.waitForVisible(step.target, timeoutMs: step.timeoutMs), 'waitForVisible(${step.target}, ${step.timeoutMs}ms)'),
-      NanoQaAction.assertVisible => (await driver.isTextVisible(step.target), 'assertVisible(${step.target})'),
-      NanoQaAction.assertNotVisible => (!(await driver.isTextVisible(step.target)), 'assertNotVisible(${step.target})'),
+      NanoQaAction.assertVisible => await NanoQaRelationalSelector.assertTarget(driver, step.target, expectVisible: true),
+      NanoQaAction.assertNotVisible => await NanoQaRelationalSelector.assertTarget(driver, step.target, expectVisible: false),
       NanoQaAction.waitForPackage => await NanoQaAdvancedActions.runExt(ext, 'waitForPackage(${step.target})', (e) => e.waitForPackage(step.target, timeoutMs: step.timeoutMs)),
-      NanoQaAction.waitForIdle => ext == null ? (true, 'waitForIdle(noop)') : await NanoQaAdvancedActions.runExt(ext, 'waitForIdle(${step.timeoutMs}ms)', (e) => e.waitForIdle(timeoutMs: step.timeoutMs)),
+      NanoQaAction.waitForIdle => await NanoQaAutoWait.waitForIdleSmart(driver, ext, step, isCancelled: isCancelled),
       NanoQaAction.delay => await NanoQaAdvancedActions.runExt(ext, 'delay(${step.timeoutMs}ms)', (e) => e.delay(timeoutMs: step.timeoutMs)),
       NanoQaAction.assertById => await NanoQaAdvancedActions.runExt(ext, 'assertById(${step.target})', (e) => e.isIdVisible(step.target)),
       NanoQaAction.assertEquals => NanoQaAdvancedActions.assertEquals(step),

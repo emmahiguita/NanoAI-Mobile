@@ -45,7 +45,8 @@ extension ConversationDetailHeaderView on _ConversationDetailSheetState {
                         size: isLandscape ? 18 : 20,
                       )
                     : Text(
-                        title.isNotEmpty ? title[0].toUpperCase() : '?',
+                        // Usa grapheme cluster (characters.first) para no partir emojis UTF-16 en '◆?'.
+                        title.isNotEmpty ? title.characters.first.toUpperCase() : '?',
                         style: TextStyle(
                           color: visual.onAccent,
                           fontFamily: 'Inter',

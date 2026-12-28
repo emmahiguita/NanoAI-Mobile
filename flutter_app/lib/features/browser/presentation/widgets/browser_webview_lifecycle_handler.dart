@@ -5,6 +5,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nanoai/features/browser/application/browser_devtools_telemetry.dart';
 import 'package:nanoai/features/browser/application/browser_external_app_behavior.dart';
+import 'package:nanoai/features/browser/application/browser_history_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_privacy_shield_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_tab_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_webview_registry.dart';
@@ -12,6 +13,7 @@ import 'package:nanoai/features/browser/domain/browser_adblock_scripts.dart';
 import 'package:nanoai/features/browser/domain/browser_service_inspector_script.dart';
 import 'package:nanoai/features/browser/domain/browser_tab_model.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_brave_bindings.dart';
+import 'package:nanoai/features/browser/infrastructure/browser_custom_cosmetic_store.dart';
 import 'package:nanoai/features/browser/infrastructure/browser_scripts.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_web_identity_coordinator.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_webview_js_handlers.dart';
@@ -60,6 +62,7 @@ class BrowserWebViewLifecycleHandler {
       tab.id,
       ctrl,
       activeTabId: ref.read(browserTabProvider).activeTabId,
+      profileId: tab.profileId,
     );
     onControllerCreated?.call(ctrl);
     final shield = ref.read(browserPrivacyShieldProvider.notifier);
@@ -173,17 +176,15 @@ class BrowserWebViewLifecycleHandler {
     }
   }
 
-  /// Aplica reglas cosméticas EasyList específicas del dominio si Escudos está activo.
+  /// Aplica reglas cosméticas EasyList y reglas manuales del usuario si Escudos está activo.
   void _injectDomainCosmetics(InAppWebViewController ctrl, String rawUrl) {
     final uri = Uri.tryParse(rawUrl);
     if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) return;
+    unawaited(BrowserCustomCosmeticStore.injectSavedRules(ctrl, rawUrl));
     if (!ref.read(browserPrivacyShieldProvider).isEffectiveForUrl(rawUrl)) return;
     final cosmetic = BrowserBraveBindings.cosmeticForUrl(rawUrl);
     if (cosmetic == null) return;
-    final js = BrowserAdblockScripts.buildDomainCosmeticScript(
-      cosmetic.selectors,
-      cosmetic.script,
-    );
+    final js = BrowserAdblockScripts.buildDomainCosmeticScript(cosmetic.selectors, cosmetic.script);
     unawaited(ctrl.evaluateJavascript(source: js));
   }
 }

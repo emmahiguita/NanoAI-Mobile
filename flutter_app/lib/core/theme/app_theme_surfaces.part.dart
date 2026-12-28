@@ -76,20 +76,29 @@ ThemeData _nanoThemeSurfaces(ThemeData base, NanoColors c, bool isDark) =>
         ),
         shape: const StadiumBorder(),
       ),
+      // Tokens oficiales Material 3 Snackbar (m3.material.io/components/snackbar/specs):
+      // inverseSurface, onInverseSurface, inversePrimary, radio extra-small (4dp),
+      // elevación nivel 3 (6dp) y tipografía Body Medium (14sp Regular).
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark ? c.surface : c.backgroundElevated,
+        backgroundColor: base.colorScheme.inverseSurface,
         contentTextStyle: _nanoTextTheme.bodyMedium?.copyWith(
-          color: c.onSurface,
-          fontWeight: FontWeight.w500,
+          color: base.colorScheme.onInverseSurface,
+          fontWeight: FontWeight.w400,
+          letterSpacing: 0.25,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: NanoShapes.large,
-          side: BorderSide(color: isDark ? c.glassBorder : c.outline),
+        actionTextColor: base.colorScheme.inversePrimary,
+        disabledActionTextColor: base.colorScheme.onInverseSurface.withValues(
+          alpha: 0.38,
+        ),
+        closeIconColor: base.colorScheme.onInverseSurface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(10)),
         ),
         behavior: SnackBarBehavior.floating,
-        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         dismissDirection: DismissDirection.horizontal,
-        elevation: 4,
+        actionOverflowThreshold: 0.25,
+        elevation: 6,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: isDark ? c.surface : c.backgroundElevated,
@@ -145,12 +154,17 @@ ThemeData _nanoThemeSurfaces(ThemeData base, NanoColors c, bool isDark) =>
         ),
       ),
       tooltipTheme: TooltipThemeData(
+        waitDuration: const Duration(milliseconds: 500),
+        showDuration: const Duration(seconds: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        margin: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: isDark ? c.surfaceVariant : c.onSurface,
-          borderRadius: BorderRadius.circular(8),
+          color: base.colorScheme.inverseSurface,
+          borderRadius: BorderRadius.circular(6),
         ),
-        textStyle: _nanoTextTheme.labelMedium?.copyWith(
-          color: isDark ? c.onSurface : c.surface,
+        textStyle: _nanoTextTheme.bodySmall?.copyWith(
+          color: base.colorScheme.onInverseSurface,
+          fontWeight: FontWeight.w500,
         ),
       ),
       expansionTileTheme: ExpansionTileThemeData(

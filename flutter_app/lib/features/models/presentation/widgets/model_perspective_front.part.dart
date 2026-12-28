@@ -86,7 +86,7 @@ extension _ModelPerspectiveFront on ModelPerspectiveCard {
                                 fontFamily: 'Inter',
                                 fontSize: 12,
                                 height: 1.3,
-                                color: colors.onSurfaceVariant.withValues(alpha: 0.85),
+                                color: colors.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -105,7 +105,7 @@ extension _ModelPerspectiveFront on ModelPerspectiveCard {
                                 if (isNeedle) ...[
                                   const SizedBox(width: 6),
                                   TextButton.icon(
-                                    icon: const Icon(CupertinoIcons.lab_flask, size: 14),
+                                    icon: const Icon(NanoIcons.lab, size: 14),
                                     label: const Text('Sandbox'),
                                     onPressed: () => NanoNeedleSandboxSheet.show(context),
                                     style: TextButton.styleFrom(
@@ -113,7 +113,7 @@ extension _ModelPerspectiveFront on ModelPerspectiveCard {
                                       backgroundColor: colors.primary.withValues(alpha: 0.12),
                                       minimumSize: const Size(40, 36),
                                       padding: const EdgeInsets.symmetric(horizontal: 8),
-                                      textStyle: Theme.of(context).textTheme.labelSmall,
+                                      textStyle: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.primary),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(8),
                                       ),
@@ -121,21 +121,9 @@ extension _ModelPerspectiveFront on ModelPerspectiveCard {
                                   ),
                                 ],
                                 const Spacer(),
-                                IconButton(
-                                  icon: const Icon(
-                                    CupertinoIcons.chevron_right,
-                                    size: 16,
-                                  ),
-                                  visualDensity: VisualDensity.compact,
-                                  tooltip: 'Detalles de ${item.name}',
-                                  onPressed: onTapDetails,
-                                ),
                                 if (item.installed && onDelete != null)
                                   IconButton(
-                                    icon: const Icon(
-                                      CupertinoIcons.trash,
-                                      size: 18,
-                                    ),
+                                    icon: const Icon(NanoIcons.delete, size: 18),
                                     visualDensity: VisualDensity.compact,
                                     tooltip: 'Eliminar modelo',
                                     color: Theme.of(context).colorScheme.error,

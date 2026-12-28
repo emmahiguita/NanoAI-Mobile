@@ -110,16 +110,17 @@ class BrowserKaliBridge {
       onErr('[cli] Host inválido: "$host".');
       return 1;
     }
-
     final port = uri.hasPort ? uri.port : (uri.scheme == 'https' ? 443 : 80);
+    final safeBaseUrl = '${uri.scheme}://$host${uri.hasPort ? ":$port" : ""}';
     final (bin, args) = switch (presetId) {
       'nmap_fast' => ('nmap', ['-sT', '-Pn', '--top-ports', '20', '-T4', host]),
+      'nuclei_headers' => ('nuclei', ['-u', safeBaseUrl, '-tags', 'headers,ssl,misconfig', '-silent', '-nc']),
+      'subfinder' => ('subfinder', ['-d', host, '-silent']),
+      'testssl' => ('testssl.sh', ['--fast', '--quiet', '--color', '0', '$host:$port']),
       'tls' => ('sh', ['-c', 'echo | openssl s_client -connect $host:$port -servername $host 2>/dev/null | openssl x509 -noout -subject -issuer -dates -fingerprint']),
       'dns' => ('sh', ['-c', 'getent hosts $host || nslookup $host']),
-      _ => ('curl', ['-sSLI', '--max-time', '8', '${uri.scheme}://$host${uri.hasPort ? ":$port" : ""}']),
+      _ => ('curl', ['-sSLI', '--max-time', '8', safeBaseUrl]),
     };
-
-    // Nivel 1: Kali NetHunter PRoot si está instalado en el dispositivo.
     final kali = await _resolveKaliIfReady();
     if (kali != null && kali.isInstalled) {
       onOut('[kali-proot] $bin ${args.join(" ")}');
@@ -131,8 +132,6 @@ class BrowserKaliBridge {
         },
       );
     }
-
-    // Nivel 2: Termux / NanoShell Rootfs CLI real (`IBinExecutor`) sin simulación.
     return _runTermuxRootfsCli(bin, args, onOut: onOut, onErr: onErr);
   }
 

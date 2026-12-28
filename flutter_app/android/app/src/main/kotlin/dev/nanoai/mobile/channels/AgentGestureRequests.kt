@@ -72,6 +72,26 @@ internal object AgentGestureRequests {
                 val duration = intArg(call, "durationMs") ?: 300
                 d.run(result) { it.swipe(x1, y1, x2, y2, duration) }
             }
+            // Scroll semántico nativo con fallback a swipe proporcional.
+            "scrollNode" -> {
+                val dir = call.argument<String>("direction") ?: "down"
+                d.run(result) { it.scrollNode(dir) }
+            }
+            // Zoom multi-trazo (pinch) centrado en `(cx, cy)`.
+            "pinchZoom" -> {
+                val cx = intArg(call, "cx") ?: return badArg(result, "cx requerido")
+                val cy = intArg(call, "cy") ?: return badArg(result, "cy requerido")
+                val zoomIn = call.argument<Boolean>("zoomIn") ?: true
+                val spanPx = intArg(call, "spanPx") ?: 220
+                val duration = intArg(call, "durationMs") ?: 320
+                d.run(result) { it.pinchZoom(cx, cy, zoomIn, spanPx, duration) }
+            }
+            // Ajusta el primer slider/seekbar visible (API 24+).
+            "setSliderProgress" -> {
+                val value = call.argument<Number>("progress")?.toFloat()
+                    ?: return badArg(result, "progress requerido")
+                d.run(result) { it.setSliderProgress(value) }
+            }
             // Escribe en el editor identificado por id + bounds (o [0,0,0,0] = cursor activo).
             "inputText" -> {
                 val text = call.argument<String>("text") ?: return badArg(result, "text requerido")

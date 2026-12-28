@@ -121,7 +121,10 @@ class BrowserSecurityAuditReport {
             : 'TLS: ALERTA (${tls.error ?? "no disponible"})',
       );
     }
-    final openPorts = tcpPorts.where((p) => p.open).map((p) => '${p.port}(${p.elapsedMs}ms)').toList();
+    final openPorts = tcpPorts
+        .where((p) => p.open)
+        .map((p) => '${p.port}(${p.elapsedMs}ms${p.banner.isNotEmpty ? " · ${p.banner}" : ""})')
+        .toList();
     b.writeln('Puertos TCP abiertos (${tcpPorts.length} sondeados): ${openPorts.isEmpty ? "ninguno" : openPorts.join(", ")}');
     b.writeln('Cabeceras de seguridad:');
     for (final h in headerFindings) {

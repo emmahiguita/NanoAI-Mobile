@@ -12,13 +12,12 @@ extension _ChatScreenComposer on _ChatScreenState {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 900;
-    final sideInset = width < 600 ? 12.0 : NanoSpacing.md;
+    final sideInset = width < 600 ? 10.0 : NanoSpacing.md;
     final bottomInset =
-        (compact ? NanoSpacing.xs : (isWide ? NanoSpacing.md : NanoSpacing.sm)) +
-        safeBottom;
+        (compact ? 2.0 : (isWide ? 10.0 : 6.0)) + safeBottom;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: EdgeInsets.fromLTRB(sideInset, NanoSpacing.xs, sideInset, bottomInset),
+      padding: EdgeInsets.fromLTRB(sideInset, 2, sideInset, bottomInset),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -56,6 +55,7 @@ extension _ChatScreenComposer on _ChatScreenState {
                     }
                     return ChatComposerQuickPrompts(
                       colors: colors,
+                      onOpenTerminal: _terminalOpen ? null : _toggleTerminal,
                       onPromptSelected: (promptText) {
                         _textController.text = promptText;
                         _sendComposerMessage(notifier);
@@ -69,14 +69,14 @@ extension _ChatScreenComposer on _ChatScreenState {
           DecoratedBox(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(
                 color: colors.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.36),
                 width: 0.85,
               ),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -92,35 +92,8 @@ extension _ChatScreenComposer on _ChatScreenState {
                   ),
                   Expanded(
                     child: Focus(
-                      // En escritorio: Enter envía, Shift+Enter inserta salto de línea,
-                      // Ctrl+J alterna Terminal integrada y Esc detiene generación activa.
-                      onKeyEvent: (node, event) {
-                        if (event is! KeyDownEvent) return KeyEventResult.ignored;
-                        final platform = Theme.of(context).platform;
-                        final isDesktop =
-                            platform == TargetPlatform.windows ||
-                            platform == TargetPlatform.linux ||
-                            platform == TargetPlatform.macOS;
-                        if (!isDesktop) return KeyEventResult.ignored;
-                        final keys = HardwareKeyboard.instance.logicalKeysPressed;
-                        final ctrl = keys.contains(LogicalKeyboardKey.controlLeft) ||
-                            keys.contains(LogicalKeyboardKey.controlRight);
-                        final shift = keys.contains(LogicalKeyboardKey.shiftLeft) ||
-                            keys.contains(LogicalKeyboardKey.shiftRight);
-                        if (event.logicalKey == LogicalKeyboardKey.enter && !shift) {
-                          _sendComposerMessage(notifier);
-                          return KeyEventResult.handled;
-                        }
-                        if (ctrl && event.logicalKey == LogicalKeyboardKey.keyJ) {
-                          setState(() => _desktopTerminalOpen = !_desktopTerminalOpen);
-                          return KeyEventResult.handled;
-                        }
-                        if (event.logicalKey == LogicalKeyboardKey.escape && state.generating) {
-                          notifier.stop();
-                          return KeyEventResult.handled;
-                        }
-                        return KeyEventResult.ignored;
-                      },
+                      onKeyEvent: (_, event) =>
+                          _handleComposerKey(event, state, notifier),
                       child: TextField(
                         controller: _textController,
                         focusNode: _focusNode,
@@ -131,7 +104,8 @@ extension _ChatScreenComposer on _ChatScreenState {
                         textCapitalization: TextCapitalization.sentences,
                         keyboardType: TextInputType.multiline,
                         textInputAction: TextInputAction.newline,
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontSize: 14.5,
                           color: colors.onSurface,
                         ),
                         cursorColor: colors.onSurface,
@@ -140,8 +114,11 @@ extension _ChatScreenComposer on _ChatScreenState {
                               ? 'Conversación por voz'
                               : _listening
                               ? 'Escuchando…'
-                              : 'Mensaje a Nano',
-                          hintStyle: TextStyle(color: colors.onSurfaceVariant),
+                              : 'Mensaje a Nano o !comando',
+                          hintStyle: TextStyle(
+                            fontSize: 14,
+                            color: colors.onSurfaceVariant,
+                          ),
                           filled: false,
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
@@ -149,7 +126,7 @@ extension _ChatScreenComposer on _ChatScreenState {
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: NanoSpacing.xs,
-                            vertical: NanoSpacing.md,
+                            vertical: 7,
                           ),
                         ),
                       ),

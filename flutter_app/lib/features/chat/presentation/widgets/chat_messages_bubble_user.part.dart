@@ -8,23 +8,23 @@ extension _MessageBubbleUserLayout on MessageBubble {
     final isLight = theme.brightness == Brightness.light;
     return Padding(
       padding: const EdgeInsets.only(
-        left: 20,
-        bottom: 12,
+        left: 28,
+        bottom: 8,
       ),
       child: Align(
         alignment: Alignment.centerRight,
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 620),
+          constraints: const BoxConstraints(maxWidth: 560),
           padding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 9,
+            horizontal: 11,
+            vertical: 7,
           ),
           // En modo claro añade tinte suave y borde fino para separar la burbuja del fondo.
           decoration: BoxDecoration(
             color: isLight
                 ? scheme.primaryContainer.withValues(alpha: 0.38)
                 : scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(15),
             border: Border.all(
               color: scheme.outlineVariant.withValues(
                 alpha: isLight ? 0.55 : 0.25,

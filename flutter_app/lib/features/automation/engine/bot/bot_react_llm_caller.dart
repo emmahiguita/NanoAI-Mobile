@@ -19,6 +19,8 @@ import 'bot_execution_result.dart';
 /// Ejecuta llamadas LLM del ciclo ReAct tolerando ventanas de contexto reducidas.
 abstract final class BotReactLlmCaller {
   static const int _compactObsLimit = 360;
+  static const Duration _stepTimeout = Duration(seconds: 45);
+  static const Duration _compactTimeout = Duration(seconds: 30);
 
   /// Genera respuesta con el prompt completo o degrada de forma segura a prompt compacto.
   static Future<LLMResult> generate({
@@ -32,26 +34,16 @@ abstract final class BotReactLlmCaller {
     int maxTokens = 384,
   }) async {
     try {
-      return await engine.generate(
-        prompt: fullPrompt,
-        temperature: temperature,
-        maxTokens: maxTokens,
-      );
+      return await engine
+          .generate(prompt: fullPrompt, temperature: temperature, maxTokens: maxTokens)
+          .timeout(_stepTimeout);
     } on LLMEngineException catch (err) {
       if (!err.message.contains('CONTEXT_CAPACITY_EXCEEDED')) rethrow;
-      context.log(
-        'Ventana de contexto excedida en modelo compacto; reintentando con prompt breve.',
-      );
-      final compact = buildCompactPrompt(
-        bot: bot,
-        userText: userText,
-        observations: observations,
-      );
-      return engine.generate(
-        prompt: compact,
-        temperature: temperature,
-        maxTokens: 220,
-      );
+      context.log('Ventana de contexto excedida en modelo compacto; reintentando con prompt breve.');
+      final compact = buildCompactPrompt(bot: bot, userText: userText, observations: observations);
+      return engine
+          .generate(prompt: compact, temperature: temperature, maxTokens: 220)
+          .timeout(_compactTimeout);
     }
   }
 

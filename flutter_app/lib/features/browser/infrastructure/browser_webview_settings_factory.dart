@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kDebugMode;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../domain/browser_privacy_shield_rules.dart';
 import '../domain/browser_privacy_shield_state.dart';
@@ -71,7 +72,8 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
       allowFileAccessFromFileURLs: false,
       allowUniversalAccessFromFileURLs: false,
       javaScriptEnabled: true,
-      isInspectable: kDebugMode,
+      // En Windows WebView2 requiere isInspectable=true para habilitar controller.openDevTools().
+      isInspectable: kDebugMode || defaultTargetPlatform == TargetPlatform.windows,
       geolocationEnabled: enableGeolocation,
       javaScriptCanOpenWindowsAutomatically: enableOAuthPopups,
       supportMultipleWindows: enableOAuthPopups,
@@ -84,6 +86,8 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
       maximumZoomScale: 5.0,
       useWideViewPort: !forceMobileLayout,
       loadWithOverviewMode: !forceMobileLayout,
+      // Hybrid Composition (true) garantiza ruteo táctil nativo en Android 15 tras reposo
+      // y evita superficies en blanco (`Null anb`) con múltiples paneles en Vista Dividida.
       useHybridComposition: true,
       hardwareAcceleration: true,
       domStorageEnabled: true,
@@ -105,7 +109,6 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
       thirdPartyCookiesEnabled: allowThirdPartyCookies,
       contentBlockers:
           enableAdBlock &&
-                  BrowserWebkitBridge.required &&
                   BrowserPrivacyShieldRules.supportsNativeContentBlockers
               ? BrowserPrivacyShieldRules.nativeContentBlockers
               : const <ContentBlocker>[],

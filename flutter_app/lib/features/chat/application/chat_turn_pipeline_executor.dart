@@ -39,12 +39,21 @@ class ChatTurnPipelineExecutor {
         plan: [linuxCmd.call],
       );
       if (result.isPaused && result.confirmation != null) {
+        final cmd =
+            (linuxCmd.call.args?['command'] as String?)?.trim() ??
+            linuxCmd.call.text?.trim() ??
+            '';
+        final reasonText = automationUserFacingReason(result.reason);
+        final description =
+            cmd.isNotEmpty && !reasonText.contains(cmd)
+            ? 'Comando: $cmd\n\n$reasonText'
+            : reasonText;
         return ChatTurnRouteResult.pausePlan(
           plan: [linuxCmd.call],
           pauseIndex: result.pauseIndex ?? 0,
           confirmation: result.confirmation,
           pauseTool: result.pauseTool ?? linuxCmd.call.tool,
-          pauseDescription: automationUserFacingReason(result.reason),
+          pauseDescription: description,
         );
       }
       if (linuxCmd.call.tool == 'linux.writeFile') {
@@ -56,7 +65,9 @@ class ChatTurnPipelineExecutor {
               'No se pudo crear ${linuxCmd.call.text}: ${automationUserFacingReason(result.reason)}';
         }
       } else {
-        linuxText = automationUserFacingReason(result.reason);
+        linuxText = automationUserFacingReason(result.reason)
+            .replaceAll(RegExp(r'\s*Objetivo final sin verificación declarada\.?\s*$'), '')
+            .trim();
       }
     } else {
       final outcome = await coordinator.runTool(linuxCmd.call);

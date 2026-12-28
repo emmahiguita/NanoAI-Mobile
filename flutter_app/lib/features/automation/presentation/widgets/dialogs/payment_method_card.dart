@@ -150,9 +150,9 @@ class PaymentMethodField extends StatelessWidget {
   }
 
   /// Mantiene el radio del campo y diferencia el foco mediante un borde neutro.
-  OutlineInputBorder _fieldBorder(Color color, {double width = 0.6}) =>
+  OutlineInputBorder _fieldBorder(Color color, {double width = 0.8}) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.zero,
+        borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(color: color, width: width),
       );
 }

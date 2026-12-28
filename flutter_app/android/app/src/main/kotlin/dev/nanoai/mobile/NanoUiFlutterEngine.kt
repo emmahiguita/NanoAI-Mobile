@@ -2,16 +2,21 @@ package dev.nanoai.mobile
 
 import android.content.Context
 import com.ryanheise.audioservice.AudioServicePlugin
+import dev.nanoai.mobile.channels.AutomationStoreChannelHandler
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMethodCodec
 import io.flutter.plugins.GeneratedPluginRegistrant
 
 /**
  * QUÉ: reserva el motor compartido de UI/audio sin ejecutar Dart prematuramente.
- * CÓMO: publica primero el motor sin plugins y luego registra los plugins al
- * abrir la Activity. FlutterActivity configura canales y ruta antes de main().
- * POR QUÉ: AudioServicePlugin conecta su servicio durante el registro; si no
- * encuentra un motor cacheado crea otro y ejecuta main sin los canales de Nano.
+ * CÓMO: publica primero el motor sin plugins, registra el canal SQLite
+ * (`com.nanoai/automation_store`) para arranques sin Activity y luego registra
+ * los plugins al abrir MainActivity.
+ * POR QUÉ: AudioServicePlugin conecta su servicio durante el registro; si el
+ * proceso despierta en segundo plano sin Activity, el canal SQLite debe existir
+ * para evitar `MissingPluginException` en ticks de automatización.
  */
 internal object NanoUiFlutterEngine {
     @Synchronized
@@ -19,9 +24,17 @@ internal object NanoUiFlutterEngine {
         val cache = FlutterEngineCache.getInstance()
         val key = AudioServicePlugin.getFlutterEngineId()
         cache.get(key)?.let { return it }
+        val appContext = context.applicationContext
         // false desactiva el registro automático, no la funcionalidad de audio.
-        return FlutterEngine(context.applicationContext, null, false).also {
-            cache.put(key, it)
+        return FlutterEngine(appContext, null, false).also { engine ->
+            val messenger = engine.dartExecutor.binaryMessenger
+            MethodChannel(
+                messenger,
+                AutomationStoreChannelHandler.CHANNEL_NAME,
+                StandardMethodCodec.INSTANCE,
+                messenger.makeBackgroundTaskQueue(),
+            ).setMethodCallHandler(AutomationStoreChannelHandler(appContext))
+            cache.put(key, engine)
         }
     }
 

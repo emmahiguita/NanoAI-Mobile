@@ -20,6 +20,7 @@ enum BotRole {
   sales('sales', 'Ventas y Negocio', Icons.storefront_rounded),
   support('support', 'Soporte y Atención', Icons.support_agent_rounded),
   assistant('assistant', 'Operaciones y Tareas', Icons.smart_toy_rounded),
+  security('security', 'Ciberseguridad y Red', Icons.shield_rounded),
   custom('custom', 'Personalizado', Icons.extension_rounded);
 
   final String key;
@@ -46,6 +47,8 @@ enum BotRole {
         return 'Diagnosticar incidentes, consultar documentación técnica y resolver inquietudes con claridad factual.';
       case BotRole.assistant:
         return 'Automatizar flujos de trabajo, procesar archivos y coordinar herramientas del dispositivo.';
+      case BotRole.security:
+        return 'Auditar redes, activos web, Wi-Fi, PCAP y privacidad local con evidencia verificable y sin acciones ofensivas.';
       case BotRole.custom:
         return 'Objetivo definido por el usuario según sus necesidades específicas.';
     }

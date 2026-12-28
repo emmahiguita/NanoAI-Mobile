@@ -74,6 +74,7 @@ mixin _TerminalPty on _TerminalStateBase {
     _ptyCols = 0;
     if (!_ptyVisible) pm.pausePolling();
     syncContextualCliDrawer();
+    widget.onPtyChanged?.call(true);
     if (mounted) setState(() {});
     out(
       '— terminal interactivo (Ctrl+C para SIGINT, escribe "exit") —',
@@ -92,6 +93,7 @@ mixin _TerminalPty on _TerminalStateBase {
       await pm.close();
     }
     syncContextualCliDrawer();
+    widget.onPtyChanged?.call(false);
     if (notify && mounted) setState(() {});
   }
 }

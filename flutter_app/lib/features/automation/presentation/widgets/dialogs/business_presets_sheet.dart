@@ -39,50 +39,53 @@ class BusinessPresetsSheet extends ConsumerWidget {
         maxHeight: size.height * (isLandscape ? 0.88 : 0.80),
       ),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(18, 4, 18, isLandscape ? 10 : 18),
+        padding: EdgeInsets.fromLTRB(16, 14, 16, isLandscape ? 10 : 14),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: visual.accentSoft,
-                    borderRadius: BorderRadius.circular(10),
+            Padding(
+              padding: const EdgeInsets.only(right: 36),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: visual.accentSoft,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.dashboard_customize_outlined,
+                      color: visual.accent,
+                      size: 20,
+                    ),
                   ),
-                  child: Icon(
-                    Icons.dashboard_customize_outlined,
-                    color: visual.accent,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Plantillas de Negocio',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: visual.text,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Plantillas de Negocio',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: visual.text,
+                          ),
                         ),
-                      ),
-                      Text(
-                        '${BusinessPresetsCatalog.presets.length} contratos versionados, editables y sin datos falsos.',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: visual.textMuted,
+                        Text(
+                          '${BusinessPresetsCatalog.presets.length} plantillas editables según tu rubro.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: visual.textMuted,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 10),
             const Divider(height: 1),

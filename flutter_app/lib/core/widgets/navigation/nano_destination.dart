@@ -11,7 +11,9 @@ enum NanoDestination {
   automation('Inicio', NanoGlyphType.home, '/dashboard'),
   models('Modelos', NanoGlyphType.models, '/models'),
   terminal('Terminal', NanoGlyphType.terminal, '/terminal'),
-  settings('Ajustes', NanoGlyphType.settings, '/settings');
+  settings('Ajustes', NanoGlyphType.settings, '/settings'),
+  browser('Navegador', NanoGlyphType.browser, '/browser'),
+  chat('Chat IA', NanoGlyphType.chat, '/chat');
 
   const NanoDestination(this.label, this.glyph, this.route);
 
@@ -19,12 +21,12 @@ enum NanoDestination {
   final NanoGlyphType glyph;
   final String route;
 
-  /// Destinos canónicos exclusivos de la barra inferior (exactamente tres).
-  /// Ajustes se reserva para el Drawer y rutas directas sin saturar el dock.
+  /// Destinos canónicos exclusivos de la barra inferior (Inicio, Navegador, Chat IA).
+  /// Modelos y Terminal viven en Espacio de trabajo y Drawer sin duplicarse.
   static const List<NanoDestination> bottomBarDestinations = [
     automation,
-    models,
-    terminal,
+    browser,
+    chat,
   ];
 
   static NanoDestination fromIndex(int index) {

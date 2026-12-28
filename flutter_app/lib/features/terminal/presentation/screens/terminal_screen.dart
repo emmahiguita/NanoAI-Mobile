@@ -24,14 +24,17 @@ part 'terminal_screen_command_editor.part.dart';
 /// para que los comandos `ai` e `infer` funcionen con LiteRT-LM, GGUF, MNN y PC/LAN (AUD-P0-02).
 class TerminalTabScreen extends ConsumerStatefulWidget {
   final String? initialCommand;
-  /// Activa modo embebido dentro del panel dividido de escritorio (sin flecha atrás ni doble cabecera).
+  /// Activa modo embebido dentro de Chat (sin doble cabecera).
   final bool embedded;
+  /// Callback para regresar al hilo de Chat cuando se monta en pantalla completa móvil.
+  final VoidCallback? onEmbeddedBack;
   /// Acciones adicionales a la derecha de la barra de pestañas en modo embebido (ej. SQLite, cerrar panel).
   final Widget? embeddedTrailing;
   const TerminalTabScreen({
     super.key,
     this.initialCommand,
     this.embedded = false,
+    this.onEmbeddedBack,
     this.embeddedTrailing,
   });
 
@@ -45,6 +48,7 @@ class _TerminalTabScreenState extends ConsumerState<TerminalTabScreen>
   bool _routeVisible = true;
   bool _foreground = true;
   bool _visibilityPending = false;
+  bool _activePty = false;
   final _sessions = <TerminalSessionItem>[];
   int? _initialSessionId;
   int _nextId = 0;

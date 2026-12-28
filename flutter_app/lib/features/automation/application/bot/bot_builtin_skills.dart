@@ -53,7 +53,12 @@ const BotSkill nanoSkillWhatsApp = BotSkill(
   description:
       'Envío de respuestas formateadas, archivos PDF, cotizaciones e inspección de contactos reales.',
   icon: Icons.forum_rounded,
-  toolNames: ['whatsapp.send', 'whatsapp.sendMedia', 'whatsapp.contacts'],
+  toolNames: [
+    'whatsapp.open_chat',
+    'whatsapp.send_message',
+    'whatsapp.share_file',
+    'whatsapp.contacts',
+  ],
   requiresPrivilege: false,
 );
 
@@ -81,10 +86,11 @@ const BotSkill nanoSkillAndroidUi = BotSkill(
       'Interacción directa con la pantalla, pulsaciones, gestos y verificación de estado en apps móviles.',
   icon: Icons.touch_app_rounded,
   toolNames: [
-    'android.tap',
-    'android.scroll',
-    'android.type',
-    'android.screenshot',
+    'tap',
+    'scroll',
+    'write',
+    'screen',
+    'read_screen',
   ],
   requiresPrivilege: true,
 );
@@ -107,7 +113,12 @@ const BotSkill nanoSkillPersonalMemory = BotSkill(
   description:
       'Recuperación de ejemplos de respuesta, hechos episódicos y adaptación de registro comunicativo.',
   icon: Icons.psychology_rounded,
-  toolNames: ['memory.get', 'memory.save', 'contact.style'],
+  toolNames: [
+    'memory.get',
+    'memory.save',
+    'personal.getStyle',
+    'personal.findExamples',
+  ],
   requiresPrivilege: false,
 );
 

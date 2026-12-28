@@ -26,11 +26,14 @@ extension _BrowserWebIdentityPlatform on BrowserWebIdentityCoordinator {
     if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
       return _applyDesktopSettings(controller, desktop);
     }
-    return _bridge.setDesktopIdentity(
+    final nativeApplied = await _bridge.setDesktopIdentity(
       controller,
       enabled: desktop,
       forceMobileLayout: usesDeviceWidth(url),
     );
+    if (nativeApplied) return true;
+    // Respaldo si el mapa keepAlive nativo aún no registró el viewId.
+    return _applyDesktopSettings(controller, desktop);
   }
 
   /// Actualiza el User-Agent en WebView2/Linux preservando el resto de ajustes activos.

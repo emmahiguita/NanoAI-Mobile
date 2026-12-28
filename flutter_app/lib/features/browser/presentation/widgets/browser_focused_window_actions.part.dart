@@ -20,7 +20,9 @@ extension _BrowserFocusedWindowActions on BrowserFocusedWindow {
     notifier.addTab(initialUrl: 'https://m.youtube.com');
   }
 
-  /// Retrocede o avanza en el historial nativo consultando el WebView en vivo.
+  /// Retrocede o avanza en el historial nativo (con respaldo SPA y limpieza de error).
+  /// No sobreescribe `url`/`canGoBack` inmediatamente para evitar carrera con Chromium;
+  /// `onUpdateVisitedHistory` y `onLoadStop` sincronizan el estado al completarse.
   Future<void> _nav(
     WidgetRef ref,
     BrowserWebViewRegistry r,
@@ -29,21 +31,26 @@ extension _BrowserFocusedWindowActions on BrowserFocusedWindow {
   ) async {
     final c = r.controllerFor(t.id);
     if (c == null) return;
-    final canMove = fwd ? await c.canGoForward() : await c.canGoBack();
-    if (!canMove) return;
-    fwd ? await c.goForward() : await c.goBack();
-    final [url, canBack, canFwd] = await Future.wait([
-      c.getUrl(),
-      c.canGoBack(),
-      c.canGoForward(),
-    ]);
-    final urlStr = url?.toString();
-    ref.read(browserTabProvider.notifier).updateTabById(
-      t.id,
-      url: (urlStr != null && urlStr.isNotEmpty) ? urlStr : null,
-      canGoBack: canBack as bool,
-      canGoForward: canFwd as bool,
-    );
+    try {
+      final canMove = fwd ? await c.canGoForward() : await c.canGoBack();
+      if (canMove) {
+        if (t.hasError) {
+          ref.read(browserTabProvider.notifier).updateTabById(t.id, clearError: true);
+        }
+        fwd ? await c.goForward() : await c.goBack();
+        return;
+      }
+      if (!fwd) {
+        final spaMoved = await c.evaluateJavascript(
+          source: 'window.history.length > 1 ? (window.history.back(), true) : false',
+        );
+        if (spaMoved == true && t.hasError) {
+          ref.read(browserTabProvider.notifier).updateTabById(t.id, clearError: true);
+        }
+      }
+    } catch (_) {
+      // Ignora PlatformException si el proceso renderer se recreó durante la navegación.
+    }
   }
 
   /// Detiene la carga activa sincronizando la barra de progreso solo si el controlador sigue vigente.
@@ -88,21 +95,38 @@ extension _BrowserFocusedWindowActions on BrowserFocusedWindow {
               _page(context, ref, tab, isActive: tab.id == visibleTabId),
           ],
         ),
-        if (carousel)
-          Positioned.fill(
-            child: ColoredBox(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF090D16)
-                  : const Color(0xFFF1F5F9),
-              child: _carousel(context, ref),
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: !carousel,
+            child: AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.96, end: 1.0).animate(anim),
+                  child: child,
+                ),
+              ),
+              child: carousel
+                  ? ColoredBox(
+                      key: const ValueKey('nano_carousel_layer'),
+                      color: Theme.of(context).colorScheme.surface,
+                      child: _carousel(context, ref),
+                    )
+                  : const SizedBox.shrink(key: ValueKey('nano_carousel_empty')),
             ),
           ),
+        ),
       ],
     );
 
     // Mantiene `webStack` en posición invariante para evitar reparenting de PlatformViews.
     return BrowserResizableSplit(
-      initialPrimaryFraction: (isDevToolsDocked && !carousel) ? 0.36 : 0.5,
+      initialPrimaryFraction: (isDevToolsDocked && !carousel) ? 0.42 : 0.5,
       left: webStack,
       right: (!isDevToolsDocked || carousel)
           ? null
@@ -131,6 +155,7 @@ extension _BrowserFocusedWindowActions on BrowserFocusedWindow {
       thumbnailListenable: registry.thumbnailRevision,
       onSelectTab: onSelectTab,
       onOpenFocused: () => onDisplayMode(BrowserDisplayMode.focused),
+      onAddTab: onAddTab,
       onCloseTab: onCloseTab,
       onToggleMaximize: onToggleMaximize,
       onToggleMinimize: onToggleMinimize,

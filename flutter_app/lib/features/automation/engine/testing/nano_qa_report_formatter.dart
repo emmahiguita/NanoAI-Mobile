@@ -32,15 +32,16 @@ abstract final class NanoQaReportFormatter {
     DateTime? timestamp,
   }) {
     final ts = (timestamp ?? DateTime.now()).toIso8601String();
-    final passedCount = results.where((r) => r.passed).length;
-    final totalMs = results.fold<int>(0, (acc, r) => acc + r.elapsedMs);
-    final statusBadge = allPassed ? 'APROBADO (PASS)' : 'FALLIDO (FAIL)';
+    final judgment = NanoQaResultJudge.evaluate(results);
+    final passedCount = judgment.passedSteps;
+    final totalMs = judgment.totalElapsedMs;
+    final statusBadge = allPassed ? judgment.verdict.label : NanoQaVerdict.failed.label;
 
     final buf = StringBuffer()
       ..writeln('# Informe QA — $suiteName')
       ..writeln()
       ..writeln('- **Estado general**: $statusBadge')
-      ..writeln('- **Pasos aprobados**: $passedCount / ${results.length}')
+      ..writeln('- **Pasos aprobados**: $passedCount / ${results.length} (aserciones: ${judgment.passedAssertions}/${judgment.assertionCount})')
       ..writeln('- **Duración total**: $totalMs ms')
       ..writeln('- **Fecha**: $ts')
       ..writeln()
@@ -77,10 +78,13 @@ abstract final class NanoQaReportFormatter {
     required List<NanoQaStepResult> results,
     DateTime? timestamp,
   }) {
+    final judgment = NanoQaResultJudge.evaluate(results);
     final payload = {
       'schema': 'nano.qa.report.v1',
       'suiteName': suiteName,
       'allPassed': allPassed,
+      'verdict': allPassed ? judgment.verdict.wireValue : NanoQaVerdict.failed.wireValue,
+      'assertionCount': judgment.assertionCount,
       'timestamp': (timestamp ?? DateTime.now()).toIso8601String(),
       'totalSteps': results.length,
       'passedSteps': results.where((r) => r.passed).length,
@@ -100,6 +104,19 @@ abstract final class NanoQaReportFormatter {
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
+
+  /// Serializa la corrida en formato append-only `events.jsonl` (estilo SoloPi).
+  static String toEventsJsonl({
+    required String suiteName,
+    required List<NanoQaStepResult> results,
+    bool requireAssertion = false,
+    DateTime? timestamp,
+  }) => NanoQaResultJudge.toEventsJsonl(
+    suiteName: suiteName,
+    results: results,
+    requireAssertion: requireAssertion,
+    timestamp: timestamp,
+  );
 
   /// Importa y valida un informe QA previamente exportado en formato JSON (`nano.qa.report.v1`).
   static Map<String, dynamic> parseImportedJson(String rawJson) {
@@ -140,6 +157,27 @@ abstract final class NanoQaReportFormatter {
       ShareParams(
         files: [XFile(file.path, mimeType: 'application/json', name: name)],
         subject: 'Informe QA · $suiteName',
+      ),
+    );
+  }
+
+  /// Exporta la traza append-only `events.jsonl` (estilo SoloPi) como archivo compartible.
+  static Future<void> exportEventsJsonl({
+    required String suiteName,
+    required List<NanoQaStepResult> results,
+    bool requireAssertion = false,
+  }) async {
+    final dir = await getTemporaryDirectory();
+    final name = 'eventos_qa_${DateTime.now().millisecondsSinceEpoch}.jsonl';
+    final file = File('${dir.path}/$name');
+    await file.writeAsString(
+      toEventsJsonl(suiteName: suiteName, results: results, requireAssertion: requireAssertion),
+      flush: true,
+    );
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path, mimeType: 'application/x-ndjson', name: name)],
+        subject: 'Traza QA (JSONL) · $suiteName',
       ),
     );
   }

@@ -6,7 +6,8 @@
 //
 // CÓMO FUNCIONA:
 // - Respeta `freshFilterMode` (`auto` / `songs` / `beats`): en `songs` excluye `type beat`/karaoke;
-//   en `beats` prioriza instrumentales/productores nuevos 2026.
+//   en `beats` prioriza instrumentales y suma bono a la familia tropical/caribeña (`tropicalRe`).
+// - Las semillas viven en `browser_media_script_seed.part.dart`.
 // - Impone máximo **1 pista por artista** incluyendo colaboraciones (`ft.` / `feat.` / `x` / `,`).
 //
 // POR QUÉ EXISTE:
@@ -22,71 +23,30 @@ const String _mediaFreshScript = r'''
     let freshFilterMode = (() => {
       try {
         const m = localStorage.getItem(FILTER_KEY);
-        return (m === 'songs' || m === 'beats' || m === 'auto') ? m : 'auto';
+        return (m === 'songs' || m === 'beats' || m === 'tropical' || m === 'auto') ? m : 'auto';
       } catch (_) { return 'auto'; }
     })();
-    let freshInFlight = null, freshShelfLabel = 'Afinidad fresca', freshTimer = null;
-    let lastVidId = '', lastVidSec = 0, lastVidDur = 0;
-
+    let freshInFlight = null, freshShelfLabel = 'Afinidad fresca', freshTimer = null, lastFreshFetchAt = 0;
     const isYtWebHost = () => {
       const h = (location.hostname || '').toLowerCase();
       return h === 'm.youtube.com' || h === 'www.youtube.com' || h === 'youtube.com';
     };
-
     const runsTxt = n => n?.simpleText || (Array.isArray(n?.runs) ? n.runs.map(r => r.text || '').join('') : '');
-
-    function getActiveIntent(curTitle) {
-      if (freshFilterMode === 'beats' || freshFilterMode === 'songs') return freshFilterMode;
-      return beatRe.test(curTitle || '') ? 'beats' : 'songs';
+    function getActiveIntent(curTitle, curArtist = '') {
+      if (freshFilterMode === 'beats' || freshFilterMode === 'songs' || freshFilterMode === 'tropical') return freshFilterMode;
+      return (beatRe.test(normText(curTitle || '')) || beatChannelRe.test(normText(curArtist || ''))) ? 'beats' : 'songs';
     }
-
     function setFreshFilterMode(mode) {
-      if (mode !== 'auto' && mode !== 'songs' && mode !== 'beats') return freshFilterMode;
+      if (mode !== 'auto' && mode !== 'songs' && mode !== 'beats' && mode !== 'tropical') return freshFilterMode;
       freshFilterMode = mode;
+      if (mode === 'tropical' && selectedBeatGenre) {
+        const hit = BEAT_GENRES.find(g => g[0] === selectedBeatGenre);
+        if (!hit || !hit[2]) { selectedBeatGenre = ''; try { localStorage.removeItem(GENRE_KEY); } catch (_) {} }
+      }
       try { localStorage.setItem(FILTER_KEY, mode); } catch (_) {}
       fetchFreshMusicBatch(true);
+      renderFreshMusicShelf();
       return freshFilterMode;
-    }
-
-    async function resolveDiscoverySeed(snap, altSlot = false, intent = 'songs') {
-      if (!altSlot) {
-        try {
-          if (window.flutter_inappwebview?.callHandler) {
-            const vid = document.querySelector('video');
-            const curId = new URLSearchParams(location.search).get('v') || location.pathname;
-            const curSec = vid && Number.isFinite(vid.currentTime) ? Math.round(vid.currentTime) : 0;
-            const curDur = vid && Number.isFinite(vid.duration) ? Math.round(vid.duration) : 0;
-            let fbSec = 0, fbDur = 0;
-            if (lastVidId && lastVidId !== curId && lastVidDur >= 25) {
-              fbSec = lastVidSec; fbDur = lastVidDur;
-            }
-            if (curId !== lastVidId) { lastVidId = curId; lastVidSec = curSec; lastVidDur = curDur; }
-            else { lastVidSec = Math.max(lastVidSec, curSec); if (curDur > 0) lastVidDur = curDur; }
-            const res = await Promise.race([
-              window.flutter_inappwebview.callHandler('nanoMusicDiscoveryQuery', {
-                title: snap.title, artist: snap.artist, tokens: snap.tokens,
-                authors: snap.authors, intent, desktop: location.hostname.startsWith('www.'),
-                playedSec: fbSec, durationSec: fbDur
-              }),
-              new Promise(r => setTimeout(() => r(null), 340))
-            ]);
-            if (res?.query) return { query: String(res.query).replace(/\bmix\b/gi, 'canciones'), label: String(res.label || 'Descubrimiento') };
-          }
-        } catch (_) {}
-      }
-      const angles = intent === 'beats'
-        ? ['type beat 2026 instrumental', 'freestyle beat nuevo 2026', 'base instrumental rap 2026', 'dark melodic type beat prod', 'boom bap beat instrumental 2026']
-        : ['estrenos canciones nuevas 2026', 'artistas similares tema oficial', 'hidden gems official audio', 'nuevos lanzamientos video oficial', 'live session estudio oficial'];
-      const blocked = extractMusicTokens(snap.title || '');
-      const tokPool = (snap.tokens || []).filter(t => !blocked.has(t));
-      const authPool = (snap.authors || []).filter(a => a !== snap.artist);
-      const seeds = intent === 'beats' ? [...tokPool, ...authPool] : (altSlot ? [...tokPool, ...authPool] : [...authPool, ...tokPool]);
-      const base = seeds.length ? seeds[(altSlot ? Math.floor(seeds.length / 2) : 0) % seeds.length] : (snap.artist || 'musica');
-      for (let i = 0; i < 6; i++) {
-        const q = (base + ' ' + angles[(i + (altSlot ? 2 : 0)) % angles.length]).trim();
-        if (!recentJsQueries.includes(q)) return { query: q, label: (intent === 'beats' ? 'Beats · ' : 'Temas · ') + base };
-      }
-      return { query: base + (intent === 'beats' ? ' type beat 2026' : ' estreno oficial 2026'), label: (intent === 'beats' ? 'Beats · ' : 'Temas · ') + base };
     }
 
     function parseInnertubeNodes(root, out) {
@@ -102,7 +62,8 @@ const String _mediaFreshScript = r'''
     function getYtContext() {
       try { const ctx = window.ytcfg?.get?.('INNERTUBE_CONTEXT'); if (ctx?.client) return ctx; } catch (_) {}
       const isDesk = location.hostname.startsWith('www.');
-      return { client: { hl: 'es', gl: 'US', clientName: isDesk ? 'WEB' : 'MWEB', clientVersion: isDesk ? '2.20261125.01.00' : '2.20261125.00.00' } };
+      const lang = (navigator.language || 'es-US').split('-');
+      return { client: { hl: lang[0] || 'es', gl: (lang[1] || 'US').toUpperCase(), clientName: isDesk ? 'WEB' : 'MWEB', clientVersion: isDesk ? '2.20261125.01.00' : '2.20261125.00.00' } };
     }
 
     async function searchYtOnce(query) {
@@ -120,14 +81,17 @@ const String _mediaFreshScript = r'''
     async function fetchFreshMusicBatch(forceNew = false) {
       if (!isYtWebHost()) return [];
       if (freshInFlight && !forceNew) return freshInFlight;
+      if (!forceNew && (Date.now() - lastFreshFetchAt) < 12000 && freshPool.length >= 6) return freshPool;
+      lastFreshFetchAt = Date.now();
       const run = (async () => {
         try {
           const curId = extractVideoId(location.href);
           const snap = getTasteSnapshot();
-          const intent = getActiveIntent(snap.title);
+          const intent = getActiveIntent(snap.title, snap.artist);
+          const activeGenre = activeGenreFor(intent);
           const [seedA, seedB] = await Promise.all([
-            resolveDiscoverySeed(snap, false, intent),
-            resolveDiscoverySeed(snap, true, intent)
+            resolveDiscoverySeed(snap, false, intent, activeGenre),
+            resolveDiscoverySeed(snap, true, intent, activeGenre)
           ]);
           for (const q of [seedA.query, seedB.query]) {
             if (!recentJsQueries.includes(q)) recentJsQueries.push(q);
@@ -148,6 +112,7 @@ const String _mediaFreshScript = r'''
           }
 
           const curAuthor = snap.artist || '';
+          const snapTropical = isTropicalCtx(snap);
           const curSig = songSignature(snap.title || '', curAuthor);
           const curSongTokens = extractMusicTokens(snap.title || '');
           const seenArtists = new Set(), seenSig = new Set([curSig]), seenIds = new Set();
@@ -161,12 +126,12 @@ const String _mediaFreshScript = r'''
             const author = cleanAuthorName(rawAuth);
             const durTxt = runsTxt(n.lengthText) || runsTxt(n.thumbnailOverlays?.[0]?.thumbnailOverlayTimeStatusRenderer?.text);
             const durSec = parseSec(durTxt);
-            if (!title || /\b(LIVE|EN VIVO|DIRECTO)\b/i.test(title + ' ' + durTxt)) continue;
+            if (!title || /\b(LIVE|EN VIVO|DIRECTO|AO VIVO|EN DIRECT)\b/i.test(title + ' ' + durTxt)) continue;
             if (durSec > 0 && (durSec < 55 || durSec > 840)) continue;
-            if (isBlacklisted(id, author || title) || noiseRe.test(normText(title))) continue;
-            const isBeat = beatRe.test(title);
-            if (intent === 'songs' && isBeat) continue;
-            if (intent === 'beats' && !isBeat && !/\b(beat|prod|bpm|freestyle)\b/i.test(title + ' ' + rawAuth)) continue;
+            const normTitle = normText(title);
+            if (isBlacklisted(id, author || title) || noiseRe.test(normTitle)) continue;
+            const isBeat = beatRe.test(normTitle);
+            if (!matchesIntentCandidate(title, rawAuth, intent)) continue;
             const watched = (n.thumbnailOverlays || []).reduce((m, o) => Math.max(m, o?.thumbnailOverlayResumePlaybackRenderer?.percentDurationWatched || 0), 0);
             if (watched >= 35) continue;
             const sig = songSignature(title, author);
@@ -177,22 +142,30 @@ const String _mediaFreshScript = r'''
             seenIds.add(id);
             for (const a of artists) seenArtists.add(a);
             if (sig) seenSig.add(sig);
+            const isTropical = tropicalRe.test(normText(title + ' ' + rawAuth));
             const score = scoreMusicCandidate({
               id, rawText: title + ' ' + rawAuth, candTitle: title, candAuthor: author,
               order: ord++, durSec, progW: watched, curSongTokens, curAuthor,
               curFormats: new Set(), curIsNoise: false
-            }) + (intent === 'beats' && isBeat ? 14 : 0);
-            batch.push({ id, title, author: rawAuth.split(/[•·|\n]/)[0].trim() || author, authorKey: author || id, durTxt: durTxt || '', score, songSig: sig, intent, isHeard: false });
+            }) + ((intent === 'beats' || intent === 'tropical') && isBeat ? 14 : 0)
+              + (isTropical ? ((snapTropical || intent === 'tropical') ? 16 : (intent === 'beats' ? 8 : 4)) : 0);
+            batch.push({ id, title, author: rawAuth.split(/[•·|\n]/)[0].trim() || author, authorKey: author || id, durTxt: durTxt || '', score, songSig: sig, intent, genre: activeGenre, isHeard: false });
           }
           if (batch.length) {
-            const keep = forceNew ? [] : freshPool.filter(x => (!x.intent || x.intent === intent) && !isBlacklisted(x.id, x.authorKey) && !playedIds.has(x.id) && !trackLedger[x.id] && !batch.some(b => b.id === x.id));
+            batch.sort((a, b) => b.score - a.score);
+            const keep = forceNew ? [] : freshPool.filter(x => (!x.intent || x.intent === intent) && ((x.genre || '') === activeGenre) && !isBlacklisted(x.id, x.authorKey) && !playedIds.has(x.id) && !trackLedger[x.id] && !batch.some(b => b.id === x.id));
             freshPool = [...batch, ...keep].slice(0, 28);
             saveJson(FRESH_KEY, freshPool);
           }
+          freshInFlight = null;
           renderFreshMusicShelf();
           curateVisibleFeed();
           return freshPool;
-        } catch (_) { return freshPool; }
+        } catch (_) {
+          freshInFlight = null;
+          renderFreshMusicShelf();
+          return freshPool;
+        }
         finally { freshInFlight = null; }
       })();
       freshInFlight = run;

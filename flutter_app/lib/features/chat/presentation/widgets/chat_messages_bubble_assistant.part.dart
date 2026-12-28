@@ -29,34 +29,34 @@ extension _MessageBubbleAssistantLayout on MessageBubble {
         : null;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: NanoSpacing.xl),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (bodyText.isNotEmpty) _buildAiBody(context, bodyText),
           if (imageMedia != null) ...[
-            const SizedBox(height: NanoSpacing.md),
+            const SizedBox(height: NanoSpacing.sm),
             NanoChatImageCard(
               filePath: imageMedia.filePath,
               caption: imageMedia.caption,
             ),
           ],
           if (weather != null) ...[
-            const SizedBox(height: NanoSpacing.md),
+            const SizedBox(height: NanoSpacing.sm),
             NanoRichWeatherCard(data: weather),
           ],
           if (showSiata) ...[
-            const SizedBox(height: NanoSpacing.md),
+            const SizedBox(height: NanoSpacing.sm),
             NanoSiataRadarCard(key: ValueKey('siata_${bodyText.hashCode}'), sourceText: bodyText),
           ],
           if (mapTarget != null) ...[
-            const SizedBox(height: NanoSpacing.md),
+            const SizedBox(height: NanoSpacing.sm),
             NanoChatMapCard(target: mapTarget),
           ],
-          const SizedBox(height: NanoSpacing.sm),
+          const SizedBox(height: NanoSpacing.xs),
           _buildAssistantActions(context, displayModel),
           if (suggestions.isNotEmpty) ...[
-            const SizedBox(height: NanoSpacing.sm),
+            const SizedBox(height: NanoSpacing.xs),
             _buildAssistantSuggestions(),
           ],
         ],

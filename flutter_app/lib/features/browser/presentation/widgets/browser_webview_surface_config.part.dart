@@ -74,7 +74,7 @@ part of 'browser_webview_surface.dart';
               ? BrowserOAuthHelper.safeMobileUserAgent
               : null),
       enableOAuthPopups: hasCreateWindow,
-      enableAdBlock: false,
+      enableAdBlock: shieldState.effective,
       allowThirdPartyCookies: allow3pCookies,
       dataSaver:
           shieldState.dataSaver ||

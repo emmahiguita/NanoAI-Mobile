@@ -26,19 +26,21 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
 
     final toolRunning =
         inputConfig.toolContext != null && inputConfig.isGenerating;
+    var effectiveMode = _panelMode;
     if (_toolWasRunning &&
         !toolRunning &&
         inputConfig.toolContext != null &&
         !keyboardVisible &&
-        _panelMode == _NanoPanelMode.search) {
-      _panelMode = _NanoPanelMode.navigation;
+        effectiveMode == _NanoPanelMode.search) {
+      effectiveMode = _NanoPanelMode.navigation;
     }
-    _toolWasRunning = toolRunning;
-
-    if (inputConfig.keepDockVisible && _panelMode != _NanoPanelMode.search) {
-      _idleTimer?.cancel();
-      _panelMode = _NanoPanelMode.search;
+    if (inputConfig.keepDockVisible && effectiveMode != _NanoPanelMode.search) {
+      effectiveMode = _NanoPanelMode.search;
     }
+    _schedulePanelModeSync(
+      targetMode: effectiveMode,
+      toolRunning: toolRunning,
+    );
 
     final isDesktopRail = NanoBreakpoints.usesDesktopNavigation(
       width: media.size.width,
@@ -46,7 +48,7 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
       platform: defaultTargetPlatform,
     );
     final hasSearchBar =
-        _panelMode == _NanoPanelMode.search || inputConfig.toolControls != null;
+        effectiveMode == _NanoPanelMode.search || inputConfig.toolControls != null;
     final isBottomBar = navState.isBottomBarMode && !isDesktopRail;
     final baseReserve = !isBottomBar
         ? 0.0
@@ -59,7 +61,7 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
     final measuredReserve = (!isBottomBar || hasModal)
         ? 0.0
         : (_dockHeight + 20.0);
-    // Reserva de scroll activa para evitar que el contenido inferior quede tapado por el dock
+    // Reserva de scroll activa para evitar que el contenido inferior quede tapado por el dock.
     final reserve = (!isBottomBar || hasModal)
         ? 0.0
         : ((measuredReserve > baseReserve ? measuredReserve : baseReserve) +
@@ -69,13 +71,11 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
     // El teclado y los controles fijos reducen el viewport sin mover el editor.
     final reserveDockSpace =
         !widget.fullBleed && (keyboardVisible || widget.reserveDockSpace);
-    final minimized = _panelMode == _NanoPanelMode.minimized;
     final searchExpanded =
         widget.writingVisible &&
-        _panelMode == _NanoPanelMode.search &&
+        effectiveMode == _NanoPanelMode.search &&
         !navState.isFabMenuOpen;
-    // Sincroniza estado de escucha, generación y búsqueda solo cuando cambia realmente,
-    // evitando agendar callbacks post-frame redundantes en cada build del shell.
+    // Sincroniza estado de escucha, generación y búsqueda solo cuando cambia realmente.
     final currentSnap = ref.read(nanoOwlLivingProvider);
     if (currentSnap.isListening != inputConfig.isListening ||
         currentSnap.isProcessing != inputConfig.isGenerating ||
@@ -101,7 +101,7 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
             keyboardVisible: keyboardVisible,
             landscape: landscape,
             media: media,
-            minimized: minimized,
+            minimized: false,
             searchExpanded: searchExpanded,
             dragOffset: _dragOffset,
             destination: destination,
@@ -133,8 +133,7 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
                 ref.read(nanoNavModeProvider.notifier).closeFabMenu(),
           )
         : null;
-    // Menú FAB desacoplado de NanoDockSizeReporter con heightFactor 1.0:
-    // mide solo su altura intrínseca y se ancla exactamente sobre el FAB del dock.
+    // Menú FAB desacoplado con heightFactor 1.0: se ancla exactamente sobre el FAB del dock.
     final fabMenu = dockVisible
         ? Align(
             alignment: Alignment.bottomCenter,
@@ -166,19 +165,15 @@ extension _NanoNavigationFrameLayout on _NanoFloatingNavigationFrameState {
       dock: dock,
       child: NotificationListener<ScrollUpdateNotification>(
         onNotification: (n) {
-          // En Android ≤ 8 GB evita disparar animaciones del shader/búho en el dock
-          // mientras el usuario desplaza listas para reservar el 100 % del presupuesto al scroll.
           if (dockVisible &&
               NanoDevicePerformanceTier.instance.allowIdleContinuousOwlLoop &&
               !MediaQuery.disableAnimationsOf(context)) {
             final delta = n.scrollDelta ?? 0.0;
             final vertical = n.metrics.axis == Axis.vertical;
-            ref
-                .read(nanoOwlLivingProvider.notifier)
-                .reportScrollDelta(
-                  vertical ? delta : 0.0,
-                  vertical ? 0.0 : delta,
-                );
+            ref.read(nanoOwlLivingProvider.notifier).reportScrollDelta(
+              vertical ? delta : 0.0,
+              vertical ? 0.0 : delta,
+            );
           }
           return false;
         },

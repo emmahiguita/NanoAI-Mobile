@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nanoai/core/theme/design_tokens.dart';
 import 'package:nanoai/core/widgets/glass_surface.dart';
 import 'package:nanoai/core/widgets/nano_liquid_button_surface.dart';
-import 'package:nanoai/features/home/buho_wallpaper.dart';
+import 'messaging_center/messaging_ambient_backdrop.dart';
 
 part 'automation_visual_palette.part.dart';
 part 'automation_visual_widgets.part.dart';
@@ -116,30 +116,43 @@ abstract final class AutomationVisual {
   }) => _buildAutomationTheme(context, mode: mode);
 }
 
-/// Conserva la superficie Liquid Glass universal sobre el acento del módulo.
+/// Conserva la superficie Liquid Glass universal sobre el acento del módulo,
+/// garantizando contraste WCAG legible para texto e iconos en modo claro y oscuro.
 FilledButtonThemeData _automationFilledButtonTheme(
   ThemeData base,
   AutomationVisualPalette visual,
-) => FilledButtonThemeData(
-  style: FilledButton.styleFrom(
-    backgroundColor: visual.accent,
-    foregroundColor: visual.onAccent,
-    elevation: 0,
-    shadowColor: Colors.transparent,
-    side: BorderSide.none,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    textStyle: base.textTheme.labelLarge,
-  ).copyWith(
-    backgroundBuilder: (_, states, child) => NanoLiquidButtonSurface(
-      colors: visual.resolvedColors,
-      isDark: visual.isDark,
-      radius: 16,
-      accentOverride: visual.accent,
-      disabled: states.contains(WidgetState.disabled),
-      child: child ?? const SizedBox.shrink(),
+) {
+  final isDarkAccent =
+      ThemeData.estimateBrightnessForColor(visual.accent) == Brightness.dark;
+  final readableFg = isDarkAccent ? Colors.white : const Color(0xFF0F172A);
+  final disabledFg = readableFg.withValues(alpha: 0.55);
+  final fgProp = WidgetStateProperty.resolveWith<Color>(
+    (states) => states.contains(WidgetState.disabled) ? disabledFg : readableFg,
+  );
+  return FilledButtonThemeData(
+    style: FilledButton.styleFrom(
+      backgroundColor: visual.accent,
+      foregroundColor: readableFg,
+      iconColor: readableFg,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      textStyle: base.textTheme.labelLarge,
+    ).copyWith(
+      foregroundColor: fgProp,
+      iconColor: fgProp,
+      backgroundBuilder: (_, states, child) => NanoLiquidButtonSurface(
+        colors: visual.resolvedColors,
+        isDark: visual.isDark,
+        radius: 16,
+        accentOverride: visual.accent,
+        disabled: states.contains(WidgetState.disabled),
+        child: child ?? const SizedBox.shrink(),
+      ),
     ),
-  ),
-);
+  );
+}
 
 /// Extensión de tema que expone [AutomationVisualPalette] a los widgets de automatización.
 @immutable

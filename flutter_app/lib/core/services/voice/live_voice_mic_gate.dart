@@ -69,8 +69,23 @@ class LiveVoiceMicGate {
     return processed.pcm16k;
   }
 
+  static final RegExp _backchannelPattern = RegExp(
+    r'^(?:aj[aá]|mjm|mm+|hmm+|uh[\s-]?huh|oh|ah|eh|ya|ok(?:ay)?|vale|claro|s[ií]\s+aj[aá]|mmm)[.!?\s]*$',
+    caseSensitive: false,
+  );
+
+  /// Indica si [text] es una muletilla breve de escucha que no debe interrumpir al agente.
+  static bool isBackchannel(String text) {
+    final clean = text.trim();
+    return clean.isNotEmpty && clean.length <= 16 && _backchannelPattern.hasMatch(clean);
+  }
+
   /// Evalúa una transcripción de usuario contra el router rápido de keywords.
-  Future<bool> handleUserTranscript(String text) => _keywords.tryHandle(text);
+  /// Ignora *backchannels* cuando el asistente está hablando (patrón Adaptive Interruption).
+  Future<bool> handleUserTranscript(String text, {bool assistantSpeaking = false}) {
+    if (assistantSpeaking && isBackchannel(text)) return Future.value(false);
+    return _keywords.tryHandle(text);
+  }
 
   void reset() => _keywords.reset();
 

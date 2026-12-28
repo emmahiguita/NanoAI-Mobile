@@ -52,21 +52,36 @@ extension _VoiceActionAppControl on VoiceActionOrchestrator {
     final ok = res['ok'] == true;
     final pkg = res['packageName']?.toString() ?? '';
     final observedPkg = ok ? await _observeForegroundPackage() : '';
-    // V13: solo "verificado" si el paquete observado coincide con el pedido.
-    final verified = ok && (observedPkg.isEmpty || observedPkg == pkg);
-    if (ok) {
+    // V13: solo "verified" si el paquete observado coincide con el pedido.
+    // Si Accesibilidad no responde, reportamos `dispatchedUnverified` (honesto).
+    final state = !ok
+        ? VoiceActionState.failed
+        : observedPkg.isEmpty
+        ? VoiceActionState.dispatchedUnverified
+        : observedPkg == pkg
+        ? VoiceActionState.verified
+        : VoiceActionState.failed;
+    if (state == VoiceActionState.verified) {
       world.setActive(app: pkg.isNotEmpty ? pkg : app);
       world.lastAction = 'open_app:$app';
     }
+    final message = switch (state) {
+      VoiceActionState.verified => (res['message'] ?? '').toString(),
+      VoiceActionState.dispatchedUnverified =>
+        '${(res['message'] ?? 'Solicitud de apertura enviada.').toString()} '
+            '(Sin Accesibilidad para verificar primer plano.)',
+      _ =>
+        ok
+            ? 'La app no quedó en primer plano (esperado=$pkg, observado=$observedPkg).'
+            : (res['message'] ?? 'No pude abrir "$app".').toString(),
+    };
     return _finalize(
       op,
-      verified ? VoiceActionState.verified : VoiceActionState.failed,
-      verified
-          ? (res['message'] ?? '').toString()
-          : 'La app no quedó en primer plano (esperado=$pkg, observado=$observedPkg).',
+      state,
+      message,
       evidence: observedPkg.isNotEmpty
           ? 'foreground=$observedPkg'
-          : 'launch_dispatched',
+          : (ok ? 'launch_dispatched_unverified' : 'launch_failed'),
       data: res,
       startMs: startMs,
     );

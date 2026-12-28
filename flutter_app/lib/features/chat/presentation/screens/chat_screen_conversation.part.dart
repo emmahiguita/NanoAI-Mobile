@@ -3,16 +3,7 @@ part of 'chat_screen.dart';
 extension _ChatScreenConversation on _ChatScreenState {
   void _showHonestError(String message) {
     if (!mounted) return;
-    final colors = Theme.of(context).extension<NanoThemeExtension>()!.colors;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: colors.surfaceVariant,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    NanoSnackBar.showError(context, message);
   }
 
   /// Captura dictado profesional corto o de párrafo completo sin perder lo hablado al detener.

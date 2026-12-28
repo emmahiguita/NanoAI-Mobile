@@ -1,3 +1,5 @@
+import 'browser_yt_audio_only_engine.dart';
+
 /// QUÉ HACE:
 /// Inyecta y conmuta en caliente el "Modo Música" dentro de páginas de YouTube
 /// (`m.youtube.com`, `www.youtube.com`, `music.youtube.com`) sin recargar la
@@ -20,7 +22,7 @@ abstract final class BrowserYouTubeMusicModeScript {
 
   /// Genera el script idempotente para activar o desactivar el Modo Música en vivo.
   static String setEnabledScript(bool enabled) =>
-      '$_installScript\nwindow.__nanoSetYouTubeMusicMode(${enabled ? 'true' : 'false'});';
+      '${BrowserYtAudioOnlyEngine.script}\n$_installScript\nwindow.__nanoSetYouTubeMusicMode(${enabled ? 'true' : 'false'});';
 
   static const String _installScript = r'''
   (function() {
@@ -33,15 +35,17 @@ abstract final class BrowserYouTubeMusicModeScript {
     let lastQualityVideoId = '';
     window.__nanoYouTubeMusicMode = false;
 
-    const isHidden = () => document.hidden;
+    // Usa el getter nativo guardado antes del override de visibilidad para detectar 2º plano real.
+    const isHidden = () => (typeof window.__nanoNativeHidden === 'function' ? window.__nanoNativeHidden() : document.hidden);
 
-    // Selectores estrictamente visuales de distracciones ajenas a la escucha musical.
+    // Selectores visuales ajenos a la escucha musical y Modo Ambiente GPU.
     // Nunca altera overflow/transform de html/body ni controles del reproductor.
     const musicCss =
       'ytm-reel-shelf-renderer, ytd-reel-shelf-renderer, ytm-shorts-lockup-view-model, ' +
       'ytm-merch-shelf-renderer, ytd-merch-shelf-renderer, ytm-statement-banner-renderer, ' +
-      'ytm-animated-thumbnail-overlay-view-model, #mouseover-overlay, #hover-overlays { ' +
-      'display: none !important; }';
+      'ytm-animated-thumbnail-overlay-view-model, #mouseover-overlay, #hover-overlays, ' +
+      '#cinematics, ytd-watch-flexy #cinematics, .ytp-ambient-light, ' +
+      'ytm-ambient-background-renderer, #ambient-container { display: none !important; }';
 
     function isYouTubeHost() {
       const h = (location.hostname || '').toLowerCase();
@@ -88,8 +92,8 @@ abstract final class BrowserYouTubeMusicModeScript {
         if (musicActive) {
           if (!force && lastQualityVideoId === vid) return;
           lastQualityVideoId = vid;
-          player.setPlaybackQualityRange('tiny', 'small');
-          player.setPlaybackQuality?.('tiny');
+          player.setPlaybackQualityRange('small', 'small');
+          player.setPlaybackQuality?.('small');
         } else {
           lastQualityVideoId = '';
           player.setPlaybackQualityRange('small', 'hd1080');
@@ -118,7 +122,10 @@ abstract final class BrowserYouTubeMusicModeScript {
           else root.removeAttribute('data-nano-music-mode');
         }
         toggleStyleSheet(active);
-        if (active) scheduleQualitySync();
+        if (active) {
+          scheduleQualitySync();
+          window.__nanoSyncAudioOnly?.(true);
+        }
       });
       if (!window.__nanoYtHistoryHooked) {
         window.__nanoYtHistoryHooked = true;
@@ -147,6 +154,7 @@ abstract final class BrowserYouTubeMusicModeScript {
       toggleStyleSheet(active);
       if (active) ensureListeners();
       if (isYouTubeHost()) applyPlayerQuality(active, true);
+      window.__nanoSyncAudioOnly?.(active);
       return active;
     };
   })();

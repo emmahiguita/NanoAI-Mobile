@@ -77,14 +77,21 @@ class WhatsAppWebNavigationScripts {
       if ((rail && rail.contains(ev.target)) || backBtn) {
         document.body.classList.remove('nano-web-chat');
         if (window.__nanoWaRailAdapter?.apply) setTimeout(window.__nanoWaRailAdapter.apply, 50);
+        if (window.flutter_inappwebview?.callHandler) {
+          window.flutter_inappwebview.callHandler('WhatsAppNavEvent', { isChatOpen: false });
+        }
         return;
       }
-      var pane = document.getElementById('pane-side');
+      var side = document.getElementById('side') || document.getElementById('pane-side');
       var row = ev.target?.closest?.('[role="listitem"], [role="row"], [data-testid="cell-frame-container"]');
-      if (pane && row && pane.contains(row)) {
+      if (side && row && side.contains(row)) {
         setTimeout(function() {
-          if (document.getElementById('main')) document.body.classList.add('nano-web-chat');
+          var opened = !!document.getElementById('main');
+          if (opened) document.body.classList.add('nano-web-chat');
           if (window.__nanoWaRailAdapter?.apply) window.__nanoWaRailAdapter.apply();
+          if (opened && window.flutter_inappwebview?.callHandler) {
+            window.flutter_inappwebview.callHandler('WhatsAppNavEvent', { isChatOpen: true });
+          }
         }, 80);
       }
     };
@@ -94,7 +101,7 @@ class WhatsAppWebNavigationScripts {
     ''';
   }
 
-  /// Aplica zoom nativo en escritorio compensando `width`/`height` para llenar 100% sin franjas.
+  /// Aplica zoom compensando `width`/`max-width`/`height`/`max-height` para llenar 100% sin franjas.
   static String buildDesktopZoomScript(double scale) {
     final safe = scale.clamp(0.65, 1.50);
     if ((safe - 1.0).abs() < 0.005) {
@@ -103,7 +110,9 @@ class WhatsAppWebNavigationScripts {
         var r = document.documentElement;
         r.style.removeProperty('zoom');
         r.style.setProperty('width', '100%', 'important');
+        r.style.setProperty('max-width', '100%', 'important');
         r.style.setProperty('height', '100%', 'important');
+        r.style.setProperty('max-height', '100%', 'important');
         window.scrollTo(0, 0);
         if (window.__nanoWaFitHost) window.__nanoWaFitHost();
       })();
@@ -114,9 +123,11 @@ class WhatsAppWebNavigationScripts {
     return '''
     (function() {
       var r = document.documentElement;
-      r.style.setProperty('zoom', '$z');
+      r.style.setProperty('zoom', '$z', 'important');
       r.style.setProperty('width', '$pct%', 'important');
+      r.style.setProperty('max-width', '$pct%', 'important');
       r.style.setProperty('height', '$pct%', 'important');
+      r.style.setProperty('max-height', '$pct%', 'important');
       window.scrollTo(0, 0);
       r.scrollTop = 0;
       if (document.body) document.body.scrollTop = 0;
@@ -125,7 +136,7 @@ class WhatsAppWebNavigationScripts {
     ''';
   }
 
-  /// Desconexión de observadores para liberar memoria al suspender.
+  /// Desconexión de observadores y listeners de ventana/documento para liberar memoria al suspender.
   static String buildSuspendObserverScript() {
     final suspendRail = WhatsAppWebRailScripts.buildSuspendRailAdapterScript();
     final suspendTouch = WhatsAppWebTouchScripts.buildSuspendTouchScript();
@@ -134,6 +145,15 @@ class WhatsAppWebNavigationScripts {
     if (window.__nanoWaObserverTimer) clearTimeout(window.__nanoWaObserverTimer);
     if (window.__nanoWaClickRoot && window.__nanoWaClickHandler) {
       window.__nanoWaClickRoot.removeEventListener('click', window.__nanoWaClickHandler, true);
+    }
+    var appEl = document.getElementById('app') || document.body;
+    if (appEl && window.__nanoWebClickHandler) {
+      appEl.removeEventListener('click', window.__nanoWebClickHandler, true);
+      window.__nanoWebClickHandler = null;
+    }
+    if (window.__nanoWaFitListener) {
+      window.removeEventListener('resize', window.__nanoWaFitListener);
+      window.__nanoWaFitListener = null;
     }
     window.__nanoWaObserver = null;
     window.__nanoWaObserverTimer = null;

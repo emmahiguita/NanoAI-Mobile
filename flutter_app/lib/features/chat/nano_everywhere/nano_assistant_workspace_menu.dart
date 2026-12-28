@@ -25,7 +25,6 @@ extension _NanoAssistantWorkspaceMenu on _NanoAssistantPanelState {
           if (mounted) widget.input.text = text;
         },
         extraActions: const {
-          'Leer pantalla visible': 'Ver pantalla de WhatsApp',
           'Exportar chat desde WhatsApp':
               'Exporta esta conversación de WhatsApp',
           'Importar historial TXT o ZIP': 'Importa historial de WhatsApp',

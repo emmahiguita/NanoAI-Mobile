@@ -2,16 +2,9 @@ part of 'device_permissions_section.dart';
 
 /// Solicita permisos de iOS sin recopilar datos ni abrir sesiones del hardware.
 abstract final class _IosDevicePermissions {
-  static const _channel = MethodChannel('com.nanoai/device_permissions');
-
   /// Abre Atajos para que la persona configure sus automatizaciones y permisos por acción.
-  static Future<bool> openShortcuts() async {
-    try {
-      return await _channel.invokeMethod<bool>('openShortcuts') == true;
-    } on Exception {
-      return false;
-    }
-  }
+  static Future<bool> openShortcuts() =>
+      NanoRuntimeApi.instance.iosOpenShortcuts();
 
   /// Explica que iOS concede permisos por acción y luego lleva a la automatización de Atajos.
   static Future<bool> configureShortcuts(BuildContext context) async {
@@ -62,10 +55,7 @@ abstract final class _IosDevicePermissions {
         if (status != LocationPermission.denied) return _allowsLocation(status);
         return _allowsLocation(await Geolocator.requestPermission());
       }
-      return await _channel.invokeMethod<bool>('requestPermission', {
-            'permission': permission,
-          }) ==
-          true;
+      return await NanoRuntimeApi.instance.iosRequestPermission(permission);
     } on Exception {
       return false;
     }

@@ -89,6 +89,8 @@ $_identity
 ''';
 
   /// Comparte guardas entre escritura y commit; parámetros escapados como JSON.
+  /// Si [phone] está vacío (envío por título), verifica cuenta, JID y título exactos
+  /// sin rechazar chats 1:1 cuyo JID expone teléfono.
   static String operation({
     required String phone,
     required String text,
@@ -100,11 +102,11 @@ $_identity
       '''
 (function() {
 $_identity
-  var touched = false, text = ${jsonEncode(text)};
+  var touched = false, text = ${jsonEncode(text)}, expectedPhone = ${jsonEncode(phone)};
   function result(status, reason) { return JSON.stringify({status:status, reason:reason}); }
   function matches(s) {
     return s && s.account === ${jsonEncode(account)} && s.chat === ${jsonEncode(chat)}
-      && s.phone === ${jsonEncode(phone)} && s.title === ${jsonEncode(title)};
+      && (!expectedPhone || s.phone === expectedPhone) && s.title === ${jsonEncode(title)};
   }
   try {
     var state = snapshot();

@@ -8,6 +8,7 @@ import 'dart:io';
 
 import '../../../core/services/network_capability_manager.dart';
 import '../../../core/services/pcap_capture_bridge.dart';
+import '../../../core/services/termux_external_bridge.dart';
 import '../terminal_types.dart';
 import '../terminalservices.dart';
 
@@ -66,6 +67,10 @@ class NetworkAuditCommands {
     if (missing.isNotEmpty) {
       o('  • Pendientes de instalar: ${missing.join(", ")}', Ln.info);
     }
+    final health = await TermuxExternalBridge.inspect();
+    if (health != null) {
+      o(TermuxExternalBridge.formatHealthSummary(health), Ln.info);
+    }
   }
 
   /// True solo para destinos de LAN privada (RFC1918, CGNAT, link-local, loopback, .local/.lan).
@@ -114,7 +119,10 @@ class NetworkAuditCommands {
     }
     o('=== Escaneo TCP Connect (Sin Root): $target ===', Ln.header);
     try {
-      final results = await NetworkCapabilityManager.scanTcpPorts(target);
+      final results = await NetworkCapabilityManager.scanTcpPorts(
+        target,
+        grabBanner: true,
+      );
       final openPorts = results.where((r) => r.open).toList();
       if (openPorts.isEmpty) {
         o(
@@ -124,7 +132,8 @@ class NetworkAuditCommands {
         return;
       }
       for (final p in openPorts) {
-        o('  [OPEN] TCP/${p.port} (${p.elapsedMs} ms)', Ln.success);
+        final info = p.banner.isNotEmpty ? ' · ${p.banner}' : '';
+        o('  [OPEN] TCP/${p.port} (${p.elapsedMs} ms)$info', Ln.success);
       }
       o(
         '  Resumen: ${openPorts.length}/${results.length} puertos abiertos.',

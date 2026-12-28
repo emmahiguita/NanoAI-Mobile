@@ -26,10 +26,14 @@ class _WhatsAppMediaLibraryTileState extends State<WhatsAppMediaLibraryTile> {
     if (_opening) return;
     setState(() => _opening = true);
     try {
-      await widget.client.open('${widget.row['uri']}');
+      await widget.client.open(
+        '${widget.row['uri']}',
+        isStatus: widget.row['isStatus'] == true,
+        mime: '${widget.row['mime'] ?? ''}',
+      );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           const SnackBar(
             content: Text(
               'Archivo no disponible o sin aplicación para abrirlo.',
@@ -40,6 +44,14 @@ class _WhatsAppMediaLibraryTileState extends State<WhatsAppMediaLibraryTile> {
     } finally {
       if (mounted) setState(() => _opening = false);
     }
+  }
+
+  Future<void> _saveStatus() async {
+    final saved = await widget.client.saveStatus('${widget.row['uri']}', '${widget.row['name'] ?? ''}');
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(saved != null ? 'Estado guardado en Nano.' : 'No se pudo guardar el estado.')),
+    );
   }
 
   @override
@@ -73,20 +85,31 @@ class _WhatsAppMediaLibraryTileState extends State<WhatsAppMediaLibraryTile> {
           ),
           Padding(
             padding: const EdgeInsets.all(8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Text(
-                  '${widget.row['name']}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${widget.row['name']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(
+                        widget.row['isStatus'] == true
+                            ? '${widget.row['source']} · temporal'
+                            : '${widget.row['source']} · sin chat vinculado',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
-                Text(
-                  '${widget.row['source']} · sin chat vinculado',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+                if (widget.row['isStatus'] == true)
+                  IconButton(
+                    tooltip: 'Guardar estado',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    onPressed: _saveStatus,
+                  ),
               ],
             ),
           ),

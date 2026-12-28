@@ -43,6 +43,17 @@ abstract final class NanoIcons {
   static const IconData favoriteFilled = CupertinoIcons.heart_fill;
   static const IconData filter = CupertinoIcons.slider_horizontal_3;
   static const IconData grid = CupertinoIcons.square_grid_2x2;
+  static const IconData add = CupertinoIcons.plus;
+  static const IconData addCircle = CupertinoIcons.plus_circle_fill;
+  static const IconData more = CupertinoIcons.ellipsis_vertical;
+  static const IconData history = CupertinoIcons.clock;
+  static const IconData copy = CupertinoIcons.doc_on_doc;
+  static const IconData link = CupertinoIcons.link;
+  static const IconData send = CupertinoIcons.paperplane;
+  static const IconData stop = CupertinoIcons.stop_circle_fill;
+  static const IconData clean = CupertinoIcons.clear;
+  static const IconData docText = CupertinoIcons.doc_text;
+  static const IconData code = CupertinoIcons.chevron_left_slash_chevron_right;
 
   // --- Estados semánticos, IA y hardware ---
   static const IconData info = CupertinoIcons.info_circle;
@@ -51,6 +62,12 @@ abstract final class NanoIcons {
   static const IconData sparkles = CupertinoIcons.sparkles;
   static const IconData bolt = CupertinoIcons.bolt_fill;
   static const IconData shield = CupertinoIcons.shield_fill;
+  static const IconData shieldOutline = CupertinoIcons.shield;
+  static const IconData lock = CupertinoIcons.lock;
+  static const IconData wifi = CupertinoIcons.wifi;
+  static const IconData globe = CupertinoIcons.globe;
+  static const IconData lab = CupertinoIcons.lab_flask;
+  static const IconData wrench = CupertinoIcons.wrench;
   static const IconData speed = CupertinoIcons.speedometer;
   static const IconData layers = CupertinoIcons.layers;
   static const IconData storage = CupertinoIcons.folder;
@@ -59,6 +76,12 @@ abstract final class NanoIcons {
   static const IconData drop = CupertinoIcons.drop;
   static const IconData diamond = CupertinoIcons.rhombus;
   static const IconData brain = CupertinoIcons.lightbulb;
+  static const IconData mic = CupertinoIcons.mic;
+  static const IconData eye = CupertinoIcons.eye;
+  static const IconData eyeSlash = CupertinoIcons.eye_slash;
+  static const IconData cloud = CupertinoIcons.cloud;
+  static const IconData bot = CupertinoIcons.circle_grid_hex;
+  static const IconData support = CupertinoIcons.headphones;
 }
 
 /// Rutas de ilustraciones PNG oficiales para tarjetas de Automatización y Negocios.

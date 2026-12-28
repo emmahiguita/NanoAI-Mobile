@@ -16,16 +16,16 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../../core/services/llm_engine_client.dart';
 import 'agy_session_helper.dart';
+import 'local_cli_registry.dart';
 
 part 'agy_bridge_handlers.part.dart';
+part 'agy_bridge_account_handlers.part.dart';
 part 'agy_bridge_openai.part.dart';
 
 typedef AgyEngineReadyCallback = Future<bool> Function();
 typedef AgyWebAiFallback = Future<String?> Function(String prompt);
-typedef AgyAccountActionCallback =
-    Future<AgyAccountActionResult> Function(String action);
-typedef AgySubscriptionProbeCallback =
-    Future<({String? plan, String? model})> Function();
+typedef AgyAccountActionCallback = Future<AgyAccountActionResult> Function(String action);
+typedef AgySubscriptionProbeCallback = Future<({String? plan, String? model})> Function();
 
 /// Servidor HTTP local autenticado para el cliente CLI `agy` en PTY.
 class AgyBridgeServer {
@@ -189,6 +189,7 @@ class AgyBridgeServer {
   }
 
   bool _isAuthorized(HttpRequest req) {
+    if (req.headers.value('origin') != null) return false;
     final expected = _sessionToken;
     if (expected == null || expected.isEmpty) return false;
     final auth = req.headers.value(HttpHeaders.authorizationHeader) ?? '';

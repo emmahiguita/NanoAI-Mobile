@@ -71,6 +71,7 @@ class WifiAuditChannelHandler(
             "rssiDbm" to (info?.rssi ?: 0),
             "linkSpeedMbps" to (info?.linkSpeed ?: 0),
             "frequencyMhz" to (info?.frequency ?: 0),
+            "securityType" to WifiBeaconInspector.currentSecurityTypeLabel(info),
             "ipv4" to ipv4,
             "gateways" to gateways,
             "dns" to dns,
@@ -127,6 +128,9 @@ class WifiAuditChannelHandler(
             "channel" to freqToChannel(freq),
             "security" to security,
             "pmf" to classifyPmf(caps),
+            "wifiStandard" to WifiBeaconInspector.wifiStandardLabel(sr),
+            "channelWidth" to WifiBeaconInspector.channelWidthLabel(sr),
+            "wpsEnabled" to WifiBeaconInspector.hasWpsElement(sr),
             "capabilities" to caps,
         )
     }

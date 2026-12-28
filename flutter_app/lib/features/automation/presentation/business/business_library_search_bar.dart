@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:nanoai/core/theme/nano_icons.dart';
 import 'package:nanoai/core/widgets/glass_surface.dart';
 
 /// Barra de búsqueda tipo píldora de cristal sin contornos internos.
@@ -76,15 +77,15 @@ class _BusinessLibrarySearchBarState extends State<BusinessLibrarySearchBar> {
             hintText: widget.placeholder,
             hintStyle: TextStyle(
               fontSize: 13,
-              color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
+              color: scheme.onSurfaceVariant,
             ),
             isDense: true,
             filled: false,
             fillColor: Colors.transparent,
             hoverColor: Colors.transparent,
             prefixIcon: Icon(
-              Icons.search_rounded,
-              size: 18,
+              NanoIcons.search,
+              size: 17,
               color: hasQuery ? scheme.primary : scheme.onSurfaceVariant,
             ),
             prefixIconConstraints: const BoxConstraints(
@@ -102,7 +103,7 @@ class _BusinessLibrarySearchBarState extends State<BusinessLibrarySearchBar> {
                       widget.onQuery('');
                     },
                     icon: Icon(
-                      Icons.close_rounded,
+                      NanoIcons.closeCircle,
                       size: 16,
                       color: scheme.onSurfaceVariant,
                     ),

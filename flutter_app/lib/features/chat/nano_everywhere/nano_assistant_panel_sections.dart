@@ -112,42 +112,6 @@ class NanoMediaManagerLink extends StatelessWidget {
   }
 }
 
-/// Acción compacta para detener de forma segura una consulta o locución en progreso.
-class NanoAssistantPrimaryAction extends StatelessWidget {
-  const NanoAssistantPrimaryAction({
-    super.key,
-    required this.busy,
-    required this.isMedia,
-    required this.onPressed,
-    required this.onCancel,
-  });
-
-  final bool busy, isMedia;
-  final VoidCallback onPressed, onCancel;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!busy) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Center(
-        child: FilledButton.tonalIcon(
-          onPressed: onCancel,
-          style: FilledButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            shape: const StadiumBorder(),
-          ),
-          icon: const Icon(Icons.stop_circle_outlined, size: 17),
-          label: const Text(
-            'Detener',
-            style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Fila compacta Material 3 para conceder Accesibilidad o activar teclado Nano Input.
 class NanoAssistantAccessRow extends StatelessWidget {
   const NanoAssistantAccessRow({

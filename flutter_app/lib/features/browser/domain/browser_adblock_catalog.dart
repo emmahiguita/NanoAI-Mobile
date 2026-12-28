@@ -89,9 +89,31 @@ abstract final class BrowserAdblockCatalog {
     'onclickalgo.com',
     'hilltopads.net',
     'a-ads.com',
+    // Redes publicitarias móviles, SDKs y trackers (AdGuard Mobile / Spyware 2026)
+    'ads.youtube.com',
+    'imasdk.googleapis.com',
+    'firebaselogging-pa.googleapis.com',
+    'cdn.branch.io',
+    'ads-api.x.com',
+    'snssdk.com',
+    'appnext.com',
+    'appnxt.net',
+    'rayjump.com',
+    'bidswitch.net',
+    'sharethrough.com',
+    'triplelift.com',
+    'indexww.com',
+    '33across.com',
+    'lijit.com',
+    'yieldmo.com',
+    'adcolony.com',
+    'unityads.unity3d.com',
+    'applovin.com',
+    'vungle.com',
+    'inmobi.com',
   };
 
-  /// Parámetros de seguimiento que invaden la privacidad del usuario en enlaces externos.
+  /// Parámetros de seguimiento que invaden la privacidad del usuario al navegar o compartir.
   static const Set<String> trackingQueryParams = {
     'utm_source',
     'utm_medium',
@@ -101,6 +123,8 @@ abstract final class BrowserAdblockCatalog {
     'fbclid',
     'gclid',
     'dclid',
+    'gbraid',
+    'wbraid',
     'msclkid',
     'twclid',
     'mc_cid',
@@ -113,6 +137,11 @@ abstract final class BrowserAdblockCatalog {
     'rdt_cid',
     'tt_medium',
     'tt_content',
+    'ref_src',
+    'ref_url',
+    'spm',
+    'pp',
+    'si',
   };
 
   /// Oculta anuncios cosméticos sin ocultar los botones para omitir el anuncio del vídeo.
@@ -126,22 +155,25 @@ abstract final class BrowserAdblockCatalog {
       '.remove-ads, .removeAds, .ad-link, '
       'iframe[src*="adtng"], iframe[src*="trafficjunky"], '
       'iframe[src*="exoclick"], iframe[src*="juicyads"], '
-      // Selectores cosméticos para YouTube Web / Mobile
+      // Selectores cosméticos para YouTube Web / Mobile (sin #player-ads ni .video-ads: son señuelos anti-adblock)
       'ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer, '
-      'ytm-promoted-sparkles-web-renderer, ytm-companion-ad-renderer, '
-      '#player-ads, #masthead-ad, '
-      'ytd-promoted-video-renderer, ytd-compact-promoted-video-renderer, '
+      'ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer), '
+      'ytd-search-pyv-renderer, ytm-promoted-sparkles-web-renderer, '
+      'ytm-companion-ad-renderer, lazy-list > ad-slot-renderer, '
+      'ytm-rich-item-renderer:has(> ad-slot-renderer), ytm-paid-content-overlay-renderer, '
+      '#masthead-ad, ytd-promoted-video-renderer, ytd-compact-promoted-video-renderer, '
       'ytd-display-ad-renderer, ytm-promoted-video-renderer, '
       'ytm-companion-slot, .ytp-ad-message-container, '
-      // Selectores cosméticos para redes sociales y web general
+      // Selectores cosméticos para AMP, redes sociales y web móvil general
+      'amp-ad, amp-sticky-ad, amp-auto-ads, .mobile-sticky-ad, '
       'shreddit-ad-post, shreddit-comments-page-ad, shreddit-sidebar-ad, '
       '.promotedlink, [data-testid="placementTracking"], '
       '[aria-label="Advertisement"], [aria-label="Publicidad"], '
       '.sponsored-post, .promoted-tweet, [data-ad-banner]';
 
-  /// Expresión regular para interceptar rutas de scripts de anuncios incrustados en primer plano.
+  /// Expresión regular para interceptar rutas de anuncios, VAST y popunders en primer plano.
   static final RegExp adPathRegex = RegExp(
-    r'(\/pagead\/|\/adserver\/|\/ads\/|\/doubleclick\/|\/api\/stats\/ads|\/ptracking|\/get_midroll_info|\/fbevents\.js|\/analytics\.js|\/gtm\.js)',
+    r'(\/pagead\/|\/adserver\/|\/ads\/|\/doubleclick\/|\/api\/stats\/ads|\/youtubei\/v1\/player\/ad_break|\/_get_ads|\/ptracking|\/get_midroll_info|\/fbevents\.js|\/analytics\.js|\/gtm\.js|\/sdk\/v1\/dd\.interstitial|\/vast\?spot=|\/aff_[cr]\?)',
     caseSensitive: false,
   );
 }

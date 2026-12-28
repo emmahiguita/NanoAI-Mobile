@@ -1,5 +1,10 @@
-// sherpa_tts_synthesis_backend.dart — Voz neural offline (Supertonic→Piper→VITS) por
-// oraciones en isolate; reproduce por LiveAudioChannel/WAV+MCI con fallback (< 199).
+/// Voz neural offline (Supertonic → Piper → VITS) por oraciones en isolate.
+///
+/// QUÉ HACE: sintetiza y reproduce texto en streaming por `LiveAudioChannel` (móvil)
+/// o `DesktopPcmTtsPlayer` (escritorio), con fallback automático al TTS nativo.
+/// CÓMO FUNCIONA: delega la gestión del isolate en [SherpaTtsWorkerPool], pre-sintetiza
+/// la siguiente oración en paralelo e inicia el cronómetro solo tras abrir `AudioTrack`.
+/// POR QUÉ EXISTE: voz natural offline sin pausas robóticas ni fugas de isolate (< 199 líneas).
 library;
 
 import 'dart:async';
@@ -11,7 +16,7 @@ import '../../../../core/services/voice/live_audio_channel.dart';
 import '../../../../core/services/voice/nano_tts_voice_resolver.dart';
 import '../../../../core/services/voice/sherpa_tts_model_spec.dart';
 import '../../../../core/services/voice/spoken_text_cleaner.dart';
-import 'sherpa_tts_worker.dart';
+import 'sherpa_tts_worker_pool.dart';
 import 'voice_runtime.dart';
 
 class SherpaTtsSynthesisBackend
@@ -24,8 +29,6 @@ class SherpaTtsSynthesisBackend
   }) : _fallback = fallback,
        _audio = audio ?? LiveAudioChannel(),
        _enabled = enabled ?? _alwaysEnabled {
-    // Pre-carga la voz al arrancar la conversación: evita el silencio de carga
-    // del modelo (5-20s en Supertonic) en la primera respuesta.
     unawaited(_warmUp());
   }
 
@@ -33,22 +36,18 @@ class SherpaTtsSynthesisBackend
     if (_desktopPlayback) return;
     final spec = await NanoTtsVoiceResolver.resolveBest();
     if (spec == null) return;
-    await _ensureWorkerFor(spec);
+    await _pool.ensureFor(spec);
   }
 
   final SpeechSynthesisBackend _fallback;
   final LiveAudioChannel _audio;
   final ValueNotifier<double>? rmsOut;
   final bool Function() _enabled;
-
-  SherpaTtsWorker? _worker;
-  Future<SherpaTtsWorker?>? _spawning;
-  Timer? _idleUnloadTimer;
+  final SherpaTtsWorkerPool _pool = SherpaTtsWorkerPool();
   bool _speaking = false;
   bool _cancelled = false;
 
   static bool _alwaysEnabled() => true;
-
   bool get _desktopPlayback => DesktopPcmTtsPlayer.supported;
 
   @override
@@ -70,7 +69,7 @@ class SherpaTtsSynthesisBackend
       return _speakFallback(clean, onlineVoice: onlineVoice);
     }
     unawaited(NanoTtsVoiceResolver.triggerUpgradeIfAvailable(spec));
-    final worker = await _ensureWorkerFor(spec);
+    final worker = await _pool.ensureFor(spec);
     if (worker == null) {
       return _speakFallback(clean, onlineVoice: onlineVoice);
     }
@@ -82,7 +81,7 @@ class SherpaTtsSynthesisBackend
     var desktopPlayed = false;
     final sw = Stopwatch();
     try {
-      final sentences = _splitSentences(clean);
+      final sentences = SherpaTtsWorkerPool.splitSentences(clean);
       Future<Uint8List>? pending = worker.synthesize(sentences.first);
       for (var i = 0; i < sentences.length; i++) {
         if (_cancelled) return false;
@@ -93,7 +92,10 @@ class SherpaTtsSynthesisBackend
 
         if (_desktopPlayback) {
           final played = await DesktopPcmTtsPlayer.instance.play(
-            pcm, sampleRate: 24000, isCancelled: () => _cancelled);
+            pcm,
+            sampleRate: 24000,
+            isCancelled: () => _cancelled,
+          );
           if (played) {
             desktopPlayed = true;
             continue;
@@ -116,13 +118,14 @@ class SherpaTtsSynthesisBackend
           rmsOut?.value = LiveAudioChannel.normalizedPcmRms(slice);
           await _audio.writePcm(slice);
         }
-        if (i + 1 < sentences.length) await _audio.writePcm(Uint8List(6240)); // pausa ~130ms
+        if (i + 1 < sentences.length) await _audio.writePcm(Uint8List(6240));
       }
 
       if (totalBytes == 0 && !_cancelled && !desktopPlayed) {
         return _speakFallback(clean, onlineVoice: onlineVoice);
       }
-      if (!_cancelled && !desktopPlayed) {
+      if (desktopPlayed) return !_cancelled;
+      if (!_cancelled) {
         final totalMs = (totalBytes * 1000) ~/ 48000;
         final waitMs = (totalMs - sw.elapsedMilliseconds + 180).clamp(150, 35000);
         final deadline = DateTime.now().add(Duration(milliseconds: waitMs));
@@ -138,54 +141,12 @@ class SherpaTtsSynthesisBackend
       _speaking = false;
       rmsOut?.value = 0.0;
       if (openedAudio) await _audio.stopDuplex();
-      if (spec.kind == SherpaTtsModelKind.supertonic) _scheduleIdleUnload();
+      if (spec.kind == SherpaTtsModelKind.supertonic) {
+        _pool.scheduleIdleUnload(isBusy: () => _speaking);
+      }
     }
     if (_cancelled) return false;
     return _speakFallback(clean, onlineVoice: onlineVoice);
-  }
-
-  Future<SherpaTtsWorker?> _ensureWorkerFor(SherpaTtsModelSpec spec) async {
-    final current = _worker;
-    if (current != null && current.spec.key == spec.key) return current;
-    final pending = _spawning;
-    if (pending != null) {
-      final spawned = await pending;
-      if (spawned != null && spawned.spec.key == spec.key) {
-        _worker = spawned;
-        return spawned;
-      }
-      spawned?.dispose();
-    }
-    // La voz cambió (o aún no hay worker): liberar el anterior y respawnear.
-    current?.dispose();
-    _worker = null;
-    final future = SherpaTtsWorker.spawn(spec: spec);
-    _spawning = future;
-    try {
-      _worker = await future;
-      return _worker;
-    } finally {
-      if (identical(_spawning, future)) _spawning = null;
-    }
-  }
-
-  /// NanoRuntime: Supertonic hiberna tras 300s de inactividad (60s originales
-  /// forzaban recarga frecuente = pausas largas al retomar la voz).
-  void _scheduleIdleUnload() {
-    _idleUnloadTimer?.cancel();
-    _idleUnloadTimer = Timer(const Duration(seconds: 300), () {
-      if (_speaking) return;
-      _worker?.dispose();
-      _worker = null;
-    });
-  }
-  static List<String> _splitSentences(String text) {
-    final parts = text
-        .split(RegExp(r'(?<=[.!?])\s+'))
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
-    return parts.isEmpty ? [text] : parts;
   }
 
   Future<bool> _speakFallback(String text, {required bool onlineVoice}) async {
@@ -213,8 +174,6 @@ class SherpaTtsSynthesisBackend
   /// Termina el isolate worker y libera `OfflineTts` de forma determinista.
   void dispose() {
     _cancelled = true;
-    _idleUnloadTimer?.cancel();
-    _worker?.dispose();
-    _worker = null;
+    _pool.dispose();
   }
 }

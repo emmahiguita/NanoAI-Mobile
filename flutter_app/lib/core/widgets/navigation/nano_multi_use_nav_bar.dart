@@ -15,7 +15,7 @@ import 'nano_universal_input.dart';
 
 /// Barra de navegación inferior multifunción con cápsula de cristal flotante sin borde.
 ///
-/// 1. Qué hace: Unifica los 3 destinos principales (Inicio, Modelos, Terminal), el botón
+/// 1. Qué hace: Unifica los 3 destinos principales (Inicio, Navegador, Chat IA), el botón
 ///    FAB de Nano AI, el lanzador contextual de herramientas y el panel de búsqueda en una
 ///    única cápsula iOS Liquid Glass.
 /// 2. Para qué sirve: Evita superposiciones de múltiples barras inferiores y preserva una
@@ -105,6 +105,7 @@ class NanoMultiUseNavBar extends ConsumerWidget {
               compact: true,
               transparent: transparent,
               showHandle: false,
+              allowBackdropBlur: selected != NanoDestination.browser,
               radius: hasUpperPanel ? 22 : 999,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -135,7 +136,7 @@ class NanoMultiUseNavBar extends ConsumerWidget {
                                 _InputToggle(expanded: true, onTap: onToggleSearch),
                             ],
                           ),
-                          if (showNavigationCapsule) const SizedBox(height: 4),
+                          if (showNavigationCapsule) const SizedBox(height: 2),
                         ] else if (showLauncher) ...[
                           NanoCommandLauncher(
                             key: const ValueKey('command-launcher'),
@@ -143,6 +144,8 @@ class NanoMultiUseNavBar extends ConsumerWidget {
                             tool: inputConfig?.toolContext,
                             hint: inputConfig?.hint ?? searchHint,
                             onAttach: inputConfig?.onAttach,
+                            onVoice: inputConfig?.onVoice ?? onVoice,
+                            onStop: inputConfig?.onStop,
                             onVoiceConversation: inputConfig?.onVoiceConversation,
                             isListening: inputConfig?.isListening ?? false,
                             isVoiceConversationActive: inputConfig?.isVoiceConversationActive ?? false,
@@ -151,7 +154,7 @@ class NanoMultiUseNavBar extends ConsumerWidget {
                             onWrite: onToggleSearch,
                             onNavigate: onToggleSearch,
                           ),
-                          if (showNavigationCapsule) const SizedBox(height: 4),
+                          if (showNavigationCapsule) const SizedBox(height: 2),
                         ],
                       ],
                     ),
@@ -177,7 +180,7 @@ class _InputToggle extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     onPressed: onTap,
     tooltip: expanded ? 'Cerrar escritura' : 'Escribir o buscar',
-    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
     icon: NanoGlyph(
       type: expanded ? NanoGlyphType.chevronDown : NanoGlyphType.search,
       size: 19,

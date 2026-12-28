@@ -40,7 +40,7 @@ class _NanoDrawerHeaderState extends ConsumerState<NanoDrawerHeader> {
     _registry = scope?.registry;
     _inlineEnabled = scope?.inlineEnabled ?? true;
     _drawerVisible = scope?.drawerVisible ?? false;
-    _registry?.setVisible(this, TickerMode.of(context));
+    _registry?.setVisible(this, TickerMode.valuesOf(context).enabled);
   }
 
   /// Retira el acceso de la página saliente incluso si sigue montado el shell.

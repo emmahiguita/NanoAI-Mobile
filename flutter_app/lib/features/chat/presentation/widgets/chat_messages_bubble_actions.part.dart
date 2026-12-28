@@ -15,7 +15,7 @@ extension _MessageBubbleAssistantActions on MessageBubble {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < visible.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
+            if (i > 0) const SizedBox(width: 6),
             SuggestionChip(
               label: visible[i],
               onTap: onSuggestionSelected == null
@@ -34,15 +34,15 @@ extension _MessageBubbleAssistantActions on MessageBubble {
   /// Controles compactos debajo de cada respuesta (Copiar, Audio/TTS, Regenerar y Menú `...`).
   Widget _buildAssistantActions(BuildContext context, String displayModel) =>
       Wrap(
-        spacing: 4,
+        spacing: 2,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (!isError) ...[
             IconButton(
               visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.all(6),
-              constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-              icon: const Icon(CupertinoIcons.doc_on_doc, size: 16),
+              padding: const EdgeInsets.all(4),
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              icon: const Icon(CupertinoIcons.doc_on_doc, size: 14.5),
               tooltip: 'Copiar respuesta',
               onPressed: () async {
                 HapticFeedback.lightImpact();
@@ -57,9 +57,9 @@ extension _MessageBubbleAssistantActions on MessageBubble {
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.all(6),
-              constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-              icon: const Icon(CupertinoIcons.speaker_2, size: 16),
+              padding: const EdgeInsets.all(4),
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              icon: const Icon(CupertinoIcons.speaker_2, size: 14.5),
               tooltip: 'Escuchar respuesta (TTS)',
               onPressed: () async {
                 HapticFeedback.selectionClick();
@@ -72,9 +72,9 @@ extension _MessageBubbleAssistantActions on MessageBubble {
             if (onRetry != null)
               IconButton(
                 visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.all(6),
-                constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-                icon: const Icon(CupertinoIcons.arrow_clockwise, size: 16),
+                padding: const EdgeInsets.all(4),
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                icon: const Icon(CupertinoIcons.arrow_clockwise, size: 14.5),
                 tooltip: 'Regenerar respuesta',
                 onPressed: () {
                   HapticFeedback.lightImpact();

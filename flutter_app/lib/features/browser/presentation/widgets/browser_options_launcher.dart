@@ -38,6 +38,7 @@ abstract final class BrowserOptionsLauncher {
       isDarkModeWeb: isDarkModeWeb,
       isDataSaver: shield.dataSaverEnabled,
       isMusicMode: shield.audioOnlyMusicEnabled,
+      isShieldActive: shield.isEffectiveForUrl(tab.url),
       externalAppModeLabel: ref.read(browserExternalAppBehaviorProvider).label,
     );
     if (!context.mounted || action == null) return;

@@ -152,7 +152,8 @@ class _NanoOwlFlightAnchorState extends ConsumerState<NanoOwlFlightAnchor> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _visible =
-        TickerMode.of(context) && (ModalRoute.isCurrentOf(context) ?? true);
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.isCurrentOf(context) ?? true);
   }
 
   /// Suelta la referencia al rostro cuando cambia la presentación.

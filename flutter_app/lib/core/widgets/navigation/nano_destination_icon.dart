@@ -1,8 +1,8 @@
 // nano_destination_icon.dart — Iconos vectoriales profesionales estilo iOS para la barra de navegación.
 //
 // QUÉ HACE:
-// Renderiza el icono vectorial canónico para cada destino principal:
-// Inicio (casa), Modelos (cubo 3D de IA), Terminal (símbolo de comando) y Ajustes.
+// Renderiza el icono vectorial canónico para cada destino:
+// Inicio (casa), Navegador (brújula), Chat IA (burbujas), Modelos (cubo 3D), Terminal y Ajustes.
 //
 // CÓMO FUNCIONA:
 // Alterna dinámicamente entre glifos de contorno (inactivo) y sólidos/rellenos (activo)
@@ -33,7 +33,9 @@ class NanoDestinationIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveColor = color ?? Theme.of(context).colorScheme.onSurface;
+    // Respeta la paleta monocromática provista por el dock o el tema activo;
+    // evita colores saturados/neón fijos (#A855F7 / #EF4444) o blancos sin estado.
+    final resolvedColor = color ?? Theme.of(context).colorScheme.onSurface;
     final iconData = switch (destination) {
       NanoDestination.automation =>
         isSelected ? NanoIcons.homeFilled : NanoIcons.home,
@@ -43,8 +45,12 @@ class NanoDestinationIcon extends StatelessWidget {
         CupertinoIcons.chevron_left_slash_chevron_right,
       NanoDestination.settings =>
         isSelected ? CupertinoIcons.gear_alt_fill : CupertinoIcons.gear_alt,
+      NanoDestination.browser =>
+        isSelected ? CupertinoIcons.compass_fill : CupertinoIcons.compass,
+      NanoDestination.chat =>
+        isSelected ? CupertinoIcons.chat_bubble_2_fill : CupertinoIcons.chat_bubble_2,
     };
 
-    return Icon(iconData, size: size, color: effectiveColor);
+    return Icon(iconData, size: size, color: resolvedColor);
   }
 }

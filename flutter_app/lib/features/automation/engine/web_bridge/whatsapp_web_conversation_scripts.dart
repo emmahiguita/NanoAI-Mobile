@@ -92,17 +92,30 @@ abstract final class WhatsAppWebConversationScripts {
     return true;
   }
   function scheduleScan() {
-    if (!stopped && !scanTimer) scanTimer = setTimeout(scan, 120);
+    if (!stopped && !scanTimer) scanTimer = setTimeout(scan, 160);
   }
-  // El body permanece aunque React sustituya pane-side. Observa atributos de
-  // previews además de texto; la actualización normal no espera al sondeo.
-  var target = document.body;
-  if (!target) return false;
-  var observer = new MutationObserver(scheduleScan);
-  observer.observe(target, {childList:true, subtree:true, characterData:true,
-    attributes:true, attributeFilter:['title', 'aria-label']});
+  // Observa exclusivamente #pane-side para no disparar reflows al escribir en #main.
+  // Si #pane-side aún no existe, observa document.body solo en childList y reancla al aparecer.
+  var observedRoot = null;
+  var observer = new MutationObserver(function() {
+    attachObserver();
+    scheduleScan();
+  });
+  function attachObserver() {
+    if (stopped) return;
+    var pane = document.querySelector('#pane-side') || document.querySelector('[data-testid="chat-list"]');
+    var desired = pane || document.body;
+    if (!desired || (observedRoot === desired && desired.isConnected)) return;
+    observer.disconnect();
+    observedRoot = desired;
+    observer.observe(desired, pane
+      ? {childList:true, subtree:true, attributes:true, attributeFilter:['title', 'aria-label']}
+      : {childList:true, subtree:true});
+  }
+  if (!document.body) return false;
+  attachObserver();
   window.__nanoWaConversationObserver = observer;
-  window.__nanoWaConversationInterval = setInterval(scan, 5000);
+  window.__nanoWaConversationInterval = setInterval(function() { attachObserver(); scan(); }, 5000);
   window.__nanoWaScanConversations = scan;
   // Apagar libera todo el trabajo propio; conserva cookies, DOM y conexión Web.
   window.__nanoWaStopConversations = function() {

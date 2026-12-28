@@ -88,6 +88,13 @@ abstract final class BrowserResourceReplacements {
           headers: headers,
         );
       }
+      if (host.contains('imasdk.googleapis.com') || path.contains('ima3.js')) {
+        return _ok(
+          Uint8List.fromList(utf8.encode('window.google=window.google||{};window.google.ima=window.google.ima||{AdsLoader:function(){},AdDisplayContainer:function(){},AdsRequest:function(){}};')),
+          'application/javascript',
+          headers: headers,
+        );
+      }
       if (host.contains('googlesyndication') ||
           host.contains('doubleclick') ||
           path.contains('adsbygoogle') ||

@@ -8,6 +8,7 @@ library;
 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/widgets/navigation/nano_nav_constants.dart';
@@ -104,7 +105,7 @@ class ContactsSideSheet extends ConsumerWidget {
                   Expanded(
                     child: RepaintBoundary(
                       child: CustomScrollView(
-                        cacheExtent: 600,
+                        scrollCacheExtent: const ScrollCacheExtent.pixels(600),
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         slivers: [

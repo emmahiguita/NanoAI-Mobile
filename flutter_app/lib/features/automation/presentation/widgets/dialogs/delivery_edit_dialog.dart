@@ -94,21 +94,25 @@ class _DeliveryEditDialogState extends State<DeliveryEditDialog> {
     super.dispose();
   }
 
+  static String _stripDots(String v) =>
+      v.trim().replaceAll(RegExp(r'\.+$'), '').trim();
+
   String _buildConsolidated() {
     final parts = <String>[];
     if (_coverage.text.trim().isNotEmpty) {
-      parts.add(_coverage.text.trim());
+      parts.add(_stripDots(_coverage.text));
     }
     if (_estimatedTime.text.trim().isNotEmpty) {
-      parts.add('Tiempo estimado: ${_estimatedTime.text.trim()}');
+      parts.add('Tiempo estimado: ${_stripDots(_estimatedTime.text)}');
     }
     if (_costPolicy.text.trim().isNotEmpty) {
-      parts.add('Costos: ${_costPolicy.text.trim()}');
+      parts.add('Costos: ${_stripDots(_costPolicy.text)}');
     }
     if (_carrier.text.trim().isNotEmpty) {
-      parts.add('Operado por: ${_carrier.text.trim()}');
+      parts.add('Operado por: ${_stripDots(_carrier.text)}');
     }
-    return parts.join('. ');
+    final clean = parts.where((p) => p.isNotEmpty).toList();
+    return clean.isEmpty ? '' : '${clean.join('. ')}.';
   }
 
   @override
@@ -138,7 +142,7 @@ class _DeliveryEditDialogState extends State<DeliveryEditDialog> {
         GuidedFactField(
           controller: _coverage,
           label: 'Cobertura de entregas',
-          hint: 'Ej. Local y nacional a toda Colombia',
+          hint: 'Ej. Local, nacional o entrega digital',
         ),
         const SizedBox(height: 8),
         GuidedFactField(

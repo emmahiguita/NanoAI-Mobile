@@ -28,6 +28,10 @@ internal class WhatsAppMediaCatalogHandler(context: Context) {
 
     fun handle(call: MethodCall, result: MethodChannel.Result): Boolean {
         if (call.method !in METHODS) return false
+        if (call.method == "whatsappStatusesRequestAccess") {
+            WhatsAppStatusSafReader.requestFolderAccess(call.argument<Boolean>("business") == true, result)
+            return true
+        }
         try {
             io.execute {
                 try {
@@ -35,6 +39,10 @@ internal class WhatsAppMediaCatalogHandler(context: Context) {
                         "whatsappMediaScan" -> source.scan()
                         "whatsappMediaPage" -> db.page(source.allowedKinds(), call.argument<Number>("beforeMs")?.toLong(), call.argument("beforeUri"))
                         "draftVideoThumbnail" -> draftVideoThumbnail(call.argument<String>("path").orEmpty())
+                        "whatsappStatusesList" -> WhatsAppStatusSafReader.listStatuses(app)
+                        "whatsappStatusThumbnail" -> WhatsAppStatusSafReader.loadThumbnail(app, call.argument<String>("uri").orEmpty(), call.argument<String>("mime").orEmpty())
+                        "whatsappStatusOpen" -> WhatsAppStatusSafReader.openStatus(app, call.argument<String>("uri").orEmpty(), call.argument<String>("mime").orEmpty())
+                        "whatsappStatusSave" -> WhatsAppStatusSafReader.saveStatusLocally(app, call.argument<String>("uri").orEmpty(), call.argument<String>("name").orEmpty())
                         else -> {
                             val raw = call.argument<String>("uri").orEmpty()
                             val row = db.find(raw) ?: error("Unknown indexed URI")
@@ -96,7 +104,9 @@ internal class WhatsAppMediaCatalogHandler(context: Context) {
     companion object {
         private val METHODS = setOf(
             "whatsappMediaScan", "whatsappMediaPage", "whatsappMediaThumbnail",
-            "whatsappMediaOpen", "draftVideoThumbnail"
+            "whatsappMediaOpen", "draftVideoThumbnail", "whatsappStatusesList",
+            "whatsappStatusesRequestAccess", "whatsappStatusThumbnail",
+            "whatsappStatusOpen", "whatsappStatusSave",
         )
         // Un único trabajador compartido entre motores; su hilo termina tras inactividad.
         private val io = ThreadPoolExecutor(0, 1, 15, TimeUnit.SECONDS, ArrayBlockingQueue(24),

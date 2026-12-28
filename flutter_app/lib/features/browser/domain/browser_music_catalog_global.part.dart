@@ -123,7 +123,62 @@ const List<_MusicGenreEntry> _musicGlobalCatalog = [
     queries: [
       'neoclassical piano strings cinematic hidden masterpieces',
       'epic soundtrack ost underrated themes lossless',
-      'modern classical ambient instrumental composition',
+      'modern classical symphony orchestra film score soundtrack',
+    ],
+  ),
+  (
+    tag: 'urbano_caribe_songs',
+    label: 'Urbano Caribe / Reggaetón & Dancehall',
+    keywords: ['reggaeton vocal', 'urbano latino', 'caribbean songs', 'dancehall songs', 'perreo vocal'],
+    neighbors: ['salsa_tropical', 'bachata_merengue', 'world_afro_songs', 'cumbia_latina'],
+    queries: [
+      'reggaeton caribeño estrenos canciones oficiales 2026',
+      'dancehall reggae caribbean new songs official video',
+      'afro caribe urbano latino canciones nuevas oficial',
+    ],
+  ),
+  (
+    tag: 'world_afro_songs',
+    label: 'Afrobeats / Amapiano & World Grooves',
+    keywords: ['afropop', 'amapiano songs', 'world music', 'bossa nova', 'kpop', 'jpop', 'french pop', 'arabic pop'],
+    neighbors: ['urbano_caribe_songs', 'pop_synth', 'jazz_funk', 'salsa_tropical'],
+    queries: [
+      'afrobeats amapiano international hits official audio 2026',
+      'world music brazilian french arabic groove official songs',
+      'global pop r&b kpop city pop hidden gems official',
+    ],
+  ),
+  (
+    tag: 'rap_hiphop_songs',
+    label: 'Rap / Hip-Hop & Trap Vocal',
+    keywords: ['rap vocal', 'hip hop canciones', 'freestyle sesiones', 'bizarrap', 'cancerbero', 'residente', 'kendrick'],
+    neighbors: ['rnb_soul_songs', 'urbano_caribe_songs', 'rock_alt', 'jazz_funk'],
+    queries: [
+      'rap en español conciencia y boom bap canciones oficiales 2026',
+      'hip hop underground rap lyrical official audio gems',
+      'latin trap rap colaboraciones estreno video oficial 2026',
+    ],
+  ),
+  (
+    tag: 'rnb_soul_songs',
+    label: 'R&B / Neo-Soul & Vibes',
+    keywords: ['r&b songs', 'neo soul vocal', 'frank ocean', 'sza', 'daniel caesar', 'the weeknd'],
+    neighbors: ['pop_synth', 'jazz_funk', 'rap_hiphop_songs', 'world_afro_songs'],
+    queries: [
+      'r&b neo soul smooth late night official audio 2026',
+      'r&b latino alterno canciones nuevas video oficial',
+      'modern soul r&b underrated songs live studio session',
+    ],
+  ),
+  (
+    tag: 'corridos_songs',
+    label: 'Corridos Tumbados & Regional Mexicano',
+    keywords: ['corridos canciones', 'regional mexicano', 'peso pluma', 'natanael', 'junior h', 'fuerza regida'],
+    neighbors: ['cumbia_latina', 'urbano_caribe_songs', 'rap_hiphop_songs', 'bachata_merengue'],
+    queries: [
+      'corridos tumbados estrenos canciones oficiales 2026',
+      'regional mexicano sierreño guitarra acustica oficial',
+      'corridos nuevos artistas video oficial 2026',
     ],
   ),
 ];

@@ -25,16 +25,16 @@ class WhatsAppWebRailScripts {
     return '''
     :root { --nano-wa-rail-width: 52px; }
     html.nano-wa-web-mode, html.nano-wa-web-mode body, html.nano-wa-web-mode #app {
-      width: 100vw !important; max-width: 100vw !important; min-width: 0 !important;
+      width: 100% !important; max-width: 100% !important; min-width: 0 !important;
       height: 100% !important; margin: 0 !important; padding: 0 !important;
-      overflow-x: hidden !important; transform: none !important; zoom: 1 !important;
+      overflow-x: hidden !important; transform: none !important;
     }
     #pane-side ~ div, div:has(> a[href*="whatsapp.com/download"]), [data-testid="download-windows-banner"] { display: none !important; }
     html.nano-wa-web-mode .nano-wa-shell {
       display: flex !important; flex-direction: row !important;
-      width: 100vw !important; max-width: 100vw !important; min-width: 0 !important;
+      width: 100% !important; max-width: 100% !important; min-width: 0 !important;
       height: 100% !important; overflow: hidden !important; position: relative !important;
-      transform: none !important; zoom: 1 !important;
+      transform: none !important;
     }
     html.nano-wa-web-mode .nano-wa-rail {
       position: relative !important; left: 0 !important; top: 0 !important;
@@ -72,11 +72,11 @@ class WhatsAppWebRailScripts {
     html.nano-wa-web-mode .nano-wa-content {
       position: relative !important; left: 0 !important; margin-left: 0 !important;
       inset-inline-start: 0 !important; flex: 1 1 auto !important;
-      width: calc(100vw - var(--nano-wa-rail-width)) !important;
-      max-width: calc(100vw - var(--nano-wa-rail-width)) !important;
+      width: calc(100% - var(--nano-wa-rail-width)) !important;
+      max-width: calc(100% - var(--nano-wa-rail-width)) !important;
       min-width: 0 !important; height: 100% !important;
       overflow-x: hidden !important; box-sizing: border-box !important;
-      transform: none !important; zoom: 1 !important;
+      transform: none !important;
     }
     html.nano-wa-web-mode .nano-wa-content-inactive { display: none !important; }
     html.nano-wa-web-mode .nano-wa-content > div:first-child {
@@ -94,12 +94,12 @@ class WhatsAppWebRailScripts {
     html.nano-wa-web-mode #main [contenteditable="true"] { width: 100% !important; min-width: 0 !important; max-height: min(132px, 28vh) !important; overflow-y: auto !important; scroll-margin-bottom: 12px !important; }
     html.nano-wa-web-mode #main div[role="row"] { padding-left: 2px !important; padding-right: 2px !important; box-sizing: border-box !important; }
     html.nano-wa-web-mode #main .focusable-list-item { padding-left: 10px !important; padding-right: 10px !important; box-sizing: border-box !important; }
-    html.nano-wa-web-mode #main .focusable-list-item > div { max-width: calc(100vw - var(--nano-wa-rail-width) - 24px) !important; box-sizing: border-box !important; }
+    html.nano-wa-web-mode #main .focusable-list-item > div { max-width: calc(100% - 12px) !important; box-sizing: border-box !important; }
     html.nano-wa-web-mode #nano-wa-header-back-btn {
       width: 36px !important; height: 36px !important; border: none !important; background: transparent !important;
       display: inline-flex !important; align-items: center !important; justify-content: center !important; color: inherit !important;
     }
-    html.nano-wa-web-mode #pane-side { -webkit-overflow-scrolling: touch !important; overflow-y: auto !important; touch-action: pan-y !important; }
+    html.nano-wa-web-mode #pane-side { -webkit-overflow-scrolling: touch !important; overflow-y: auto !important; touch-action: pan-y pinch-zoom !important; }
     ''';
   }
 

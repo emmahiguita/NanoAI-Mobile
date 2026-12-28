@@ -50,7 +50,7 @@ class StreamingBubble extends StatelessWidget {
     final response = parsed.response;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: NanoSpacing.xl),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -62,7 +62,7 @@ class StreamingBubble extends StatelessWidget {
           else ...[
             if (thought != null && thought.trim().isNotEmpty) ...[
               ModelReasoningBlock(thought: thought, initiallyExpanded: true),
-              const SizedBox(height: NanoSpacing.sm),
+              const SizedBox(height: 6),
             ],
             if (response.trim().isNotEmpty)
               NanoAnimatedStreamingText(text: response)

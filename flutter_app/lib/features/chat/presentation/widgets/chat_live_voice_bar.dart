@@ -43,16 +43,16 @@ class _ChatLiveVoiceBarState extends ConsumerState<ChatLiveVoiceBar> {
     final scheme = Theme.of(context).colorScheme;
     final audioOn = ref.watch(settingsProvider.select((s) => s.voiceEnabled));
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
           NanoVoiceWave(audioLevel: widget.audioLevel),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           Expanded(
             child: ValueListenableBuilder<String>(
               valueListenable: widget.statusText,
@@ -64,7 +64,7 @@ class _ChatLiveVoiceBarState extends ConsumerState<ChatLiveVoiceBar> {
                     : text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11.5),
               ),
             ),
           ),
@@ -72,13 +72,13 @@ class _ChatLiveVoiceBarState extends ConsumerState<ChatLiveVoiceBar> {
           IconButton(
             tooltip: audioOn ? 'Silenciar audio de Nano' : 'Activar audio de Nano',
             visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
             padding: EdgeInsets.zero,
             onPressed: () => ref.read(settingsProvider.notifier).toggleVoiceEnabled(),
             icon: Icon(
               audioOn ? Icons.volume_up_rounded : Icons.volume_off_rounded,
               color: audioOn ? scheme.primary : scheme.onSurfaceVariant,
-              size: 19,
+              size: 17,
             ),
           ),
           const SizedBox(width: 2),
@@ -87,10 +87,10 @@ class _ChatLiveVoiceBarState extends ConsumerState<ChatLiveVoiceBar> {
           IconButton(
             tooltip: 'Detener voz',
             visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
             padding: EdgeInsets.zero,
             onPressed: widget.onStop,
-            icon: Icon(Icons.stop_circle_rounded, color: scheme.error, size: 20),
+            icon: Icon(Icons.stop_circle_rounded, color: scheme.error, size: 18),
           ),
         ],
       ),

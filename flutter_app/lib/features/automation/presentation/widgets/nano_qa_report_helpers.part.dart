@@ -110,15 +110,35 @@ extension _NanoQaReportSheetBoot on _NanoQaReportSheetState {
     });
   }
 
+  /// Carga una lista de pasos en vista previa y limpia advertencias de permisos previas.
+  void _applyPreviewSuite(String suiteName, List<NanoQaStep> steps, String msg) {
+    _applyState(() {
+      _suiteName = suiteName;
+      _allPassed = true;
+      _isPreview = true;
+      _tabIndex = 0;
+      _needsAccessibility = false;
+      _pendingScriptSteps = steps;
+      _results = buildPreviewQaSteps(steps);
+      _statusMsg = msg;
+    });
+  }
+
   Future<void> _restoreLastSuite() async {
     final last = await NanoQaSuiteStore.loadLast();
-    if (!mounted || last == null || _results.isNotEmpty) return;
+    if (!mounted || _results.isNotEmpty) return;
+    final suite = last ?? (
+      suiteName: NanoQaBuiltinSuites.all.first.suiteName,
+      steps: NanoQaBuiltinSuites.all.first.steps,
+    );
     _applyState(() {
-      _suiteName = last.suiteName;
+      _suiteName = suite.suiteName;
       _isPreview = true;
-      _pendingScriptSteps = last.steps;
-      _results = buildPreviewQaSteps(last.steps);
-      _statusMsg = 'Última suite restaurada (${last.steps.length} pasos).';
+      _pendingScriptSteps = suite.steps;
+      _results = buildPreviewQaSteps(suite.steps);
+      _statusMsg = last != null
+          ? 'Última suite restaurada (${suite.steps.length} pasos).'
+          : 'Prueba lista (${suite.steps.length} pasos). Cambia o ejecuta en 1 toque.';
     });
   }
 }

@@ -58,19 +58,16 @@ class NanoMediaDownloader {
     return operation;
   }
 
-  /// Devuelve la carpeta real de destino: la inyectada o la resuelta del
-  /// sistema. En escritorio se memoriza para no repetir el sondeo en cada
-  /// archivo del mismo lote.
+  /// Devuelve la carpeta real de destino (en escritorio se memoriza).
   Future<String> resolveRootDirectory() async {
     final injected = _basePath;
     if (injected != null) return injected;
     return _resolvedRoot ??= await _defaultDownloadRoot();
   }
 
-  /// Etiqueta breve del destino para la interfaz: Android delega el guardado
-  /// en su descargador del sistema, por eso conserva el texto de Descargas.
+  /// Etiqueta breve del destino: audio va a `Music/NanoAI` y vídeos/fotos a `Descargas/NanoAI`.
   Future<String> destinationLabel() async =>
-      _preferNative ? 'Descargas/NanoAI' : resolveRootDirectory();
+      _preferNative ? 'Música/NanoAI y Descargas/NanoAI' : resolveRootDirectory();
 
   /// Guarda el recurso en su categoría y devuelve el destino confirmado.
   Future<File> download(
@@ -104,17 +101,36 @@ class NanoMediaDownloader {
     return _downloadHttp(resource, operation, onProgress);
   }
 
-  /// El token cancela exclusivamente la descarga solicitada por este turno.
+  /// Usa `downloadMusicDirect` (HTTP Range 1 MiB → MediaStore) para audio y vídeo,
+  /// evitando 403 en `googlevideo.com` e indexando música en `Music/NanoAI`.
   Future<File> _downloadNative(
     NanoMediaResource resource,
     _NanoDownloadOperation operation,
   ) async {
+    final filename = _sanitizeFilename(resource);
+    final isAudio = resource.type == NanoMediaType.audio;
+    if (isAudio || resource.type == NanoMediaType.video) {
+      final direct = await operation.wait(
+        _channel.invokeMapMethod<String, Object?>('downloadMusicDirect', {
+          'url': resource.url,
+          'filename': filename,
+          'mimeType': resource.mimeType ?? (isAudio ? 'audio/mp4' : 'video/mp4'),
+          'isAudio': isAudio,
+          'referer': resource.sourceUrl,
+        }),
+      );
+      operation.check();
+      final directPath = direct?['path'];
+      if (direct?['ok'] == true && directPath is String && directPath.isNotEmpty) {
+        return File(directPath);
+      }
+    }
     final token = '${DateTime.now().microsecondsSinceEpoch}-${++_nextToken}';
     try {
       final result = await operation.wait(
         _channel.invokeMapMethod<String, Object?>('downloadMedia', {
           'url': resource.url,
-          'filename': _sanitizeFilename(resource),
+          'filename': filename,
           'category': resource.type.name,
           'resolved': true,
           'token': token,

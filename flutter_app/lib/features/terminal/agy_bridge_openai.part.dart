@@ -55,6 +55,11 @@ extension AgyBridgeOpenAiHandlers on AgyBridgeServer {
           await _handleOpenAiChat(req);
         } else if (req.method == 'GET' && path == '/agy/status') {
           await _handleStatus(req);
+        } else if (req.method == 'GET' && path == '/agy/clis') {
+          final clis = LocalCliRegistry.discoverAll()
+              .map((c) => c.toJson())
+              .toList(growable: false);
+          await _respondJson(req.response, 200, {'clis': clis});
         } else if (req.method == 'GET' &&
             (path == '/agy/models' || path == '/v1/models')) {
           await _handleModels(req);

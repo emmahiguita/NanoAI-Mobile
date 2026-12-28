@@ -28,66 +28,65 @@ class WhatsAppWebTouchScripts {
       pane.__nanoTouchBound = true;
 
       var startY = 0, lastY = 0, lastTime = 0, velocityY = 0;
-      var isDragging = false, animId = null, dragEndTime = 0;
+      var isDragging = false, dragEndTime = 0;
+      pane.__nanoTouchAnimId = null;
 
-      pane.addEventListener('touchstart', function(e) {
+      var onStart = function(e) {
         if (e.touches.length !== 1) return;
-        if (animId) { cancelAnimationFrame(animId); animId = null; }
+        if (pane.__nanoTouchAnimId) { cancelAnimationFrame(pane.__nanoTouchAnimId); pane.__nanoTouchAnimId = null; }
         startY = e.touches[0].clientY;
         lastY = startY;
         lastTime = Date.now();
         velocityY = 0;
         isDragging = false;
-      }, { passive: true });
-
-      pane.addEventListener('touchmove', function(e) {
+      };
+      var onMove = function(e) {
         if (e.touches.length !== 1) return;
         var currentY = e.touches[0].clientY;
         var deltaY = currentY - lastY;
         var now = Date.now();
         var dt = now - lastTime || 1;
-
         if (Math.abs(currentY - startY) > 6) {
           isDragging = true;
           window.__nanoIsScrolling = true;
         }
-
         if (isDragging) {
           pane.scrollTop -= deltaY;
           velocityY = deltaY / dt;
           lastY = currentY;
           lastTime = now;
         }
-      }, { passive: true });
-
-      pane.addEventListener('touchend', function() {
+      };
+      var onEnd = function() {
         if (!isDragging) {
           window.__nanoIsScrolling = false;
           return;
         }
         dragEndTime = Date.now();
         setTimeout(function() { window.__nanoIsScrolling = false; }, 220);
-
         var currentVelocity = velocityY * 16;
-        var decay = 0.94;
         var step = function() {
           if (Math.abs(currentVelocity) > 0.4) {
             pane.scrollTop -= currentVelocity;
-            currentVelocity *= decay;
-            animId = requestAnimationFrame(step);
+            currentVelocity *= 0.94;
+            pane.__nanoTouchAnimId = requestAnimationFrame(step);
           } else {
-            animId = null;
+            pane.__nanoTouchAnimId = null;
           }
         };
-        animId = requestAnimationFrame(step);
-      }, { passive: true });
-
-      pane.addEventListener('click', function(e) {
+        pane.__nanoTouchAnimId = requestAnimationFrame(step);
+      };
+      var onClick = function(e) {
         if (window.__nanoIsScrolling || Date.now() - dragEndTime < 250) {
           e.stopPropagation();
           e.preventDefault();
         }
-      }, true);
+      };
+      pane.__nanoTouchHandlers = { start: onStart, move: onMove, end: onEnd, click: onClick };
+      pane.addEventListener('touchstart', onStart, { passive: true });
+      pane.addEventListener('touchmove', onMove, { passive: true });
+      pane.addEventListener('touchend', onEnd, { passive: true });
+      pane.addEventListener('click', onClick, true);
     })();
     ''';
   }
@@ -102,13 +101,16 @@ class WhatsAppWebTouchScripts {
       function findAttachBtn(node) {
         var el = node && node.closest && node.closest('#main footer button, #main footer [role="button"]');
         if (!el) return null;
+        // Excluye explícitamente el botón de emojis/stickers/GIF para no abrir `+` por error.
+        if (el.querySelector('[data-icon*="smiley"], [data-icon*="emoji"], [data-icon*="sticker"], [data-icon*="gif"], [data-icon*="ptt"], [data-icon*="mic"], [data-icon*="send"]')) {
+          return null;
+        }
         if (el.querySelector('[data-icon*="plus"], [data-icon*="attach"], [data-icon*="clip"]')) return el;
         var lbl = (el.getAttribute('aria-label') || el.getAttribute('title') || '').toLowerCase();
         if (lbl.indexOf('adjuntar') !== -1 || lbl.indexOf('attach') !== -1 || lbl.indexOf('anexar') !== -1 || lbl.indexOf('plus') !== -1) return el;
         var svgTitle = (el.querySelector('svg title')?.textContent || '').toLowerCase();
         if (svgTitle.indexOf('plus') !== -1 || svgTitle.indexOf('attach') !== -1) return el;
-        var r = el.getBoundingClientRect();
-        return (r.width > 0 && r.left < 80) ? el : null;
+        return null;
       }
       window.__nanoOpenAttachMenu = function() {
         var all = document.querySelectorAll('#main footer button, #main footer [role="button"]');
@@ -163,11 +165,22 @@ class WhatsAppWebTouchScripts {
     ''';
   }
 
-  /// Limpia los observadores y controladores táctiles al suspender la pantalla.
+  /// Limpia los observadores, listeners registrados y animaciones al suspender la pantalla.
   static String buildSuspendTouchScript() {
     return '''
     var pane = document.getElementById('pane-side');
-    if (pane) pane.__nanoTouchBound = false;
+    if (pane) {
+      if (pane.__nanoTouchAnimId) { cancelAnimationFrame(pane.__nanoTouchAnimId); pane.__nanoTouchAnimId = null; }
+      var h = pane.__nanoTouchHandlers;
+      if (h) {
+        pane.removeEventListener('touchstart', h.start, { passive: true });
+        pane.removeEventListener('touchmove', h.move, { passive: true });
+        pane.removeEventListener('touchend', h.end, { passive: true });
+        pane.removeEventListener('click', h.click, true);
+        pane.__nanoTouchHandlers = null;
+      }
+      pane.__nanoTouchBound = false;
+    }
     window.__nanoIsScrolling = false;
     ''';
   }

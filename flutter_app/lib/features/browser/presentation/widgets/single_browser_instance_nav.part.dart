@@ -47,15 +47,30 @@ extension _BrowserInstanceNavigation on _BrowserInstanceLifecycle {
     ctrl.reload();
   }
 
-  /// Retrocede o avanza solo cuando el historial nativo tiene un destino.
+  /// Retrocede o avanza en el historial nativo con respaldo SPA y tolerancia a fallos IPC.
   Future<void> _stepHistory({required bool forward}) async {
     final controller = _registry.controllerFor(widget.tab.id);
     if (controller == null) return;
-    final canMove = forward
-        ? await controller.canGoForward()
-        : await controller.canGoBack();
-    if (!canMove) return;
-    await (forward ? controller.goForward() : controller.goBack());
+    try {
+      final canMove = forward
+          ? await controller.canGoForward()
+          : await controller.canGoBack();
+      if (canMove) {
+        if (widget.tab.hasError) {
+          _tabs.updateTabById(widget.tab.id, clearError: true);
+        }
+        await (forward ? controller.goForward() : controller.goBack());
+        return;
+      }
+      if (!forward) {
+        final spaMoved = await controller.evaluateJavascript(
+          source: 'window.history.length > 1 ? (window.history.back(), true) : false',
+        );
+        if (spaMoved == true && widget.tab.hasError) {
+          _tabs.updateTabById(widget.tab.id, clearError: true);
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _goBack() => _stepHistory(forward: false);

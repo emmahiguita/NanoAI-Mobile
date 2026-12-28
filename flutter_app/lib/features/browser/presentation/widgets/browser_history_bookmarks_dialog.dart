@@ -8,6 +8,7 @@ import 'package:nanoai/core/widgets/nano_viewport_column.dart';
 import 'package:nanoai/features/browser/application/browser_history_notifier.dart';
 import 'browser_history_tab_views.dart';
 import 'browser_floating_panel.dart';
+import 'browser_youtube_music_history_view.dart';
 
 class BrowserHistoryBookmarksDialog extends ConsumerStatefulWidget {
   final int initialTabIndex;
@@ -53,9 +54,9 @@ class _BrowserHistoryBookmarksDialogState
   void initState() {
     super.initState();
     _tabCtrl = TabController(
-      length: 2,
+      length: 3,
       vsync: this,
-      initialIndex: widget.initialTabIndex,
+      initialIndex: widget.initialTabIndex.clamp(0, 2),
     );
   }
 
@@ -84,6 +85,7 @@ class _BrowserHistoryBookmarksDialogState
             tabs: const [
               Tab(text: 'Marcadores'),
               Tab(text: 'Historial'),
+              Tab(text: 'Música'),
             ],
           ),
         ],
@@ -101,6 +103,10 @@ class _BrowserHistoryBookmarksDialogState
             history: state.history,
             onSelectUrl: widget.onSelectUrl,
             onClearHistory: () => notifier.clearHistory(),
+          ),
+          BrowserYouTubeMusicHistoryView(
+            history: state.history,
+            onSelectUrl: widget.onSelectUrl,
           ),
         ],
       ),

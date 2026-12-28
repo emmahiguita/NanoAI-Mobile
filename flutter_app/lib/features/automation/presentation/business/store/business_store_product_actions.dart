@@ -37,8 +37,8 @@ final class BusinessStoreProductActions {
     }
     if (product.isBaseQuotePrice) {
       buffer.writeln(
-        '💰 *Valor Base Inicial:* ${product.displayPriceLabel} COP '
-        '(Cotización final según dificultad y alcance del proyecto)',
+        '💰 *Valor base:* ${product.displayPriceLabel} '
+        '(Cotización final según alcance)',
       );
     } else {
       buffer.writeln('💰 *Precio:* ${product.priceLabel}');
@@ -74,7 +74,7 @@ final class BusinessStoreProductActions {
     required BusinessProduct product,
   }) async {
     final caption = formatProductCaption(product);
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       XFile? mediaFile;
       final candidates = <String>[
@@ -106,7 +106,7 @@ final class BusinessStoreProductActions {
       }
     } on Object catch (error) {
       debugPrint('BusinessStoreProductActions.shareProduct error: $error');
-      messenger.showSnackBar(
+      messenger?.showSnackBar(
         const SnackBar(
           content: Text('No se pudo preparar el producto para compartir.'),
           behavior: SnackBarBehavior.floating,

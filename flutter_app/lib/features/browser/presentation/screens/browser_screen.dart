@@ -53,7 +53,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     super.dispose();
   }
 
-  /// Sale de fullscreen de vídeo, o retrocede en la web antes de cerrar la pantalla.
+  /// Sale de fullscreen de vídeo, o retrocede en la web (nativo o SPA) antes de cerrar.
   Future<void> _handleBack() async {
     if (ref.read(browserFullscreenVideoTabProvider) != null) {
       ref.read(browserFullscreenVideoTabProvider.notifier).exit();
@@ -61,9 +61,25 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     }
     final activeTab = ref.read(browserTabProvider).activeTab;
     final ctrl = ref.read(browserWebViewRegistryProvider).controllerFor(activeTab.id);
-    if (ctrl != null && await ctrl.canGoBack()) {
-      if (mounted) await ctrl.goBack();
-      return;
+    if (ctrl != null) {
+      try {
+        if (await ctrl.canGoBack()) {
+          if (activeTab.hasError && mounted) {
+            ref.read(browserTabProvider.notifier).updateTabById(activeTab.id, clearError: true);
+          }
+          if (mounted) await ctrl.goBack();
+          return;
+        }
+        final spaMoved = await ctrl.evaluateJavascript(
+          source: 'window.history.length > 1 ? (window.history.back(), true) : false',
+        );
+        if (spaMoved == true) {
+          if (activeTab.hasError && mounted) {
+            ref.read(browserTabProvider.notifier).updateTabById(activeTab.id, clearError: true);
+          }
+          return;
+        }
+      } catch (_) {}
     }
     _exitBrowser();
   }

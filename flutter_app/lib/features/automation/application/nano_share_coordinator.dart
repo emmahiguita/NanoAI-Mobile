@@ -7,6 +7,7 @@ import '../domain/nano_share_payload.dart';
 import '../domain/phone_number_sanitizer.dart';
 import '../domain/whatsapp_contact.dart';
 import '../engine/platform/whatsapp_media_share.dart';
+import '../engine/platform/whatsapp_recipients_share.dart';
 import 'whatsapp_contacts_provider.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
 import '../presentation/business/share/nano_contact_picker_sheet.dart';
@@ -24,8 +25,6 @@ part 'nano_share_coordinator_dispatch.part.dart';
 /// - Aplica SOLID aislando la lógica de transporte y despacho fuera de los widgets (< 75 líneas).
 final class NanoShareCoordinator {
   NanoShareCoordinator._();
-
-  static const _shareChannel = MethodChannel('com.nanoai/share');
 
   /// Despliega la ventana flotante de selección de contacto y destinos.
   static Future<void> showPicker({
@@ -60,19 +59,40 @@ final class NanoShareCoordinator {
     required List<WhatsAppContact> contacts,
     required NanoSharePayload payload,
     WidgetRef? ref,
+    String? preferredPackage,
   }) => NanoShareCoordinatorDispatch.dispatchToRecipients(
     context: context,
     contacts: contacts,
     payload: payload,
     ref: ref,
+    preferredPackage: preferredPackage,
   );
 
-  /// Despacha directamente a la app de WhatsApp sin contacto predeterminado (ideal para grupos).
+  /// Despacha directamente a WhatsApp Normal o Business sin contacto predeterminado.
   static Future<void> dispatchDirectApp({
     required BuildContext context,
     required NanoSharePayload payload,
     bool isBusiness = false,
   }) async {
+    final targetPkg = isBusiness ? 'com.whatsapp.w4b' : 'com.whatsapp';
+    if (payload.hasMedia && payload.mediaFile != null) {
+      final ok = await const WhatsAppMediaShare().shareFile(
+        path: payload.mediaFile!.path,
+        contact: '',
+        caption: payload.text,
+        packageName: targetPkg,
+        autoSend: false,
+      );
+      if (ok) return;
+    } else if (payload.text.trim().isNotEmpty) {
+      try {
+        final ok = await const MethodChannel('com.nanoai/share').invokeMethod<bool>(
+          'shareText',
+          {'text': payload.text, 'title': payload.title, 'package': targetPkg},
+        );
+        if (ok == true) return;
+      } catch (_) {}
+    }
     await NanoShareCoordinatorDispatch._fallbackSystemShare(payload);
   }
 

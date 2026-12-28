@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'document_smart_actions_bar.dart';
 import 'document_studio_widgets.dart';
 
 /// QUÉ HACE: Muestra el texto real escaneado de forma organizada y editable,
@@ -15,6 +17,7 @@ class DocumentEditableTextCard extends StatelessWidget {
     super.key,
     required this.controller,
     required this.busy,
+    required this.onSendToChat,
     required this.onExportDocx,
     required this.onExportPdf,
     required this.onExportTxt,
@@ -23,6 +26,7 @@ class DocumentEditableTextCard extends StatelessWidget {
 
   final TextEditingController controller;
   final bool busy;
+  final VoidCallback onSendToChat;
   final VoidCallback onExportDocx;
   final VoidCallback onExportPdf;
   final VoidCallback onExportTxt;
@@ -38,6 +42,7 @@ class DocumentEditableTextCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          DocumentSmartActionsBar(rawText: controller.text),
           TextField(
             controller: controller,
             maxLines: null,
@@ -55,6 +60,29 @@ class DocumentEditableTextCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               FilledButton.icon(
+                onPressed: busy ? null : onSendToChat,
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                label: const Text('Enviar al Chat'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final txt = controller.text.trim();
+                        if (txt.isEmpty) return;
+                        await Clipboard.setData(ClipboardData(text: txt));
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Texto escaneado copiado al portapapeles.'),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                icon: const Icon(Icons.copy_all_rounded, size: 18),
+                label: const Text('Copiar'),
+              ),
+              FilledButton.tonalIcon(
                 onPressed: busy ? null : onExportDocx,
                 icon: const Icon(Icons.description_rounded, size: 18),
                 label: const Text('Word (.docx)'),

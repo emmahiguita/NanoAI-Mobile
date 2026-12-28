@@ -1,9 +1,13 @@
-import 'package:flutter/cupertino.dart';
+// browser_view_mode_button.dart — Alternador 1-toque entre Página activa y Carrusel de pestañas.
+// QUÉ HACE: Muestra el contador de pestañas abiertas y alterna directamente entre la página
+//   activa y el carrusel 3D con un solo toque (estilo Safari/Chrome).
+// CÓMO FUNCIONA: Botón compacto sin menú intermedio que invoca `onSelected` con el modo opuesto.
+// POR QUÉ EXISTE: Elimina fricción de menús con vistas redundantes (< 60 líneas SRP).
+library;
+
 import 'package:flutter/material.dart';
 import 'browser_display_mode.dart';
-import 'browser_floating_panel.dart';
 
-/// Alterna entre la página, las ventanas y el carrusel desde la misma barra.
 class BrowserViewModeButton extends StatelessWidget {
   const BrowserViewModeButton({
     super.key,
@@ -16,73 +20,44 @@ class BrowserViewModeButton extends StatelessWidget {
   final int tabCount;
   final ValueChanged<BrowserDisplayMode> onSelected;
 
-  /// Mantiene el indicador compacto y ancla el selector al propio botón.
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final inCarousel = mode == BrowserDisplayMode.carousel3D;
     return IconButton(
-      tooltip: 'Vistas · $tabCount pestañas',
-      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-      onPressed: () => _open(context),
+      tooltip: inCarousel ? 'Volver a la página activa' : 'Pestañas ($tabCount)',
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 28, height: 32),
+      onPressed: () => onSelected(
+        inCarousel ? BrowserDisplayMode.focused : BrowserDisplayMode.carousel3D,
+      ),
       icon: Container(
-        width: 24,
-        height: 24,
+        width: 20,
+        height: 20,
         alignment: Alignment.center,
-        // Superficie neutra sin borde de color acento para mantener estética limpia.
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(7),
+          color: inCarousel
+              ? scheme.primary.withValues(alpha: 0.18)
+              : scheme.surface.withValues(alpha: 0.72),
+          borderRadius: BorderRadius.circular(5.5),
           border: Border.all(
-            color: scheme.outlineVariant.withValues(alpha: 0.45),
-            width: 0.8,
+            color: inCarousel
+                ? scheme.primary
+                : scheme.onSurface.withValues(alpha: 0.48),
+            width: 1.3,
           ),
         ),
         child: Text(
           '$tabCount',
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: scheme.onSurface,
+            color: inCarousel ? scheme.primary : scheme.onSurface,
+            fontSize: 10,
             fontWeight: FontWeight.w700,
             height: 1.0,
           ),
         ),
       ),
     );
-  }
-
-  /// Cambia de vista únicamente cuando se elige un modo distinto.
-  Future<void> _open(BuildContext context) async {
-    final choice = await showBrowserActionMenu<BrowserDisplayMode>(
-      anchor: context,
-      label: 'Vistas del navegador',
-      selected: mode,
-      items: const [
-        (
-          value: BrowserDisplayMode.focused,
-          title: 'Página activa',
-          icon: CupertinoIcons.device_phone_portrait,
-          enabled: true,
-        ),
-        (
-          value: BrowserDisplayMode.splitView,
-          title: 'Vista dividida (2 pestañas)',
-          // Icono estándar Material para evitar getter inexistente en cupertino_icons 1.0.8.
-          icon: Icons.splitscreen_rounded,
-          enabled: true,
-        ),
-        (
-          value: BrowserDisplayMode.verticalStack,
-          title: 'Ventanas y paneles',
-          icon: CupertinoIcons.square_stack_3d_down_right,
-          enabled: true,
-        ),
-        (
-          value: BrowserDisplayMode.carousel3D,
-          title: 'Carrusel de pestañas',
-          icon: CupertinoIcons.square_stack_3d_up_fill,
-          enabled: true,
-        ),
-      ],
-    );
-    if (context.mounted && choice != null && choice != mode) onSelected(choice);
   }
 }

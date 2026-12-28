@@ -108,6 +108,7 @@ class _BrowserDevToolsNetworkViewState extends State<BrowserDevToolsNetworkView>
                 ),
               )
             : ListView.builder(
+                padding: EdgeInsets.only(bottom: math.max(MediaQuery.paddingOf(context).bottom, 88)),
                 itemCount: filtered.length,
                 itemBuilder: (_, idx) {
                   final item = filtered[filtered.length - 1 - idx];
@@ -160,12 +161,12 @@ class _BrowserDevToolsNetworkViewState extends State<BrowserDevToolsNetworkView>
                   prefixIcon: const Icon(Icons.filter_list_rounded, size: 15),
                   prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 28),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55)),
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide.none,
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45)),
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide.none,
                   ),
                 ),
                 onChanged: (v) => setState(() => _query = v.trim()),

@@ -152,12 +152,19 @@ class BrowserWebViewJsHandlers {
                 ?.map((e) => e.toString())
                 .toList() ??
             const <String>[];
+        final intentStr = payload['intent']?.toString();
+        final isTropicalMode = intentStr == 'tropical';
+        final forcedGenre = payload['genre']?.toString().trim();
         final pick = BrowserMusicDiscovery.nextPick(
           currentTitle: payload['title']?.toString(),
           currentArtist: payload['artist']?.toString(),
-          preferBeats: payload['intent'] == 'beats'
+          preferBeats: (intentStr == 'beats' || isTropicalMode)
               ? true
-              : (payload['intent'] == 'songs' ? false : null),
+              : (intentStr == 'songs' ? false : null),
+          forceTropical: isTropicalMode,
+          forcedTag: (forcedGenre != null && forcedGenre.isNotEmpty)
+              ? forcedGenre
+              : null,
           desktopMode: payload['desktop'] == true || host.startsWith('www.'),
           learnedTokens: tokens,
           learnedAuthors: authors,

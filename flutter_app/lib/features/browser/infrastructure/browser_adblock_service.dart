@@ -111,7 +111,7 @@ class BrowserAdblockService extends ChangeNotifier {
       await _compile(snapshot.rules);
       if (_disposed) return;
       _updatedAt = snapshot.updatedAt;
-      if (BrowserWebkitBridge.required) {
+      if (!_disposed) {
         await onRulesChanged();
       }
     } catch (error) {
@@ -167,7 +167,11 @@ class BrowserAdblockService extends ChangeNotifier {
     );
     await _publish(
       BrowserWebkitBridge.required
-          ? [...BrowserWebkitFilterRules.youTubeAds(), ...converted]
+          ? [
+              ...BrowserWebkitFilterRules.youTubeAds(),
+              BrowserWebkitFilterRules.cosmeticHideRule(),
+              ...converted,
+            ]
           : converted,
     );
   }

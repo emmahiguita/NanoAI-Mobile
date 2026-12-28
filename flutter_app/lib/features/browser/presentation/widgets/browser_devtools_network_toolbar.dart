@@ -56,10 +56,34 @@ class BrowserDevToolsNetworkToolbar extends StatelessWidget {
     return n > 0 ? '$base ($n)' : base;
   }
 
-  /// Construye la tira horizontal desplazable de chips Material 3 Expressive.
+  /// Construye la tira horizontal minimalista sin bordes estilo Chrome/Safari DevTools.
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final kb = (totalBytes / 1024).toStringAsFixed(1);
+    Widget pill(String label, bool active, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.only(right: 3),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: active ? scheme.onSurface.withValues(alpha: 0.11) : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 11,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                  color: active ? scheme.onSurface : scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        );
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -67,23 +91,15 @@ class BrowserDevToolsNetworkToolbar extends StatelessWidget {
           IconButton(
             visualDensity: VisualDensity.compact,
             onPressed: onClear,
-            icon: const Icon(Icons.block_rounded, size: 16),
+            icon: Icon(Icons.block_rounded, size: 15, color: scheme.onSurfaceVariant),
           ),
-          FilterChip(
-            showCheckmark: false,
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            shape: const StadiumBorder(),
-            label: const Text(
-              'Preserve',
-              style: TextStyle(fontFamily: 'Inter', fontSize: 10.5),
-            ),
-            selected: preserveLog,
-            onSelected: onTogglePreserveLog,
+          pill('Preserve', preserveLog, () => onTogglePreserveLog(!preserveLog)),
+          Container(
+            width: 1,
+            height: 14,
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            color: scheme.outlineVariant.withValues(alpha: 0.35),
           ),
-          const SizedBox(width: 4),
           for (final f in [
             ('all', 'Todo ($totalCount)'),
             ('doc', _chipLabel('doc', 'Doc')),
@@ -94,29 +110,12 @@ class BrowserDevToolsNetworkToolbar extends StatelessWidget {
             ('media', _chipLabel('media', 'Media')),
             ('blocked', 'Bloq ($blockedCount)'),
           ])
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: ChoiceChip(
-                showCheckmark: false,
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                shape: const StadiumBorder(),
-                label: Text(
-                  f.$2,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 10.5,
-                    fontWeight: typeFilter == f.$1 ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
-                selected: typeFilter == f.$1,
-                onSelected: (_) => onTypeChanged(f.$1),
-              ),
-            ),
+            pill(f.$2, typeFilter == f.$1, () => onTypeChanged(f.$1)),
           TextButton.icon(
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              foregroundColor: scheme.onSurfaceVariant,
+            ),
             onPressed: filteredItems.isEmpty ? null : () => _exportHarJson(context),
             icon: const Icon(Icons.download_outlined, size: 14),
             label: Text(

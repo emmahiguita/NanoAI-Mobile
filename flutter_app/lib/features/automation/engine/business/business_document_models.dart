@@ -30,6 +30,11 @@ final class BusinessDocument {
   String get extension =>
       name.contains('.') ? name.split('.').last.toLowerCase() : '';
   bool get isPdf => extension == 'pdf';
+  bool get isEpub => extension == 'epub';
+  bool get isBook =>
+      isPdf ||
+      isEpub ||
+      const ['txt', 'md', 'markdown', 'docx', 'html', 'htm'].contains(extension);
   bool get isImage => const ['png', 'jpg', 'jpeg', 'webp', 'gif'].contains(extension);
   bool get isVideo => const ['mp4', 'mov', 'avi', 'mkv'].contains(extension);
   bool get isSheet => const ['xlsx', 'xls', 'csv', 'tsv'].contains(extension);

@@ -37,6 +37,7 @@ import 'nano_resize_handle.dart';
 part 'nano_desktop_split_tab_bar.part.dart';
 part 'nano_desktop_split_tab_actions.part.dart';
 part 'nano_desktop_split_panes.part.dart';
+part 'nano_desktop_split_pane_card.part.dart';
 part 'nano_desktop_split_tool_builder.part.dart';
 part 'nano_desktop_split_layout.part.dart';
 part 'nano_desktop_split_divider.part.dart';

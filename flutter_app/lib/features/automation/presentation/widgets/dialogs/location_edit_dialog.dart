@@ -113,7 +113,7 @@ class _LocationEditDialogState extends State<LocationEditDialog> {
       isRawMode: _isRawMode,
       rawController: _rawController,
       rawHint:
-          'Ej. Calle 10 # 40-20, El Poblado, Medellín. Atención virtual a todo el país.',
+          'Ej. Av. Principal # 120, Local 4, Ciudad. Atención presencial y virtual.',
       onToggleMode: () {
         if (!_isRawMode) {
           _rawController.text = _buildConsolidated();
@@ -138,13 +138,13 @@ class _LocationEditDialogState extends State<LocationEditDialog> {
         GuidedFactField(
           controller: _address,
           label: 'Dirección',
-          hint: 'Ej. Cra 43A # 1-50 Local 102',
+          hint: 'Ej. Av. Principal # 120, Local 4',
         ),
         const SizedBox(height: 8),
         GuidedFactField(
           controller: _city,
-          label: 'Ciudad o municipio',
-          hint: 'Ej. Medellín, Antioquia',
+          label: 'Ciudad o provincia',
+          hint: 'Ej. Ciudad, Región o País',
         ),
         const SizedBox(height: 8),
         GuidedFactField(

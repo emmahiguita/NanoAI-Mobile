@@ -1,6 +1,4 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
-import '../performance/nano_device_performance_tier.dart';
 import '../theme/design_tokens.dart';
 import '../theme/nano_motion.dart';
 
@@ -102,16 +100,11 @@ class NanoLiquidButtonSurface extends StatelessWidget {
                     ),
                   ],
           ),
-          // En gama baja y media omite BackdropFilter por botón (el gradiente ya tiene
-          // opacidad 0.88–0.98), ahorrando múltiples pasadas de blur GPU por pantalla.
+          // Omite BackdropFilter por botón (el gradiente ya tiene opacidad 0.88–0.98),
+          // evitando N pasadas de blur GPU Mali por cada botón visible en pantalla.
           child: ClipRRect(
             borderRadius: borderRadius,
-            child: NanoDevicePerformanceTier.instance.isHighRam
-                ? BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: buttonBody,
-                  )
-                : buttonBody,
+            child: buttonBody,
           ),
         ),
       ),

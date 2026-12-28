@@ -11,6 +11,7 @@ library;
 
 import '../../domain/bot/bot_event.dart';
 import '../execution/agent_tool_dispatcher.dart';
+import 'bot_domain_tool_extractor.dart';
 import 'bot_execution_result.dart';
 
 abstract final class BotToolCallExtractor {
@@ -48,6 +49,8 @@ abstract final class BotToolCallExtractor {
         lower.startsWith('inspecciona dom')) {
       return const ToolCall(tool: 'browser.inspect_dom');
     }
+    final domainCall = BotDomainToolExtractor.extract(text, lower);
+    if (domainCall != null) return domainCall;
     if (lower.startsWith('@agy ') ||
         lower.startsWith('agy ') ||
         lower.startsWith('agy:')) {

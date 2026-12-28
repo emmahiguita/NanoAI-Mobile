@@ -4,20 +4,20 @@ import 'dart:io';
 
 import 'terminal_types.dart';
 
-/// Ejecutor de binarios reales del sistema anfitrión (Linux/macOS) y `sh -c`.
+part 'real_fs_host_resolver.part.dart';
+
+/// Ejecutor de binarios y shell reales del sistema anfitrión (Windows/Linux/macOS).
 ///
-/// Qué hace: detecta `/bin/sh` y binarios/applets de `busybox` en el PATH del
-/// host, lanza procesos con `workingDirectory` en el sandbox y transmite
-/// stdout/stderr en tiempo real.
-/// Cómo funciona: cachea la disponibilidad de binarios, decodifica salidas con
-/// `Utf8Decoder(allowMalformed: true)` para evitar caídas en bytes binarios, y
-/// aplica timeout con escalación controlada `SIGTERM -> SIGKILL` sin timers
-/// huérfanos.
-/// Por qué existe: separa la gestión de procesos del sistema operativo del
-/// fallback `dart:io` y previene procesos zombis.
+/// Qué hace: lanza procesos reales del host (PowerShell/CMD o `/bin/sh`) dentro del
+/// sandbox y transmite stdout/stderr en tiempo real con timeout y limpieza segura.
+/// Cómo funciona: delega detección de binarios en `real_fs_host_resolver.part.dart`,
+/// decodifica salidas con `Utf8Decoder(allowMalformed: true)` y escala `SIGTERM -> SIGKILL`
+/// sin timers huérfanos.
+/// Por qué existe: garantiza ejecución real en PC sin caer al intérprete sandbox de iOS
+/// ni dejar procesos zombis (< 150 líneas).
 class RealFsHostRunner {
-  /// Shell real del host (`sh`) detectado una vez. Null en Windows/Android.
-  static final String? hostSh = _findHostSh();
+  /// Shell real del host (`powershell`/`cmd` en Windows, `sh` en Unix). Null en Android/iOS.
+  static final String? hostSh = _RealFsHostResolver._findHostSh();
 
   static final Map<String, bool> _binCache = {};
   static bool? _haveBusybox;
@@ -26,49 +26,8 @@ class RealFsHostRunner {
 
   bool get hasRealShell => hostSh != null;
 
-  static String? _findHostSh() {
-    if (Platform.isWindows) return null;
-    try {
-      final r = Process.runSync('sh', const ['-c', 'command -v sh']);
-      if (r.exitCode == 0 && (r.stdout as String).trim().isNotEmpty) {
-        return (r.stdout as String).trim();
-      }
-    } catch (_) {}
-    return null;
-  }
-
-  /// Resuelve el binario nativo del host o `busybox` si existe.
-  Future<String?> resolveBinary(String name) async {
-    final sh = hostSh;
-    if (sh == null) return null;
-    final cached = _binCache[name];
-    if (cached == true) return name;
-    if (cached == false) return _resolveBusybox();
-    try {
-      final r = await Process.run(sh, ['-c', r'command -v "$1"', 'sh', name]);
-      final ok = r.exitCode == 0 && (r.stdout as String).trim().isNotEmpty;
-      _binCache[name] = ok;
-      if (ok) return name;
-    } catch (_) {
-      _binCache[name] = false;
-    }
-    return _resolveBusybox();
-  }
-
-  Future<String?> _resolveBusybox() async {
-    final sh = hostSh;
-    if (sh == null) return null;
-    if (_haveBusybox != null) return _haveBusybox! ? 'busybox' : null;
-    try {
-      final r = await Process.run(sh, ['-c', 'command -v busybox']);
-      final ok = r.exitCode == 0 && (r.stdout as String).trim().isNotEmpty;
-      _haveBusybox = ok;
-      return ok ? 'busybox' : null;
-    } catch (_) {
-      _haveBusybox = false;
-      return null;
-    }
-  }
+  /// Resuelve el binario nativo del host (o `busybox` en Unix si existe).
+  Future<String?> resolveBinary(String name) => _resolveBinaryImpl(name);
 
   /// Ejecuta un binario del host (o applet de busybox) dentro de [workDir].
   Future<void> runBinary({
@@ -89,7 +48,7 @@ class RealFsHostRunner {
     );
   }
 
-  /// Ejecuta una línea completa de shell vía `sh -c` dentro de [workDir].
+  /// Ejecuta una línea completa de shell real del host (PowerShell/CMD o `sh -c`).
   Future<void> runShell({
     required String cmd,
     required String workDir,
@@ -101,10 +60,14 @@ class RealFsHostRunner {
       out('sh: no disponible en este host', Ln.stderr);
       return;
     }
+    final isCmd = Platform.isWindows && sh.toLowerCase().endsWith('cmd.exe');
+    final args = Platform.isWindows
+        ? (isCmd ? ['/c', cmd] : ['-NoProfile', '-Command', cmd])
+        : ['-c', cmd];
     await _startAndPump(
       executable: sh,
-      arguments: ['-c', cmd],
-      errorPrefix: 'sh',
+      arguments: args,
+      errorPrefix: Platform.isWindows ? 'shell' : 'sh',
       workDir: workDir,
       env: env,
       out: out,
@@ -148,13 +111,12 @@ class RealFsHostRunner {
     Duration timeout = const Duration(seconds: 45),
   }) async {
     _activeProcess = process;
-    const decoder = Utf8Decoder(allowMalformed: true);
     final subOut = process.stdout
-        .transform(decoder)
+        .map((chunk) => utf8.decode(chunk, allowMalformed: true))
         .transform(const LineSplitter())
         .listen((l) => out(l, Ln.stdout));
     final subErr = process.stderr
-        .transform(decoder)
+        .map((chunk) => utf8.decode(chunk, allowMalformed: true))
         .transform(const LineSplitter())
         .listen((l) => out(l, Ln.stderr));
 

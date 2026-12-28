@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
 
+import '../../services/ios_resource_optimizer.dart';
+
 /// Servicio singleton con conteo de referencias para leer el giroscopio/gravedad
 /// nativo (`com.nanoai/owl_gyroscope`) solo cuando algún rostro Nano es visible.
 ///
@@ -22,13 +24,13 @@ class NanoOwlGyroscope {
   /// Vector normalizado [-1, 1] de inclinación relativa al ángulo de agarre.
   Offset get tilt => _tilt;
 
-  /// Activa la suscripción nativa en Android e iOS mientras exista un rostro visible.
+  /// Activa la suscripción nativa en Android e iOS mientras exista un rostro visible y no haya modo eco.
   void acquire() {
     _listeners++;
     final isMobile =
         defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS;
-    if (_listeners > 1 || !isMobile) {
+    if (_listeners > 1 || !isMobile || IosResourceOptimizer.instance.isEcoMode) {
       return;
     }
     try {

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../domain/browser_adblock_scripts.dart';
 import '../infrastructure/browser_adblock_service.dart';
+import '../infrastructure/browser_brave_bindings.dart';
 import '../infrastructure/browser_service_worker_blocker.dart';
 import '../infrastructure/google_session_cookie_bridge.dart';
 import 'browser_privacy_shield_notifier.dart';
@@ -81,10 +83,25 @@ final browserAdblockProvider = ChangeNotifierProvider<BrowserAdblockService>((
       if (!alive) return;
       final registry = ref.read(browserWebViewRegistryProvider);
       final tabs = ref.read(browserTabProvider).tabs;
+      final shieldState = ref.read(browserPrivacyShieldProvider);
       final shield = ref.read(browserPrivacyShieldProvider.notifier);
       for (final tab in tabs) {
         if (!alive) return;
-        await shield.syncController(registry.controllerFor(tab.id), tab.url);
+        final ctrl = registry.controllerFor(tab.id);
+        await shield.syncController(ctrl, tab.url, profileId: tab.profileId);
+        if (ctrl != null && shieldState.isEffectiveForUrl(tab.url)) {
+          final cosmetic = BrowserBraveBindings.cosmeticForUrl(tab.url);
+          if (cosmetic != null) {
+            unawaited(
+              ctrl.evaluateJavascript(
+                source: BrowserAdblockScripts.buildDomainCosmeticScript(
+                  cosmetic.selectors,
+                  cosmetic.script,
+                ),
+              ),
+            );
+          }
+        }
       }
     },
   );

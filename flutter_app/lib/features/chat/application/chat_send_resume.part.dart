@@ -7,7 +7,7 @@ Future<String> _discoverMcpContext(Ref ref, String query) async {
         .read(mcpConnectionRegistryProvider)
         .ensureToolsDiscovered()
         .timeout(const Duration(seconds: 18));
-    return ChatMcpToolContext.build(snapshot);
+    return ChatMcpToolContext.build(snapshot, query: query);
   } on Object {
     return 'Catálogo MCP no disponible ahora; no inventes nombres de tools.';
   }

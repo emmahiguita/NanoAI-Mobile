@@ -73,16 +73,25 @@ class NanoAttachSheet {
 
     if (rawResult is NanoAttachKind) {
       if (rawResult == NanoAttachKind.photo) {
-        final photo = await camera.capturePhoto();
-        if (photo == null) return null;
-        return NanoAttachSelection.attachment(
-          NanoAttachResult(
-            kind: NanoAttachKind.photo,
-            path: photo.path,
-            name: photo.name,
-            sizeBytes: photo.sizeBytes,
-          ),
-        );
+        try {
+          final photo = await camera.capturePhoto();
+          if (photo == null) return null;
+          return NanoAttachSelection.attachment(
+            NanoAttachResult(
+              kind: NanoAttachKind.photo,
+              path: photo.path,
+              name: photo.name,
+              sizeBytes: photo.sizeBytes,
+            ),
+          );
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('No se pudo abrir la cámara: $e')),
+            );
+          }
+          return null;
+        }
       }
       // Proyecto completo: el selector de carpetas solo existe en escritorio.
       if (rawResult == NanoAttachKind.folder) {

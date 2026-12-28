@@ -75,6 +75,8 @@ final class BotSkillsCatalog {
           skillCalendar.id,
           skillBrowser.id,
         ];
+      case BotRole.security:
+        return [skillLinux.id, skillBrowser.id, 'skill_security'];
       case BotRole.custom:
         return [skillWhatsApp.id];
     }

@@ -12,7 +12,10 @@ bool isRunnableModelPath(String? path) {
       candidate.startsWith('pc://')) {
     return true;
   }
-  if (NeuralCatalog.backendForPath(candidate) != ModelBackendType.mnn) {
+  final backend = NeuralCatalog.backendForPath(candidate);
+  // iOS solo posee runtime llama.cpp (GGUF); rutas LiteRT/MNN/Cactus heredadas no arrancan.
+  if (Platform.isIOS && backend != ModelBackendType.gguf) return false;
+  if (backend != ModelBackendType.mnn) {
     return File(candidate).existsSync();
   }
 

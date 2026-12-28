@@ -20,7 +20,7 @@ abstract final class ProotBindMountPolicy {
     for (final opt in const ['/dev/pts', '/dev/shm']) {
       if (Directory(opt).existsSync()) binds.add(opt);
     }
-    if (usrDir != null) {
+    if (usrDir != null && usrDir.isNotEmpty && Directory(usrDir).existsSync()) {
       binds.add('$usrDir:/usr/termux');
     }
     for (final storagePath in const ['/sdcard', '/storage/emulated/0']) {

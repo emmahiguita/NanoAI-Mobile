@@ -116,14 +116,18 @@ class BusinessStoreProductCard extends StatelessWidget {
                       ),
                     ],
                     const Spacer(),
-                    Text(
-                      product.displayPriceLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontSize: 15.5,
-                        height: 1.2,
-                        fontWeight: FontWeight.w700,
+                    // Escala el precio sin recortar dígitos en tarjetas estrechas.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        product.displayPriceLabel,
+                        maxLines: 1,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontSize: 15.5,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     const SizedBox(height: NanoSpacing.xs),

@@ -100,16 +100,24 @@ internal object NanoAudioCacheStore {
             }
         }
 
-    /** Permite solo archivos locales o URLs directas autorizadas (nunca dominios de YouTube). */
+    /** Permite solo archivos locales o URLs públicas autorizadas (nunca YouTube ni hosts privados/SSRF). */
     fun isAuthorizedUri(rawUrl: String): Boolean {
         val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull() ?: return false
         val scheme = uri.scheme?.lowercase() ?: return false
         if (scheme == "file" || scheme == "content") return true
         if (scheme != "https" && scheme != "http") return false
-        val host = uri.host?.lowercase() ?: return false
+        val host = uri.host?.lowercase()?.removePrefix("[")?.removeSuffix("]") ?: return false
+        if (host.isEmpty() || isPrivateOrLoopbackHost(host)) return false
         val forbidden = listOf("youtube.com", "youtu.be", "googlevideo.com", "youtube-nocookie.com")
         return forbidden.none { host == it || host.endsWith(".$it") }
     }
+
+    private fun isPrivateOrLoopbackHost(h: String): Boolean =
+        h == "localhost" || h == "::1" || h == "::" || h == "0.0.0.0" ||
+            h.endsWith(".localhost") || h.endsWith(".local") ||
+            h.startsWith("127.") || h.startsWith("10.") || h.startsWith("192.168.") ||
+            h.startsWith("169.254.") || h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80:") ||
+            Regex("^172\\.(1[6-9]|2\\d|3[01])\\.").containsMatchIn(h)
 
     /** Lee el catálogo de descargas persistentes desde `DownloadIndex` de Media3. */
     fun listDownloads(context: Context): List<Map<String, Any>> {

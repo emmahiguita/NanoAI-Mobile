@@ -141,11 +141,14 @@ extension _VoiceActionMessaging on VoiceActionOrchestrator {
             startMs: startMs,
           );
         }
+        final hasPerm = await _contacts.hasPermission();
         return _finalize(
           op,
           VoiceActionState.failed,
-          'No encontré el contacto "$grounded" en tu agenda.',
-          evidence: 'contact_not_found',
+          hasPerm
+              ? 'No encontré el contacto "$grounded" en tu agenda.'
+              : 'Sin permiso de Contactos para buscar a "$grounded". Actívalo en Ajustes → Apps → NanoAI.',
+          evidence: hasPerm ? 'contact_not_found' : 'contacts_permission_denied',
           startMs: startMs,
         );
     }

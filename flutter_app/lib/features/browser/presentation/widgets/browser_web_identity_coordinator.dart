@@ -114,17 +114,19 @@ class BrowserWebIdentityCoordinator {
     final revision = ++_revision;
     final desktop = usesDesktop(currentUrl);
     int? resumeSec;
-    try {
-      final rawState = await controller.evaluateJavascript(
-        source: BrowserScripts.readMediaStateScript,
-      );
-      if (rawState is String && rawState.isNotEmpty) {
-        final decoded = jsonDecode(rawState);
-        if (decoded is Map && decoded['currentTime'] is num) {
-          resumeSec = (decoded['currentTime'] as num).floor();
+    if (BrowserSiteProfile.isYouTubeUrl(currentUrl)) {
+      try {
+        final rawState = await controller.evaluateJavascript(
+          source: BrowserScripts.readMediaStateScript,
+        );
+        if (rawState is String && rawState.isNotEmpty) {
+          final decoded = jsonDecode(rawState);
+          if (decoded is Map && decoded['currentTime'] is num) {
+            resumeSec = (decoded['currentTime'] as num).floor();
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
     if (!isAlive() || revision != _revision) return;
     if (!await _apply(controller, url: currentUrl, desktop: desktop)) {
       return;
@@ -170,11 +172,7 @@ class BrowserWebIdentityCoordinator {
         await controller.addUserScript(userScript: mobileViewportScript);
       }
       _desktopApplied = desktop;
-      debugPrint(
-        '[NanoBrowser][Identity] host=${Uri.tryParse(url)?.host ?? url} '
-        'desktop=$desktop deviceWidth=${usesDeviceWidth(url)} '
-        'adaptive=${usesAdaptiveDesktop(url)} applied=true',
-      );
+      debugPrint('[NanoBrowser][Identity] host=${Uri.tryParse(url)?.host ?? url} desktop=$desktop deviceWidth=${usesDeviceWidth(url)} adaptive=${usesAdaptiveDesktop(url)} applied=true');
       return true;
     } on PlatformException {
       return false;

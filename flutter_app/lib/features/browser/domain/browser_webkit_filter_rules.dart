@@ -25,12 +25,22 @@ final class BrowserWebkitFilterRule extends ContentBlocker {
 abstract final class BrowserWebkitFilterRules {
   static List<ContentBlocker> current = const [];
 
-  /// Abre WebKit con filtros locales mientras se compilan EasyList y EasyPrivacy.
+  /// Abre WebKit con filtros locales y ocultación CSS nativa mientras compila EasyList.
   static List<Map<String, dynamic>> essential() => [
     for (final domain in BrowserAdblockCatalog.blockedDomains)
       _block('^https?://([^:/]+\\.)?${RegExp.escape(domain)}[:/]'),
     ...youTubeAds(),
+    cosmeticHideRule(),
   ];
+
+  /// Regla nativa WebKit (`css-display-none`) que oculta contenedores de anuncios sin esperar a JS.
+  static Map<String, dynamic> cosmeticHideRule() => {
+    'trigger': {'url-filter': '.*'},
+    'action': {
+      'type': 'css-display-none',
+      'selector': BrowserAdblockCatalog.cosmeticSelectors,
+    },
+  };
 
   /// Filtra rutas publicitarias específicas sin interceptar el CDN ni el API del vídeo.
   static List<Map<String, dynamic>> youTubeAds() => [

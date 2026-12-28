@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/performance/nano_device_performance_tier.dart';
+import '../infrastructure/browser_site_shredder.dart';
 import 'browser_thumbnail_validator.dart';
 
 part 'browser_webview_registry_power.part.dart';
@@ -12,7 +13,7 @@ part 'browser_webview_registry_thumbnails.part.dart';
 /// Registro central del estado nativo de cada pestaña con gestión LRU y energía (< 200 líneas).
 /// Mantiene vivos keepAlives, controladores y miniaturas válidas sin cortes de audio.
 class BrowserWebViewRegistry {
-  static const int maxActiveKeepAlives = 8;
+  static const int maxActiveKeepAlives = 4; // Tope térmico/OOM (~480–800 MB máx).
 
   /// Avisa al dueño multimedia antes de liberar una pestaña nativa.
   void Function(String sourceId)? onMediaSourceRemoved;
@@ -37,6 +38,7 @@ class BrowserWebViewRegistry {
   final Set<String> _evictedTabs = {};
   final Map<String, List<VoidCallback>> _evictionListeners = {};
   final Map<String, Object> _pauseRequests = {};
+  final Map<String, String> _tabProfiles = {};
   final List<String> _lruOrder = [];
   int _activeKeepAliveLimit = maxActiveKeepAlives;
   bool _disposed = false;
@@ -65,11 +67,8 @@ class BrowserWebViewRegistry {
   Uint8List? screenshotFor(String tabId) => _tabScreenshots[tabId];
 
   /// Registra el controlador nativo al ser creado el WebView y aplica poda LRU.
-  void attachController(
-    String tabId,
-    InAppWebViewController controller, {
-    String? activeTabId,
-  }) {
+  void attachController(String tabId, InAppWebViewController controller, {String? activeTabId, String? profileId}) {
+    if (profileId != null && profileId != 'default') _tabProfiles[tabId] = profileId;
     if (identical(_controllers[tabId], controller)) return;
     _pauseRequests.remove(tabId);
     _pausedTabs.remove(tabId);
@@ -114,7 +113,7 @@ class BrowserWebViewRegistry {
     } catch (_) {}
   }
 
-  Future<void> removeTab(String tabId) async {
+  Future<void> removeTab(String tabId, {bool? hasIsolatedProfile, String? profileId}) async {
     onMediaSourceRemoved?.call(tabId);
     _pauseRequests.remove(tabId);
     _pausedTabs.remove(tabId);
@@ -125,14 +124,13 @@ class BrowserWebViewRegistry {
     _initializedTabs.remove(tabId);
     _lruOrder.remove(tabId);
     final keepAlive = _keepAlives.remove(tabId);
+    final effectiveProfile = profileId ?? _tabProfiles.remove(tabId) ?? 'default';
+    final isolated = hasIsolatedProfile ?? (effectiveProfile != 'default');
+    await BrowserSiteShredder.shredIfAutoEnabled(ctrl, hasIsolatedProfile: isolated, profileId: effectiveProfile);
     // En escritorio detiene audio/video y limpia el documento antes de soltar WebView2.
-    if (ctrl != null &&
-        (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+    if (ctrl != null && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       try {
-        await ctrl.evaluateJavascript(
-          source:
-              "try{document.querySelectorAll('video,audio').forEach(function(m){m.pause();m.muted=true;m.src='';});}catch(_){}",
-        );
+        await ctrl.evaluateJavascript(source: "try{document.querySelectorAll('video,audio').forEach(function(m){m.pause();m.muted=true;m.src='';});}catch(_){}");
         await ctrl.loadUrl(urlRequest: URLRequest(url: WebUri('about:blank')));
       } catch (_) {}
     }

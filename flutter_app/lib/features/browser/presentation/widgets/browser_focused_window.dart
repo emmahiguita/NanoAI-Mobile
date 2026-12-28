@@ -99,11 +99,17 @@ class BrowserFocusedWindow extends ConsumerWidget {
       displayMode: displayMode,
       controller: registry.controllerFor(active.id),
       isDevToolsOpen: isDevToolsDocked,
+      isDesktopMode: isDesktopMode,
+      onToggleDesktopMode: onToggleDesktopMode,
       showMinimizePlayer:
           isYouTube || (registry.isTabMediaActive?.call(active.id) ?? false),
       onMinimizePlayer: () => _minimizeMediaTab(ref, active),
-      onToggleDevTools: () =>
-          ref.read(browserDevToolsTelemetryProvider).toggleDocked(),
+      onToggleDevTools: () {
+        registry.controllerFor(active.id)?.evaluateJavascript(
+          source: 'window.__nanoMediaBridge?.markBackground?.(3500);',
+        );
+        ref.read(browserDevToolsTelemetryProvider).toggleDocked();
+      },
       onExit: onExit,
       onBack: () => _nav(ref, registry, active, false),
       onForward: () => _nav(ref, registry, active, true),

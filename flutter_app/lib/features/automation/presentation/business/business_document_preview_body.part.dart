@@ -110,14 +110,13 @@ class _DocumentPreviewBody extends StatelessWidget {
               PdfDocumentThumbnail(document: document, width: 136, height: 180),
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: () => ConversationPdfViewer.show(
+                onPressed: () => LibraryBookReaderScreen.show(
                   context,
-                  pathOrUrl: document.file.path,
-                  title: document.name,
-                  onRenamed: onSaved,
+                  document: document,
+                  onBookSaved: onSaved,
                 ),
                 icon: const Icon(Icons.menu_book_rounded, size: 18),
-                label: const Text('Abrir lector PDF completo'),
+                label: const Text('Abrir lector completo'),
               ),
             ],
           ),
@@ -125,24 +124,17 @@ class _DocumentPreviewBody extends StatelessWidget {
       );
     }
     if (!isText) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.insert_drive_file_outlined, size: 40, color: colors.primary),
-              const SizedBox(height: 10),
-              Text('Vista previa no disponible para .$ext', textAlign: TextAlign.center),
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                onPressed: () => BusinessDocumentActions.share(context: context, documents: [document]),
-                icon: const Icon(CupertinoIcons.share, size: 15),
-                label: const Text('Abrir / Compartir'),
-              ),
-            ],
-          ),
-        ),
+      return _centeredInfoAction(
+        colors: colors,
+        icon: document.isBook ? Icons.menu_book_rounded : Icons.insert_drive_file_outlined,
+        message: document.isBook
+            ? 'Libro .$ext listo para lectura paginada, índice y estudio IA'
+            : 'Vista previa no disponible para .$ext',
+        btnIcon: document.isBook ? Icons.menu_book_rounded : CupertinoIcons.share,
+        btnLabel: document.isBook ? 'Leer libro completo' : 'Abrir / Compartir',
+        onPressed: () => document.isBook
+            ? LibraryBookReaderScreen.show(context, document: document, onBookSaved: onSaved)
+            : BusinessDocumentActions.share(context: context, documents: [document]),
       );
     }
     return FutureBuilder<String>(
@@ -177,4 +169,31 @@ class _DocumentPreviewBody extends StatelessWidget {
       },
     );
   }
+
+  Widget _centeredInfoAction({
+    required ColorScheme colors,
+    required IconData icon,
+    required String message,
+    required IconData btnIcon,
+    required String btnLabel,
+    required VoidCallback onPressed,
+  }) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 40, color: colors.primary),
+          const SizedBox(height: 10),
+          Text(message, textAlign: TextAlign.center),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: onPressed,
+            icon: Icon(btnIcon, size: 16),
+            label: Text(btnLabel),
+          ),
+        ],
+      ),
+    ),
+  );
 }

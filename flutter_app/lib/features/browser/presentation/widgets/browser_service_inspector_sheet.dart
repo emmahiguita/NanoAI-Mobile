@@ -166,11 +166,11 @@ class _BrowserServiceInspectorSheetState
           decoration: BoxDecoration(
             color: scheme.surface,
             borderRadius: widget.isDocked
-                ? const BorderRadius.vertical(top: Radius.circular(14))
-                : BorderRadius.circular(22),
+                ? const BorderRadius.vertical(top: Radius.circular(8))
+                : BorderRadius.circular(16),
             border: widget.isDocked
-                ? Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45), width: 0.8))
-                : Border.all(color: scheme.outlineVariant, width: 0.8),
+                ? Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.28), width: 0.6))
+                : Border.all(color: scheme.outlineVariant.withValues(alpha: 0.35), width: 0.6),
           ),
           // Sin muro inferior opaco: los ListView heredan MediaQuery.padding.bottom para fluir bajo el Dock.
           padding: EdgeInsets.fromLTRB(8, 2, 8, widget.isDocked ? 0 : 6),

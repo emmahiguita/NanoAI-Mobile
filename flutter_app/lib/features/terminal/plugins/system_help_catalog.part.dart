@@ -60,6 +60,9 @@ const Map<String, List<String>> _systemHelpGroups = {
   ],
   'Procesos': ['ps', 'kill', 'htop', 'pstree', 'jobs', 'sudo', '!'],
   'Red': [
+    'net',
+    'pcap',
+    'ipinfo',
     'ssh',
     'git',
     'curl',

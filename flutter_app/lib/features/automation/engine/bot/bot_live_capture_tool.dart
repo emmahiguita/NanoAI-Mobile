@@ -87,9 +87,16 @@ abstract final class BotLiveCaptureTool {
     final a = arg.toLowerCase();
     try {
       if (a == 'start' || a.startsWith('start ')) {
-        final filter = arg.length > 5 ? arg.substring(5).trim() : '';
+        final rawArgs = arg.length > 5 ? arg.substring(5).trim() : '';
+        final tokens = rawArgs.isEmpty ? const <String>[] : rawArgs.split(RegExp(r'\s+'));
+        final blockQuic = tokens.any((t) => t.toLowerCase() == '--noquic' || t.toLowerCase() == 'noquic');
+        final filter = tokens
+            .where((t) => t.toLowerCase() != '--noquic' && t.toLowerCase() != 'noquic')
+            .join(' ')
+            .trim();
         final r = await PcapdroidController.start(
           appFilter: filter.isEmpty ? null : filter,
+          blockQuic: blockQuic,
         );
         return ('security.pcapdroid_start', '${r.message}\nArchivo: ${r.path}');
       }

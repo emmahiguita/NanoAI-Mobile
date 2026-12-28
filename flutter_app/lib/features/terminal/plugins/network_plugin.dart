@@ -1,3 +1,4 @@
+import '../../../core/services/termux_external_bridge.dart';
 import '../terminal_types.dart';
 import '../terminalservices.dart';
 import 'network_audit_commands.dart';
@@ -124,9 +125,12 @@ class NetworkPlugin {
           final host = a.length > 1 ? a[1] : '';
           await NetworkAuditCommands.runTcpScan(host, o);
           break;
+        case 'termux':
+          await _handleTermuxBridge(a.skip(1).toList(), sanitizeNetworkArgs, o);
+          break;
         default:
           o(
-            'Uso: net status | net diagnose [host] | net capabilities | net scan <host>',
+            'Uso: net status | net diagnose [host] | net capabilities | net scan <host> | net termux [status|run <bin>]',
             Ln.info,
           );
           break;
@@ -138,5 +142,42 @@ class NetworkPlugin {
       (a, c, o, af) => NetworkAuditCommands.handlePcapCommand(a, s, o),
     );
     r('ipinfo', (a, c, o, af) async => RipestatLookup.run(a, o));
+  }
+
+  /// Conecta el puente real `TermuxExternalBridge` (RUN_COMMAND + salud de procesos) bajo `net termux`.
+  Future<void> _handleTermuxBridge(
+    List<String> args,
+    bool Function(List<String>) sanitize,
+    void Function(String, Ln) o,
+  ) async {
+    final action = args.isNotEmpty ? args.first.toLowerCase() : 'status';
+    if (action == 'run') {
+      if (args.length < 2) {
+        o('Uso: net termux run <binario-o-ruta> [args...]', Ln.stderr);
+        return;
+      }
+      final cmdArgs = args.sublist(1);
+      if (!sanitize(cmdArgs)) {
+        o('net termux: argumentos inválidos detectados.', Ln.stderr);
+        return;
+      }
+      final rawBin = cmdArgs.first.trim();
+      final path = rawBin.startsWith('/')
+          ? rawBin
+          : '/data/data/com.termux/files/usr/bin/$rawBin';
+      final res = await TermuxExternalBridge.runCommand(
+        executablePath: path,
+        arguments: cmdArgs.sublist(1),
+      );
+      o(res.message, res.ok ? Ln.success : Ln.stderr);
+      return;
+    }
+    final st = await TermuxExternalBridge.inspect();
+    if (st == null) {
+      o('net termux: puente Android no disponible en esta plataforma.', Ln.warn);
+      return;
+    }
+    o('=== Puente Termux Externo y Salud de Procesos ===', Ln.header);
+    o(TermuxExternalBridge.formatHealthSummary(st), Ln.info);
   }
 }

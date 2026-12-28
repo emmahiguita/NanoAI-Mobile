@@ -1,14 +1,15 @@
-// browser_music_discovery.dart — Motor adaptativo `musicaTE` v3 de descubrimiento variado afín al gusto.
+// browser_music_discovery.dart — Motor adaptativo `musicaTE` v5 de descubrimiento variado afín al gusto.
 //
 // QUÉ HACE:
 // Orquesta exploraciones musicales en YouTube combinando la pista activa, el perfil aprendido
-// en el navegador (`learnedTokens` y `learnedAuthors`) y un grafo multigénero de 28 estilos sin
-// caer en bucles repetitivos ni imponer un único género por defecto.
+// (`learnedTokens` y `learnedAuthors`) y un grafo multigénero con una familia tropical/caribeña
+// separada que recibe cuota propia de aparición.
 //
 // CÓMO FUNCIONA:
-// - Delega en `browser_music_taste_ring.part.dart` las búsquedas personalizadas de anillo de gusto.
-// - Cuando navega por el grafo de géneros, alterna 72 % vecindad acústica (`neighbors`) y 28 %
-//   exploración fresca excluyendo etiquetas (`_tagWindow = 8`) y consultas (`_queryWindow = 24`).
+// - `browser_music_pool.part.dart` elige el pool por intención (Beats / Temas / automático) y
+//   reserva la cuota tropical; `browser_music_taste_ring.part.dart` genera las búsquedas por perfil.
+// - El bandit recibe el tiempo escuchado de la pista ANTERIOR y lo atribuye al último tag servido.
+// - Excluye etiquetas (`_tagWindow = 8`) y consultas (`_queryWindow = 24`) recientes.
 //
 // POR QUÉ EXISTE:
 // Ofrece variedad real alineada a los gustos individuales de cada usuario en YouTube (< 199 líneas).
@@ -22,8 +23,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'browser_music_affinity_bandit.dart';
 
 part 'browser_music_catalog.part.dart';
+part 'browser_music_catalog_tropical.part.dart';
+part 'browser_music_catalog_world_beats.part.dart';
 part 'browser_music_catalog_urban.part.dart';
 part 'browser_music_catalog_global.part.dart';
+part 'browser_music_pool.part.dart';
 part 'browser_music_taste_ring.part.dart';
 
 class BrowserMusicPick {
@@ -51,7 +55,6 @@ class BrowserMusicDiscovery {
   static final Random _rng = Random();
   static final List<String> _recentTags = <String>[];
   static final List<String> _recentQueries = <String>[];
-  static final Map<String, RegExp> _keywordRegexCache = <String, RegExp>{};
   static bool _hydrated = false;
 
   /// Hidrata el historial reciente desde almacenamiento local de forma idempotente.
@@ -74,11 +77,15 @@ class BrowserMusicDiscovery {
     }
   }
 
-  /// Selecciona la siguiente exploración musical combinando gusto aprendido, bandit UCB1 y hora.
+  /// Selecciona la siguiente exploración combinando gusto aprendido, cuota tropical y bandit UCB1.
+  ///
+  /// [playedSec]/[durationSec] describen la pista anterior, no la que suena ahora.
   static BrowserMusicPick nextPick({
     String? currentTitle,
     String? currentArtist,
     bool? preferBeats,
+    bool forceTropical = false,
+    String? forcedTag,
     bool desktopMode = false,
     List<String> learnedTokens = const <String>[],
     List<String> learnedAuthors = const <String>[],
@@ -87,30 +94,45 @@ class BrowserMusicDiscovery {
   }) {
     if (!_hydrated) unawaited(hydrate());
     final bandit = BrowserMusicAffinityBandit.instance;
-    final combinedContext = <String>[
-      if (currentTitle != null) currentTitle,
-      if (currentArtist != null) currentArtist,
-      ...learnedTokens.take(5),
-      ...learnedAuthors.take(3),
-    ].join(' ').toLowerCase().trim();
+    final nowText = _normalizeMusicText('${currentTitle ?? ''} ${currentArtist ?? ''}');
+    final learnedText = _normalizeMusicText(
+      <String>[...learnedTokens.take(5), ...learnedAuthors.take(3)].join(' '),
+    );
+    // La pista actual manda; el perfil previo solo clasifica si el título no revela género.
+    final current =
+        _detectMusicEntry(nowText, preferBeats: preferBeats) ??
+        _detectMusicEntry(learnedText, preferBeats: preferBeats);
+    // Sin overrideTag: el feedback se atribuye al último tag servido (la pista que terminó).
+    bandit.recordPlaybackFeedback(playedSec: playedSec, durationSec: durationSec);
 
-    final current = _detectEntry(combinedContext);
-    bandit.recordPlaybackFeedback(
-      playedSec: playedSec,
-      durationSec: durationSec,
-      overrideTag: current?.tag,
-    );
-    final customPick = _buildPersonalizedTastePick(
-      hasCatalogMatch: current != null,
-      currentTitle: currentTitle ?? '',
-      currentArtist: currentArtist ?? '',
-      preferBeats: preferBeats,
-      learnedTokens: learnedTokens,
-      learnedAuthors: learnedAuthors,
-      recentQueries: _recentQueries,
-      rng: _rng,
-      desktopMode: desktopMode,
-    );
+    final forcedEntry = _findEntryByTag(forcedTag);
+    if (forcedEntry != null) {
+      final query = _pickFreshQuery(forcedEntry, _recentQueries, _rng);
+      _pushWindow(_recentQueries, query, _queryWindow);
+      bandit.markServed(forcedEntry.tag);
+      unawaited(_persist());
+      return _buildMusicPickUrl(
+        tag: forcedEntry.tag,
+        label: forcedEntry.label,
+        query: query,
+        desktopMode: desktopMode,
+      );
+    }
+
+    final customPick = forceTropical
+        ? null
+        : _buildPersonalizedTastePick(
+            hasCatalogMatch: current != null,
+            tropicalContext: _isTropicalTag(current?.tag),
+            currentTitle: currentTitle ?? '',
+            currentArtist: currentArtist ?? '',
+            preferBeats: preferBeats,
+            learnedTokens: learnedTokens,
+            learnedAuthors: learnedAuthors,
+            recentQueries: _recentQueries,
+            rng: _rng,
+            desktopMode: desktopMode,
+          );
     if (customPick != null) {
       if (customPick.query.isNotEmpty) {
         _pushWindow(_recentQueries, customPick.query, _queryWindow);
@@ -120,11 +142,12 @@ class BrowserMusicDiscovery {
       return customPick;
     }
 
-    final baseCatalog = preferBeats == true
-        ? <_MusicGenreEntry>[..._musicRapBeatCatalog, _musicTrapFallback]
-        : (preferBeats == false
-            ? <_MusicGenreEntry>[..._musicUrbanMelodicCatalog, ..._musicGlobalCatalog]
-            : _musicDiscoveryCatalog);
+    final baseCatalog = _resolveCatalogPool(
+      preferBeats: preferBeats,
+      forceTropical: forceTropical,
+      current: current,
+      rng: _rng,
+    );
     final fresh = baseCatalog
         .where((e) => !_recentTags.contains(e.tag) && e.tag != current?.tag)
         .toList();
@@ -139,9 +162,7 @@ class BrowserMusicDiscovery {
       neighborTags: current?.neighbors.toSet() ?? const <String>{},
       rng: _rng,
     );
-    final freshQueries = chosen.queries.where((q) => !_recentQueries.contains(q)).toList();
-    final queryPool = freshQueries.isNotEmpty ? freshQueries : chosen.queries;
-    final query = queryPool[_rng.nextInt(queryPool.length)];
+    final query = _pickFreshQuery(chosen, _recentQueries, _rng);
 
     _pushWindow(_recentTags, chosen.tag, _tagWindow);
     _pushWindow(_recentQueries, query, _queryWindow);
@@ -154,28 +175,6 @@ class BrowserMusicDiscovery {
       query: query,
       desktopMode: desktopMode,
     );
-  }
-
-  /// Busca coincidencia por palabra completa (evita falsos positivos como "terapia" -> "rap").
-  static _MusicGenreEntry? _detectEntry(String text) {
-    if (text.isEmpty) return null;
-    for (final entry in _musicDiscoveryCatalog) {
-      for (final kw in entry.keywords) {
-        if (_wordBoundaryMatch(text, kw)) return entry;
-      }
-    }
-    return null;
-  }
-
-  static bool _wordBoundaryMatch(String text, String keyword) {
-    final regex = _keywordRegexCache.putIfAbsent(
-      keyword,
-      () => RegExp(
-        '(?<![a-z0-9áéíóúñ])${RegExp.escape(keyword)}(?![a-z0-9áéíóúñ])',
-        caseSensitive: false,
-      ),
-    );
-    return regex.hasMatch(text);
   }
 
   static void _pushWindow(List<String> list, String value, int maxLen) {

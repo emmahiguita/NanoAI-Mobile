@@ -7,6 +7,10 @@ library;
 
 import 'dart:io';
 
+import 'tcp_port_scanner.dart';
+
+export 'tcp_port_scanner.dart' show TcpPortProbeResult;
+
 /// Estado verificado de las capacidades de red y auditoría del dispositivo.
 class NetworkCapabilityReport {
   final List<String> activeInterfaces;
@@ -21,19 +25,6 @@ class NetworkCapabilityReport {
     required this.vpnInterfaces,
     required this.capturesDir,
     required this.availableTools,
-  });
-}
-
-/// Resultado de la comprobación TCP connect sobre un puerto individual.
-class TcpPortProbeResult {
-  final int port;
-  final bool open;
-  final int elapsedMs;
-
-  const TcpPortProbeResult({
-    required this.port,
-    required this.open,
-    required this.elapsedMs,
   });
 }
 
@@ -99,6 +90,9 @@ class NetworkCapabilityManager {
 
     final tools = <String, bool>{
       'nmap': _hasBinary('nmap', usrDir: usrDir, kaliRoot: kaliRoot),
+      'nuclei': _hasBinary('nuclei', usrDir: usrDir, kaliRoot: kaliRoot),
+      'subfinder': _hasBinary('subfinder', usrDir: usrDir, kaliRoot: kaliRoot),
+      'testssl.sh': _hasBinary('testssl.sh', usrDir: usrDir, kaliRoot: kaliRoot),
       'tshark': _hasBinary('tshark', usrDir: usrDir, kaliRoot: kaliRoot),
       'tcpdump': _hasBinary('tcpdump', usrDir: usrDir, kaliRoot: kaliRoot),
       'nc': _hasBinary('nc', usrDir: usrDir, kaliRoot: kaliRoot),
@@ -134,46 +128,19 @@ class NetworkCapabilityManager {
     return false;
   }
 
-  /// Ejecuta un barrido TCP connect (equivalente a `nmap -sT`) compatible con Android sin root.
+  /// Ejecuta un barrido TCP connect concurrente acotado (`nmap -sT`) sin root,
+  /// delegando en [TcpPortScanner] con banner grabbing pasivo opcional.
   static Future<List<TcpPortProbeResult>> scanTcpPorts(
     String host, {
     List<int> ports = defaultAuditPorts,
     Duration timeout = const Duration(milliseconds: 900),
-  }) async {
-    final cleanHost = host.trim();
-    if (cleanHost.isEmpty ||
-        !RegExp(r'^[a-zA-Z0-9.\-:]+$').hasMatch(cleanHost)) {
-      throw ArgumentError('Host inválido para escaneo TCP: "$host"');
-    }
-
-    final results = <TcpPortProbeResult>[];
-    for (final port in ports) {
-      if (port < 1 || port > 65535) continue;
-      final sw = Stopwatch()..start();
-      Socket? sock;
-      try {
-        sock = await Socket.connect(cleanHost, port, timeout: timeout);
-        sw.stop();
-        results.add(
-          TcpPortProbeResult(
-            port: port,
-            open: true,
-            elapsedMs: sw.elapsedMilliseconds,
-          ),
-        );
-      } catch (_) {
-        sw.stop();
-        results.add(
-          TcpPortProbeResult(
-            port: port,
-            open: false,
-            elapsedMs: sw.elapsedMilliseconds,
-          ),
-        );
-      } finally {
-        await sock?.close();
-      }
-    }
-    return results;
-  }
+    int maxConcurrency = 6,
+    bool grabBanner = false,
+  }) => TcpPortScanner.scan(
+    host,
+    ports: ports,
+    timeout: timeout,
+    maxConcurrency: maxConcurrency,
+    grabBanner: grabBanner,
+  );
 }

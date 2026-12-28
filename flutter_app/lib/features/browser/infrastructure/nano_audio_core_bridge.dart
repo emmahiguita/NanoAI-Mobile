@@ -99,6 +99,30 @@ abstract final class NanoAudioCoreBridge {
   static Future<void> seek(Duration position) =>
       _channel.invokeMethod<void>('seek', {'positionMs': position.inMilliseconds});
 
+  /// Ajusta la velocidad de reproducción (`0.5x`–`2.5x`) en el motor nativo Media3.
+  static Future<void> setSpeed(double speed) =>
+      _channel.invokeMethod<void>('setSpeed', {'speed': speed.clamp(0.5, 2.5)});
+
+  /// Lista los archivos de audio guardados en `Music/NanoAI` desde `MediaStore`.
+  static Future<List<Map<String, dynamic>>> listLocalAudio() async {
+    try {
+      final raw = await _channel.invokeListMethod<dynamic>('listLocalAudio') ?? const [];
+      return raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(growable: false);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Extrae y cachea la carátula embebida de un archivo local (`file://` o `content://`).
+  static Future<String?> extractArtwork(String uri) async {
+    if (uri.trim().isEmpty) return null;
+    try {
+      return await _channel.invokeMethod<String>('extractArtwork', {'uri': uri.trim()});
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Cambia en caliente el techo de bitrate adaptativo (`24`–`96` kbps).
   static Future<void> setDataMode(NanoAudioDataMode mode) =>
       _channel.invokeMethod<void>('setDataMode', {'mode': mode.wireValue});

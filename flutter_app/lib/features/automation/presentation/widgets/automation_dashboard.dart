@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/providers/chat_provider.dart';
+import '../../../../core/providers/shared_voice_session_provider.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/services/nano_runtime_api.dart';
 import '../../../../core/widgets/navigation/nano_universal_input.dart';

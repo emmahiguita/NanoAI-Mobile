@@ -32,6 +32,8 @@ class BrowserOAuthHelper {
     final host = url.host.toLowerCase();
     return _matchesHost(host, 'accounts.google.com') ||
         _matchesHost(host, 'appleid.apple.com') ||
+        _matchesHost(host, 'facebook.com') ||
+        _matchesHost(host, 'fb.com') ||
         (_matchesHost(host, 'github.com') && url.path.startsWith('/login/oauth')) ||
         _matchesHost(host, 'login.microsoftonline.com');
   }

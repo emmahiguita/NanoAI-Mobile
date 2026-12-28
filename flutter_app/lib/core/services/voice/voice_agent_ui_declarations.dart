@@ -94,4 +94,76 @@ const List<Map<String, dynamic>> voiceAgentUiToolDeclarations = [
     'description': 'Cierra o sale de la aplicación actual en primer plano de forma segura.',
     'parameters': {'type': 'OBJECT', 'properties': {}},
   },
+  {
+    'name': 'long_press_at',
+    'description': 'Mantiene pulsadas las coordenadas (x, y) para abrir menús contextuales o seleccionar elementos.',
+    'parameters': {
+      'type': 'OBJECT',
+      'properties': {
+        'x': {'type': 'INTEGER'},
+        'y': {'type': 'INTEGER'},
+        'duration_ms': {'type': 'INTEGER'},
+      },
+      'required': ['x', 'y'],
+    },
+  },
+  {
+    'name': 'scroll_to_text',
+    'description': 'Desplaza la lista o pantalla actual hasta encontrar un texto visible sin dar pasos ciegos.',
+    'parameters': {
+      'type': 'OBJECT',
+      'properties': {
+        'query': {'type': 'STRING'},
+        'direction': {'type': 'STRING', 'description': 'down | up | left | right'},
+        'max_swipes': {'type': 'INTEGER'},
+      },
+      'required': ['query'],
+    },
+  },
+  {
+    'name': 'pinch_zoom',
+    'description': 'Acerca o aleja (pinch zoom) mapas, fotos o páginas web alrededor de (cx, cy).',
+    'parameters': {
+      'type': 'OBJECT',
+      'properties': {
+        'cx': {'type': 'INTEGER'},
+        'cy': {'type': 'INTEGER'},
+        'zoom_in': {'type': 'BOOLEAN'},
+      },
+      'required': ['cx', 'cy'],
+    },
+  },
+  {
+    'name': 'set_slider',
+    'description': 'Ajusta el valor del primer control deslizante (slider/barra de progreso) visible en pantalla.',
+    'parameters': {
+      'type': 'OBJECT',
+      'properties': {
+        'progress': {'type': 'NUMBER'},
+      },
+      'required': ['progress'],
+    },
+  },
+  {
+    'name': 'system_navigation',
+    'description': 'Ejecuta una navegación global de Android: home, recents, notifications o quick_settings.',
+    'parameters': {
+      'type': 'OBJECT',
+      'properties': {
+        'action': {'type': 'STRING'},
+      },
+      'required': ['action'],
+    },
+  },
+  {
+    'name': 'wait_for_screen_settle',
+    'description': 'Espera de forma reactiva a que la pantalla deje de cambiar tras abrir una app o pulsar un botón.',
+    'parameters': {
+      'type': 'OBJECT',
+      'properties': {
+        'quiet_ms': {'type': 'INTEGER'},
+        'timeout_ms': {'type': 'INTEGER'},
+      },
+    },
+  },
 ];

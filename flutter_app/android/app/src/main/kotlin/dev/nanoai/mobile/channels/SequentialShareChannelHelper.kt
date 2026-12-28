@@ -15,11 +15,20 @@ import io.flutter.plugin.common.MethodChannel
  * POR QUÉ: Mantiene [ShareChannelHandler] ligero y desacoplado (< 60 líneas).
  */
 internal object SequentialShareChannelHelper {
+    private fun resolveInstalledWhatsApp(activity: Activity, requested: String?): String {
+        val preferred = if (requested == "com.whatsapp.w4b") "com.whatsapp.w4b" else "com.whatsapp"
+        val alternate = if (preferred == "com.whatsapp.w4b") "com.whatsapp" else "com.whatsapp.w4b"
+        val pm = activity.packageManager
+        return listOf(preferred, alternate).firstOrNull { pkg ->
+            runCatching { pm.getPackageInfo(pkg, 0); true }.getOrDefault(false)
+        } ?: preferred
+    }
+
     fun handleText(activity: Activity, call: MethodCall, result: MethodChannel.Result) {
         if (!validatePreconditions(activity, result)) return
         val recipients = call.argument<List<String>>("recipients").orEmpty()
         val text = call.argument<String>("text").orEmpty()
-        val pkg = call.argument<String>("package")?.takeIf { it == "com.whatsapp.w4b" } ?: "com.whatsapp"
+        val pkg = resolveInstalledWhatsApp(activity, call.argument<String>("package"))
         WhatsAppSequentialSender(activity).send(recipients, text, pkg) { ok, outcomes ->
             result.success(mapOf("ok" to ok, "outcomes" to outcomes.map { it.toMap() }))
         }
@@ -30,7 +39,7 @@ internal object SequentialShareChannelHelper {
         val path = call.argument<String>("path").orEmpty()
         val recipients = call.argument<List<String>>("recipients").orEmpty()
         val caption = call.argument<String>("caption").orEmpty()
-        val pkg = call.argument<String>("package")?.takeIf { it == "com.whatsapp.w4b" } ?: "com.whatsapp"
+        val pkg = resolveInstalledWhatsApp(activity, call.argument<String>("package"))
         WhatsAppSequentialMediaSender(activity).send(path, recipients, caption, pkg) { ok, outcomes ->
             result.success(mapOf("ok" to ok, "outcomes" to outcomes.map { it.toMap() }))
         }

@@ -27,9 +27,17 @@ extension _LiveVoiceEventHandler on LiveVoiceSession {
         unawaited(_audio.writePcm(pcm24k));
       case GeminiLiveTranscript():
         if (!_transcripts.isClosed) _transcripts.add(event);
-        if (event.isUser) unawaited(_micGate.handleUserTranscript(event.text));
+        if (event.isUser) {
+          unawaited(
+            _micGate.handleUserTranscript(
+              event.text,
+              assistantSpeaking: _state == LiveVoiceState.speaking,
+            ),
+          );
+        }
       case GeminiLiveInterrupted():
         _discardAudio = false; // el servidor ya cortó el turno; el siguiente audio es la respuesta nueva
+        interruptedCount.value++;
         speakerRms.value = 0.0;
         unawaited(_audio.flushOutput());
         _setState(LiveVoiceState.listening);

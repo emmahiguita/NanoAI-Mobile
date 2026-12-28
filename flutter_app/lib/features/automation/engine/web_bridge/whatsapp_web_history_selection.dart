@@ -126,9 +126,10 @@ ${WhatsAppWebHistoryScripts.domHelpers}
     || side.querySelector('[contenteditable="true"][role="textbox"]'));
   if (!search || search.disabled) return result('unavailable');
   var owned = window.__nanoWaHistorySearch;
-  if ((owned && owned.token !== token) || (!owned && search.value)) return result('search_busy');
+  var curSearchVal = (search instanceof HTMLInputElement ? search.value : (search.textContent || '')).trim();
+  if ((owned && owned.token !== token) || (!owned && curSearchVal)) return result('search_busy');
   if (!owned) {
-    window.__nanoWaHistorySearch = {token:token, query:title, previous:search.value};
+    window.__nanoWaHistorySearch = {token:token, query:title, previous:curSearchVal};
     search.focus();
     if (search instanceof HTMLInputElement) {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(search, title);

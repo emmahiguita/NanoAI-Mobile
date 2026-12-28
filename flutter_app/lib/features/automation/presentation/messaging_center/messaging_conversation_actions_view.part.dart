@@ -45,6 +45,13 @@ class _ConversationActionsMenu extends StatelessWidget {
             ),
             _action(
               context,
+              Icons.add_shopping_cart_rounded,
+              'Crear pedido para este cliente',
+              'Abre Nuevo pedido precargado en Nano Negocio.',
+              _ConversationAction.createOrder,
+            ),
+            _action(
+              context,
               null,
               active ? 'Pausar Nano en este chat' : 'Activar Nano en este chat',
               active

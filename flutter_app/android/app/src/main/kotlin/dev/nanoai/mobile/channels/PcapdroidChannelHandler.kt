@@ -66,6 +66,9 @@ class PcapdroidChannelHandler(
                 action = "start",
                 port = call.argument<Int>("port") ?: 5123,
                 appFilter = call.argument<String>("appFilter"),
+                dumpExtensions = call.argument<Boolean>("dumpExtensions") ?: true,
+                blockQuic = call.argument<Boolean>("blockQuic") ?: false,
+                pcapngFormat = call.argument<Boolean>("pcapngFormat") ?: false,
             )
             "stop" -> launch(result, "stop", null, null)
             "status" -> launch(result, "get_status", null, null)
@@ -74,12 +77,15 @@ class PcapdroidChannelHandler(
         }
     }
 
-    /** Lanza CaptureCtrl; en `start` configura UDP exporter hacia el loopback. */
+    /** Lanza CaptureCtrl; en `start` configura UDP exporter, dump_extensions y block_quic. */
     private fun launch(
         result: MethodChannel.Result,
         action: String,
         port: Int?,
         appFilter: String?,
+        dumpExtensions: Boolean = true,
+        blockQuic: Boolean = false,
+        pcapngFormat: Boolean = false,
     ) {
         if (!isInstalled()) {
             result.error("PCAPDROID_MISSING", "PCAPdroid no está instalado", null)
@@ -94,7 +100,9 @@ class PcapdroidChannelHandler(
             putExtra("action", action)
             if (action == "start") {
                 putExtra("pcap_dump_mode", "udp_exporter")
-                putExtra("pcapng_format", false)
+                putExtra("pcapng_format", pcapngFormat)
+                putExtra("dump_extensions", dumpExtensions)
+                if (blockQuic) putExtra("block_quic", true)
                 putExtra("collector_host", "127.0.0.1")
                 // Alias para PCAPdroid < v92, que solo entendía este nombre.
                 putExtra("collector_ip_address", "127.0.0.1")

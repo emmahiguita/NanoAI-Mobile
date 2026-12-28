@@ -5,7 +5,9 @@ import 'dart:io';
 import 'package:llama_cpp_dart/llama_cpp_dart.dart';
 
 import 'generative_inference_port.dart';
+import 'ios_gguf_prompt_budget.dart';
 import 'ios_gguf_request.dart';
+import 'ios_gguf_turn_runner.dart';
 import 'llm_engine_client.dart';
 
 /// Ejecuta GGUF local en iOS 14+ manteniendo los canales nativos de Android intactos.
@@ -23,6 +25,10 @@ final class IosGgufInferenceAdapter implements GenerativeInferencePort {
   bool ownsRequest(String id) => _requests.containsKey(id);
 
   /// Carga el GGUF desde sandbox y deja Metal como acelerador preferido.
+  ///
+  /// `nCtx` de 4096 cubre system + historial + respuesta; con 2048 el prefill
+  /// fallaba en cuanto la conversación pasaba de ~2100 tokens. `nBatch` 256
+  /// mantiene el prefill troceado sin reservar una caché KV excesiva.
   Future<bool> initialize({required String modelPath}) async {
     final file = File(modelPath);
     if (!await file.exists() || await file.length() == 0) return false;
@@ -30,7 +36,11 @@ final class IosGgufInferenceAdapter implements GenerativeInferencePort {
     await release();
     final engine = await LlamaEngine.spawnFromProcess(
       modelParams: ModelParams(path: modelPath, gpuLayers: -1),
-      contextParams: ContextParams.mobile(nCtx: 2048),
+      contextParams: ContextParams.mobile(
+        nCtx: IosGgufPromptBudget.defaultContextWindow,
+        nBatch: 256,
+        nUbatch: 128,
+      ),
     );
     _engine = engine;
     _modelPath = modelPath;
@@ -78,87 +88,25 @@ final class IosGgufInferenceAdapter implements GenerativeInferencePort {
     final output = StreamController<LLMStreamToken>();
     final request = IosGgufRequest(output);
     _requests[id] = request;
+    final safeMaxTokens = maxTokens
+        .clamp(16, IosGgufPromptBudget.defaultContextWindow - 128)
+        .toInt();
     output.onListen = () => unawaited(
-      _runRequest(
-        engine,
-        id,
-        request,
-        prompt,
-        temperature,
-        topP,
-        maxTokens,
-        context,
-        history,
+      IosGgufTurnRunner(
+        engine: engine,
+        request: request,
+        onFinished: () => _finishRequest(id, request),
+      ).run(
+        prompt: prompt,
+        temperature: temperature,
+        topP: topP,
+        maxTokens: safeMaxTokens,
+        context: context,
+        history: history,
       ),
     );
     output.onCancel = () => unawaited(cancel(id));
     return output.stream;
-  }
-
-  /// Crea un chat aislado por turno y cierra los recursos aunque falle el decode.
-  Future<void> _runRequest(
-    LlamaEngine engine,
-    String id,
-    IosGgufRequest request,
-    String prompt,
-    double temperature,
-    double topP,
-    int maxTokens,
-    String? context,
-    List<Map<String, String>>? history,
-  ) async {
-    try {
-      final chat = await engine.createChat();
-      if (!identical(_requests[id], request)) {
-        await chat.dispose();
-        return;
-      }
-      request.chat = chat;
-      if (context?.trim().isNotEmpty == true) chat.addSystem(context!.trim());
-      for (final item in history ?? const <Map<String, String>>[]) {
-        final role = item['role']?.toLowerCase();
-        final content = item['content'] ?? item['text'] ?? '';
-        if (content.isEmpty) continue;
-        if (role == 'system') {
-          chat.addSystem(content);
-        } else if (role == 'assistant') {
-          chat.addAssistant(content);
-        } else {
-          chat.addUser(content);
-        }
-      }
-      chat.addUser(prompt);
-      request.subscription = chat
-          .generate(
-            sampler: SamplerParams(temperature: temperature, topP: topP),
-            maxTokens: maxTokens,
-          )
-          .listen(
-            (event) {
-              if (event is TokenEvent) {
-                request.output.add(
-                  LLMStreamToken(content: event.text, stop: false),
-                );
-              } else if (event is DoneEvent) {
-                if (event.trailingText.isNotEmpty) {
-                  request.output.add(
-                    LLMStreamToken(content: event.trailingText, stop: false),
-                  );
-                }
-                request.output.add(
-                  const LLMStreamToken(content: '', stop: true),
-                );
-              }
-            },
-            onError: (Object error, StackTrace trace) {
-              if (!request.output.isClosed) request.output.addError(error, trace);
-            },
-            onDone: () => unawaited(_finishRequest(id, request)),
-          );
-    } catch (error, trace) {
-      if (!request.output.isClosed) request.output.addError(error, trace);
-      await _finishRequest(id, request);
-    }
   }
 
   /// Cancela únicamente el request indicado y libera su sesión de chat.

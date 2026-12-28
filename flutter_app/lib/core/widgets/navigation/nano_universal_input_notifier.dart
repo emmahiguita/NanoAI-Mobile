@@ -10,6 +10,7 @@ class NanoUniversalInputNotifier
   /// slots el último scope montado pisaba a los demás (p.ej. Models dejaba
   /// su búsqueda activa al ir a Chat).
   final Map<String, NanoUniversalInputConfig> _byScope = {};
+  final Map<String, Object> _ownerByScope = {};
   String? _activeScopeId;
 
   static const _rootBranchScopes = {
@@ -32,12 +33,18 @@ class NanoUniversalInputNotifier
     return _byScope[scopeId] ?? const NanoUniversalInputConfig();
   }
 
-  void setConfig(NanoUniversalInputConfig config, {String? scopeId}) {
+  void setConfig(
+    NanoUniversalInputConfig config, {
+    String? scopeId,
+    Object? owner,
+  }) {
     _activeScopeId = scopeId;
     if (scopeId != null) {
+      final sameOwner = owner == null || identical(_ownerByScope[scopeId], owner);
+      if (owner != null) _ownerByScope[scopeId] = owner;
       final prev = _byScope[scopeId];
-      if (prev != null && _sameData(prev, config)) {
-        // NAV-UI-AUDIT-01 — mismos DATOS: refrescar closures sin disparar rebuild innecesario
+      if (prev != null && sameOwner && _sameData(prev, config)) {
+        // NAV-UI-AUDIT-01 — mismos DATOS y mismo propietario: refrescar closures sin rebuild extra.
         _byScope[scopeId] = config;
         return;
       }
@@ -60,6 +67,8 @@ class NanoUniversalInputNotifier
       a.submitLabel == b.submitLabel &&
       a.hint == b.hint &&
       a.initialText == b.initialText &&
+      (a.onSubmit == null) == (b.onSubmit == null) &&
+      (a.onVoice == null) == (b.onVoice == null) &&
       a.isGenerating == b.isGenerating &&
       a.isListening == b.isListening &&
       a.isVoiceConversationActive == b.isVoiceConversationActive &&
@@ -69,10 +78,16 @@ class NanoUniversalInputNotifier
       identical(a.controller, b.controller) &&
       identical(a.focusNode, b.focusNode);
 
-  /// Olvida el slot del ámbito desmontado (ya no informa a la barra).
-  void removeScope(String scopeId, {NanoUniversalInputConfig? expected}) {
+  /// Olvida el slot del ámbito desmontado solo si sigue perteneciendo a [owner].
+  void removeScope(
+    String scopeId, {
+    NanoUniversalInputConfig? expected,
+    Object? owner,
+  }) {
+    if (owner != null && !identical(_ownerByScope[scopeId], owner)) return;
     // Un ámbito antiguo no puede borrar la entrada de otra pantalla con el mismo id.
     if (expected != null && !identical(_byScope[scopeId], expected)) return;
+    _ownerByScope.remove(scopeId);
     final removed = _byScope.remove(scopeId);
     if (_activeScopeId == scopeId) _activeScopeId = null;
     if (identical(state, removed)) reset();
@@ -99,3 +114,6 @@ final nanoUniversalInputProvider =
 /// Solicitud transitoria de dictado en 1 toque desde la barra colapsada.
 /// NanoNavSearchPanel la consume al expandirse para iniciar voz sin doble toque.
 final nanoVoiceDictationRequestProvider = StateProvider<bool>((ref) => false);
+
+/// Solicitud transitoria para abrir el menú + al expandir la barra universal.
+final nanoAttachSheetRequestProvider = StateProvider<bool>((ref) => false);

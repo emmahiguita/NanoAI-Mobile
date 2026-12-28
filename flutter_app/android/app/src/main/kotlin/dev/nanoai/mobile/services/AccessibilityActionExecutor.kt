@@ -25,9 +25,13 @@ internal object AccessibilityActionExecutor {
         return gestureTap(service, bounds.centerX(), bounds.centerY())
     }
 
-    /** Despacha un gesto de toque simple en `(x, y)` con duración configurable. */
+    /** Despacha un gesto de toque simple en `(x, y)` con passthrough sobre la burbuja. */
     fun gestureTap(service: AccessibilityService, x: Int, y: Int, durationMs: Int = 60): Boolean {
         if (x < 0 || y < 0) return false
+        NanoOverlayTouchPassthrough.prepareForGesture(
+            Rect((x - 16).coerceAtLeast(0), (y - 16).coerceAtLeast(0), x + 16, y + 16),
+            durationMs,
+        )
         val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs.toLong()))
@@ -35,7 +39,7 @@ internal object AccessibilityActionExecutor {
         return service.dispatchGesture(gesture, null, null)
     }
 
-    /** Despacha un gesto de deslizamiento lineal entre `(x1, y1)` y `(x2, y2)`. */
+    /** Despacha un deslizamiento lineal entre `(x1, y1)` y `(x2, y2)` con passthrough. */
     fun swipe(
         service: AccessibilityService,
         x1: Int,
@@ -45,6 +49,8 @@ internal object AccessibilityActionExecutor {
         durationMs: Int = 300,
     ): Boolean {
         if (x1 < 0 || y1 < 0 || x2 < 0 || y2 < 0) return false
+        val area = Rect(minOf(x1, x2), minOf(y1, y2), maxOf(x1, x2) + 1, maxOf(y1, y2) + 1)
+        NanoOverlayTouchPassthrough.prepareForGesture(area, durationMs)
         val path = Path().apply {
             moveTo(x1.toFloat(), y1.toFloat())
             lineTo(x2.toFloat(), y2.toFloat())

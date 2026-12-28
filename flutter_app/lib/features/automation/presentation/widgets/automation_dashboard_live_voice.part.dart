@@ -120,7 +120,9 @@ extension _AutomationDashboardLiveVoice on AutomationVoiceController {
         final activeNow = _active(generation);
         final ownedNow = voiceSession.isOwnedBy(_owner);
         if (!activeNow || !ownedNow) {
-          debugPrint('[voice-dash] break: active=$activeNow owned=$ownedNow');
+          debugPrint(
+            '[voice-dash] break: active=$activeNow owned=$ownedNow disposed=${voiceSession.isDisposed}',
+          );
           break;
         }
         final transcript = turn?.transcript.trim() ?? '';

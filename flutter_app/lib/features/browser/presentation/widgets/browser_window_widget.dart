@@ -3,16 +3,15 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nanoai/features/browser/application/browser_tab_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_thermal_guard.dart';
 import 'package:nanoai/features/browser/application/browser_webview_registry.dart';
 import 'package:nanoai/features/browser/domain/browser_tab_model.dart';
 import 'package:nanoai/features/browser/domain/browser_url_resolver.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_display_mode.dart';
-import 'package:nanoai/features/browser/presentation/widgets/browser_dual_split_view.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_focused_window.dart';
 import 'package:nanoai/features/browser/presentation/widgets/browser_options_launcher.dart';
-import 'package:nanoai/features/browser/presentation/widgets/browser_window_stack_view.dart';
 
 import '../../application/browser_devtools_telemetry.dart';
 import '../../application/browser_privacy_shield_notifier.dart';
@@ -21,7 +20,6 @@ import '../../infrastructure/browser_system_web_session.dart';
 import '../../infrastructure/browser_webkit_bridge.dart';
 import 'browser_system_session_notice.dart';
 
-part 'browser_window_mode_builders.part.dart';
 part 'browser_window_widget_actions.part.dart';
 
 /// Coordina pestañas con IndexedStack estable en modo focused para navegación fluida.
@@ -45,13 +43,15 @@ class BrowserWindowWidget extends ConsumerStatefulWidget {
 
 class _BrowserWindowWidgetState extends ConsumerState<BrowserWindowWidget> {
   final Set<String> _minimizedWindowIds = {};
-  late final ScrollController _scrollController;
   late final ProviderSubscription<BrowserTabState> _tabsSubscription;
   late final ProviderSubscription<BrowserPrivacyShieldState>
   _shieldSubscription;
   late final ProviderSubscription<bool> _devToolsSubscription;
   String? _maximizedWindowId;
   BrowserDisplayMode _displayMode = BrowserDisplayMode.focused;
+  static const _desktopPrefKey = 'nano_browser_desktop_mode_v1';
+  static const _darkWebPrefKey = 'nano_browser_dark_web_mode_v1';
+  // En móvil arranca en versión móvil (más rápida y fría); escritorio queda a 1 toque.
   bool _isDesktopMode =
       Platform.isWindows || Platform.isMacOS || Platform.isLinux;
   bool _isDarkModeWeb = false, _showFindInPage = false;
@@ -59,7 +59,7 @@ class _BrowserWindowWidgetState extends ConsumerState<BrowserWindowWidget> {
   @override
   void initState() {
     super.initState();
-    _scrollController = ScrollController();
+    unawaited(_loadDisplayPrefs());
     ref.read(browserThermalGuardProvider);
     _tabsSubscription = ref.listenManual(browserTabProvider, (prev, next) {
       _reconcileTabs(next);
@@ -118,7 +118,6 @@ class _BrowserWindowWidgetState extends ConsumerState<BrowserWindowWidget> {
     _tabsSubscription.close();
     _shieldSubscription.close();
     _devToolsSubscription.close();
-    _scrollController.dispose();
     super.dispose();
   }
 
@@ -128,8 +127,6 @@ class _BrowserWindowWidgetState extends ConsumerState<BrowserWindowWidget> {
     final tabState = ref.watch(browserTabProvider);
     final notifier = ref.read(browserTabProvider.notifier);
     final activeTab = tabState.activeTab;
-    final secondary = _buildSecondaryDisplayMode(tabState, notifier);
-    if (secondary != null) return secondary;
     return BrowserFocusedWindow(
       tabState: tabState,
       displayMode: _displayMode,
@@ -154,8 +151,7 @@ class _BrowserWindowWidgetState extends ConsumerState<BrowserWindowWidget> {
           ? (_) => widget.onFullscreen!()
           : _toggleMaximize,
       onNavigate: (id, url) => _onUrlSubmit(url, id),
-      onToggleDesktopMode: () =>
-          _mutate(() => _isDesktopMode = !_isDesktopMode),
+      onToggleDesktopMode: _toggleDesktopModePref,
     );
   }
 }

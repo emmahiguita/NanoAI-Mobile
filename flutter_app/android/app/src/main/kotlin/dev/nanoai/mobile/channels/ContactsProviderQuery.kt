@@ -29,13 +29,29 @@ internal object ContactsProviderQuery {
         val seenJids = mutableSetOf<String>()
         val seenNumbers = mutableSetOf<String>()
 
-        queryWhatsAppMimeContacts(context, contacts, seenJids, seenNumbers)
+        val hasPersonal = isPackageInstalled(context, "com.whatsapp")
+        val hasBusiness = isPackageInstalled(context, "com.whatsapp.w4b")
+        // Prioriza WhatsApp Normal si está instalado para evitar que filas w4b oculten com.whatsapp.
+        val orderedMimes = if (hasBusiness && !hasPersonal) {
+            listOf(WHATSAPP_MIME_BUSINESS, WHATSAPP_MIME_PERSONAL)
+        } else {
+            listOf(WHATSAPP_MIME_PERSONAL, WHATSAPP_MIME_BUSINESS)
+        }
+        for (mimeFilter in orderedMimes) {
+            queryWhatsAppMimeContacts(context, mimeFilter, hasPersonal, hasBusiness, contacts, seenJids, seenNumbers)
+        }
         queryGeneralPhoneContacts(context, contacts, seenJids, seenNumbers)
         return contacts
     }
 
+    private fun isPackageInstalled(context: Context, pkg: String): Boolean =
+        runCatching { context.packageManager.getPackageInfo(pkg, 0); true }.getOrDefault(false)
+
     private fun queryWhatsAppMimeContacts(
         context: Context,
+        mimeFilter: String,
+        hasPersonal: Boolean,
+        hasBusiness: Boolean,
         contacts: MutableList<Map<String, Any>>,
         seenJids: MutableSet<String>,
         seenNumbers: MutableSet<String>,
@@ -48,8 +64,8 @@ internal object ContactsProviderQuery {
             ContactsContract.Data.MIMETYPE,
             ContactsContract.RawContacts.ACCOUNT_TYPE,
         )
-        val selection = "${ContactsContract.Data.MIMETYPE} IN (?, ?)"
-        val selectionArgs = arrayOf(WHATSAPP_MIME_PERSONAL, WHATSAPP_MIME_BUSINESS)
+        val selection = "${ContactsContract.Data.MIMETYPE} = ?"
+        val selectionArgs = arrayOf(mimeFilter)
         val sortOrder = "${ContactsContract.Data.DISPLAY_NAME} COLLATE NOCASE ASC"
 
         try {
@@ -74,7 +90,12 @@ internal object ContactsProviderQuery {
                     val data1 = (if (data1Idx >= 0) c.getString(data1Idx) else null)?.trim() ?: ""
                     val mime = if (mimeIdx >= 0) c.getString(mimeIdx) ?: "" else ""
                     val accountType = if (accountTypeIdx >= 0) c.getString(accountTypeIdx) ?: "" else ""
-                    val isBusiness = mime.contains("w4b")
+                    // Solo etiqueta como Business si w4b está instalado (o Normal no está); evita forzar Business.
+                    val isBusiness = when {
+                        hasPersonal && !hasBusiness -> false
+                        hasBusiness && !hasPersonal -> true
+                        else -> mime.contains("w4b")
+                    }
 
                     val jid = data1.takeIf {
                         it.endsWith("@s.whatsapp.net", ignoreCase = true) || it.endsWith("@g.us", ignoreCase = true)

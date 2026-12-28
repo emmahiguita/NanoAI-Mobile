@@ -67,7 +67,8 @@ extension BrowserWebViewRendererEvents on BrowserWebViewLifecycleHandler {
     );
   }
 
-  /// Registra códigos HTTP >= 400 en DevTools y muestra error solo en main frame.
+  /// Registra códigos HTTP >= 400 en DevTools sin tapar el HTML real del sitio.
+  /// (Los fallos reales de transporte/DNS/SSL ya muestran error desde `onReceivedError`).
   void onReceivedHttpError(
     InAppWebViewController ctrl,
     WebResourceRequest request,
@@ -83,9 +84,6 @@ extension BrowserWebViewRendererEvents on BrowserWebViewLifecycleHandler {
     if (request.isForMainFrame != true) return;
     ref.read(browserTabProvider.notifier).updateTabById(
       tab.id,
-      hasError: true,
-      errorCode: code,
-      errorMessage: res.reasonPhrase ?? 'Error HTTP $code',
       isLoading: false,
     );
   }
@@ -136,20 +134,28 @@ extension BrowserWebViewRendererEvents on BrowserWebViewLifecycleHandler {
     final generation = _loadGeneration;
     final urlStr = reportedUrl = url.toString();
     try {
-      // Consultamos ambos estados de navegación en paralelo para reducir latencia IPC.
-      final [canBack, canFwd] = await Future.wait([
+      // Consultamos estado de navegación y título en paralelo para registrar SPAs (YouTube).
+      final results = await Future.wait<Object?>([
         ctrl.canGoBack(),
         ctrl.canGoForward(),
+        ctrl.getTitle(),
       ]);
+      final canBack = results[0] == true;
+      final canFwd = results[1] == true;
+      final title = (results[2] as String?)?.trim() ?? '';
       if (!owns(ctrl) || generation != _loadGeneration || reportedUrl != urlStr) {
         return;
       }
       ref.read(browserTabProvider.notifier).updateTabById(
         tab.id,
         url: urlStr,
+        title: title.isNotEmpty ? title : null,
         canGoBack: canBack,
         canGoForward: canFwd,
       );
+      if (!tab.hasIsolatedProfile && urlStr.startsWith('http')) {
+        ref.read(browserHistoryProvider.notifier).recordVisit(urlStr, title);
+      }
       _injectDomainCosmetics(ctrl, urlStr);
       final useDesktop = identity.usesDesktop(urlStr);
       unawaited(

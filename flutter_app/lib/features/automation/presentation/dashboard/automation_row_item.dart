@@ -25,6 +25,7 @@ class AutomationRowItem extends StatefulWidget {
     this.subtitle,
     this.onTap,
     this.statusWidget,
+    this.iconColor,
     this.horizontalPadding = 4.0,
   }) : assert(icon != null || customIcon != null);
 
@@ -34,6 +35,7 @@ class AutomationRowItem extends StatefulWidget {
   final String? subtitle;
   final VoidCallback? onTap;
   final Widget? statusWidget;
+  final Color? iconColor;
   final double horizontalPadding;
 
   @override
@@ -89,7 +91,7 @@ class _AutomationRowItemState extends State<AutomationRowItem> {
                       dimension: 28,
                       child: Center(
                         child: widget.customIcon ??
-                            Icon(widget.icon, size: 20, color: visual.text),
+                            Icon(widget.icon, size: 20, color: widget.iconColor ?? visual.text),
                       ),
                     ),
                   ),

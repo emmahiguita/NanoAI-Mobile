@@ -1,5 +1,15 @@
-// Conecta frases editables, hechos y políticas al único flujo de mensajería.
-// La identidad por evento impide que una notificación reutilizada bloquee todo el chat.
+// conversation_business_reply.dart
+//
+// QUÉ HACE:
+// Conecta las notificaciones entrantes de WhatsApp, WhatsApp Business y Telegram
+// con el motor comercial de Nano Negocios.
+//
+// CÓMO FUNCIONA:
+// Resuelve primero hechos editables (`BusinessConversationResolver`) y luego aplica
+// políticas, validación, traspaso humano y pedidos borrador en `NanoBusinessRuntime`.
+//
+// POR QUÉ EXISTE:
+// Mantiene una sola tubería comercial con deduplicación real por `eventId`.
 part of 'conversation_reply_composer.dart';
 
 extension _ConversationBusinessReply on RuntimeConversationReplyComposer {
@@ -28,14 +38,19 @@ extension _ConversationBusinessReply on RuntimeConversationReplyComposer {
       return (handled: false, draft: null);
     }
     final runtime = _businessRuntime ?? NanoBusinessRuntime(facts: facts);
+    final pkg = notification.packageName.toLowerCase();
+    final channel = pkg.contains('w4b')
+        ? 'whatsapp_business'
+        : pkg.contains('telegram')
+        ? 'telegram'
+        : 'whatsapp';
     final result = await runtime.processTurn(
       eventId: eventId,
       conversationId: conversationId,
       incomingText: fullText,
       factualReply: factual,
-      channel: notification.packageName.contains('w4b')
-          ? 'whatsapp_business'
-          : 'whatsapp',
+      channel: channel,
+      customerName: notification.title,
     );
     // Un duplicado es un turno atendido, no una invitación a generar otro envío.
     if (result?.isDuplicate == true) return (handled: true, draft: null);

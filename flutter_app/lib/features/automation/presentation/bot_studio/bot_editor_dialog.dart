@@ -11,7 +11,9 @@ import '../../application/bot/bot_skills_catalog.dart';
 import '../../domain/bot/bot_definition.dart';
 import '../../domain/bot/bot_permissions.dart';
 import '../../domain/bot/bot_role.dart';
+import '../../engine/bot/bot_knowledge_and_portability.dart';
 import '../../engine/messaging/tone_profile.dart';
+import 'bot_policy_section.dart';
 import 'bot_skills_selector.dart';
 
 /// Modal interactivo compacto estilo iOS/M3 para configurar un [BotDefinition].
@@ -30,16 +32,9 @@ class BotEditorDialog extends StatefulWidget {
 }
 
 class _BotEditorDialogState extends State<BotEditorDialog> {
-  static const _channelOptions = [
-    ('whatsapp', 'WhatsApp'),
-    ('whatsapp_business', 'W. Business'),
-    ('telegram', 'Telegram'),
-    ('telegram_bot', 'Telegram Bot API'),
-    ('app_ui', 'App UI'),
-  ];
-
   late final TextEditingController _nameCtrl;
   late final TextEditingController _descCtrl;
+  late final BotPolicyControllers _policyCtrls;
   late BotRole _role;
   late ToneWarmth _warmth;
   late List<String> _skillIds;
@@ -50,6 +45,7 @@ class _BotEditorDialogState extends State<BotEditorDialog> {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.bot.name);
     _descCtrl = TextEditingController(text: widget.bot.description);
+    _policyCtrls = BotPolicyControllers.fromBot(widget.bot);
     _role = widget.bot.role;
     _warmth = widget.bot.tone.warmth;
     _skillIds = widget.bot.skillIds.isNotEmpty
@@ -62,17 +58,15 @@ class _BotEditorDialogState extends State<BotEditorDialog> {
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
-    _descCtrl.dispose();
+    _nameCtrl.dispose(); _descCtrl.dispose(); _policyCtrls.dispose();
     super.dispose();
   }
 
-  void _onSave() {
+  BotDefinition _buildUpdatedBot() {
     final name = _nameCtrl.text.trim();
-    if (name.isEmpty) return;
     final desc = _descCtrl.text.trim();
-    final updated = widget.bot.copyWith(
-      name: name,
+    return _policyCtrls.applyTo(widget.bot.copyWith(
+      name: name.isEmpty ? widget.bot.name : name,
       role: _role,
       description: desc,
       goal: desc.isNotEmpty ? desc : _role.defaultGoal,
@@ -82,10 +76,26 @@ class _BotEditorDialogState extends State<BotEditorDialog> {
       permissions: BotPermissions.forSkills(
         skillIds: _skillIds,
         allowPaymentCreation: _role == BotRole.sales,
+        preserveBlockedTools: widget.bot.permissions.blockedTools,
       ),
       updatedAt: DateTime.now(),
-    );
-    Navigator.of(context).pop(updated);
+    ));
+  }
+
+  void _onSave() {
+    if (_nameCtrl.text.trim().isEmpty) return;
+    Navigator.of(context).pop(_buildUpdatedBot());
+  }
+
+  Future<void> _onImportJson() async {
+    try {
+      final imported = await BotKnowledgeAndPortability.importBotJson();
+      if (imported != null && mounted) Navigator.of(context).pop(imported);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al importar: $e')));
+      }
+    }
   }
 
   InputDecoration _fieldDecoration(String label) => InputDecoration(
@@ -109,18 +119,12 @@ class _BotEditorDialogState extends State<BotEditorDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  widget.bot.id.startsWith('bot_') ? 'Configurar Agente' : 'Editar Agente',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 20),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
+            Padding(
+              padding: const EdgeInsets.only(right: 36, bottom: 4),
+              child: Text(
+                widget.bot.id.startsWith('bot_') ? 'Configurar Agente' : 'Editar Agente',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
             ),
             const SizedBox(height: 8),
             TextField(controller: _nameCtrl, style: const TextStyle(fontSize: 13), decoration: _fieldDecoration('Nombre del Bot')),
@@ -142,25 +146,7 @@ class _BotEditorDialogState extends State<BotEditorDialog> {
             const SizedBox(height: 10),
             Text('Canales Habilitados', style: labelStyle),
             const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final (id, label) in _channelOptions)
-                  FilterChip(
-                    label: Text(label, style: const TextStyle(fontSize: 11.5)),
-                    selected: _channels.contains(id),
-                    visualDensity: VisualDensity.compact,
-                    onSelected: (on) => setState(() {
-                      if (on) {
-                        _channels.add(id);
-                      } else if (_channels.length > 1) {
-                        _channels.remove(id);
-                      }
-                    }),
-                  ),
-              ],
-            ),
+            BotChannelsPicker(selected: _channels, onChanged: (c) => setState(() => _channels = c)),
             const SizedBox(height: 10),
             Text('Calidez del Tono', style: labelStyle),
             const SizedBox(height: 6),
@@ -180,6 +166,12 @@ class _BotEditorDialogState extends State<BotEditorDialog> {
             Text('Habilidades Activas (sincroniza permisos RBAC)', style: labelStyle),
             const SizedBox(height: 6),
             BotSkillsSelector(selectedSkillIds: _skillIds, onChanged: (s) => setState(() => _skillIds = s)),
+            const SizedBox(height: 10),
+            BotPolicySection(
+              controllers: _policyCtrls,
+              onExportJson: () => BotKnowledgeAndPortability.exportBotJson(_buildUpdatedBot()),
+              onImportJson: _onImportJson,
+            ),
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,

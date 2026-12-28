@@ -10,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/performance/nano_device_performance_tier.dart';
 import '../../../core/performance/nano_performance_engine.dart';
 import '../../../core/services/device_metrics.dart';
+import '../../../core/services/ios_resource_optimizer.dart';
+import '../infrastructure/browser_webview_resume_guard.dart';
 import 'browser_network_policy_guard.dart';
 import 'browser_privacy_shield_notifier.dart';
 import 'browser_tab_notifier.dart';
@@ -70,6 +72,9 @@ class BrowserThermalGuardNotifier extends StateNotifier<BrowserThermalGuardState
       _thermalSub = NanoPerformanceEngine.instance.thermalEvents.listen(
         _onThermalEvent,
       );
+    } else if (!kIsWeb && Platform.isIOS) {
+      IosResourceOptimizer.instance.ecoModeNotifier.addListener(_onIosEcoChanged);
+      _onIosEcoChanged(applyNow: false);
     }
     await enforcePolicy();
   }
@@ -77,6 +82,15 @@ class BrowserThermalGuardNotifier extends StateNotifier<BrowserThermalGuardState
   void _syncSnapshots() {
     currentThermalEco = state.isThermalEco;
     currentBatteryGuard = state.autoBatteryThermalGuardEnabled;
+  }
+
+  void _onIosEcoChanged({bool applyNow = true}) {
+    if (!mounted) return;
+    final opt = IosResourceOptimizer.instance;
+    final s = opt.isThermalThrottled
+        ? NanoThermalStatus.severe
+        : (opt.isEcoMode ? NanoThermalStatus.moderate : NanoThermalStatus.none);
+    _onThermalEvent(ThermalEvent(status: s, rawStatus: s.index, name: s.name, threadScale: opt.isThermalThrottled ? 0.5 : (opt.isEcoMode ? 0.75 : 1.0)), applyNow: applyNow);
   }
 
   void _onThermalEvent(ThermalEvent ev, {bool applyNow = true}) {
@@ -127,7 +141,8 @@ class BrowserThermalGuardNotifier extends StateNotifier<BrowserThermalGuardState
     final effectiveHot = guardOn && state.tier != BrowserThermalTier.normal;
     final criticalHot = guardOn && state.tier == BrowserThermalTier.critical;
     _syncSnapshots();
-    unawaited(BrowserNetworkPolicyGuard.setWifiLowLatency(!_appInBackground && _browserVisible && !effectiveHot && !BrowserNetworkPolicyGuard.currentMetered));
+    // Evita retener WIFI_MODE_FULL_LOW_LATENCY permanente: permite PSM del radio Wi-Fi durante música.
+    unawaited(BrowserNetworkPolicyGuard.setWifiLowLatency(false));
 
     final budget = _resolveBrowserPowerBudget(
       guardOn: guardOn,
@@ -139,24 +154,11 @@ class BrowserThermalGuardNotifier extends StateNotifier<BrowserThermalGuardState
       requestedActiveId: activeTab,
     );
 
-    final res = await registry.applyPowerPolicy(
-      activeTabId: budget.activeId,
-      maxKeepAlives: budget.maxKeepAlives,
-      pauseInactive: budget.pauseInactive,
-      allowPauseLiveMessaging: criticalHot,
-    );
+    final res = await registry.applyPowerPolicy(activeTabId: budget.activeId, maxKeepAlives: budget.maxKeepAlives, pauseInactive: budget.pauseInactive, allowPauseLiveMessaging: criticalHot);
     if (!mounted) return;
-    state = state.copyWith(
-      pausedTabsCount: res.paused,
-      evictedTabsCount: state.evictedTabsCount + res.evicted,
-    );
+    state = state.copyWith(pausedTabsCount: res.paused, evictedTabsCount: state.evictedTabsCount + res.evicted);
     await _syncAndroidEco(effectiveHot);
-    await _syncControllersThermalEco(
-      registry: registry,
-      activeTabId: activeTab,
-      effectiveHot: effectiveHot,
-      browserHidden: _appInBackground || !_browserVisible,
-    );
+    await _syncControllersThermalEco(registry: registry, activeTabId: activeTab, effectiveHot: effectiveHot, browserHidden: _appInBackground || !_browserVisible);
   }
 
   @override
@@ -164,6 +166,12 @@ class BrowserThermalGuardNotifier extends StateNotifier<BrowserThermalGuardState
     final bg = state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached;
+    if (state == AppLifecycleState.resumed && _browserVisible) {
+      unawaited(BrowserWebViewResumeGuard.recoverActiveTab(
+        registry: _ref.read(browserWebViewRegistryProvider),
+        activeTabId: _ref.read(browserTabProvider).activeTabId,
+      ));
+    }
     if (bg == _appInBackground) return;
     _appInBackground = bg;
     unawaited(enforcePolicy());
@@ -172,19 +180,17 @@ class BrowserThermalGuardNotifier extends StateNotifier<BrowserThermalGuardState
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (!kIsWeb && Platform.isIOS) {
+      IosResourceOptimizer.instance.ecoModeNotifier.removeListener(_onIosEcoChanged);
+    }
     unawaited(_thermalSub?.cancel());
     if (_ecoModeApplied && !kIsWeb && Platform.isAndroid) {
-      unawaited(
-        NanoPerformanceEngine.instance.setMode(
-          _previousMode ?? NanoPerformanceMode.balanced,
-        ),
-      );
+      unawaited(NanoPerformanceEngine.instance.setMode(_previousMode ?? NanoPerformanceMode.balanced));
     }
     super.dispose();
   }
 }
 
-final browserThermalGuardProvider =
-    StateNotifierProvider<BrowserThermalGuardNotifier, BrowserThermalGuardState>(
-      (ref) => BrowserThermalGuardNotifier(ref),
-    );
+final browserThermalGuardProvider = StateNotifierProvider<BrowserThermalGuardNotifier, BrowserThermalGuardState>(
+  (ref) => BrowserThermalGuardNotifier(ref),
+);

@@ -54,6 +54,7 @@ class _WhatsAppWebBackgroundHostState
           child: ExcludeSemantics(
             child: IgnorePointer(
               child: WhatsAppWebViewContainer(
+                key: ValueKey('wa-bg-${WhatsAppWebSessionOwnership.generation}'),
                 keepAlive: WhatsAppWebSessionOwnership.effectiveKeepAlive,
                 hasCreatedPersistentWebView:
                     WhatsAppWebSessionOwnership.effectiveCreated,
@@ -85,7 +86,12 @@ class _WhatsAppWebBackgroundHostState
                 onRendererLost: () {
                   WhatsAppWebSessionOwnership.resetAfterRendererCrash();
                   whatsAppWebBridgeController.detachController();
-                  if (mounted) setState(() => _uiReady = false);
+                  if (!mounted) return;
+                  // Recrea el PlatformView con nueva Key en el siguiente ciclo inactivo.
+                  setState(() => _uiReady = false);
+                  SchedulerBinding.instance.scheduleTask<void>(() {
+                    if (mounted) setState(() => _uiReady = true);
+                  }, Priority.idle);
                 },
               ),
             ),

@@ -10,7 +10,6 @@ import 'nano_nav_mode_provider.dart';
 import 'nano_destination.dart';
 import 'nano_dock_geometry.dart';
 import 'nano_multi_use_nav_bar.dart';
-import 'nano_nav_mini_pill.dart';
 import 'nano_universal_input.dart';
 
 class NanoBottomDock extends ConsumerWidget {
@@ -67,42 +66,10 @@ class NanoBottomDock extends ConsumerWidget {
     if (drawerOpen ||
         localDrawerOpen ||
         (!navigationVisible &&
-            (minimized ||
-                (!searchExpanded && inputConfig.toolControls == null)))) {
+            (!searchExpanded && inputConfig.toolControls == null))) {
       return const SizedBox.shrink();
     }
-    return AnimatedSwitcher(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 220),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (current, previous) => Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.bottomCenter,
-        children: [
-          for (final child in previous)
-            IgnorePointer(child: ExcludeSemantics(child: child)),
-          if (current != null) current,
-        ],
-      ),
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.96, end: 1.0).animate(animation),
-          child: child,
-        ),
-      ),
-      child: minimized
-          ? NanoNavMiniPill(
-              key: const ValueKey('minimized'),
-              semanticLabel: 'Mostrar navegación',
-              toolContext: inputConfig.toolContext,
-              destination: destination ?? NanoDestination.automation,
-              onExpand: onShowNavigation,
-            )
-          : _expandedDock(context),
-    );
+    return _expandedDock(context);
   }
 
   /// Conserva la capsula anclada y adapta su ancho a móvil, tablet y escritorio.
@@ -114,12 +81,6 @@ class NanoBottomDock extends ConsumerWidget {
     return Listener(
       key: const ValueKey('expanded'),
       onPointerDown: (_) {
-        if (!searchExpanded) onDragStart();
-      },
-      onPointerUp: (_) {
-        if (!searchExpanded) onPointerDown();
-      },
-      onPointerCancel: (_) {
         if (!searchExpanded) onPointerDown();
       },
       child: AnimatedContainer(
@@ -129,6 +90,7 @@ class NanoBottomDock extends ConsumerWidget {
         curve: Curves.easeOutCubic,
         width: width,
         child: NanoMultiUseNavBar(
+          // Mantiene la cápsula anclada mientras el frame mide el gesto hacia drawer.
           dragOffset: Offset.zero,
           onDragStart: onDragStart,
           onDragUpdate: onDragUpdate,

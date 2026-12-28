@@ -33,15 +33,18 @@ class BrowserCredentialTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isCurrentSite ? const Color(0xFF0F2338) : const Color(0xFF131D2E),
+        color: isCurrentSite
+            ? scheme.primaryContainer.withValues(alpha: 0.35)
+            : scheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: isCurrentSite
-              ? const Color(0xFF0284C7).withValues(alpha: 0.7)
-              : const Color(0xFF1E293B),
+              ? scheme.primary.withValues(alpha: 0.6)
+              : scheme.outlineVariant.withValues(alpha: 0.45),
           width: isCurrentSite ? 1.4 : 1.0,
         ),
       ),
@@ -54,23 +57,23 @@ class BrowserCredentialTile extends StatelessWidget {
               Container(
                 width: 24,
                 height: 24,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Color(0xFF1E293B),
+                  color: scheme.primary.withValues(alpha: 0.14),
                 ),
                 alignment: Alignment.center,
                 child: Icon(
                   BrowserSiteTheme.getBrandIcon(credential.domain),
                   size: 13,
-                  color: const Color(0xFF38BDF8),
+                  color: scheme.primary,
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   credential.domain,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: scheme.onSurface,
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
                   ),
@@ -83,18 +86,18 @@ class BrowserCredentialTile extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7),
+                      color: scheme.primary,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.bolt_rounded, color: Colors.white, size: 13),
-                        SizedBox(width: 3),
+                        Icon(Icons.bolt_rounded, color: scheme.onPrimary, size: 13),
+                        const SizedBox(width: 3),
                         Text(
                           'Rellenar',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: scheme.onPrimary,
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                           ),

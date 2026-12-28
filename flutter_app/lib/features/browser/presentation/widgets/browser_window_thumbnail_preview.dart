@@ -33,12 +33,15 @@ class BrowserWindowThumbnailPreview extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           if (previewImage != null)
-            Image.memory(
-              previewImage!,
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
-              gaplessPlayback: true,
-              filterQuality: FilterQuality.medium,
+            ColoredBox(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              child: Image.memory(
+                previewImage!,
+                fit: BoxFit.fitWidth,
+                alignment: Alignment.topCenter,
+                gaplessPlayback: true,
+                filterQuality: FilterQuality.medium,
+              ),
             )
           else
             _FallbackPreview(tab: tab, isDark: isDark),

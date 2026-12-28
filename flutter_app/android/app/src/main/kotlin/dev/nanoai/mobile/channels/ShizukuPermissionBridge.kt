@@ -65,6 +65,7 @@ internal class ShizukuPermissionBridge(
         }
         pendingPermissionResult?.error("activity_destroyed", "Activity destruida antes de responder Shizuku", null)
         pendingPermissionResult = null
+        userServiceRunner.close()
     }
 
     /** Consulta pasivamente instalación, binder activo y permiso concedido en Shizuku. */

@@ -40,8 +40,9 @@ abstract final class BrowserWebViewRequestHandler {
       return null;
     }
     if (request.isForMainFrame == true) {
-      // Registra también el documento HTML principal en DevTools sin bloquearlo aquí.
-      if (uri.scheme == 'http' || uri.scheme == 'https') {
+      // Registra el documento HTML principal solo si DevTools está activo.
+      if (telemetry.isCaptureActive &&
+          (uri.scheme == 'http' || uri.scheme == 'https')) {
         telemetry.onNativeRequestIntercepted(
           tabId: handler.tab.id,
           url: uri.toString(),
@@ -78,7 +79,8 @@ abstract final class BrowserWebViewRequestHandler {
       },
     );
 
-    if (uri.scheme == 'http' || uri.scheme == 'https') {
+    if (telemetry.isCaptureActive &&
+        (uri.scheme == 'http' || uri.scheme == 'https')) {
       telemetry.onNativeRequestIntercepted(
         tabId: handler.tab.id,
         url: uri.toString(),

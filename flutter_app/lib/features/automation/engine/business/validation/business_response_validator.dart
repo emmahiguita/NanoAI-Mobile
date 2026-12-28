@@ -128,6 +128,9 @@ class BusinessResponseValidator {
   }
 
   BusinessValidationResult _validatePolicyQuery(PolicyQueryAction a) {
+    if (a.policyTopic.startsWith('product_info:')) {
+      return _validateProductInfo(a.policyTopic.substring('product_info:'.length));
+    }
     final topic = a.policyTopic.toLowerCase();
     String reply = '';
 

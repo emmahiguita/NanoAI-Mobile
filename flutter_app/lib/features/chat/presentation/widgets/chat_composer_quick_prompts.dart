@@ -22,40 +22,29 @@ class ChatComposerQuickPrompts extends StatelessWidget {
     super.key,
     required this.colors,
     required this.onPromptSelected,
+    this.onOpenTerminal,
   });
 
   final NanoColors colors;
   final ValueChanged<String> onPromptSelected;
+  final VoidCallback? onOpenTerminal;
 
+  // Mantiene solo accesos rápidos distintos a los de `EmptyChat` (sin repetir hardware/rendimiento).
   static const _commonPrompts = [
     (CupertinoIcons.cloud_sun, 'Clima y radar', '¿Cómo está el radar meteorológico y clima actual?'),
     (CupertinoIcons.chat_bubble_2, 'WhatsApp', '¿Cuáles son los mensajes más recientes del Centro de Mensajería?'),
-    (CupertinoIcons.chevron_left_slash_chevron_right, 'Terminal CLI', 'Explícame qué comandos rápidos puedo ejecutar en el Terminal de Nano.'),
-    (CupertinoIcons.speedometer, 'Rendimiento TPS', 'Analiza el rendimiento actual de inferencia y uso de memoria.'),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final platform = Theme.of(context).platform;
-    final isDesktop =
-        platform == TargetPlatform.windows ||
-        platform == TargetPlatform.linux ||
-        platform == TargetPlatform.macOS;
-    final hardwarePrompt = isDesktop
-        ? (
-            CupertinoIcons.desktopcomputer,
-            'Estado PC',
-            '¿Cómo está el uso de CPU, RAM y motor local en mi PC?',
-          )
-        : (
-            CupertinoIcons.battery_charging,
-            'Estado hardware',
-            '¿Cómo está la batería, CPU y temperatura del teléfono?',
-          );
-    final prompts = [hardwarePrompt, ..._commonPrompts];
+    final prompts = [
+      if (onOpenTerminal != null)
+        (CupertinoIcons.chevron_left_slash_chevron_right, 'Terminal', null),
+      ..._commonPrompts,
+    ];
     final chipBg = Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.65);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 4),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -64,26 +53,32 @@ class ChatComposerQuickPrompts extends StatelessWidget {
           children: [
             for (final p in prompts)
               Padding(
-                padding: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsets.only(right: 5),
                 child: ActionChip(
-                  avatar: Icon(p.$1, size: 13.5, color: colors.onSurfaceVariant),
+                  avatar: Icon(p.$1, size: 12, color: colors.onSurfaceVariant),
                   label: Text(
                     p.$2,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: colors.onSurface,
                     ),
                   ),
                   backgroundColor: chipBg,
-                  visualDensity: VisualDensity.compact,
+                  visualDensity: const VisualDensity(vertical: -2, horizontal: -1),
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.30), width: 0.8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.28), width: 0.75),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                   onPressed: () {
                     HapticFeedback.selectionClick();
-                    onPromptSelected(p.$3);
+                    final prompt = p.$3;
+                    if (prompt == null) {
+                      onOpenTerminal?.call();
+                    } else {
+                      onPromptSelected(prompt);
+                    }
                   },
                 ),
               ),

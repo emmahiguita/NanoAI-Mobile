@@ -9,6 +9,7 @@ Widget _buildBackgroundAutomationSettings({
   required Map<dynamic, dynamic> status,
   required bool sawWhatsAppNotification,
   required bool remoteInputReady,
+  bool diagnosticsOnly = false,
   required Future<void> Function() onRefresh,
   required Future<void> Function(bool enabled) onSetEnabled,
   required Future<void> Function() onOpenListenerSettings,
@@ -46,27 +47,66 @@ Widget _buildBackgroundAutomationSettings({
   final backgroundReady =
       enabled && listenerGranted && batteryIgnored && postNotificationsGranted;
 
+  if (!diagnosticsOnly) {
+    return SettingsCard(
+      children: [
+        SettingsRow(
+          icon: modelSelected
+              ? Icons.check_circle_outline_rounded
+              : Icons.error_outline_rounded,
+          title: 'Motor / Modelo para responder',
+          subtitle: modelSelected
+              ? '$selectedModelName · Activo para UI y segundo plano (toca para cambiar Local/API)'
+              : settings.automationModelMode ==
+                    AutomationModelMode.deterministicOnly
+              ? 'Modo determinista (IA apagada): toca para activar Local o API'
+              : 'Toca para elegir Modelo Local, Antigravity CLI (agy) o API Cloud',
+          trailing: ValueBadge(label: modelSelected ? 'LISTO' : 'ELEGIR'),
+          onTap: () =>
+              AutomationSettingsPickers.pickAutomationModelMode(context, ref),
+          showChevron: true,
+        ),
+        if (Platform.isIOS)
+          ..._buildIosBackgroundAutomationRows(
+            context: context,
+            postNotificationsGranted: postNotificationsGranted,
+            runtimeRunning: runtimeRunning,
+            pending: pending,
+            onRefresh: onRefresh,
+            onOpenOwnNotificationSettings: onOpenOwnNotificationSettings,
+          )
+        else ...[
+          SettingsRow(
+            icon: enabled ? Icons.phonelink_erase : Icons.phone_android,
+            title: 'Procesar en segundo plano',
+            subtitle: enabled
+                ? 'Responder con Nano cerrada y pantalla apagada'
+                : 'Solo con Nano abierta',
+            trailing: Switch(value: enabled, onChanged: onSetEnabled),
+            showChevron: false,
+          ),
+          SettingsRow(
+            icon: Icons.edit_note_rounded,
+            title: 'Borradores IA en notificaciones',
+            subtitle: draftNotifications
+                ? 'Al llegar un mensaje Nano redacta un borrador (no lo envía)'
+                : 'Apagado: Nano no publica borradores al recibir mensajes',
+            trailing: Switch(
+              value: draftNotifications,
+              onChanged: onSetDraftNotifications,
+            ),
+            showChevron: false,
+          ),
+        ],
+      ],
+    );
+  }
+
   return SettingsCard(
     children: [
       SettingsRow(
-        icon: modelSelected
-            ? Icons.check_circle_outline_rounded
-            : Icons.error_outline_rounded,
-        title: '1. Motor / Modelo para responder',
-        subtitle: modelSelected
-            ? '$selectedModelName · Activo para UI y segundo plano (toca para cambiar Local/API)'
-            : settings.automationModelMode ==
-                  AutomationModelMode.deterministicOnly
-            ? 'Modo determinista (IA apagada): toca para activar Local o API'
-            : 'Toca para elegir Modelo Local, Antigravity CLI (agy) o API Cloud',
-        trailing: ValueBadge(label: modelSelected ? 'LISTO' : 'ELEGIR'),
-        onTap: () =>
-            AutomationSettingsPickers.pickAutomationModelMode(context, ref),
-        showChevron: true,
-      ),
-      SettingsRow(
         icon: runtimeReady ? Icons.memory_rounded : Icons.memory_outlined,
-        title: '2. Estado del motor',
+        title: 'Estado del motor',
         subtitle: isRemoteActive
             ? '${remoteCfg.targetLabel} conectado y listo (0 MB RAM local)'
             : runtimeReady
@@ -83,106 +123,78 @@ Widget _buildBackgroundAutomationSettings({
         ),
         showChevron: false,
       ),
-      if (Platform.isIOS)
-        ..._buildIosBackgroundAutomationRows(
-          context: context,
-          postNotificationsGranted: postNotificationsGranted,
-          runtimeRunning: runtimeRunning,
-          pending: pending,
-          onRefresh: onRefresh,
-          onOpenOwnNotificationSettings: onOpenOwnNotificationSettings,
-        )
-      else ...[
-      SettingsRow(
-        icon: backgroundReady
-            ? Icons.cloud_done_outlined
-            : Icons.cloud_off_outlined,
-        title: '3. Capacidad en segundo plano',
-        subtitle: backgroundReady
-            ? 'Runtime, avisos propios, listener y batería habilitados'
-            : 'Activa runtime, avisos propios, listener y exención de batería',
-        trailing: ValueBadge(label: backgroundReady ? 'LISTO' : 'FALTA'),
-        showChevron: false,
-      ),
-      SettingsRow(
-        icon: remoteInputReady ? Icons.reply_all_rounded : Icons.reply_outlined,
-        title: '4. Respuesta RemoteInput',
-        subtitle: remoteInputReady
-            ? 'Android expone una acción de respuesta compatible'
-            : sawWhatsAppNotification
-            ? 'La notificación activa no permite respuesta directa'
-            : 'Pendiente de observar una notificación de WhatsApp',
-        trailing: ValueBadge(
-          label: remoteInputReady
-              ? 'LISTO'
+      if (!Platform.isIOS) ...[
+        SettingsRow(
+          icon: backgroundReady
+              ? Icons.cloud_done_outlined
+              : Icons.cloud_off_outlined,
+          title: 'Capacidad en segundo plano',
+          subtitle: backgroundReady
+              ? 'Runtime, avisos propios, listener y batería habilitados'
+              : 'Activa runtime, avisos propios, listener y exención de batería',
+          trailing: ValueBadge(label: backgroundReady ? 'LISTO' : 'FALTA'),
+          showChevron: false,
+        ),
+        SettingsRow(
+          icon: remoteInputReady
+              ? Icons.reply_all_rounded
+              : Icons.reply_outlined,
+          title: 'Respuesta RemoteInput',
+          subtitle: remoteInputReady
+              ? 'Android expone una acción de respuesta compatible'
               : sawWhatsAppNotification
-              ? 'NO'
-              : 'PENDIENTE',
+              ? 'La notificación activa no permite respuesta directa'
+              : 'Pendiente de observar una notificación',
+          trailing: ValueBadge(
+            label: remoteInputReady
+                ? 'LISTO'
+                : sawWhatsAppNotification
+                ? 'NO'
+                : 'PENDIENTE',
+          ),
+          onTap: onRefresh,
+          showChevron: false,
         ),
-        onTap: onRefresh,
-        showChevron: false,
-      ),
-      SettingsRow(
-        icon: enabled ? Icons.phonelink_erase : Icons.phone_android,
-        title: 'Procesar en segundo plano',
-        subtitle: enabled
-            ? 'Responder con Nano cerrada y pantalla apagada'
-            : 'Solo con Nano abierta',
-        trailing: Switch(value: enabled, onChanged: onSetEnabled),
-        showChevron: false,
-      ),
-      SettingsRow(
-        icon: Icons.edit_note_rounded,
-        title: 'Borradores IA en notificaciones',
-        subtitle: draftNotifications
-            ? 'Al llegar un mensaje Nano redacta un borrador según la conversación (no lo envía)'
-            : 'Apagado: Nano no redacta ni publica borradores al recibir mensajes',
-        trailing: Switch(
-          value: draftNotifications,
-          onChanged: onSetDraftNotifications,
+        SettingsRow(
+          icon: Icons.mark_chat_unread_outlined,
+          title: 'Notificaciones propias de Nano',
+          subtitle: postNotificationsGranted
+              ? 'Activas — avisos de reglas, borradores y confirmaciones'
+              : 'Bloqueadas en Android — toca para activarlas',
+          trailing: ValueBadge(label: postNotificationsGranted ? 'SÍ' : 'FALTA'),
+          onTap: onOpenOwnNotificationSettings,
+          showChevron: false,
         ),
-        showChevron: false,
-      ),
-      SettingsRow(
-        icon: Icons.mark_chat_unread_outlined,
-        title: 'Notificaciones propias de Nano',
-        subtitle: postNotificationsGranted
-            ? 'Activas — avisos de reglas, borradores y confirmaciones'
-            : 'Bloqueadas en Android — toca para activarlas',
-        trailing: ValueBadge(label: postNotificationsGranted ? 'SÍ' : 'FALTA'),
-        onTap: onOpenOwnNotificationSettings,
-        showChevron: false,
-      ),
-      SettingsRow(
-        icon: Icons.notifications_active_outlined,
-        title: 'Acceso a notificaciones',
-        subtitle: listenerGranted
-            ? 'Concedido — Nano ve los mensajes entrantes'
-            : 'Necesario para ver los mensajes entrantes',
-        trailing: ValueBadge(label: listenerGranted ? 'SÍ' : 'FALTA'),
-        onTap: onOpenListenerSettings,
-        showChevron: false,
-      ),
-      SettingsRow(
-        icon: Icons.battery_std,
-        title: 'Exención de batería',
-        subtitle: batteryIgnored
-            ? 'Concedida — el sistema permite trabajar en segundo plano'
-            : 'Android bloquea el arranque sin ella: toca para concederla',
-        trailing: ValueBadge(label: batteryIgnored ? 'SÍ' : 'FALTA'),
-        onTap: onOpenBatteryExemption,
-        showChevron: false,
-      ),
-      SettingsRow(
-        icon: Icons.inbox_outlined,
-        title: runtimeRunning ? 'Procesando ahora' : 'En reposo',
-        subtitle: pending == 0
-            ? 'Sin mensajes en cola'
-            : '$pending mensaje(s) en cola',
-        trailing: ValueBadge(label: runtimeRunning ? 'ACTIVO' : 'REPOSO'),
-        onTap: onRefresh,
-        showChevron: false,
-      ),
+        SettingsRow(
+          icon: Icons.notifications_active_outlined,
+          title: 'Acceso a notificaciones',
+          subtitle: listenerGranted
+              ? 'Concedido — Nano ve los mensajes entrantes'
+              : 'Necesario para ver los mensajes entrantes',
+          trailing: ValueBadge(label: listenerGranted ? 'SÍ' : 'FALTA'),
+          onTap: onOpenListenerSettings,
+          showChevron: false,
+        ),
+        SettingsRow(
+          icon: Icons.battery_std,
+          title: 'Exención de batería',
+          subtitle: batteryIgnored
+              ? 'Concedida — el sistema permite trabajar en segundo plano'
+              : 'Android bloquea el arranque sin ella: toca para concederla',
+          trailing: ValueBadge(label: batteryIgnored ? 'SÍ' : 'FALTA'),
+          onTap: onOpenBatteryExemption,
+          showChevron: false,
+        ),
+        SettingsRow(
+          icon: Icons.inbox_outlined,
+          title: runtimeRunning ? 'Procesando ahora' : 'En reposo',
+          subtitle: pending == 0
+              ? 'Sin mensajes en cola'
+              : '$pending mensaje(s) en cola',
+          trailing: ValueBadge(label: runtimeRunning ? 'ACTIVO' : 'REPOSO'),
+          onTap: onRefresh,
+          showChevron: false,
+        ),
       ],
     ],
   );

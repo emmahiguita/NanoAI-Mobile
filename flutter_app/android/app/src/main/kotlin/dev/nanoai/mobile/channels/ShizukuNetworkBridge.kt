@@ -23,6 +23,9 @@ internal class ShizukuNetworkBridge(
         Handler(Looper.getMainLooper()),
     )
 
+    /** Libera conexiones Shizuku activas al destruir la Activity. */
+    fun close() = runner.close()
+
     /** Devuelve `ip neigh show` (IP/MAC/interfaz/estado) o "" si falla. */
     fun neighbors(result: MethodChannel.Result) {
         if (rejectIfPlayStore(result)) return

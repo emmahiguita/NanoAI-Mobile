@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nanoai/core/platform/browser_web_compatibility_bridge.dart';
 import 'package:nanoai/core/platform/nano_desktop_interaction_layer.dart';
 
 import '../../domain/whatsapp_media_payload.dart';
@@ -18,10 +19,12 @@ import 'whatsapp_web_adapter.dart';
 import 'scripts/whatsapp_web_navigation_scripts.dart';
 import 'whatsapp_web_session_ownership.dart';
 import 'whatsapp_web_chat_request.dart';
+import 'whatsapp_web_zoom_prefs.dart';
 
 import 'widgets/whatsapp_web_app_bar.dart';
 import 'widgets/whatsapp_web_view_container.dart';
 
+part 'whatsapp_web_keyboard_sync.part.dart';
 part 'whatsapp_web_screen_layout.dart';
 part 'whatsapp_web_requested_chat.dart';
 
@@ -38,7 +41,7 @@ class WhatsAppWebScreen extends ConsumerStatefulWidget {
     String? chatAlias,
   }) async {
     if (WhatsAppWebSessionOwnership.foreground.value) return;
-    WhatsAppWebSessionOwnership.foreground.value = true;
+    WhatsAppWebSessionOwnership.acquireForeground();
     try {
       await WidgetsBinding.instance.endOfFrame;
       if (!context.mounted) return;
@@ -50,7 +53,7 @@ class WhatsAppWebScreen extends ConsumerStatefulWidget {
       // Pop completa antes de retirar el overlay; espera la disposición real.
       await route.completed;
     } finally {
-      WhatsAppWebSessionOwnership.foreground.value = false;
+      WhatsAppWebSessionOwnership.releaseForeground();
     }
   }
 
@@ -70,6 +73,8 @@ class _WhatsAppWebScreenState extends ConsumerState<WhatsAppWebScreen> {
   bool _manualModeOverride = false;
   Timer? _resizeDebounce;
   double _lastAppliedDesktopZoom = 1.0;
+  double _mobileZoom = WhatsAppWebZoomPrefs.defaultScale;
+  bool? _lastTabletLayout;
   bool _openingRequestedChat = false, _requestedChatReady = false;
   bool _pendingAttachMenuOpen = false, _lastKeyboardOpen = false;
   String? _requestedChatError;
@@ -79,6 +84,9 @@ class _WhatsAppWebScreenState extends ConsumerState<WhatsAppWebScreen> {
   @override
   void initState() {
     super.initState();
+    // Reclama titularidad visible incluso si se monta vía GoRouter o Split Workspace.
+    WhatsAppWebSessionOwnership.acquireForeground();
+    unawaited(_loadSavedMobileZoom());
     _session = whatsAppWebBridgeController.currentSession;
     _sessionSubscription = whatsAppWebBridgeController.sessionStream.listen((
       session,
@@ -95,6 +103,10 @@ class _WhatsAppWebScreenState extends ConsumerState<WhatsAppWebScreen> {
     _sessionSubscription?.cancel();
     unawaited(_adapter.suspendDomObserver());
     _adapter.detachController();
+    if (!WhatsAppWebSessionOwnership.supportsKeepAlive) {
+      whatsAppWebBridgeController.detachController();
+    }
+    WhatsAppWebSessionOwnership.releaseForeground();
     super.dispose();
   }
 
@@ -117,46 +129,26 @@ class _WhatsAppWebScreenState extends ConsumerState<WhatsAppWebScreen> {
     }
   }
 
-  Future<void> _toggleDisplayMode({required bool useTabletLayout}) async {
-    HapticFeedback.selectionClick();
-    _manualModeOverride = true;
+  Future<void> _synchronizeAttachedView({required bool useTabletLayout}) async {
+    // Un refresh o cambio de modo borra el `zoom` inline: reinyectarlo siempre.
+    _lastAppliedDesktopZoom = -1;
+    _lastTabletLayout = useTabletLayout;
     if (_isOriginalMode) {
-      await _adapter.applyResponsiveCss(useTabletLayout: useTabletLayout);
-      if (!mounted) return;
-      setState(() => _isOriginalMode = false);
-      await _adapter.setupDomObserver(
+      await _adapter.restoreOriginalMode(
+        isNativeDesktop: _isDesktopHost,
         onNavChanged: (_) {
           if (mounted) setState(() {});
         },
       );
     } else {
-      await _adapter.restoreOriginalMode(isNativeDesktop: _isDesktopHost);
-      if (!mounted) return;
-      setState(() => _isOriginalMode = true);
+      await _adapter.applyResponsiveCss(useTabletLayout: useTabletLayout);
+      await _adapter.setupDomObserver(
+        onNavChanged: (_) {
+          if (mounted) setState(() {});
+        },
+      );
     }
-  }
-
-  Future<void> _synchronizeAttachedView({required bool useTabletLayout}) async {
-    // Un refresh o cambio de modo borra el `zoom` inline: reinyectarlo siempre.
-    _lastAppliedDesktopZoom = -1;
-    if (_isOriginalMode) {
-      await _adapter.restoreOriginalMode(isNativeDesktop: _isDesktopHost);
-      if (_isDesktopHost && _webViewController != null) {
-        final dz = (ref.read(nanoDesktopZoomProvider) / 0.90).clamp(0.65, 1.50);
-        _lastAppliedDesktopZoom = dz;
-        await _webViewController!.evaluateJavascript(
-          source: WhatsAppWebNavigationScripts.buildDesktopZoomScript(dz),
-        );
-      }
-      await _openRequestedChat();
-      return;
-    }
-    await _adapter.applyResponsiveCss(useTabletLayout: useTabletLayout);
-    await _adapter.setupDomObserver(
-      onNavChanged: (_) {
-        if (mounted) setState(() {});
-      },
-    );
+    await _applyActiveZoom();
     await _openRequestedChat();
   }
 

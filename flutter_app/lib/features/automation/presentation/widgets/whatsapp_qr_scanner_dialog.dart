@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:nanoai/core/services/nano_runtime_api.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -67,10 +68,8 @@ class _WhatsAppQrScannerDialogState extends State<WhatsAppQrScannerDialog> {
         bytesToScan != null &&
         bytesToScan.isNotEmpty) {
       try {
-        final res = await const MethodChannel(
-          'com.nanoai/agent',
-        ).invokeMethod('scanQr', {'png': bytesToScan});
-        if (res is List && res.isNotEmpty) {
+        final res = await NanoRuntimeApi.instance.agentScanQr(bytesToScan);
+        if (res.isNotEmpty) {
           decoded =
               (Map<String, dynamic>.from(res.first as Map))['rawValue']
                   as String?;
@@ -106,10 +105,8 @@ class _WhatsAppQrScannerDialogState extends State<WhatsAppQrScannerDialog> {
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/nano_whatsapp_qr.png');
       await file.writeAsBytes(bytes);
-      final ok = await const MethodChannel(
-        'com.nanoai/agent',
-      ).invokeMethod('openGoogleLens', {'filePath': file.path});
-      if (ok != true) await _shareQrImage();
+      final ok = await NanoRuntimeApi.instance.agentOpenGoogleLens(file.path);
+      if (!ok) await _shareQrImage();
     } catch (_) {
       await _shareQrImage();
     }

@@ -14,6 +14,11 @@
 library;
 
 final class BotPermissions {
+  static const Set<String> _androidUiTools = {
+    'tap', 'scroll', 'write', 'screen', 'read_screen', 'swipe',
+    'long_press', 'back', 'home', 'recents', 'resolve',
+  };
+
   final bool allowLinuxExec;
   final bool allowAndroidUiAutomation;
   final bool allowBrowserAutomation;
@@ -58,6 +63,10 @@ final class BotPermissions {
     blockedTools: [
       'linux.raw_exec',
       'shizuku.exec',
+      'tap',
+      'write',
+      'swipe',
+      'long_press',
       'android.tap',
       'android.shell',
     ],
@@ -83,6 +92,7 @@ final class BotPermissions {
   factory BotPermissions.forSkills({
     required List<String> skillIds,
     bool allowPaymentCreation = false,
+    List<String> preserveBlockedTools = const [],
   }) {
     final skills = skillIds.toSet();
     final hasLinux = skills.contains('skill_linux');
@@ -91,6 +101,10 @@ final class BotPermissions {
     final hasAndroid = skills.contains('skill_android_ui');
     final hasMessaging =
         skills.contains('skill_whatsapp') || skills.contains('skill_telegram');
+    final blocked = <String>{
+      ...preserveBlockedTools,
+      if (!hasLinux) ...const ['linux.raw_exec', 'shizuku.exec'],
+    };
     return BotPermissions(
       allowLinuxExec: hasLinux,
       allowAndroidUiAutomation: hasAndroid,
@@ -99,7 +113,7 @@ final class BotPermissions {
       allowPaymentCreation: allowPaymentCreation,
       allowFileSystemRead: true,
       allowFileSystemWrite: hasLinux,
-      blockedTools: hasLinux ? const [] : const ['linux.raw_exec', 'shizuku.exec'],
+      blockedTools: blocked.toList(growable: false),
     );
   }
 
@@ -112,7 +126,9 @@ final class BotPermissions {
       return false;
     }
 
-    if ((toolName.startsWith('android.') || toolName.startsWith('ui.')) &&
+    if ((toolName.startsWith('android.') ||
+            toolName.startsWith('ui.') ||
+            _androidUiTools.contains(toolName)) &&
         !allowAndroidUiAutomation) {
       return false;
     }
@@ -150,7 +166,7 @@ final class BotPermissions {
       allowLinuxExec: map['allowLinuxExec'] == true,
       allowAndroidUiAutomation: map['allowAndroidUiAutomation'] == true,
       allowBrowserAutomation: map['allowBrowserAutomation'] == true,
-      allowMessagingSend: map['allowMessagingSend'] != false,
+      allowMessagingSend: map['allowMessagingSend'] == true,
       allowPaymentCreation: map['allowPaymentCreation'] == true,
       allowFileSystemRead: map['allowFileSystemRead'] != false,
       allowFileSystemWrite: map['allowFileSystemWrite'] == true,

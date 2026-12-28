@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/navigation/nano_dock_geometry.dart'
     show nanoDockBottomReserve;
 import '../../../../core/widgets/navigation/nano_navigation_panel.dart';
+import '../../application/bot/bot_execution_history_store.dart';
 import '../../application/bot/bot_skills_catalog.dart';
 import '../../application/bot/bot_studio_providers.dart';
 import '../../application/bot/telegram_bot_providers.dart';
@@ -45,6 +46,9 @@ class BotStudioScreen extends ConsumerStatefulWidget {
 class _BotStudioScreenState extends ConsumerState<BotStudioScreen> {
   BotRole? _filterRole;
 
+  @override
+  void initState() { super.initState(); BotExecutionHistoryStore.ensureLoaded(); }
+
   /// Crea una plantilla inicial de bot con skills y permisos sincronizados para el editor.
   Future<void> _onCreateBot() async {
     final now = DateTime.now();
@@ -74,14 +78,22 @@ class _BotStudioScreenState extends ConsumerState<BotStudioScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final visual = AutomationVisual.of(context);
     final botsAsync = ref.watch(botsListProvider);
     final tgState = ref.watch(telegramBotRuntimeProvider);
 
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      backgroundColor: Colors.transparent,
-      body: NanoShellBarScope(
+    return Theme(
+      data: AutomationVisual.theme(context),
+      child: Builder(
+        builder: (context) {
+          final visual = AutomationVisual.of(context);
+          return Scaffold(
+            resizeToAvoidBottomInset: false,
+            backgroundColor: visual.canvas,
+            body: Stack(
+              fit: StackFit.expand,
+              children: [
+                const Positioned.fill(child: AutomationBackdrop()),
+                NanoShellBarScope(
         slotId: 'bot_studio',
         child: SafeArea(
           top: true,
@@ -175,6 +187,11 @@ class _BotStudioScreenState extends ConsumerState<BotStudioScreen> {
             ],
           ),
         ),
+      ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

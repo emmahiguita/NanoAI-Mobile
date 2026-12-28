@@ -6,13 +6,14 @@ import '../../../../core/widgets/nano_viewport_column.dart';
 import '../../../../core/widgets/navigation/nano_drawer_header.dart';
 import '../../../../core/widgets/navigation/nano_navigation_panel.dart';
 import '../../engine/business/business_facts_providers.dart';
+import '../../engine/business/checkout/commercial_order_store.dart';
 import '../automation_visual_theme.dart';
 import '../widgets/nano_agent_tabs.dart';
 import 'nano_business_catalog_tab.dart';
 import 'nano_business_channels_tab.dart';
 import 'nano_business_header.dart';
 import 'nano_business_info_tab.dart';
-import 'nano_business_payments_tab.dart';
+import 'nano_business_orders_tab.dart';
 import 'nano_business_service_tab.dart';
 
 /// Pantalla de gestión comercial con una navegación compartida en todos los tamaños.
@@ -29,14 +30,14 @@ class _NanoBusinessScreenState extends ConsumerState<NanoBusinessScreen> {
   static const _labels = [
     'Negocio',
     'Catálogo',
-    'Pagos',
+    'Pedidos',
     'Atención',
     'Canales',
   ];
   static const _views = [
     NanoBusinessInfoTab(),
     NanoBusinessCatalogTab(),
-    NanoBusinessPaymentsTab(),
+    NanoBusinessOrdersTab(),
     NanoBusinessServiceTab(),
     NanoBusinessChannelsTab(),
   ];
@@ -46,6 +47,7 @@ class _NanoBusinessScreenState extends ConsumerState<NanoBusinessScreen> {
   @override
   void initState() {
     super.initState();
+    CommercialOrderStore.ensureLoaded();
     _ready = ref.read(businessFactsNotifierProvider.notifier).requireReady();
   }
 

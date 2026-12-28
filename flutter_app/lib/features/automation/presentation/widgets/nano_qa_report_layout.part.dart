@@ -21,21 +21,18 @@ PreferredSizeWidget _buildQaStudioAppBar({
   required bool busy,
   required bool continueOnFailure,
   required ValueChanged<String> onExportAction,
+  NanoQaVerdict? verdict,
 }) {
   final theme = Theme.of(context);
   final colors = theme.colorScheme;
-  final statusLabel = totalCount == 0
-      ? 'SIN SUITE'
-      : isPreview
-          ? 'LISTO'
-          : allPassed
-              ? 'APROBADO'
-              : 'CON FALLOS';
-  final statusColor = totalCount == 0 || isPreview
-      ? colors.primary
-      : allPassed
-          ? const Color(0xFF4ADE80)
-          : colors.error;
+  final effective = verdict ?? (allPassed ? NanoQaVerdict.passed : NanoQaVerdict.failed);
+  final (statusLabel, statusColor) = switch ((totalCount == 0, isPreview, effective)) {
+    (true, _, _) => ('SIN SUITE', colors.primary),
+    (_, true, _) => ('LISTO', colors.primary),
+    (_, _, NanoQaVerdict.passed) => ('APROBADO', const Color(0xFF4ADE80)),
+    (_, _, NanoQaVerdict.notTested) => ('SIN ASERCIONES', const Color(0xFFF59E0B)),
+    (_, _, NanoQaVerdict.failed) => ('CON FALLOS', colors.error),
+  };
 
   return AppBar(
     title: const Text('Estudio QA'),
@@ -75,6 +72,7 @@ PreferredSizeWidget _buildQaStudioAppBar({
           const PopupMenuDivider(),
           PopupMenuItem(value: 'pdf', enabled: totalCount > 0, child: const Text('Exportar PDF')),
           PopupMenuItem(value: 'json', enabled: totalCount > 0, child: const Text('Exportar JSON (Informe)')),
+          PopupMenuItem(value: 'jsonl', enabled: totalCount > 0, child: const Text('Exportar Traza (.jsonl)')),
           PopupMenuItem(value: 'script', enabled: totalCount > 0, child: const Text('Exportar Script (.json)')),
           PopupMenuItem(value: 'md', enabled: totalCount > 0, child: const Text('Exportar Markdown (.md)')),
         ],
@@ -180,6 +178,11 @@ extension _NanoQaStudioLayout on _NanoQaReportSheetState {
       onRerun: _runSavedSuite,
       onClear: _clearRunHistory,
     ),
-    _ => _QaReportResultsList(results: _results),
+    _ => _QaReportResultsList(
+      results: _results,
+      activeSuiteName: _suiteName,
+      busy: _busy,
+      onSelectBuiltin: _selectSavedSuite,
+    ),
   };
 }

@@ -48,6 +48,16 @@ extension ChatSendExecute on ChatSendUseCase {
         listener.onTurnError(attachmentError);
         return;
       }
+      final slashMsg = await ChatSlashCommandRouter.tryHandle(
+        text: text, ref: ref,
+        engineOnline: engineOnline || remoteCfg.isRemote, activeModel: effectiveModel,
+      );
+      if (slashMsg != null) {
+        await _emitRoutedMessage(
+          message: slashMsg, generationId: generationId, isMounted: isMounted, listener: listener,
+        );
+        return;
+      }
       final sw = Stopwatch()..start();
       final routeRes = await turnRouter.tryRoute(
         text: text, coordinator: coordinator,
@@ -111,6 +121,32 @@ extension ChatSendExecute on ChatSendUseCase {
             ref: ref, prompt: _promptWithAttachments(text, attachments), imagePaths: imagePaths,
             getMessages: getMessages, apiSettings: apiSettings, generationId: generationId,
             isMounted: isMounted, streamSession: streamSession, listener: listener,
+          );
+          return;
+        }
+        if (remoteCfg.usesAntigravityCli) {
+          final fullPrompt = _promptWithAttachments(text, attachments);
+          final bridge = AgyBridgeServer.instance;
+          if (bridge.hasEngine) {
+            try {
+              final ans = await bridge.generateDirect(fullPrompt);
+              if (ans.trim().isNotEmpty) {
+                await _emitRoutedMessage(
+                  message: ChatMessage(
+                    id: DateTime.now().microsecondsSinceEpoch.toString(),
+                    sender: MessageSender.ai, text: ans,
+                    timestamp: DateTime.now(), status: MessageStatus.sent,
+                  ),
+                  generationId: generationId, isMounted: isMounted, listener: listener,
+                );
+                return;
+              }
+            } catch (_) {}
+          }
+          await _webAiFallback.handleFallback(
+            gateway: ref.read(browserAiGatewayProvider), text: fullPrompt,
+            listener: listener, generationId: generationId,
+            isMounted: isMounted, streamSession: streamSession,
           );
           return;
         }

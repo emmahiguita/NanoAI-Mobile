@@ -45,6 +45,13 @@ class NanoMediaDetector {
 
     final client = _clientFactory != null ? _clientFactory() : http.Client();
     try {
+      final audioOnly = _wantsAudioOnly(input);
+      // Sitios sociales: resuelve primero por motor nativo de 3 niveles (ahorra 5–15 s de sondas HTML).
+      if (_isSocialHost(source.host)) {
+        final socialFirst = await _resolveSocialMedia(client, source, audioOnly: audioOnly);
+        if (socialFirst.isNotEmpty) return socialFirst;
+      }
+
       final initial = await _probe(client, source);
       if (initial?.resource != null) return [initial!.resource!];
 
@@ -62,13 +69,8 @@ class NanoMediaDetector {
           }
         }
       }
-      final audioOnly = _wantsAudioOnly(input);
-      if (_isSocialHost(source.host) || found.isEmpty) {
-        final resolvedList = await _resolveSocialMedia(
-          client,
-          source,
-          audioOnly: audioOnly,
-        );
+      if (found.isEmpty && !_isSocialHost(source.host)) {
+        final resolvedList = await _resolveSocialMedia(client, source, audioOnly: audioOnly);
         for (final item in resolvedList.reversed) {
           if (seen.add('${item.type.name}:${item.url}')) found.insert(0, item);
         }

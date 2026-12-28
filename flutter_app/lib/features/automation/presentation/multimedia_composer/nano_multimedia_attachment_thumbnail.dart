@@ -1,9 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../engine/business/business_document_library.dart';
+import '../../engine/storage/automation_store_channel.dart';
 import '../business/pdf_document_thumbnail.dart';
 import 'nano_multimedia_draft.dart';
 
@@ -27,7 +28,7 @@ class NanoMultimediaAttachmentThumbnail extends StatefulWidget {
 
 class _NanoMultimediaAttachmentThumbnailState
     extends State<NanoMultimediaAttachmentThumbnail> {
-  static const _channel = MethodChannel('com.nanoai/automation_store');
+  static const _storeChannel = AutomationStoreChannel();
   late Future<Uint8List?> _thumbnail;
 
   /// Pide la miniatura una vez por adjunto, sin repetir trabajo al escribir.
@@ -53,9 +54,10 @@ class _NanoMultimediaAttachmentThumbnailState
     if (file == null) return null;
     try {
       if (widget.draft.mediaType == NanoMediaType.video && Platform.isAndroid) {
-        return await _channel.invokeMethod<Uint8List>('draftVideoThumbnail', {
-          'path': file.path,
-        });
+        return await _storeChannel.invokeMethod<Uint8List>(
+          'draftVideoThumbnail',
+          {'path': file.path},
+        );
       }
       if (_isPdf) {
         final stat = await file.stat();

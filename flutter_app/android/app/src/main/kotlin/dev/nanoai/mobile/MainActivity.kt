@@ -133,12 +133,14 @@ class MainActivity : AudioServiceActivity() {
         channelRegistry.registerAutomationStoreChannel(flutterEngine, this)
         runtimeScope.acquire(RuntimeScope.Holder.UI)
         AutomationRuntimeService.onUiEngineAttached()
+        dev.nanoai.mobile.media.WhatsAppStatusSafReader.attachActivity(this)
         super.configureFlutterEngine(flutterEngine)
         channelRegistry.registerAll(flutterEngine)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (dev.nanoai.mobile.media.WhatsAppStatusSafReader.onActivityResult(this, requestCode, resultCode, data)) return
         dev.nanoai.mobile.channels.PcapdroidChannelHandler.onActivityResult(requestCode, resultCode, data)
         channelRegistry.onActivityResult(requestCode, resultCode, data)
     }

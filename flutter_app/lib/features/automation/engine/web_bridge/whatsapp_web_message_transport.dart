@@ -55,6 +55,7 @@ abstract final class WhatsAppWebMessageTransport {
   }
 
   /// Despacha texto verificando por título del chat (grupos o contactos sin teléfono).
+  /// Aplica las mismas guardas de Kill Switch, Opt-Out y cadencia que [dispatchText].
   static Future<bool> sendTextByTitle(
     InAppWebViewController? controller,
     bool connected,
@@ -72,6 +73,8 @@ abstract final class WhatsAppWebMessageTransport {
         draft.length > 4096) {
       return false;
     }
+    final blocked = await _checkSafetyAndCadence(targetKey: title);
+    if (blocked != null) return false;
     final evidence = await _runVerifiedDispatch(
       controller: controller,
       draft: draft,
@@ -105,6 +108,20 @@ abstract final class WhatsAppWebMessageTransport {
         'Sesión, número internacional o texto inválidos',
       );
     }
+    final blocked = await _checkSafetyAndCadence(targetKey: phone);
+    if (blocked != null) return blocked;
+    return _runVerifiedDispatch(
+      controller: controller,
+      draft: draft,
+      phone: phone,
+      prepareScript: WhatsAppWebDispatchScripts.prepare(phone, expectedAccount),
+    );
+  }
+
+  /// Verifica Kill Switch, lista Opt-Out y cadencia anti-ban antes de tocar el DOM.
+  static Future<SendEvidence?> _checkSafetyAndCadence({
+    required String targetKey,
+  }) async {
     final safety = WhatsAppSafetyLayer.instance;
     await safety.ensureLoaded();
     if (safety.isKillSwitchActive) {
@@ -113,7 +130,7 @@ abstract final class WhatsAppWebMessageTransport {
         'Interruptor de emergencia (Kill Switch) activado',
       );
     }
-    if (safety.isOptedOut(phone)) {
+    if (safety.isOptedOut(targetKey)) {
       return const SendEvidence(
         SendEvidenceStatus.notExecuted,
         'Contacto excluido en lista Opt-Out',
@@ -123,12 +140,7 @@ abstract final class WhatsAppWebMessageTransport {
     if (!slot.allowed) {
       return SendEvidence(SendEvidenceStatus.notExecuted, slot.reason);
     }
-    return _runVerifiedDispatch(
-      controller: controller,
-      draft: draft,
-      phone: phone,
-      prepareScript: WhatsAppWebDispatchScripts.prepare(phone, expectedAccount),
-    );
+    return null;
   }
 
   static Future<SendEvidence> _runVerifiedDispatch({

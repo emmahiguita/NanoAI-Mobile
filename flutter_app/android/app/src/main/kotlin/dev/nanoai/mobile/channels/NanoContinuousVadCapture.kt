@@ -32,8 +32,8 @@ internal class NanoContinuousVadCapture(
         private const val FRAME_BYTES = 640 // 20 ms de audio PCM 16-bit mono a 16 kHz
         private const val PRE_ROLL_FRAMES = 30 // 600 ms previos para no recortar inicio de palabra
         private const val SPEECH_START_FRAMES = 3 // 60 ms bastan para detectar "Hola" o "Sí"
-        private const val SHORT_SILENCE_FRAMES = 65 // ~1.30 s de silencio final en frases cortas
-        private const val PARAGRAPH_SILENCE_FRAMES = 125 // ~2.50 s al dictar ideas/párrafos
+        private const val SHORT_SILENCE_FRAMES = 58 // ~1.16 s de silencio final en frases cortas
+        private const val PARAGRAPH_SILENCE_FRAMES = 110 // ~2.20 s al dictar ideas/párrafos
         private const val MANUAL_SILENCE_FRAMES = 225 // ~4.50 s en dictado manual del compositor
         private const val PARAGRAPH_VOICED_FRAMES = 90 // 1.8 s de voz real activan modo párrafo
         private const val MAX_TOTAL_FRAMES = 3200 // Hasta 64 s continuos por segmento

@@ -74,10 +74,23 @@ abstract final class BrowserScriptletsEngine {
   // 3. Bloqueo de banners de cookies (Trusted-Types-safe) y desbloqueo de scroll.
   ${blockCookieBanners ? '''
   try {
+    const css = ${jsonEncode(bannerCss)};
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(${jsonEncode(bannerCss)});
+    sheet.replaceSync(css);
     document.adoptedStyleSheets = [...(document.adoptedStyleSheets || []), sheet];
-  } catch (_) {}
+  } catch (_) {
+    const inject = () => {
+      try {
+        if (document.getElementById('__nano_cookie_hide')) return;
+        const st = document.createElement('style');
+        st.id = '__nano_cookie_hide';
+        st.textContent = ${jsonEncode(bannerCss)};
+        (document.head || document.documentElement)?.appendChild(st);
+      } catch (_) {}
+    };
+    if (document.head || document.documentElement) inject();
+    else document.addEventListener('DOMContentLoaded', inject, { once: true });
+  }
   const unlockScroll = () => {
     try {
       const html = document.documentElement;

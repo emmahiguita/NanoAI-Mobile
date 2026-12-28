@@ -19,120 +19,93 @@ class BrowserOptionItemDef {
 class BrowserOptionsCatalog {
   const BrowserOptionsCatalog._();
 
-  /// Acciones directas sobre la página web activa.
-  static List<BrowserOptionItemDef> pageItems({required bool isBookmarked}) => [
+  /// 5 accesos rápidos en 1 sola fila compacta (estilo Chrome/Safari móvil).
+  static List<BrowserOptionItemDef> pageItems({
+    required bool isBookmarked,
+    bool isShieldActive = true,
+  }) => [
     BrowserOptionItemDef(
       isBookmarked ? CupertinoIcons.star_fill : CupertinoIcons.star,
-      isBookmarked ? 'Guardada en favoritos' : 'Añadir a favoritos',
+      isBookmarked ? 'Guardado' : 'Favorito',
       'toggle_bookmark',
       isHighlighted: isBookmarked,
     ),
     const BrowserOptionItemDef(
       CupertinoIcons.search,
-      'Buscar en la página',
+      'Buscar',
       'find_in_page',
     ),
     const BrowserOptionItemDef(
       CupertinoIcons.share,
-      'Compartir enlace',
+      'Compartir',
       'share',
     ),
     const BrowserOptionItemDef(
-      CupertinoIcons.printer,
-      'Imprimir o guardar PDF',
-      'print_pdf',
-      subtitle: 'Exporta la página como documento PDF',
-    ),
-    const BrowserOptionItemDef(
-      CupertinoIcons.arrow_uturn_left,
-      'Reabrir pestaña cerrada',
-      'reopen_closed_tab',
-      subtitle: 'Restaura la última pestaña estándar cerrada',
-    ),
-    const BrowserOptionItemDef(
-      CupertinoIcons.shield_lefthalf_fill,
-      'Escudos de privacidad',
-      'show_privacy_shield',
-      isHighlighted: true,
-    ),
-    const BrowserOptionItemDef(
       CupertinoIcons.eye_slash_fill,
-      'Nueva pestaña privada',
+      'Privada',
       'new_private_tab',
-      subtitle: 'Perfil aislado que se destruye al cerrar',
     ),
-    const BrowserOptionItemDef(
-      CupertinoIcons.sparkles,
-      'Pestaña aislada de agente',
-      'new_agent_tab',
-      subtitle: 'Sandbox agent-sandbox separado de tus sesiones',
-    ),
-    const BrowserOptionItemDef(
-      CupertinoIcons.arrow_down_circle,
-      'Descargar media de la página',
-      'capture_page_media',
-      subtitle: 'Video, audio o foto en curso',
+    BrowserOptionItemDef(
+      isShieldActive
+          ? CupertinoIcons.shield_lefthalf_fill
+          : CupertinoIcons.shield,
+      'Escudos',
+      'show_privacy_shield',
+      isHighlighted: isShieldActive,
     ),
   ];
 
-  /// Ajustes reales de visualización, escala, desktop, modo oscuro, música e IA.
+  /// Acciones esenciales de 1 sola línea (sin subtítulos redundantes).
   static List<BrowserOptionItemDef> displayItems({
     required BrowserTabModel tab,
     required bool isDesktopMode,
     required bool isDarkModeWeb,
     bool isMusicMode = false,
+    bool isDataSaver = false,
   }) => [
-    const BrowserOptionItemDef(
-      CupertinoIcons.sparkles,
-      'Analizar página con Nano IA',
-      'ask_owl_context',
-      subtitle: 'Extrae y resume el contenido de forma segura',
-      isHighlighted: true,
-    ),
-    if (_isYouTube(tab)) ...[
-      BrowserOptionItemDef(
-        CupertinoIcons.music_note_2,
-        'Modo música en YouTube',
-        'toggle_music_mode',
-        subtitle: isMusicMode
-            ? 'Activado · Audio Opus 240p y vista limpia sin recargar'
-            : 'Desactivado · Ahorra batería y oculta Shorts en YouTube',
-        isHighlighted: isMusicMode,
-      ),
-      const BrowserOptionItemDef(
-        CupertinoIcons.play_rectangle,
-        'Abrir en YouTube',
-        'open_youtube',
-        subtitle: 'Acceso con Google y reproducción en la app oficial',
-      ),
-    ],
-    if (!_isYouTube(tab))
-      const BrowserOptionItemDef(
-        CupertinoIcons.doc_text,
-        'Vista de lectura',
-        'reader_mode',
-        subtitle: 'Lectura limpia sin publicidad ni distracciones',
-      ),
-    BrowserOptionItemDef(
-      CupertinoIcons.textformat_size,
-      'Tamaño de texto y zoom',
-      'show_zoom_sheet',
-      subtitle:
-          '${(tab.zoomLevel * 100).round()} % · ${tab.isGridView ? 'Vista en cuadro' : 'Vista columna'}',
-    ),
     BrowserOptionItemDef(
       CupertinoIcons.desktopcomputer,
-      'Versión de escritorio',
+      'Modo escritorio',
       'toggle_desktop_mode',
-      subtitle: isDesktopMode ? 'Activada' : 'Desactivada',
       isHighlighted: isDesktopMode,
     ),
+    if (_isYouTube(tab))
+      BrowserOptionItemDef(
+        CupertinoIcons.music_note_2,
+        'Modo música',
+        'toggle_music_mode',
+        isHighlighted: isMusicMode,
+      ),
     BrowserOptionItemDef(
-      CupertinoIcons.moon,
-      'Oscurecer páginas web',
-      'toggle_dark_web',
-      subtitle: isDarkModeWeb ? 'Activado' : 'Desactivado',
-      isHighlighted: isDarkModeWeb,
+      CupertinoIcons.bolt_fill,
+      'Ahorro de datos',
+      'toggle_data_saver',
+      isHighlighted: isDataSaver,
+    ),
+    BrowserOptionItemDef(
+      CupertinoIcons.textformat_size,
+      'Zoom · ${(tab.zoomLevel * 100).round()} %',
+      'show_zoom_sheet',
+    ),
+    const BrowserOptionItemDef(
+      CupertinoIcons.sparkles,
+      'Resumir con Nano IA',
+      'ask_owl_context',
+    ),
+    const BrowserOptionItemDef(
+      CupertinoIcons.book,
+      'Historial',
+      'show_history',
+    ),
+    const BrowserOptionItemDef(
+      CupertinoIcons.cloud_download,
+      'Descargar audio / vídeo',
+      'capture_page_media',
+    ),
+    const BrowserOptionItemDef(
+      CupertinoIcons.arrow_down_circle,
+      'Descargas',
+      'show_downloads',
     ),
   ];
 
@@ -142,12 +115,14 @@ class BrowserOptionsCatalog {
     return uri != null && BrowserSystemWebSession.isYouTube(uri);
   }
 
-  /// Datos reales: escudos, modo de ahorro, historial, contraseñas, apertura en apps externas y caché.
+  /// Herramientas avanzadas, privacidad y utilidades (desplegable sin perder funciones).
   static List<BrowserOptionItemDef> dataItems({
     required String externalAppModeLabel,
-    bool isDataSaver = false,
+    bool isYouTube = false,
+    bool isDarkModeWeb = false,
   }) => _buildBrowserDataItems(
     externalAppModeLabel: externalAppModeLabel,
-    isDataSaver: isDataSaver,
+    isYouTube: isYouTube,
+    isDarkModeWeb: isDarkModeWeb,
   );
 }

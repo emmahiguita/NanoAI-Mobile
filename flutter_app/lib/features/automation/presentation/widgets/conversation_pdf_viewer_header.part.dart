@@ -51,7 +51,20 @@ extension _ConversationPdfViewerHeader on _ConversationPdfPreviewState {
               ),
             ),
           ),
-          if (widget.source.isLocal)
+          if (widget.source.isLocal && _localFile != null) ...[
+            IconButton(
+              tooltip: 'Abrir en lector completo de libros',
+              icon: Icon(Icons.menu_book_rounded, color: colors.primary, size: 19),
+              onPressed: () {
+                final f = _localFile!;
+                final stat = f.statSync();
+                LibraryBookReaderScreen.show(
+                  context,
+                  document: BusinessDocument(f, stat.size, stat.modified, 'Documentos'),
+                  onBookSaved: widget.onRenamed,
+                );
+              },
+            ),
             IconButton(
               tooltip: 'Analizar documento con IA',
               icon: Icon(CupertinoIcons.sparkles, color: colors.primary, size: 18),
@@ -61,6 +74,7 @@ extension _ConversationPdfViewerHeader on _ConversationPdfPreviewState {
                 documentName: _currentName,
               ),
             ),
+          ],
           IconButton(
             tooltip: 'Renombrar documento',
             icon: Icon(CupertinoIcons.pencil, color: iconColor, size: 18),

@@ -19,15 +19,17 @@ extension _ChatScreenViewport on _ChatScreenState {
         builder: (context, constraints) {
           final compact = NanoBreakpoints.isShort(constraints.maxHeight);
           final width = constraints.maxWidth;
-          final showTerminalSplit = width >= 960 && _desktopTerminalOpen;
+          final isDesktopWidth = width >= 960;
+          final showTerminalSplit = isDesktopWidth && _terminalOpen;
+          final showMobileTerminal = !isDesktopWidth && _terminalOpen;
           final chatColumnWidth = showTerminalSplit ? width * 0.55 : width;
           // Da más ancho a respuestas y compositor en escritorio sin estirar ultrawide.
           final maxWidth = chatColumnWidth <= NanoBreakpoints.compactMax
               ? chatColumnWidth
               : chatColumnWidth.clamp(0.0, 1040.0).toDouble();
           final horizontalPadding = showTerminalSplit
-              ? 14.0
-              : (width < 600 ? 12.0 : 16.0);
+              ? 12.0
+              : (width < 600 ? 10.0 : 14.0);
           final dividerColor = colors.outlineVariant.withValues(alpha: 0.16);
           final chatBody = Column(
             children: [
@@ -39,10 +41,10 @@ extension _ChatScreenViewport on _ChatScreenState {
                     child: _messageList(
                       state,
                       notifier,
-                      bottomPadding: 6,
-                      emptyBottomPadding: 8,
+                      bottomPadding: 4,
+                      emptyBottomPadding: 6,
                       sidePadding: horizontalPadding,
-                      topPadding: 8,
+                      topPadding: 6,
                       cloud: cloud,
                     ),
                   ),
@@ -65,6 +67,38 @@ extension _ChatScreenViewport on _ChatScreenState {
               ),
             ),
           );
+          if (!isDesktopWidth) {
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Offstage(
+                  offstage: showMobileTerminal,
+                  child: ExcludeFocus(
+                    excluding: showMobileTerminal,
+                    child: TickerMode(
+                      enabled: !showMobileTerminal,
+                      child: chatColumn,
+                    ),
+                  ),
+                ),
+                if (_terminalMounted)
+                  Offstage(
+                    offstage: !showMobileTerminal,
+                    child: ExcludeFocus(
+                      excluding: !showMobileTerminal,
+                      child: TickerMode(
+                        enabled: showMobileTerminal,
+                        child: ChatDesktopTerminalPane(
+                          isOverlayPane: true,
+                          initialCommand: widget.initialTerminalCommand,
+                          onClose: _closeTerminal,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          }
           final reduced = MediaQuery.disableAnimationsOf(context);
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -72,7 +106,7 @@ extension _ChatScreenViewport on _ChatScreenState {
               Expanded(child: chatColumn),
               AnimatedSize(
                 alignment: Alignment.centerRight,
-                duration: reduced || width < 960
+                duration: reduced
                     ? Duration.zero
                     : NanoMotionDurations.emphasized,
                 curve: NanoMotionCurves.emphasized,
@@ -80,8 +114,8 @@ extension _ChatScreenViewport on _ChatScreenState {
                     ? SizedBox(
                         width: width * 0.45,
                         child: ChatDesktopTerminalPane(
-                          onClose: () =>
-                              setState(() => _desktopTerminalOpen = false),
+                          initialCommand: widget.initialTerminalCommand,
+                          onClose: _closeTerminal,
                         ),
                       )
                     : const SizedBox.shrink(),
@@ -91,100 +125,5 @@ extension _ChatScreenViewport on _ChatScreenState {
         },
       ),
     );
-  }
-
-  /// Lista virtualizada de mensajes compartida entre modo vertical y horizontal.
-  Widget _messageList(
-    ChatState state,
-    ChatNotifier notifier, {
-    required double bottomPadding,
-    required double emptyBottomPadding,
-    required double sidePadding,
-    ApiProviderConnection? cloud,
-    double topPadding = 8,
-  }) {
-    if (state.messages.isEmpty) {
-      return Padding(
-        padding: EdgeInsets.only(bottom: emptyBottomPadding),
-        child: EmptyChat(
-          engineOnline: state.engineOnline,
-          hasModel: state.activeModelPath != null,
-          cloudProvider: cloud?.config.provider.label,
-          onSuggestion: notifier.send,
-          onRetry: notifier.refreshEngine,
-          onGoModels: () => context.go('/models'),
-        ),
-      );
-    }
-    return ListView.builder(
-      controller: _scrollController,
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      physics: Theme.of(context).platform == TargetPlatform.windows
-          ? const ChatDesktopScrollPhysics()
-          : const BouncingScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(
-        sidePadding,
-        topPadding,
-        sidePadding,
-        bottomPadding,
-      ),
-      itemCount: state.messages.length + (state.generating ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index == state.messages.length) {
-          return const RepaintBoundary(child: _LiveStreamingBubble());
-        }
-
-        final message = state.messages[index];
-        final isUser = message.sender == MessageSender.user;
-        final isError = message.status == MessageStatus.error;
-        final isLatestAssistant = !isUser && index == state.messages.length - 1;
-
-        return RepaintBoundary(
-          key: ValueKey(message.id),
-          child: AnimatedMessageEntry(
-            isUser: isUser,
-            animate: message.id != _streamedMessageId,
-            child: GestureDetector(
-              onLongPress: state.generating
-                  ? null
-                  : () => _showDeleteDialog(notifier, message),
-              child: MessageBubble(
-                text: message.text,
-                isUser: isUser,
-                model: cloud?.config.model ?? state.activeModel,
-                timestamp: message.timestamp,
-                isError: isError,
-                source: message.source,
-                attachmentNames: message.attachmentNames,
-                suggestions: isLatestAssistant && !state.generating
-                    ? message.suggestions
-                    : const [],
-                onRetry: !isUser && !state.generating
-                    ? () => notifier.retry(message.id)
-                    : null,
-                onDelete: state.generating
-                    ? null
-                    : () => _showDeleteDialog(notifier, message),
-                onSuggestionSelected: state.generating
-                    ? null
-                    : (sug) => notifier.send(sug),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Hoja reactiva que observa únicamente `streamingText` para evitar
-/// reconstruir todo el listado de historial en cada flush del stream.
-class _LiveStreamingBubble extends ConsumerWidget {
-  const _LiveStreamingBubble();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final text = ref.watch(chatProvider.select((s) => s.streamingText));
-    return StreamingBubble(text: text);
   }
 }

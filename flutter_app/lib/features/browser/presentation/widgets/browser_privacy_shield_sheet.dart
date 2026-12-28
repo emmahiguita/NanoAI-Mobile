@@ -8,6 +8,7 @@ import '../../domain/browser_tab_model.dart';
 import '../../infrastructure/browser_profile_manager.dart';
 import 'browser_floating_panel.dart';
 import 'browser_privacy_shield_toggles.dart';
+import 'browser_shield_nano_actions.dart';
 import 'nano_plugin_center_sheet.dart';
 
 /// Panel flotante de Escudos de Privacidad, Perfil Aislado y Ahorro de Datos de Nano Browser.
@@ -165,6 +166,7 @@ class BrowserPrivacyShieldSheet extends ConsumerWidget {
           ),
           const Divider(height: 1),
           BrowserPrivacyShieldToggles(tab: tab, controller: controller),
+          BrowserShieldNanoActions(tab: tab, controller: controller),
           ListTile(
             dense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 10),

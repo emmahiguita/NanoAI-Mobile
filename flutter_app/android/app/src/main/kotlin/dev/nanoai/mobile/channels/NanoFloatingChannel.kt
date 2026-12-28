@@ -8,6 +8,7 @@ import dev.nanoai.mobile.NanoInternalIntentGuard
 import dev.nanoai.mobile.services.NanoFloatingService
 import dev.nanoai.mobile.services.NanoMediaDownloader
 import dev.nanoai.mobile.services.NanoMediaResolver
+import dev.nanoai.mobile.services.NanoMusicRangeDownloader
 import dev.nanoai.mobile.services.whatsapp.NanoWhatsAppWindowRequest
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -27,6 +28,7 @@ class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMesse
     private val channel = MethodChannel(messenger, "dev.nanoai/floating")
     private val mediaResolver by lazy { NanoMediaResolver(activity) }
     private val mediaDownloader by lazy { NanoMediaDownloader(activity) }
+    private val musicRangeDownloader by lazy { NanoMusicRangeDownloader(activity) }
 
     init {
         channel.setMethodCallHandler { call, result ->
@@ -148,6 +150,35 @@ class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMesse
                     }
                 }
 
+                "downloadMusicDirect" -> {
+                    val url = call.argument<String>("url")?.trim().orEmpty()
+                    val filename = call.argument<String>("filename")?.trim().orEmpty()
+                    val mimeType = call.argument<String>("mimeType")?.trim().orEmpty()
+                    val isAudio = call.argument<Boolean>("isAudio") ?: true
+                    val referer = call.argument<String>("referer")?.trim()
+                    if (url.isEmpty()) {
+                        result.success(mapOf("ok" to false, "error" to "URL vacía"))
+                        return@setMethodCallHandler
+                    }
+                    musicRangeDownloader.download(url, filename, mimeType, isAudio, referer) { ok, path, contentUri, bytes, err ->
+                        result.success(mapOf("ok" to ok, "path" to path, "contentUri" to contentUri, "sizeBytes" to bytes, "error" to err))
+                    }
+                }
+
+                "openMediaFile" -> {
+                    val target = call.argument<String>("path")?.trim().orEmpty()
+                    val mime = call.argument<String>("mimeType")?.trim().orEmpty().ifEmpty { "*/*" }
+                    val authority = "${activity.packageName}.fileprovider"
+                    val opened = target.isNotEmpty() && runCatching {
+                        val uri = if (target.startsWith("content://")) {
+                            Uri.parse(target).takeIf { it.authority == "media" || it.authority == authority } ?: return@runCatching false
+                        } else androidx.core.content.FileProvider.getUriForFile(activity, authority, java.io.File(target).canonicalFile)
+                        activity.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+                        true
+                    }.getOrDefault(false)
+                    result.success(opened)
+                }
+
                 "cancelMediaDownload" -> result.success(
                     mediaDownloader.cancel(call.argument<String>("token")),
                 )
@@ -163,5 +194,6 @@ class NanoFloatingChannel(private val activity: Activity, messenger: BinaryMesse
         whatsAppWindow.close()
         mediaResolver.destroy()
         mediaDownloader.detach()
+        musicRangeDownloader.destroy()
     }
 }

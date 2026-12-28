@@ -16,6 +16,8 @@ import '../whatsapp_web/whatsapp_web_chat_request.dart';
 import '../whatsapp_web/whatsapp_web_session_ownership.dart';
 import '../whatsapp_web/widgets/whatsapp_web_view_container.dart';
 
+part 'whatsapp_web_history_view_loader.part.dart';
+
 class WhatsAppWebHistoryView extends StatefulWidget {
   final String title, alias;
   final Widget Function(ConversationMemoryEntry) bubble;
@@ -37,6 +39,7 @@ class _WhatsAppWebHistoryViewState extends State<WhatsAppWebHistoryView> {
   bool _preparing = false, _opening = false, _ready = false;
   bool _probing = false;
   bool _showWeb = false, _forceSaved = false;
+  bool _ownershipReady = false;
   late final _sync = VisibleWhatsAppHistorySync(
     title: widget.title,
     alias: widget.alias,
@@ -44,94 +47,26 @@ class _WhatsAppWebHistoryViewState extends State<WhatsAppWebHistoryView> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    // Reclama titularidad visible y espera un cuadro para que el host en segundo plano ceda el KeepAlive.
+    WhatsAppWebSessionOwnership.acquireForeground();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _ownershipReady = true);
+    });
+  }
+
+  @override
   void dispose() {
     _sync.dispose();
     unawaited(_adapter.suspendDomObserver().catchError((Object _) {}));
     _adapter.detachController();
     _controller = null;
+    if (!WhatsAppWebSessionOwnership.supportsKeepAlive) {
+      whatsAppWebBridgeController.detachController();
+    }
+    WhatsAppWebSessionOwnership.releaseForeground();
     super.dispose();
-  }
-
-  /// Sondeo ligero al avanzar la página: no espera a onLoadStop para abrir.
-  Future<void> _tryEarlyPreparation(InAppWebViewController controller) async {
-    if (!mounted || _probing || _preparing || _ready) return;
-    _probing = true;
-    try {
-      if (await WhatsAppWebReadiness.check(controller) && mounted) {
-        await _prepare(controller, WhatsAppWebAdapter.entryUrl);
-      }
-    } catch (_) {
-      /* onLoadStop conserva la ruta de error/reintento visible. */
-    } finally {
-      _probing = false;
-    }
-  }
-
-  Future<void> _prepare(InAppWebViewController controller, String? url) async {
-    if (!mounted ||
-        _preparing ||
-        _ready ||
-        url == null ||
-        !WhatsAppWebAdapter.isAllowedUrl(url)) {
-      return;
-    }
-    _preparing = true;
-    try {
-      final useTabletLayout = MediaQuery.sizeOf(context).shortestSide >= 600;
-      await _adapter.applyResponsiveCss(useTabletLayout: useTabletLayout);
-      if (!mounted) return;
-      await _adapter.setupDomObserver(onNavChanged: (_) {});
-      await _openChat();
-      // La apertura tiene prioridad sobre el escaneo del feed completo.
-      if (mounted && _ready) {
-        unawaited(
-          whatsAppWebBridgeController
-              .onPageFinished(url)
-              .catchError((Object _) {}),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _error = 'No se pudo preparar la sesión Web. Reintenta.',
-        );
-      }
-    } finally {
-      _preparing = false;
-    }
-  }
-
-  Future<void> _openChat() async {
-    final controller = _controller;
-    if (!mounted || controller == null || _opening || _ready) return;
-    _opening = true;
-    final openingWatch = Stopwatch()..start();
-    if (mounted) setState(() => _error = null);
-    try {
-      await WhatsAppWebChatRequest.open(
-        controller,
-        widget.title,
-        widget.alias,
-        () => !mounted,
-      );
-      if (!mounted) return;
-      await _adapter.syncNavigationState(WhatsAppNavState.conversation);
-      if (mounted) setState(() => _ready = true);
-      _sync.start();
-      debugPrint(
-        '[wa-web-open] verified=true elapsedMs=${openingWatch.elapsedMilliseconds}',
-      );
-    } catch (error) {
-      if (mounted) {
-        setState(
-          () => _error = error is StateError
-              ? error.message.toString()
-              : 'No se pudo abrir el historial real de WhatsApp',
-        );
-      }
-    } finally {
-      _opening = false;
-    }
   }
 
   @override
@@ -139,29 +74,38 @@ class _WhatsAppWebHistoryViewState extends State<WhatsAppWebHistoryView> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        WhatsAppWebViewContainer(
-          keepAlive: WhatsAppWebSessionOwnership.effectiveKeepAlive,
-          hasCreatedPersistentWebView:
-              WhatsAppWebSessionOwnership.effectiveCreated,
-          onWebViewCreated: (controller) {
-            if (WhatsAppWebSessionOwnership.supportsKeepAlive) {
-              WhatsAppWebSessionOwnership.created = true;
-            }
-            _controller = controller;
-            _adapter.attachController(controller);
-            whatsAppWebBridgeController.attachController(controller);
-            unawaited(_tryEarlyPreparation(controller));
-          },
-          onLoadStop: (controller, url) {
-            unawaited(_prepare(controller, url?.toString()));
-          },
-          onProgressChanged: (progress) {
-            final controller = _controller;
-            if (progress >= 40 && controller != null) {
+        if (_ownershipReady)
+          WhatsAppWebViewContainer(
+            key: ValueKey('wa-hist-${WhatsAppWebSessionOwnership.generation}'),
+            keepAlive: WhatsAppWebSessionOwnership.effectiveKeepAlive,
+            hasCreatedPersistentWebView:
+                WhatsAppWebSessionOwnership.effectiveCreated,
+            onWebViewCreated: (controller) {
+              if (WhatsAppWebSessionOwnership.supportsKeepAlive) {
+                WhatsAppWebSessionOwnership.created = true;
+              }
+              _controller = controller;
+              _adapter.attachController(controller);
+              whatsAppWebBridgeController.attachController(controller);
               unawaited(_tryEarlyPreparation(controller));
-            }
-          },
-        ),
+            },
+            onLoadStop: (controller, url) {
+              unawaited(_prepare(controller, url?.toString()));
+            },
+            onProgressChanged: (progress) {
+              final controller = _controller;
+              if (progress >= 40 && controller != null) {
+                unawaited(_tryEarlyPreparation(controller));
+              }
+            },
+            onRendererLost: () {
+              WhatsAppWebSessionOwnership.resetAfterRendererCrash();
+              _controller = null;
+              _ready = false;
+              _preparing = false;
+              if (mounted) setState(() => _error = null);
+            },
+          ),
         if (!_showWeb || !_ready)
           SavedWhatsAppHistoryView(
             alias: widget.alias,

@@ -59,7 +59,7 @@ class _BusinessPaymentImportState extends ConsumerState<BusinessPaymentImport> {
       if (accepted != true || !mounted) return;
       final saved = await notifier.appendPayments(additions);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text(
               saved
@@ -79,18 +79,30 @@ class _BusinessPaymentImportState extends ConsumerState<BusinessPaymentImport> {
   /// Informa el resultado desde el contexto de la pestaña.
   void _notice(String text) {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(text)),
+      );
     }
   }
 
-  /// Activar la configuración es distinto de efectuar o confirmar una transferencia.
+  /// Oculta la fila si los destinos sugeridos ya están configurados en Pagos.
   @override
-  Widget build(BuildContext context) => SettingsRow(
-    onTap: _saving ? null : _apply,
-    icon: CupertinoIcons.plus_rectangle_on_rectangle,
-    title: _saving
-        ? 'Preparando medios de cobro…'
-        : 'Añadir destinos de cobro',
-    subtitle: 'Revisa los destinos de Bre-B y PayPal configurados en Nano.',
-  );
+  Widget build(BuildContext context) {
+    final current = ref.watch(
+      businessFactsNotifierProvider.select((f) => f.payments.trim()),
+    );
+    final paypal = NanoPaymentDestinations.paypalPaymentUri;
+    final hasPending =
+        !current.contains(NanoPaymentDestinations.breBKey) ||
+        (paypal != null && !current.contains(paypal.toString()));
+    if (!hasPending) return const SizedBox.shrink();
+    return SettingsRow(
+      onTap: _saving ? null : _apply,
+      icon: CupertinoIcons.plus_rectangle_on_rectangle,
+      title: _saving
+          ? 'Preparando medios de cobro…'
+          : 'Importar destinos de cobro',
+      subtitle: 'Añade Bre-B o PayPal configurados en Nano.',
+    );
+  }
 }

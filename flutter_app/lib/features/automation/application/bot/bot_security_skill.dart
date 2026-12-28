@@ -32,6 +32,7 @@ const nanoSecuritySkill = BotSkill(
     'security.lan_sweep',
     'security.capability_matrix',
     'security.full_defensive_audit',
+    'security.purple_ai_eval',
   ],
   requiresPrivilege: true,
 );

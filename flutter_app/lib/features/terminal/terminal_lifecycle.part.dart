@@ -44,18 +44,22 @@ mixin _TerminalLifecycle on _TerminalStateBase {
     _fetchDeviceIdentity(); // async: uid, uname, hostname reales del device
     _initShell(); // async: extrae bash/toybox + verifica rootfs (crea ShellExecutor + RootfsManager compartidos)
     _noar.load(); // async: carga librería de comandos guardados
-    _out(
-      Platform.isIOS
-          ? 'NanoTerminal  iOS Sandbox Shell'
-          : 'NanoTerminal  rootfs ARM64',
-      Ln.header,
-    );
-    _out(
-      Platform.isIOS
-          ? 'Modo: Dart-POSIX Shell (fs real + pipes + HTTP)'
-          : 'Modo: auto-PTY (bash interactivo real)',
-      Ln.info,
-    );
+    final platformTitle = Platform.isIOS
+        ? 'NanoTerminal  iOS Sandbox Shell'
+        : Platform.isWindows
+            ? 'NanoTerminal  Windows Shell'
+            : Platform.isAndroid
+                ? 'NanoTerminal  rootfs ARM64'
+                : 'NanoTerminal  Host POSIX Shell';
+    final platformMode = Platform.isIOS
+        ? 'Modo: Dart-POSIX Shell (fs real + pipes + HTTP)'
+        : Platform.isWindows
+            ? 'Modo: PowerShell / CMD nativo (ejecución real en PC)'
+            : Platform.isAndroid
+                ? 'Modo: auto-PTY (bash interactivo real)'
+                : 'Modo: Shell nativa del sistema (ejecución real)';
+    _out(platformTitle, Ln.header);
+    _out(platformMode, Ln.info);
     _out('', Ln.stdout);
     _loadHistory();
     HardwareKeyboard.instance.addHandler(_onKey);
@@ -97,7 +101,8 @@ mixin _TerminalLifecycle on _TerminalStateBase {
   /// Si la apertura falla, la sesión podrá intentarlo al volver al primer plano.
   @override
   void _autoOpenBash() {
-    if (!_ptyVisible ||
+    if (!Platform.isAndroid ||
+        !_ptyVisible ||
         _ptyManager == null ||
         _autoPtyDone ||
         _ptyActive ||

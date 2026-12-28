@@ -1,6 +1,7 @@
 // nano_notice.dart — Sistema centralizado de avisos flotantes in-app de Nano.
 import 'package:flutter/material.dart';
 import 'nano_notice_card.dart';
+import 'nano_snack_bar.dart';
 
 /// Categoría semántica del aviso mostrado al usuario.
 enum NanoNoticeKind { info, success, warning, error, progress }
@@ -170,17 +171,16 @@ abstract final class NanoNotice {
     if (entry != null && entry.mounted) entry.remove();
   }
 
-  /// Respaldo para árboles de prueba sin Overlay montado.
+  /// Respaldo Material 3 para árboles de prueba sin Overlay montado.
   static NanoNoticeHandle _fallbackSnackBar(
     BuildContext context, {
     required String title,
     String? message,
   }) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
     final text = message == null || message.trim().isEmpty
         ? title
         : '$title — $message';
-    final controller = messenger?.showSnackBar(SnackBar(content: Text(text)));
+    final controller = NanoSnackBar.show(context, text);
     return NanoNoticeHandle._(() => controller?.close());
   }
 }

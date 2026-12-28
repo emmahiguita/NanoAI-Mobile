@@ -12,7 +12,7 @@ extension _BusinessProfileEditFields on _BusinessProfileEditDialogState {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Editar plantilla profesional',
+                'Perfil comercial',
                 style: TextStyle(
                   color: visual.text,
                   fontWeight: FontWeight.w700,
@@ -20,8 +20,8 @@ extension _BusinessProfileEditFields on _BusinessProfileEditDialogState {
                 ),
               ),
               Text(
-                '${widget.initial.templateId} · revisión ${widget.initial.revision}',
-                style: TextStyle(color: visual.textMuted, fontSize: 11),
+                'Reglas, preguntas frecuentes y atención automática',
+                style: TextStyle(color: visual.textMuted, fontSize: 11.5),
               ),
             ],
           ),
@@ -38,7 +38,16 @@ extension _BusinessProfileEditFields on _BusinessProfileEditDialogState {
   Widget _buildFields(AutomationVisualPalette visual) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _readonly('Sector', widget.initial.sector, visual),
+      SwitchListTile.adaptive(
+        contentPadding: EdgeInsets.zero,
+        value: _autoReply,
+        title: const Text('Responder automáticamente'),
+        subtitle: const Text(
+          'Si se desactiva, Nano prepara el borrador para tu revisión.',
+        ),
+        onChanged: (value) => setState(() => _autoReply = value),
+      ),
+      const SizedBox(height: 6),
       Row(
         children: [
           Expanded(child: _field('Idioma', _locale)),
@@ -47,36 +56,43 @@ extension _BusinessProfileEditFields on _BusinessProfileEditDialogState {
         ],
       ),
       _field('Zona horaria', _timezone),
-      _field('Intenciones, separadas por coma', _intents, maxLines: 3),
-      _field('Herramientas declaradas', _tools, maxLines: 3),
-      SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        value: _autoReply,
-        title: const Text('Permitir respuesta automática'),
-        subtitle: const Text(
-          'Si se desactiva, Nano prepara el borrador y solicita revisión humana.',
-        ),
-        onChanged: (value) => setState(() => _autoReply = value),
-      ),
-      _field('Automatizaciones bloqueadas', _blocked, maxLines: 2),
-      _field('FAQ: patrones separados por ; => respuesta', _faq, maxLines: 5),
-      _field('Flujos: id | INTENT | slots | pasos', _dialogues, maxLines: 5),
-      _field(
-        'Reglas: id | condición | acción | prioridad',
-        _rules,
-        maxLines: 4,
-      ),
-      _field('Mensaje de entrega a humano', _handoff, maxLines: 2),
-      Row(
-        children: [
-          Expanded(
-            child: _field('Confianza mínima', _confidence, number: true),
+      _field('Mensaje de pase a asesor', _handoff, maxLines: 2),
+      _field('Pedir aprobación humana desde monto', _approval, number: true),
+      _field('Preguntas frecuentes (palabras ; => respuesta)', _faq, maxLines: 4),
+      Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(top: 6),
+          title: Text(
+            'Configuración avanzada',
+            style: TextStyle(
+              color: visual.text,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          const SizedBox(width: 8),
-          Expanded(child: _field('Máx. pasos', _maxSteps, number: true)),
-        ],
+          subtitle: Text(
+            'Sector, intenciones, flujos y reglas del agente',
+            style: TextStyle(color: visual.textMuted, fontSize: 11),
+          ),
+          children: [
+            _readonly('Sector', widget.initial.sector, visual),
+            _field('Intenciones (separadas por coma)', _intents, maxLines: 2),
+            _field('Herramientas declaradas', _tools, maxLines: 2),
+            _field('Automatizaciones bloqueadas', _blocked, maxLines: 2),
+            _field('Flujos (id | INTENT | slots | pasos)', _dialogues, maxLines: 4),
+            _field('Reglas (id | condición | acción | prioridad)', _rules, maxLines: 3),
+            Row(
+              children: [
+                Expanded(child: _field('Confianza mínima', _confidence, number: true)),
+                const SizedBox(width: 8),
+                Expanded(child: _field('Máx. pasos', _maxSteps, number: true)),
+              ],
+            ),
+          ],
+        ),
       ),
-      _field('Aprobación humana desde monto', _approval, number: true),
       if (_error.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -102,11 +118,11 @@ extension _BusinessProfileEditFields on _BusinessProfileEditDialogState {
         ? const Color(0xFF1E293B)
         : const Color(0xFFF8FAFC);
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.zero,
+      borderRadius: BorderRadius.circular(10),
       borderSide: BorderSide(color: visual.outline.withValues(alpha: 0.55)),
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: 11),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -143,11 +159,8 @@ extension _BusinessProfileEditFields on _BusinessProfileEditDialogState {
               border: border,
               enabledBorder: border,
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.zero,
-                borderSide: BorderSide(
-                  color: visual.outline.withValues(alpha: 0.85),
-                  width: 1.2,
-                ),
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: visual.accent, width: 1.4),
               ),
             ),
           ),
@@ -167,7 +180,7 @@ extension _BusinessProfileEditFields on _BusinessProfileEditDialogState {
         labelText: label,
         labelStyle: TextStyle(color: visual.textMuted, fontSize: 12),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.zero,
+          borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(color: visual.outline.withValues(alpha: 0.45)),
         ),
         isDense: true,

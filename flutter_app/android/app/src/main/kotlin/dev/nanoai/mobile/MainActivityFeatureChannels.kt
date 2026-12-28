@@ -23,6 +23,7 @@ import dev.nanoai.mobile.channels.ShareChannelHandler
 import dev.nanoai.mobile.channels.LiveAudioChannelHandler
 import dev.nanoai.mobile.channels.SpeechChannelHandler
 import dev.nanoai.mobile.channels.SystemInventoryChannelHandler
+import dev.nanoai.mobile.channels.TermuxBridgeChannelHandler
 import dev.nanoai.mobile.performance.NanoPerformanceEngine
 import dev.nanoai.mobile.performance.NanoThermalMonitor
 import dev.nanoai.mobile.services.NanoFlutterPanelHost
@@ -166,6 +167,8 @@ internal object MainActivityFeatureChannels {
         handles.root = RootShellChannelHandler().also {
             MethodChannel(messenger, RootShellChannelHandler.CHANNEL_NAME).setMethodCallHandler(it)
         }
+        MethodChannel(messenger, TermuxBridgeChannelHandler.CHANNEL_NAME)
+            .setMethodCallHandler(TermuxBridgeChannelHandler(activity.applicationContext))
         handles.floating = NanoFloatingChannel(activity, messenger)
         handles.nativeAi = NanoNativeAiChannel(activity, messenger)
         NanoOverlayBridge.attach(messenger)

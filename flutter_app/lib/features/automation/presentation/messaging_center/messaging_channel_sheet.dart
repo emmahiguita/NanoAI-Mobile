@@ -16,6 +16,7 @@ import '../../engine/messaging/messaging_package.dart';
 import '../../executors/notification_executor_provider.dart';
 import 'messaging_center_providers.dart';
 
+part 'messaging_channel_catalog.part.dart';
 part 'messaging_channel_sheet_tile.part.dart';
 part 'messaging_channel_permission_bar.part.dart';
 

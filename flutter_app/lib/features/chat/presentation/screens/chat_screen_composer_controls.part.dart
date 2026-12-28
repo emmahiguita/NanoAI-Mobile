@@ -92,7 +92,7 @@ extension _ChatScreenComposerControls on _ChatScreenState {
     );
   }
 
-  /// Aplica el área táctil y micro-respuesta física de Nano a los controles del compositor.
+  /// Aplica área táctil compacta y micro-respuesta física de Nano al compositor.
   Widget _composerAction({
     required IconData icon,
     required String label,
@@ -105,11 +105,11 @@ extension _ChatScreenComposerControls on _ChatScreenState {
       style: IconButton.styleFrom(
         foregroundColor: foreground,
         backgroundColor: background,
-        minimumSize: const Size.square(NanoSpacing.minTouch),
-        padding: const EdgeInsets.all(NanoSpacing.sm),
+        minimumSize: const Size.square(36),
+        padding: const EdgeInsets.all(6),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      icon: Icon(icon, size: 19),
+      icon: Icon(icon, size: 17),
       onPressed: onPressed == null
           ? null
           : () {
@@ -118,4 +118,37 @@ extension _ChatScreenComposerControls on _ChatScreenState {
             },
     ),
   );
+
+  /// Gestiona atajos de teclado físico en escritorio (`Enter`, `Ctrl+J` y `Esc`).
+  KeyEventResult _handleComposerKey(
+    KeyEvent event,
+    ChatState state,
+    ChatNotifier notifier,
+  ) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final platform = Theme.of(context).platform;
+    final isDesktop =
+        platform == TargetPlatform.windows ||
+        platform == TargetPlatform.linux ||
+        platform == TargetPlatform.macOS;
+    if (!isDesktop) return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance.logicalKeysPressed;
+    final ctrl = keys.contains(LogicalKeyboardKey.controlLeft) ||
+        keys.contains(LogicalKeyboardKey.controlRight);
+    final shift = keys.contains(LogicalKeyboardKey.shiftLeft) ||
+        keys.contains(LogicalKeyboardKey.shiftRight);
+    if (event.logicalKey == LogicalKeyboardKey.enter && !shift) {
+      _sendComposerMessage(notifier);
+      return KeyEventResult.handled;
+    }
+    if (ctrl && event.logicalKey == LogicalKeyboardKey.keyJ) {
+      _toggleTerminal();
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.escape && state.generating) {
+      notifier.stop();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
 }

@@ -18,6 +18,7 @@ import 'models_catalog_header.dart';
 import 'models_category_grid.dart';
 import 'models_category_header.dart';
 import 'models_list_section.dart';
+import 'models_recommended_strip.dart';
 import 'models_search_and_filter.dart';
 import 'models_top_nav_tabs.dart';
 
@@ -116,11 +117,18 @@ class ModelsPortraitView extends StatelessWidget {
                 onClose: () => onFilterChanged('Todos'),
               ),
               const SizedBox(height: 8),
-              if (isDefaultExplore)
+              if (isDefaultExplore) ...[
+                ModelsRecommendedStrip(
+                  items: items,
+                  chatModel: chatModel,
+                  notifier: notifier,
+                  onShowDetails: onShowDetails,
+                ),
                 ModelsCategoryGrid(
                   items: items,
                   onCategorySelected: onFilterChanged,
                 ),
+              ],
               if (isCategorySelected) ...[
                 ModelsCategoryHeader(
                   title: Platform.isIOS && activeFilter == 'SD / Local'

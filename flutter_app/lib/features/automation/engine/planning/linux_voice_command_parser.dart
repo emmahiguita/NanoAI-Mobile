@@ -20,6 +20,8 @@ import 'package:nanoai/features/automation/engine/execution/goal_verifier.dart'
 import 'package:nanoai/features/automation/engine/execution/platform_verification.dart'
     show FileContentContains, FileExists;
 
+part 'linux_termux_intent_parser.part.dart';
+
 /// Comando Linux tipado resuelto sin LLM.
 class ParsedLinuxCommand {
   final ToolCall call;
@@ -71,7 +73,7 @@ class LinuxVoiceCommandParser {
     final g = goal.trim();
     final lower = g.toLowerCase();
 
-    final runCli = _parseRunCli(g);
+    final runCli = _parseRunCli(g) ?? _TermuxNaturalIntentParser.parse(g);
     if (runCli != null) return runCli;
 
     final write = _parseWrite(g, lower);

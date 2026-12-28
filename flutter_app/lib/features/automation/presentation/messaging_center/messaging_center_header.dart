@@ -1,19 +1,34 @@
+// messaging_center_header.dart
+//
+// QUÉ HACE:
+// Dibuja la cabecera principal del Centro de Mensajería con título, contador de
+// mensajes pendientes, botón directo de Nuevo mensaje/Difusión y menú de opciones.
+//
+// CÓMO FUNCIONA:
+// Observa `pendingRepliesCountProvider`, expone el compositor de difusión en 1 toque
+// (`WhatsAppMessageComposer.show`) y delega perfiles/canales a [MessagingOptionsMenu].
+//
+// POR QUÉ EXISTE:
+// Mantiene las acciones frecuentes visibles en 1 toque sin saturar ni duplicar controles (< 95L).
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/widgets/navigation/nano_drawer_header.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../models/presentation/widgets/remote_inference_dialog.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/widgets/navigation/nano_drawer_header.dart';
+import '../../../../core/widgets/navigation/nano_library_navigation.dart';
+import '../business/business_library_section_tabs.dart';
+import '../multimedia_composer/whatsapp_message_composer.dart';
 import 'messaging_center_providers.dart';
 import 'messaging_channel_sheet.dart';
 import 'messaging_glass_icon_button.dart';
 import 'messaging_options_menu.dart';
 
-/// Cabecera de una línea principal; conserva navegación, conexión y permisos.
 class MessagingCenterHeader extends ConsumerWidget {
   const MessagingCenterHeader({super.key, this.onConnectApp});
   final VoidCallback? onConnectApp;
 
-  /// Integra el Drawer con Atrás y las opciones de Mensajería en una sola fila.
-  /// La inferencia remota configurada no se presenta como conexión PC verificada.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
@@ -59,8 +74,31 @@ class MessagingCenterHeader extends ConsumerWidget {
                   ],
                 ),
               ),
+              IosGlassIconButton(
+                icon: Icons.storefront_outlined,
+                tooltip: 'Abrir Nano Tienda',
+                size: 32,
+                iconSize: 17,
+                onTap: () {
+                  final router = GoRouter.maybeOf(context);
+                  if (router != null) {
+                    NanoLibraryNavigation.open(
+                      router: router,
+                      section: BusinessLibrarySection.store,
+                    );
+                  }
+                },
+              ),
+              const SizedBox(width: 4),
+              IosGlassIconButton(
+                icon: CupertinoIcons.square_pencil,
+                tooltip: 'Nuevo mensaje o difusión',
+                size: 32,
+                iconSize: 17,
+                onTap: () => WhatsAppMessageComposer.show(context),
+              ),
+              const SizedBox(width: 4),
               MessagingOptionsMenu(
-                onOpenRemote: () => showRemoteInferenceSheet(context),
                 onOpenChannels:
                     onConnectApp ??
                     () => showMessagingChannelSheet(context, ref),

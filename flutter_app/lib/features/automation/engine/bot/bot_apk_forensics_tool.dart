@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
+import 'bot_apk_security_checks.dart';
 
 /// Herramienta defensiva de análisis estático de APKs e integridad forense de archivos.
 abstract final class BotApkForensicsTool {
@@ -146,6 +147,9 @@ abstract final class BotApkForensicsTool {
         ..writeln(
           'Trackers detectados: ${foundTrackers.isEmpty ? 'Ninguno en manifiesto' : foundTrackers.join(', ')}',
         );
+      BotApkSecurityChecks.append(
+        buf, bytes: bytes, archive: archive, manifestCorpus: corpus,
+      );
     } catch (e) {
       buf.writeln('[WARN] No se pudo decodificar el archivo ZIP/APK: $e');
     }

@@ -1,4 +1,18 @@
-// automation_dashboard_actions.dart — Estructura visual adaptativa de Automatización.
+// automation_dashboard_actions.dart — Estructura visual adaptativa de Inicio.
+//
+// QUÉ HACE:
+// Orquesta únicamente las acciones operativas diarias en Inicio:
+// el banner del Centro de Mensajería y la lista de accesos diarios (Tienda/Biblioteca,
+// Chat IA, Navegador y Estudio de Video en PC).
+//
+// CÓMO FUNCIONA:
+// En pantallas anchas (>= compactMax) divide en 2 columnas equilibradas;
+// en móvil vertical apila el banner arriba y los accesos debajo sin duplicar el Dock
+// ni exponer perfiles de configuración (Nano Personal / Nano Negocio ahora viven en
+// Mensajería y Ajustes).
+//
+// POR QUÉ EXISTE:
+// Mantiene Inicio enfocado en operación diaria y evita duplicar rutas del Dock y Ajustes.
 library;
 
 import 'package:flutter/material.dart';
@@ -7,20 +21,9 @@ import '../../../../core/theme/nano_breakpoint.dart';
 import '../automation_visual_theme.dart';
 import '../dashboard/automation_inbox_card.dart';
 import '../dashboard/automation_tools_grouped_card.dart';
-import '../dashboard/nano_workspace_resources.dart';
 import 'automation_adaptive_surface.dart';
-import 'automation_agent_triple_cards.dart';
 
-/// Bloque de acciones y secciones del panel de Automatización con soporte horizontal.
-///
-/// 1. Qué hace: Orquesta el banner 16:9 de mensajería, la lista de agentes y herramientas.
-/// 2. Para qué sirve: Ofrece navegación adaptativa (1 columna vertical, 2 columnas en apaisado).
-/// 3. Cómo funciona: En apaisado divide la vista en 2 columnas equilibradas evitando distorsión.
-/// 4. Entradas y salidas: Callbacks para mensajería, agentes, herramientas y estados de reglas.
-/// 5. Dependencias: [AutomationInboxCard], [AutomationAgentTripleCards], [AutomationToolsGroupedCard].
-/// 6. Estado modificado: No muta estado propio; delega acciones a los controladores de feature.
-/// 7. Errores controlados: Evita estiramiento desproporcionado del banner 16:9 en pantallas anchas.
-/// 8. Responsabilidad arquitectónica: Capa Presentation/Automation (disposición adaptativa).
+/// Bloque de acciones operativas del panel de Inicio con diseño adaptativo.
 class QuickAutomationActions extends ConsumerWidget {
   const QuickAutomationActions({
     super.key,
@@ -63,24 +66,22 @@ class QuickAutomationActions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final visual = AutomationVisual.of(context);
 
-    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
-    final dividerThickness = 1.0 / (pixelRatio > 0 ? pixelRatio : 1.0);
-    final dividerColor = visual.isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.06);
-
-    Widget buildToolDivider() => Divider(
-      height: dividerThickness,
-      thickness: dividerThickness,
-      indent: 44,
-      endIndent: 4,
-      color: dividerColor,
+    final toolsColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildSectionHeader('Espacio de trabajo', visual),
+        const SizedBox(height: 6),
+        AutomationToolsGroupedCard(
+          onChatTap: onChatTap,
+          onBrowserTap: onBrowserTap,
+          onMcpTap: onMcpTap,
+          onWhatsAppWebTap: onWhatsAppWebTap,
+        ),
+      ],
     );
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Usa el ancho real disponible (soporta tablet vertical, web y escritorio)
-        // en lugar de Orientation.landscape, evitando columnas comprimidas < 600dp.
         final twoColumns = constraints.maxWidth >= NanoBreakpoints.compactMax;
         final isDesktop = constraints.maxWidth >= NanoBreakpoints.mediumMax;
         if (twoColumns) {
@@ -88,55 +89,18 @@ class QuickAutomationActions extends ConsumerWidget {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                flex: isDesktop ? 10 : 11,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (onMessagesTap != null) ...[
-                      AutomationInboxCard(onTap: onMessagesTap!),
-                      SizedBox(height: isDesktop ? 18 : 14),
-                    ],
-                    AutomationAdaptiveSurface(
-                      visual: visual,
-                      child: AutomationAgentTripleCards(
-                        onPersonalTap: onPersonalAgentTap != null
-                            ? () => onPersonalAgentTap!(context)
-                            : null,
-                        onBusinessTap: onBusinessTap != null
-                            ? () => onBusinessTap!(context)
-                            : null,
-                        onModelsTap: onModelsTap,
-                        onManageTap: onRulesTap ?? onSettingsTap,
-                        isW4bActive: isW4bActive,
-                      ),
-                    ),
-                  ],
+              if (onMessagesTap != null) ...[
+                Expanded(
+                  flex: isDesktop ? 10 : 11,
+                  child: AutomationInboxCard(onTap: onMessagesTap!),
                 ),
-              ),
-              SizedBox(width: gap),
+                SizedBox(width: gap),
+              ],
               Expanded(
                 flex: isDesktop ? 12 : 10,
                 child: AutomationAdaptiveSurface(
                   visual: visual,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildSectionHeader('Herramientas', visual),
-                      const SizedBox(height: 6),
-                      const NanoWorkspaceResources(),
-                      buildToolDivider(),
-                      AutomationToolsGroupedCard(
-                        onMcpTap: onMcpTap,
-                        onAiWebTap: onAiWebTap,
-                        onChatTap: onChatTap,
-                        onWhatsAppWebTap: onWhatsAppWebTap,
-                        onBrowserTap: onBrowserTap,
-                        onTerminalTap: onTerminalTap,
-                        onSettingsTap: onSettingsTap,
-                      ),
-                    ],
-                  ),
+                  child: toolsColumn,
                 ),
               ),
             ],
@@ -148,33 +112,9 @@ class QuickAutomationActions extends ConsumerWidget {
           children: [
             if (onMessagesTap != null) ...[
               AutomationInboxCard(onTap: onMessagesTap!),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
             ],
-            AutomationAgentTripleCards(
-              onPersonalTap: onPersonalAgentTap != null
-                  ? () => onPersonalAgentTap!(context)
-                  : null,
-              onBusinessTap: onBusinessTap != null
-                  ? () => onBusinessTap!(context)
-                  : null,
-              onModelsTap: onModelsTap,
-              onManageTap: onRulesTap ?? onSettingsTap,
-              isW4bActive: isW4bActive,
-            ),
-            const SizedBox(height: 8),
-            _buildSectionHeader('Herramientas', visual),
-            const SizedBox(height: 3),
-            const NanoWorkspaceResources(),
-            buildToolDivider(),
-            AutomationToolsGroupedCard(
-              onMcpTap: onMcpTap,
-              onAiWebTap: onAiWebTap,
-              onChatTap: onChatTap,
-              onWhatsAppWebTap: onWhatsAppWebTap,
-              onBrowserTap: onBrowserTap,
-              onTerminalTap: onTerminalTap,
-              onSettingsTap: onSettingsTap,
-            ),
+            toolsColumn,
           ],
         );
       },

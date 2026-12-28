@@ -61,6 +61,7 @@ mixin _TerminalShellInit on _TerminalStateBase {
           _ansi = null;
           _pty = null;
         });
+        widget.onPtyChanged?.call(false);
         syncContextualCliDrawer();
       },
     );

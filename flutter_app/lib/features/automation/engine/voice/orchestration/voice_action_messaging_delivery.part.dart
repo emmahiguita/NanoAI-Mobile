@@ -95,12 +95,20 @@ extension _VoiceActionMessagingDelivery on VoiceActionOrchestrator {
         final matched = inApp.matchedLabel ?? displayName;
         world.setActive(app: targetPkg, person: matched, conversation: matched);
         world.lastAction = '${op.kind.name}:$matched';
+        final sendFailed = autoSend && !sent;
         return _finalize(
           op,
-          VoiceActionState.verified,
-          sent ? 'Mensaje "$text" enviado a $matched en $appLabel.' : inApp.message,
-          evidence: 'in_app_ui=${sent ? 'sent' : 'draft'}:$matched',
-          data: {'recipient': matched, 'number': contactNumber, 'packageName': targetPkg},
+          sendFailed ? VoiceActionState.failed : VoiceActionState.verified,
+          sendFailed
+              ? 'Abrí el chat de $matched en $appLabel, pero no pude confirmar el envío.'
+              : (sent ? 'Acción de envío disparada para "$text" a $matched en $appLabel.' : inApp.message),
+          evidence: 'in_app_ui=${autoSend ? (sent ? 'send_dispatched' : 'send_failed') : 'draft'}:$matched',
+          data: {
+            'recipient': matched,
+            'number': contactNumber,
+            'packageName': targetPkg,
+            'deliveryState': autoSend ? (sent ? 'send_dispatched' : 'send_failed') : 'draft_only',
+          },
           startMs: startMs,
         );
       }
@@ -135,7 +143,10 @@ extension _VoiceActionMessagingDelivery on VoiceActionOrchestrator {
     }
 
     final observedPkg = await _observeForegroundPackage();
-    final mismatch = await VoiceUiScreenHelper.findMismatchedChatHeader([displayName, rawQuery]);
+    final canVerifyUi = observedPkg.isNotEmpty;
+    final mismatch = canVerifyUi
+        ? await VoiceUiScreenHelper.findMismatchedChatHeader([displayName, rawQuery])
+        : null;
     if (mismatch != null) {
       return _finalize(
         op,
@@ -158,16 +169,20 @@ extension _VoiceActionMessagingDelivery on VoiceActionOrchestrator {
     );
     world.lastAction = '${op.kind.name}:$displayName';
 
+    final unverifiedNote = canVerifyUi
+        ? ''
+        : ' (Activa Accesibilidad para verificar el chat abierto.)';
     final msg = autoSend
-        ? 'Envío iniciado a $displayName en $appLabel. Verifica en pantalla que haya salido.'
+        ? 'Envío iniciado a $displayName en $appLabel. Verifica en pantalla que haya salido.$unverifiedNote'
         : text.isNotEmpty
-        ? 'Borrador preparado para $displayName en $appLabel.'
-        : 'Chat de $appLabel abierto con $displayName.';
+        ? 'Borrador preparado para $displayName en $appLabel.$unverifiedNote'
+        : 'Chat de $appLabel abierto con $displayName.$unverifiedNote';
     return _finalize(
       op,
-      VoiceActionState.verified,
+      canVerifyUi ? VoiceActionState.verified : VoiceActionState.dispatchedUnverified,
       msg,
-      evidence: 'foreground=$observedPkg;delivery=${autoSend ? 'send_triggered' : 'draft_or_chat'}',
+      evidence:
+          'foreground=${canVerifyUi ? observedPkg : 'unverified'};delivery=${autoSend ? 'send_triggered' : 'draft_or_chat'}',
       data: {
         'recipient': displayName,
         'number': contactNumber,

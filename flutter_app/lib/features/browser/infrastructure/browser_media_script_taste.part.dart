@@ -17,7 +17,9 @@ part of 'browser_media_script.dart';
 const String _mediaTasteScript = r'''
     const TASTE_KEY = '__nanoMusicTaste_v3', AUTHORS_KEY = '__nanoRecentAuthors_v2';
     const LEDGER_KEY = '__nanoTrackLedger_v2', PLAYED_KEY = '__nanoPlayedIds_v1';
-    const taste = loadLocal(TASTE_KEY, { tokens: {}, authors: {} });
+    const taste = loadLocal(TASTE_KEY, { tokens: {}, authors: {}, beatTokens: {}, beatAuthors: {} });
+    if (!taste.beatTokens) taste.beatTokens = {};
+    if (!taste.beatAuthors) taste.beatAuthors = {};
     const recentAuthors = loadLocal(AUTHORS_KEY, []);
     const trackLedger = loadLocal(LEDGER_KEY, {});
     const playedIds = new Set(loadJson(PLAYED_KEY, []));
@@ -70,13 +72,16 @@ const String _mediaTasteScript = r'''
       if (!deltaTok && !deltaAuth) return;
       if (vid && (deltaTok > 0 || deltaAuth > 0)) lastFeedbackId = vid;
       const auth = cleanAuthorName(meta.artist);
-      if (auth && auth !== 'youtube.com') bumpDecayedEntry(taste.authors, auth, deltaAuth, -12, 16);
+      const isBeatTrack = beatRe.test(normText(meta.title || '')) || beatChannelRe.test(normText(meta.artist || ''));
+      const tokMap = isBeatTrack ? taste.beatTokens : taste.tokens;
+      const authMap = isBeatTrack ? taste.beatAuthors : taste.authors;
+      if (auth && auth !== 'youtube.com') bumpDecayedEntry(authMap, auth, deltaAuth, -12, 16);
       const authToks = extractMusicTokens(auth);
       const toks = Array.from(extractMusicTokens(meta.title)).filter(t => !authToks.has(t));
-      for (const tok of toks) bumpDecayedEntry(taste.tokens, tok, deltaTok, -10, 14);
+      for (const tok of toks) bumpDecayedEntry(tokMap, tok, deltaTok, -10, 14);
       recordContextFeedback(toks, deltaTok);
-      pruneMap(taste.tokens, 72);
-      pruneMap(taste.authors, 42);
+      pruneMap(tokMap, 72);
+      pruneMap(authMap, 42);
       saveLocal(TASTE_KEY, taste);
     }
 
@@ -90,7 +95,7 @@ const String _mediaTasteScript = r'''
       saveLocal(AUTHORS_KEY, recentAuthors);
     }
 
-    function getTasteSnapshot() {
+    function getTasteSnapshot(intentOverride) {
       const topOf = (map, n) => Object.entries(map || {})
         .map(([k, v]) => [k, decayedWeight(v)])
         .filter(([, w]) => w > 0.35)
@@ -98,12 +103,18 @@ const String _mediaTasteScript = r'''
         .slice(0, n)
         .map(([k]) => k);
       const curMeta = resolveTrackMeta(ytPlayer(), navigator.mediaSession?.metadata);
+      const curTitle = (curMeta.title || '').trim();
+      const curArtist = cleanAuthorName(curMeta.artist);
+      const intent = intentOverride || getActiveIntent(curTitle, curArtist);
+      const useBeats = intent === 'beats' || intent === 'tropical';
+      const tokMap = useBeats ? taste.beatTokens : taste.tokens;
+      const authMap = useBeats ? taste.beatAuthors : taste.authors;
       return {
-        title: (curMeta.title || '').trim(),
-        artist: cleanAuthorName(curMeta.artist),
-        currentArtist: cleanAuthorName(curMeta.artist),
-        tokens: topOf(taste.tokens, 8),
-        authors: topOf(taste.authors, 6),
+        title: curTitle,
+        artist: curArtist,
+        currentArtist: curArtist,
+        tokens: topOf(tokMap, 8),
+        authors: topOf(authMap, 6).filter(a => !isBlacklisted('', a) && (useBeats || !beatChannelRe.test(a))),
         radioMode,
         bucket: getTimeBucket(),
         trackedCount: Object.keys(trackLedger).length
@@ -139,9 +150,13 @@ const String _mediaTasteScript = r'''
         score += Math.min(12, fmtHits * 6);
       }
 
+      const activeIntent = getActiveIntent(candTitle || '', curAuthor || '');
+      const useBeats = freshFilterMode === 'beats' || freshFilterMode === 'tropical' || (freshFilterMode === 'auto' && activeIntent === 'beats');
+      const tokSrc = useBeats ? taste.beatTokens : taste.tokens;
+      const authSrc = useBeats ? taste.beatAuthors : taste.authors;
       let learned = contextBonus(titleTokens);
-      for (const t of titleTokens) { if (taste.tokens[t]) learned += decayedWeight(taste.tokens[t]); }
-      for (const [auth, rawW] of Object.entries(taste.authors || {})) {
+      for (const t of titleTokens) { if (tokSrc[t]) learned += decayedWeight(tokSrc[t]); }
+      for (const [auth, rawW] of Object.entries(authSrc || {})) {
         const w = decayedWeight(rawW);
         if (auth && Math.abs(w) > 0.2 && ((normCandAuth && normCandAuth.includes(auth)) || norm.includes(auth))) {
           learned += w; break;

@@ -1,16 +1,16 @@
 // nano_personal_channels_card.dart
 //
 // QUÉ HACE:
-// Renderiza la tarjeta de canales de mensajería (WhatsApp Personal, Telegram Android,
-// Telegram Bot API oficial y Gmail) dentro de la pestaña de Canales de Nano Personal.
+// Conecta la pestaña de Supervisión de Nano Personal con el centro único de canales
+// ([showMessagingChannelSheet]) y con la integración oficial de Telegram Bot API.
 //
 // CÓMO FUNCIONA:
-// Conecta los interruptores de WhatsApp y Telegram a [ruleRegistryProvider], y enlaza
-// Telegram Bot API con [telegramBotRuntimeProvider] y [TelegramBotConfigDialog].
+// Cuenta los canales reales activos en [ruleRegistryProvider] y abre la hoja canónica
+// de canales (WhatsApp, Telegram, Meta/Messenger/Instagram, SMS, etc.) sin duplicar
+// switches ni mostrar filas placeholder.
 //
 // POR QUÉ:
-// Mantiene `nano_personal_channels_tab.dart` por debajo de 199 líneas con SRP claro.
-
+// Conserva una sola fuente de verdad para canales y cumple SRP (< 75 líneas).
 library;
 
 import 'package:flutter/cupertino.dart';
@@ -21,58 +21,33 @@ import '../../application/automation_coordinator_provider.dart'
 import '../../application/bot/telegram_bot_providers.dart';
 import '../../engine/messaging/messaging_package.dart';
 import '../bot_studio/telegram_bot_config_dialog.dart';
+import '../messaging_center/messaging_channel_sheet.dart';
 import '../widgets/settings_tile_components.dart';
 
-/// Tarjeta reactiva de canales configurables en Android para Nano Personal y Bots.
+/// Accesos canónicos de canales y bot oficial desde Nano Personal.
 class NanoPersonalChannelsCard extends ConsumerWidget {
   const NanoPersonalChannelsCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ruleRegistry = ref.watch(ruleRegistryProvider);
-    final isWppActive = ruleRegistry.isWhatsAppRuleActive(
-      MessagingPackage.whatsapp,
-    );
-    final isTelegramActive = ruleRegistry.isChannelRuleActive(
-      MessagingPackage.telegramOrg,
-    );
+    final activeChannels = MessagingPackage.known
+        .where(ruleRegistry.isChannelRuleActive)
+        .length;
     final tgBot = ref.watch(telegramBotRuntimeProvider);
 
     return SettingsCard(
       children: [
         SettingsRow(
           icon: CupertinoIcons.chat_bubble_2,
-          title: 'WhatsApp Personal',
-          subtitle: isWppActive
-              ? 'Regla habilitada · Requiere acceso a notificaciones y un motor listo'
-              : 'Inactivo · Toca para activar atención',
-          trailing: Switch.adaptive(
-            value: isWppActive,
-            onChanged: (v) {
-              final reg = ref.read(ruleRegistryProvider);
-              v
-                  ? reg.seedWhatsAppRule(MessagingPackage.whatsapp)
-                  : reg.removeWhatsAppRule(MessagingPackage.whatsapp);
-            },
+          title: 'Canales de mensajería',
+          subtitle: activeChannels > 0
+              ? '$activeChannels canal(es) activos · WhatsApp, Telegram, Meta y más'
+              : 'Activa WhatsApp, Telegram, Messenger, Instagram y más',
+          trailing: ValueBadge(
+            label: activeChannels > 0 ? '$activeChannels activos' : 'Configurar',
           ),
-          showChevron: false,
-        ),
-        SettingsRow(
-          icon: CupertinoIcons.paperplane,
-          title: 'Telegram (Notificaciones Android)',
-          subtitle: isTelegramActive
-              ? 'Regla habilitada · Lectura y respuestas desde notificaciones'
-              : 'Inactivo · Toca para activar atención en Telegram',
-          trailing: Switch.adaptive(
-            value: isTelegramActive,
-            onChanged: (v) {
-              final reg = ref.read(ruleRegistryProvider);
-              v
-                  ? reg.seedChannelRule(MessagingPackage.telegramOrg)
-                  : reg.removeChannelRule(MessagingPackage.telegramOrg);
-            },
-          ),
-          showChevron: false,
+          onTap: () => showMessagingChannelSheet(context, ref),
         ),
         SettingsRow(
           icon: Icons.smart_toy_outlined,
@@ -86,12 +61,6 @@ class NanoPersonalChannelsCard extends ConsumerWidget {
                 : (tgBot.configured ? 'Pausado' : 'Configurar'),
           ),
           onTap: () => TelegramBotConfigDialog.show(context),
-        ),
-        const SettingsRow(
-          icon: CupertinoIcons.mail,
-          title: 'Gmail / Correo',
-          subtitle: 'Sin conexión configurada desde esta pantalla',
-          trailing: ValueBadge(label: 'Sin conexión'),
         ),
       ],
     );

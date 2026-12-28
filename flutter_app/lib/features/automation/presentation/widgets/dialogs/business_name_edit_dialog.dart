@@ -83,7 +83,7 @@ class _BusinessNameEditDialogState extends State<BusinessNameEditDialog> {
                 height: 1.35,
               ),
               decoration: InputDecoration(
-                hintText: 'Ej. Emmanuel · Desarrollo Mobile Flutter & Kotlin',
+                hintText: 'Ej. Estudio Norte · Productos y Servicios',
                 hintStyle: TextStyle(
                   color: visual.textMuted.withValues(alpha: 0.6),
                   fontSize: 13.5,
@@ -95,20 +95,20 @@ class _BusinessNameEditDialogState extends State<BusinessNameEditDialog> {
                   vertical: 12,
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.zero,
+                  borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: visual.outline),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.zero,
+                  borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
                     color: visual.outline.withValues(alpha: 0.55),
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.zero,
+                  borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
-                    color: visual.outline.withValues(alpha: 0.85),
-                    width: 1.2,
+                    color: visual.accent,
+                    width: 1.4,
                   ),
                 ),
               ),

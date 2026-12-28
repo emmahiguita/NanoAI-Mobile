@@ -13,52 +13,93 @@ part of 'nano_qa_report_sheet.dart';
 // POR QUÉ EXISTE:
 // Da observabilidad estilo n8n Executions sin jank en scroll (< 120 líneas, SRP).
 class _QaReportResultsList extends StatelessWidget {
-  const _QaReportResultsList({required this.results});
+  const _QaReportResultsList({
+    required this.results,
+    required this.activeSuiteName,
+    required this.busy,
+    required this.onSelectBuiltin,
+  });
 
   final List<NanoQaStepResult> results;
+  final String activeSuiteName;
+  final bool busy;
+  final ValueChanged<NanoQaSavedSuite> onSelectBuiltin;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final builtins = NanoQaBuiltinSuites.all;
+    final quickStrip = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          for (final suite in builtins)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ChoiceChip(
+                label: Text(suite.suiteName.replaceFirst('QA · ', '')),
+                selected: activeSuiteName == suite.suiteName,
+                visualDensity: VisualDensity.compact,
+                onSelected: busy ? null : (_) => onSelectBuiltin(suite),
+              ),
+            ),
+        ],
+      ),
+    );
     if (results.isEmpty) {
-      return Center(
-        child: Text(
-          'Sin pasos cargados. Usa "Escanear", "Grabar" o "Importar JSON".',
-          style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
-          textAlign: TextAlign.center,
-        ),
+      return Column(
+        children: [
+          quickStrip,
+          Expanded(
+            child: Center(
+              child: Text(
+                'Elige una prueba integrada arriba o usa "Escanear", "Grabar" o "Importar JSON".',
+                style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ],
       );
     }
-    return ListView.separated(
-      itemCount: results.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (itemCtx, i) {
-        final r = results[i];
-        final hasPhoto = (r.evidencePath ?? '').isNotEmpty;
-        return ListTile(
-          dense: true,
-          leading: Icon(
-            r.passed ? Icons.check_circle_rounded : Icons.error_rounded,
-            color: r.passed ? colors.primary : colors.error,
-            size: 20,
-          ),
-          title: Text('${r.index}. ${r.step.action.name}'),
-          subtitle: Text(r.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (hasPhoto)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: Icon(Icons.image_outlined, size: 16, color: colors.primary),
+    return Column(
+      children: [
+        quickStrip,
+        Expanded(
+          child: ListView.separated(
+            itemCount: results.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (itemCtx, i) {
+              final r = results[i];
+              final hasPhoto = (r.evidencePath ?? '').isNotEmpty;
+              return ListTile(
+                dense: true,
+                leading: Icon(
+                  r.passed ? Icons.check_circle_rounded : Icons.error_rounded,
+                  color: r.passed ? colors.primary : colors.error,
+                  size: 20,
                 ),
-              Text('${r.elapsedMs} ms', style: theme.textTheme.labelSmall),
-            ],
+                title: Text('${r.index}. ${r.step.action.name}'),
+                subtitle: Text(r.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (hasPhoto)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Icon(Icons.image_outlined, size: 16, color: colors.primary),
+                      ),
+                    Text('${r.elapsedMs} ms', style: theme.textTheme.labelSmall),
+                  ],
+                ),
+                onTap: () => _showStepInspector(itemCtx, r),
+              );
+            },
           ),
-          onTap: () => _showStepInspector(itemCtx, r),
-        );
-      },
+        ),
+      ],
     );
   }
 

@@ -1,4 +1,5 @@
 import '../../../features/automation/engine/voice/orchestration/voice_ui_input_keywords.dart';
+import '../../../features/automation/engine/voice/orchestration/voice_ui_screen_helper.dart';
 import '../../../features/automation/engine/voice/orchestration/voice_whatsapp_ui_fallback.dart';
 import '../nano_runtime_api.dart';
 import 'voice_agent_ui_declarations.dart';
@@ -35,14 +36,19 @@ abstract final class VoiceAgentUiTools {
           final ok = await VoiceWhatsAppUiFallback.sendInActiveChat();
           return {'ok': ok, 'text': text, 'via': 'sendInActiveChat'};
         }
-        // ignore: deprecated_member_use_from_same_package
-        final ok = await NanoRuntimeApi.instance.agentTapOnText(text);
-        return {'ok': ok, 'text': text};
+        final ok = await VoiceUiScreenHelper.tapByLabel(text);
+        return {'ok': ok, 'text': text, 'via': 'tapByLabel'};
       case 'tap_at':
         final x = (args['x'] as num?)?.toInt() ?? 0;
         final y = (args['y'] as num?)?.toInt() ?? 0;
         final ok = await NanoRuntimeApi.instance.agentTapAt(x, y);
         return {'ok': ok, 'x': x, 'y': y};
+      case 'long_press_at':
+        final x = (args['x'] as num?)?.toInt() ?? 0;
+        final y = (args['y'] as num?)?.toInt() ?? 0;
+        final dur = (args['duration_ms'] as num?)?.toInt() ?? 600;
+        final ok = await NanoRuntimeApi.instance.agentLongPressAt(x, y, durationMs: dur);
+        return {'ok': ok, 'x': x, 'y': y, 'durationMs': dur};
       case 'type_text':
         final text = (args['text'] ?? '').toString();
         final submit = args['submit'] == true;
@@ -57,8 +63,45 @@ abstract final class VoiceAgentUiTools {
       case 'press_back':
         final ok = await NanoRuntimeApi.instance.agentGlobalAction('back');
         return {'ok': ok, 'action': 'press_back'};
+      case 'system_navigation':
+        final action = (args['action'] ?? 'home').toString().toLowerCase().trim();
+        final ok = await NanoRuntimeApi.instance.agentGlobalAction(action);
+        return {'ok': ok, 'action': action};
       case 'swipe_screen':
-        return _swipe((args['direction'] ?? 'up').toString().toLowerCase());
+        final dir = (args['direction'] ?? 'up').toString().toLowerCase().trim();
+        final scrolled = await NanoRuntimeApi.instance.agentScrollNode(dir);
+        if (scrolled) return {'ok': true, 'direction': dir, 'via': 'scrollNode'};
+        return _swipe(dir);
+      case 'scroll_to_text':
+        final query = (args['query'] ?? '').toString().trim();
+        if (query.isEmpty) return {'ok': false, 'error': 'query vacío'};
+        final dir = (args['direction'] ?? 'down').toString().toLowerCase().trim();
+        final maxSwipes = (args['max_swipes'] as num?)?.toInt() ?? 5;
+        final res = await NanoRuntimeApi.instance.agentScrollToText(
+          query,
+          direction: dir,
+          maxSwipes: maxSwipes,
+        );
+        return {'ok': res?['found'] == true, ...?res};
+      case 'pinch_zoom':
+        final cx = (args['cx'] as num?)?.toInt() ?? 540;
+        final cy = (args['cy'] as num?)?.toInt() ?? 1200;
+        final zoomIn = args['zoom_in'] != false;
+        final ok = await NanoRuntimeApi.instance.agentPinchZoom(cx, cy, zoomIn: zoomIn);
+        return {'ok': ok, 'cx': cx, 'cy': cy, 'zoomIn': zoomIn};
+      case 'set_slider':
+        final value = (args['progress'] as num?)?.toDouble();
+        if (value == null) return {'ok': false, 'error': 'progress requerido'};
+        final ok = await NanoRuntimeApi.instance.agentSetSliderProgress(value);
+        return {'ok': ok, 'progress': value};
+      case 'wait_for_screen_settle':
+        final quietMs = (args['quiet_ms'] as num?)?.toInt() ?? 260;
+        final timeoutMs = (args['timeout_ms'] as num?)?.toInt() ?? 2200;
+        final res = await NanoRuntimeApi.instance.agentWaitForScreenSettle(
+          quietMs: quietMs,
+          timeoutMs: timeoutMs,
+        );
+        return {'ok': res?['settled'] == true, ...?res};
       case 'close_app':
         final app = (args['app'] ?? '').toString().trim();
         return VoiceAppLifecycleController.closeApp(

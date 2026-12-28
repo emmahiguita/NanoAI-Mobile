@@ -23,7 +23,7 @@ extension _NanoUniversalDrawerLifecycle on _NanoUniversalDrawerOverlayState {
       _syncScheduled = false;
       if (!mounted) return;
       final location = nanoDrawerActivePath();
-      final kbVisible = View.of(context).viewInsets.bottom > 0;
+      final kbVisible = (View.maybeOf(context)?.viewInsets.bottom ?? 0.0) > 0;
       _lastKeyboardVisible = kbVisible;
       final notifier = ref.read(nanoNavModeProvider.notifier);
       if (_previousLocation != location) {

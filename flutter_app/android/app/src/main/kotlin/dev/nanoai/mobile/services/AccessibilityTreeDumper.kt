@@ -38,11 +38,10 @@ internal object AccessibilityTreeDumper {
         return result
     }
 
-    /**
-     * Snapshot enriquecido de todas las ventanas visibles (o `rootInActiveWindow` como fallback).
-     */
+    /** Snapshot enriquecido de ventanas visibles (con `rootInActiveWindow` como fallback). */
     fun dumpSnapshot(service: AccessibilityService): Map<String, Any?> {
         val availableWindows = service.windows.orEmpty()
+        val imeOpen = availableWindows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         val roots = mutableListOf<Pair<AccessibilityWindowInfo?, AccessibilityNodeInfo>>()
         for (window in availableWindows) {
             window.root?.let { roots.add(window to it) }
@@ -124,6 +123,7 @@ internal object AccessibilityTreeDumper {
         }
         return mapOf(
             "package" to activePackage,
+            "imeOpen" to imeOpen,
             "nodes" to result,
             "windows" to windowRows,
             "truncated" to (traversal.nodeLimitReached || traversal.depthLimitReached),

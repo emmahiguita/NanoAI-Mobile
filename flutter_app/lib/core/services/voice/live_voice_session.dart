@@ -44,6 +44,8 @@ class LiveVoiceSession extends ChangeNotifier {
 
   final ValueNotifier<double> micRms = ValueNotifier<double>(0.0);
   final ValueNotifier<double> speakerRms = ValueNotifier<double>(0.0);
+  /// Contador incremental de interrupciones (*barge-in*) para truncar historial hablado.
+  final ValueNotifier<int> interruptedCount = ValueNotifier<int>(0);
   final _transcripts = StreamController<GeminiLiveTranscript>.broadcast();
 
   StreamSubscription<LiveMicFrame>? _micSub;
@@ -131,6 +133,7 @@ class LiveVoiceSession extends ChangeNotifier {
     if (!isActive) return;
     speakerRms.value = 0.0;
     _discardAudio = true; // V04: el servidor sigue generando; ignorar hasta su corte
+    interruptedCount.value++;
     await _audio.flushOutput();
     _setState(LiveVoiceState.listening);
   }
@@ -179,6 +182,7 @@ class LiveVoiceSession extends ChangeNotifier {
         _micGate.dispose();
         micRms.dispose();
         speakerRms.dispose();
+        interruptedCount.dispose();
         await _transcripts.close();
       }),
     );

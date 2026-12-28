@@ -41,6 +41,7 @@ class _WhatsAppBackupImportSheetState
   Future<void> _pickBackupFile() async {
     try {
       final res = await FilePicker.pickFiles(type: FileType.any);
+      if (!mounted) return;
       final file = res?.files.single;
       if (file != null && file.path != null) {
         setState(() {
@@ -48,11 +49,11 @@ class _WhatsAppBackupImportSheetState
           _selectedFileName = file.name;
         });
       }
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error al elegir archivo: $e')));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('No se pudo seleccionar el archivo.')),
+      );
     }
   }
 
@@ -60,13 +61,13 @@ class _WhatsAppBackupImportSheetState
     final path = _selectedFilePath;
     final key = _keyController.text.trim();
     if (path == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         const SnackBar(content: Text('Selecciona el archivo .crypt15 primero.')),
       );
       return;
     }
     if (key.length != 64) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         const SnackBar(
           content: Text('La clave debe tener exactamente 64 caracteres.'),
         ),

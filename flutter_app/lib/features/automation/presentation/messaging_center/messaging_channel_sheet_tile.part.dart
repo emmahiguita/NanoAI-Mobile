@@ -1,7 +1,15 @@
 // messaging_channel_sheet_tile.part.dart
-// QUÉ HACE: Tarjeta Liquid Glass monocromática para conmutadores de WhatsApp y WhatsApp Business.
-// CÓMO FUNCIONA: Filas limpias con iconos neutros sin color, tipografía pulida y switch adaptativo.
-// POR QUÉ: Diseño minimalista profesional sin saturación de color ni tonos estridentes (< 150 líneas).
+//
+// QUÉ HACE:
+// Renderiza las filas con conmutadores adaptativos para cada canal declarado en
+// [_channelCatalog] dentro de la hoja única de canales de mensajería.
+//
+// CÓMO FUNCIONA:
+// Recorre [_channelCatalog] consultando y mutando `ruleRegistry.isChannelRuleActive`
+// / `setChannel` sin repetir filas manuales.
+//
+// POR QUÉ EXISTE:
+// Mantiene presentación separada del catálogo de datos (SRP, < 130 líneas).
 part of 'messaging_channel_sheet.dart';
 
 class _MessagingChannelsCard extends StatelessWidget {
@@ -15,53 +23,27 @@ class _MessagingChannelsCard extends StatelessWidget {
     required this.isDark,
   });
 
-  /// Renderiza los canales directamente sobre la ventana flotante sin duplicar tarjetas.
+  /// Renderiza todos los canales declarados sin duplicar tarjetas ni código.
   @override
   Widget build(BuildContext context) {
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _ChannelRow(
-          icon: Icons.chat_bubble_outline_rounded,
-          title: 'WhatsApp',
-          subtitle: 'Mensajería personal y respuestas automáticas',
-          value: registry.isChannelRuleActive(MessagingPackage.whatsapp),
-          onChanged: (val) => setChannel(MessagingPackage.whatsapp, val),
-          isDark: isDark,
-        ),
-        Divider(
-          height: 1,
-          indent: 48,
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.06),
-        ),
-        _ChannelRow(
-          icon: Icons.business_center_outlined,
-          title: 'WhatsApp Business',
-          subtitle: 'Atención a clientes y catálogo comercial',
-          value: registry.isChannelRuleActive(
-            MessagingPackage.whatsappBusiness,
+        for (var i = 0; i < _channelCatalog.length; i++) ...[
+          if (i > 0) Divider(height: 1, indent: 48, color: dividerColor),
+          _ChannelRow(
+            icon: _channelCatalog[i].icon,
+            title: _channelCatalog[i].title,
+            subtitle: _channelCatalog[i].subtitle,
+            value: registry.isChannelRuleActive(_channelCatalog[i].packageName),
+            onChanged: (val) => setChannel(_channelCatalog[i].packageName, val),
+            isDark: isDark,
           ),
-          onChanged: (val) =>
-              setChannel(MessagingPackage.whatsappBusiness, val),
-          isDark: isDark,
-        ),
-        Divider(
-          height: 1,
-          indent: 48,
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.06),
-        ),
-        _ChannelRow(
-          icon: Icons.send_outlined,
-          title: 'Telegram',
-          subtitle: 'Lectura de notificaciones y respuestas automáticas',
-          value: registry.isChannelRuleActive(MessagingPackage.telegramOrg),
-          onChanged: (val) => setChannel(MessagingPackage.telegramOrg, val),
-          isDark: isDark,
-        ),
+        ],
       ],
     );
   }
@@ -91,7 +73,7 @@ class _ChannelRow extends StatelessWidget {
         : const Color(0xFF1E293B);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         children: [
           Container(

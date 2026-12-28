@@ -20,6 +20,8 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
 import 'package:printing/printing.dart';
+import '../../engine/business/business_document_models.dart';
+import '../reader/library_book_reader_screen.dart';
 import 'conversation_media_source.dart';
 import 'conversation_pdf_analysis_sheet.dart';
 import 'nano_metallic_button.dart';

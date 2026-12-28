@@ -101,6 +101,7 @@ class NanoTerminal extends StatefulWidget {
   final AgentToolDispatcher? toolDispatcher;
   final Future<void> Function()? ensureMcpReady;
   final Future<String> Function(String query)? skillContextSource;
+  final ValueChanged<bool>? onPtyChanged;
 
   const NanoTerminal({
     super.key,
@@ -119,6 +120,7 @@ class NanoTerminal extends StatefulWidget {
     this.toolDispatcher,
     this.ensureMcpReady,
     this.skillContextSource,
+    this.onPtyChanged,
   });
   @override
   State<NanoTerminal> createState() => NanoTerminalState();

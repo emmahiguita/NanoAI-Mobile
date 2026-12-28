@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'nano_input_tool_controls.dart';
 import 'nano_input_tool_context.dart';
@@ -30,7 +31,7 @@ class NanoInputContextBar extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
             onPressed: controls?.onConfigure,
-            icon: const Icon(Icons.accessibility_new_rounded, size: 18),
+            icon: const Icon(CupertinoIcons.person_crop_circle, size: 18),
             label: Text(notice, maxLines: 2, overflow: TextOverflow.ellipsis),
           ),
         ),
@@ -43,7 +44,7 @@ class NanoInputContextBar extends StatelessWidget {
     children: [
       const Padding(
         padding: EdgeInsets.symmetric(horizontal: 8),
-        child: Icon(Icons.attach_file_rounded, size: 18),
+        child: Icon(CupertinoIcons.paperclip, size: 18),
       ),
       Expanded(
         child: Text(
@@ -56,7 +57,7 @@ class NanoInputContextBar extends StatelessWidget {
       IconButton(
         tooltip: 'Quitar adjunto',
         onPressed: controls?.onRemoveAttachment,
-        icon: const Icon(Icons.close_rounded, size: 18),
+        icon: const Icon(CupertinoIcons.xmark, size: 18),
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       ),
     ],

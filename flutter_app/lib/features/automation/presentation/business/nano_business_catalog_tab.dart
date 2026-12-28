@@ -1,3 +1,15 @@
+// nano_business_catalog_tab.dart
+//
+// QUÉ HACE:
+// Muestra y gestiona el catálogo de productos y servicios del negocio en Nano Negocios.
+//
+// CÓMO FUNCIONA:
+// Lista las fichas desde `businessFactsNotifierProvider`, ofrece creación rápida,
+// acceso unificado a la tienda/archivos y menú de conectores y exportación PDF.
+//
+// POR QUÉ EXISTE:
+// Centraliza la administración del inventario con controles simples y sin accesos duplicados.
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,55 +24,86 @@ import '../widgets/settings_row.dart';
 import 'business_document_library_dialog.dart';
 import 'business_library_section_tabs.dart';
 import 'catalog_pdf_preview_dialog.dart';
+import 'nano_business_catalog_search_bar.dart';
 import 'nano_business_sections.dart';
 
 part 'nano_business_catalog_actions.part.dart';
 
 /// Catálogo comercial compartido con el agente, la tienda y la biblioteca.
-class NanoBusinessCatalogTab extends ConsumerWidget {
+class NanoBusinessCatalogTab extends ConsumerStatefulWidget {
   const NanoBusinessCatalogTab({super.key});
 
-  /// Prioriza la creación y presenta el inventario en filas con iconografía limpia sin fondo.
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NanoBusinessCatalogTab> createState() => _CatalogTabState();
+}
+
+class _CatalogTabState extends ConsumerState<NanoBusinessCatalogTab> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+  CatalogStockFilter _filter = CatalogStockFilter.all;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  /// Prioriza la creación, búsqueda instantánea y filtros de disponibilidad.
+  @override
+  Widget build(BuildContext context) {
     final facts = ref.watch(businessFactsNotifierProvider);
     final notifier = ref.read(businessFactsNotifierProvider.notifier);
+    final filtered = filterBusinessCatalogProducts(
+      facts.products,
+      _query,
+      _filter,
+    );
     return NanoBusinessList(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
           child: Row(
             children: [
-              FilledButton.tonalIcon(
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                ),
                 onPressed: () => _editCatalogProduct(context, notifier),
                 icon: const Icon(CupertinoIcons.add, size: 17),
-                label: const Text('Añadir'),
+                label: const Text(
+                  'Añadir',
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 8),
               Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      TextButton.icon(
-                        onPressed: () => BusinessDocumentLibraryDialog.show(
-                          context,
-                          facts,
-                          initialSection: BusinessLibrarySection.store,
-                        ),
-                        icon: const Icon(CupertinoIcons.bag, size: 17),
-                        label: const Text('Tienda'),
-                      ),
-                      TextButton.icon(
-                        onPressed: () =>
-                            BusinessDocumentLibraryDialog.show(context, facts),
-                        icon: const Icon(CupertinoIcons.folder, size: 17),
-                        label: const Text('Biblioteca'),
-                      ),
-                    ],
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
+                  ),
+                  onPressed: () => BusinessDocumentLibraryDialog.show(
+                    context,
+                    facts,
+                    initialSection: BusinessLibrarySection.store,
+                  ),
+                  icon: const Icon(CupertinoIcons.bag, size: 16),
+                  label: const Text(
+                    'Tienda y archivos',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
+              const SizedBox(width: 4),
               MenuAnchor(
                 builder: (context, controller, child) => IconButton(
                   tooltip: 'Más opciones del catálogo',
@@ -90,9 +133,16 @@ class NanoBusinessCatalogTab extends ConsumerWidget {
             ],
           ),
         ),
-        const Divider(height: 1, indent: 12, endIndent: 12),
+        if (facts.products.isNotEmpty)
+          NanoBusinessCatalogSearchBar(
+            controller: _searchCtrl,
+            query: _query,
+            filter: _filter,
+            onQueryChanged: (v) => setState(() => _query = v),
+            onFilterChanged: (f) => setState(() => _filter = f),
+          ),
         NanoBusinessSection(
-          'Productos y servicios',
+          'Productos y servicios (${filtered.length})',
           children: [
             if (facts.products.isEmpty)
               const Padding(
@@ -100,65 +150,17 @@ class NanoBusinessCatalogTab extends ConsumerWidget {
                 child: Text(
                   'Añade una ficha para que Nano pueda informar precios, disponibilidad y detalles.',
                 ),
+              )
+            else if (filtered.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text('Ningún producto coincide con tu búsqueda o filtro.'),
               ),
-            for (final product in facts.products)
+            for (final product in filtered)
               _productRow(context, notifier, product),
           ],
         ),
       ],
-    );
-  }
-
-  /// Muestra la disponibilidad en una ficha con acciones en la esquina superior.
-  Widget _productRow(
-    BuildContext context,
-    BusinessFactsNotifier notifier,
-    BusinessProduct product,
-  ) {
-    final stock = switch (product.stock) {
-      _ when !product.isAvailable => 'Pausado',
-      0 => 'Agotado',
-      final count? => 'Existencias: $count',
-      null => 'Disponible',
-    };
-    return SettingsRow(
-      key: ValueKey(product.id),
-      icon: product.isAvailable
-          ? CupertinoIcons.tag
-          : CupertinoIcons.pause_circle,
-      title: product.name,
-      subtitle: [
-        product.priceLabel,
-        stock,
-        if (product.category?.trim().isNotEmpty == true)
-          product.category!.trim(),
-      ].join(' · '),
-      onTap: () => _editCatalogProduct(context, notifier, product),
-      cornerMenu: NanoCornerMenu<_ProductAction>(
-        tooltip: 'Acciones de ${product.name}',
-        onSelected: (action) {
-          switch (action) {
-            case _ProductAction.promote:
-              NanoPromoComposerDialog.show(
-                context,
-                initialTitle: product.name,
-                initialBenefit: '${product.priceLabel} · $stock',
-              );
-            case _ProductAction.remove:
-              _removeCatalogProduct(context, notifier, product);
-          }
-        },
-        itemBuilder: (_) => const [
-          PopupMenuItem(
-            value: _ProductAction.promote,
-            child: Text('Crear promoción'),
-          ),
-          PopupMenuItem(
-            value: _ProductAction.remove,
-            child: Text('Eliminar ficha'),
-          ),
-        ],
-      ),
     );
   }
 }

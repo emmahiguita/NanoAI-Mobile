@@ -99,11 +99,12 @@ abstract final class BrowserPrivacyShieldRules {
   /// Decodifica únicamente el nombre y conserva campos con codificación desconocida.
   static bool _isTrackingParameter(String parameter) {
     final separator = parameter.indexOf('=');
-    final name = separator < 0 ? parameter : parameter.substring(0, separator);
+    final rawName = separator < 0 ? parameter : parameter.substring(0, separator);
+    final rawVal = separator < 0 ? '' : parameter.substring(separator + 1);
     try {
-      return trackingQueryParams.contains(
-        Uri.decodeQueryComponent(name).toLowerCase(),
-      );
+      final name = Uri.decodeQueryComponent(rawName).toLowerCase();
+      if (trackingQueryParams.contains(name) || name.startsWith('utm_')) return true;
+      return name == 'feature' && Uri.decodeQueryComponent(rawVal).toLowerCase() == 'shared';
     } on FormatException {
       return false;
     } on ArgumentError {
@@ -142,13 +143,14 @@ abstract final class BrowserPrivacyShieldRules {
   static List<ContentBlocker> _buildBlockers() {
     const ytAdUrlPatterns = [
       r'youtube\.com/api/stats/ads',
+      r'youtube\.com/youtubei/v1/player/ad_break',
+      r'youtube\.com/_get_ads',
       r'youtube\.com/pagead/',
       r'youtube\.com/ptracking',
       r'youtube\.com/get_midroll_info',
       r'youtube\.com/ytcs/adinteraction',
       r'youtube\.com/api/stats/delayplay.*ad',
       r'googleads\.g\.doubleclick\.net/pagead/interaction',
-      r'static\.doubleclick\.net/instream/ad_status\.js',
       r'googlesyndication\.com/pagead/js',
     ];
     final blockers = <ContentBlocker>[
@@ -158,13 +160,16 @@ abstract final class BrowserPrivacyShieldRules {
           action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
         ),
       // Bloqueo por dominio de redes publicitarias.
+      // Omite `doubleclick.net` raíz para que `static.doubleclick.net/instream/ad_status.js`
+      // llegue a `BrowserResourceReplacements` y reciba el stub 200 OK `google_ad_status=1`.
       for (final domain in blockedDomains)
-        ContentBlocker(
-          trigger: ContentBlockerTrigger(
-            urlFilter: 'https?://([a-z0-9-]+\\.)*${RegExp.escape(domain)}/.*',
+        if (domain != 'doubleclick.net')
+          ContentBlocker(
+            trigger: ContentBlockerTrigger(
+              urlFilter: 'https?://([a-z0-9-]+\\.)*${RegExp.escape(domain)}/.*',
+            ),
+            action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
           ),
-          action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
-        ),
     ];
     return List<ContentBlocker>.unmodifiable(blockers);
   }

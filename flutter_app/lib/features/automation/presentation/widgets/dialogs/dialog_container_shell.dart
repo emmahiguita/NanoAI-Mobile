@@ -36,7 +36,7 @@ class DialogContainerShell extends StatelessWidget {
     final theme = AutomationVisual.theme(context);
     final visual = AutomationVisual.of(context);
 
-    return Theme(
+    final dialog = Theme(
       data: theme,
       child: Dialog(
         backgroundColor: Colors.transparent,
@@ -67,13 +67,11 @@ class DialogContainerShell extends StatelessWidget {
             ],
           ),
           clipBehavior: Clip.antiAlias,
-          child: Material(
-            color: Colors.transparent,
-            // wrap reconstruye el hijo y gestiona remove/dispose de la entrada.
-            child: Overlay.wrap(child: child),
-          ),
+          child: Material(color: Colors.transparent, child: child),
         ),
       ),
     );
+    // `Overlay.wrap` expande al alto máximo; solo se usa por fuera si falta Overlay ancestro.
+    return Overlay.maybeOf(context) != null ? dialog : Overlay.wrap(child: dialog);
   }
 }

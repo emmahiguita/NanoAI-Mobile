@@ -22,6 +22,7 @@ class TerminalViewBox extends StatefulWidget {
   final Future<void> Function()? ensureMcpReady;
   final Future<String> Function(String query)? skillContextSource;
   final void Function(int id, String title) onTitleChanged;
+  final ValueChanged<bool>? onActivePtyChanged;
 
   const TerminalViewBox({
     super.key,
@@ -40,6 +41,7 @@ class TerminalViewBox extends StatefulWidget {
     this.ensureMcpReady,
     this.skillContextSource,
     required this.onTitleChanged,
+    this.onActivePtyChanged,
   });
 
   @override
@@ -97,6 +99,9 @@ class _TerminalViewBoxState extends State<TerminalViewBox> {
                   toolDispatcher: widget.toolDispatcher,
                   ensureMcpReady: widget.ensureMcpReady,
                   skillContextSource: widget.skillContextSource,
+                  onPtyChanged: i == activeIndex
+                      ? widget.onActivePtyChanged
+                      : null,
                 )
               else
                 SizedBox.shrink(key: ValueKey(s.id)),

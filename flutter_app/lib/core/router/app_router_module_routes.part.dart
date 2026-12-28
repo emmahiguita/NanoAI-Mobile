@@ -7,12 +7,16 @@ List<GoRoute> _nanoStandaloneRoutes() => [
     path: '/charm',
     pageBuilder: (_, state) => nanoRoutePage(state, const NanoCharmScreen()),
   ),
-  // /chat → Chat IA con Modelos
+  // /chat → Chat IA con Modelos y Terminal integrada opcional (?terminal=1&cmd=...)
   GoRoute(
     path: '/chat',
     pageBuilder: (_, state) => nanoRoutePage(
       state,
-      ChatScreen(startVoiceMode: state.uri.queryParameters['voice'] == '1'),
+      ChatScreen(
+        startVoiceMode: state.uri.queryParameters['voice'] == '1',
+        openTerminalOnStart: state.uri.queryParameters['terminal'] == '1',
+        initialTerminalCommand: state.uri.queryParameters['cmd'],
+      ),
     ),
   ),
   // /desktop → pantalla de lanzamiento (solo Android: instala + arranca Xvnc + espera TCP)
@@ -63,6 +67,11 @@ List<GoRoute> _nanoStandaloneRoutes() => [
     path: '/whatsapp-web',
     pageBuilder: (_, state) =>
         nanoRoutePage(state, const WhatsAppWebScreen()),
+  ),
+  // /automation/bot-studio → Estudio de bots especializados
+  GoRoute(
+    path: '/automation/bot-studio',
+    pageBuilder: (_, state) => nanoRoutePage(state, const BotStudioScreen()),
   ),
   // /automation/skills-mcp → Hub visual de MCP, Skills y Grafo Vivo
   GoRoute(

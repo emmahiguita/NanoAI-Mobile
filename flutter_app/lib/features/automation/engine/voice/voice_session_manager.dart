@@ -33,6 +33,7 @@ class VoiceSessionManager {
   int _revision = 0;
 
   /// Identifica quién inició la captura/locución actual; no concede permisos.
+  bool get isDisposed => _disposed;
   bool isOwnedBy(Object owner) => !_disposed && identical(_owner, owner);
 
   /// Invalida resultados anteriores antes de iniciar otra operación de voz.

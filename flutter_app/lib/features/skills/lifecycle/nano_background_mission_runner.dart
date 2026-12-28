@@ -12,6 +12,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 
 import 'nano_lifecycle_engine.dart';
@@ -73,8 +74,9 @@ class NanoBackgroundMissionRunner extends ChangeNotifier {
       goal: goal,
       channel: 'weather',
       action: (_) async {
+        final coords = await _resolveWeatherCoords();
         final uri = Uri.parse(
-          'https://api.open-meteo.com/v1/forecast?latitude=6.2442&longitude=-75.5812'
+          'https://api.open-meteo.com/v1/forecast?latitude=${coords.$1}&longitude=${coords.$2}'
           '&current=temperature_2m,precipitation,wind_speed_10m&timezone=auto',
         );
         final res = await http.get(uri).timeout(const Duration(seconds: 8));
@@ -87,6 +89,18 @@ class NanoBackgroundMissionRunner extends ChangeNotifier {
         return (ok: true, summary: '$t°C · lluvia $p mm · viento $w km/h');
       },
     );
+  }
+
+  /// Lee la última ubicación conocida sin pedir permisos en segundo plano (fallback Medellín).
+  static Future<(double, double)> _resolveWeatherCoords() async {
+    try {
+      final perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.whileInUse || perm == LocationPermission.always) {
+        final pos = await Geolocator.getLastKnownPosition();
+        if (pos != null) return (pos.latitude, pos.longitude);
+      }
+    } catch (_) {}
+    return (6.2442, -75.5812);
   }
 
   @override

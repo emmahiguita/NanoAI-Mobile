@@ -2,6 +2,7 @@ import 'dart:io';
 
 import '../linux_distribution.dart';
 import '../../services/rootfs_manager.dart';
+import '../../services/terminal_dependencies.dart';
 
 /// Adapter de Termux que implementa LinuxDistribution.
 ///
@@ -117,8 +118,8 @@ class TermuxDistribution implements LinuxDistribution {
 
   @override
   Future<void> stop() async {
-    // Si la sesión o sus procesos asociados deben detenerse,
-    // se asegura el estado limpio sin zombies.
+    // Detiene procesos rastreados del rootfs Termux sin dejar procesos huérfanos.
+    TerminalDependencies.instance.shell?.killAll();
   }
 
   @override

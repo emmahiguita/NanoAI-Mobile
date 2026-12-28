@@ -78,9 +78,10 @@ class BrowserZoomScripts {
         syncSheetScrollFix(false, 1);
         window.__nanoSyncMusicGrid?.(false, 1);
         window.__nanoSyncMiniatureHitGuard?.(false);
-        const dz = Math.max(0.5, scale);
-        if (Math.abs(dz - 1) >= 0.005) root.style.setProperty('zoom', dz.toFixed(3));
-        else root.style.removeProperty('zoom');
+        const dz = Math.max(0.5, Math.min(2.0, scale));
+        root.style.removeProperty('zoom');
+        if (Math.abs(dz - 1) >= 0.005) body.style.setProperty('zoom', dz.toFixed(3));
+        else body.style.removeProperty('zoom');
         window.__nanoZoomLevel = dz;
         return dz;
       }

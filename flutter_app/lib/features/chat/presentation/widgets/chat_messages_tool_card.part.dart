@@ -146,11 +146,11 @@ class SuggestionChip extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 320, minHeight: 30),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            constraints: const BoxConstraints(maxWidth: 280, minHeight: 26),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
             decoration: BoxDecoration(
               color: scheme.surfaceContainer.withValues(alpha: 0.75),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(13),
               border: Border.all(
                 color: scheme.onSurface.withValues(alpha: 0.12),
                 width: 0.8,
@@ -161,17 +161,17 @@ class SuggestionChip extends StatelessWidget {
               children: [
                 Icon(
                   iconFor(display),
-                  size: 12.5,
+                  size: 11.5,
                   color: scheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 4),
                 Flexible(
                   child: Text(
                     display,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w500,
                       color: scheme.onSurface.withValues(alpha: 0.88),
                     ),

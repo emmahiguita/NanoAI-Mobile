@@ -1,17 +1,10 @@
 // browser_media_script_queue.part.dart — Cola musical híbrida (DOM + Innertube) y navegación SPA limpia.
 //
-// QUÉ HACE:
-// Gestiona el estado de reproducción continua (`nextRandom`, `prevTrack`, `autoAdvanceIfEnded`,
-// `spaNavigateWatch`) fusionando candidatos inéditos del DOM con el `freshPool` de `/youtubei/v1/search`
-// para que nunca quede atrapado en las 12 canciones repetidas de la barra lateral de YouTube.
-//
-// CÓMO FUNCIONA:
-// - Navega mediante enlace SPA limpio (`/watch?v=ID` sin `list=RD*`) conservando vivo el `<video>` y
-//   el `AudioFocus` en segundo plano, con respaldo `location.assign` a los 380 ms.
-// - Dedupa Top-K simultáneamente por artista (`authorKey`) y por firma de canción (`songSig`).
-//
-// POR QUÉ EXISTE:
-// Garantiza canciones 100 % nuevas en Siguiente y Auto-avance incluso con pantalla apagada (< 199 líneas).
+// QUÉ HACE: Gestiona `nextRandom`, `prevTrack`, `autoAdvanceIfEnded` y `spaNavigateWatch`
+// fusionando candidatos inéditos del DOM con `freshPool` de `/youtubei/v1/search`.
+// CÓMO FUNCIONA: Navega por enlace SPA limpio (`/watch?v=ID` sin `list=RD*`) manteniendo vivo
+// el audio en 2º plano (respaldo 380 ms) y dedupando Top-K por artista y `songSig`.
+// POR QUÉ EXISTE: Garantiza pistas nuevas en Siguiente y Auto-avance (< 199 líneas).
 
 part of 'browser_media_script.dart';
 
@@ -108,19 +101,21 @@ const String _mediaQueueScript = r'''
     function mergeFreshAndDomPool(curId, ranked) {
       const curMeta = resolveTrackMeta(ytPlayer(), navigator.mediaSession?.metadata);
       const curSig = songSignature(curMeta.title || '', curMeta.artist || '');
-      const curAuth = cleanAuthorName(curMeta.artist), intent = getActiveIntent(curMeta.title || '');
+      const curAuth = cleanAuthorName(curMeta.artist), intent = getActiveIntent(curMeta.title || '', curMeta.artist || '');
+      const curGenre = activeGenreFor(intent);
       const byId = new Map();
       for (const f of freshPool) {
         if (!f?.id || f.id === curId || playedIds.has(f.id) || trackLedger[f.id] || isBlacklisted(f.id, f.authorKey)) continue;
-        if ((f.intent && f.intent !== intent) || (curSig && f.songSig && f.songSig === curSig)) continue;
+        if ((f.intent && f.intent !== intent) || ((f.genre || '') !== curGenre) || (curSig && f.songSig && f.songSig === curSig)) continue;
         const rIdx = f.authorKey ? recentAuthors.indexOf(f.authorKey) : -1;
         const pen = (curAuth && f.authorKey === curAuth) ? 26 : (rIdx >= 0 ? (recentAuthors.length - 1 - rIdx < 4 ? 26 : 14) : 0);
-        byId.set(f.id, { ...f, score: Math.max(8, (f.score || 26) + 8 - pen), isHeard: false });
+        const genreBoost = curGenre ? 20 : 0;
+        byId.set(f.id, { ...f, score: Math.max(8, (f.score || 26) + 8 + genreBoost - pen), isHeard: false });
       }
       for (const d of ranked) {
-        if (!d.isHeard && !playedIds.has(d.id) && !trackLedger[d.id] && !byId.has(d.id)) {
-          byId.set(d.id, d);
-        }
+        if (d.isHeard || playedIds.has(d.id) || trackLedger[d.id] || byId.has(d.id)) continue;
+        if (!matchesIntentCandidate(d.title, d.author, intent)) continue;
+        byId.set(d.id, d);
       }
       return Array.from(byId.values()).sort((a, b) => b.score - a.score);
     }
@@ -164,6 +159,7 @@ const String _mediaQueueScript = r'''
       const activeMedia = selected();
       const curMeta = resolveTrackMeta(ytPlayer(), navigator.mediaSession?.metadata);
       if (curId) {
+        notePlaybackProgress(curId, activeMedia?.currentTime || 0, activeMedia?.duration || 0);
         rememberCurrent();
         rememberAuthor(curMeta.artist);
         recordTrackFeedback(curMeta, activeMedia?.currentTime || 0, activeMedia?.duration || 0, wasManualSkip);
@@ -191,9 +187,9 @@ const String _mediaQueueScript = r'''
     }
 
     function autoAdvanceIfEnded() {
-      if (userPaused || isAdPlaying()) return false;
+      if (userPaused || isAdPlaying() || location.pathname !== '/watch') return false;
       const active = selected() || selectedVideo();
-      if (active && !active.ended && !active.paused) return false;
+      if (!active || !active.ended) return false;
       return nextRandom(false);
     }
   ''';

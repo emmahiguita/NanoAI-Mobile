@@ -135,8 +135,8 @@ class AutomationBackHeader extends StatelessWidget {
   }
 }
 
-/// Fondo compartido del módulo — fondo de pantalla celestial del Búho en
-/// vertical con gradiente scrim para contraste y legibilidad óptima.
+/// Fondo compartido unificado — replica exactamente el fondo oficial de Inicio
+/// (`MessagingAmbientBackdrop` sobre `baseColor`) en Skills, Tienda, Bot Studio y Biblioteca.
 class AutomationBackdrop extends StatelessWidget {
   const AutomationBackdrop({super.key, this.scrimOpacity, this.useImage = false});
 
@@ -145,49 +145,17 @@ class AutomationBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!useImage) {
-      return const BuhoWallpaper(useImage: false);
-    }
-
-    final size = MediaQuery.sizeOf(context);
-    final landscape = size.width > size.height;
+    final resolvedColors = NanoThemeExtension.maybeOf(context)?.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    if (landscape) {
-      return BuhoWallpaper(scrimOpacity: scrimOpacity, useImage: true);
-    }
-
-    final baseScrim = isDark ? 0.35 : 0.52;
-    final scrim = scrimOpacity ?? baseScrim;
+    final baseColor = isDark
+        ? (resolvedColors?.background ?? const Color(0xFF07080B))
+        : const Color(0xFFF8FAFC);
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(
-          'assets/automation/automation_bg_portrait.jpg',
-          fit: BoxFit.cover,
-          filterQuality: FilterQuality.medium,
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: isDark
-                  ? [
-                      Colors.black.withValues(alpha: (scrim * 1.5).clamp(0.0, 1.0)),
-                      Colors.black.withValues(alpha: (scrim * 0.9).clamp(0.0, 1.0)),
-                      Colors.black.withValues(alpha: (scrim * 1.6).clamp(0.0, 1.0)),
-                    ]
-                  : [
-                      const Color(0xFFE2E8F0).withValues(alpha: 0.85),
-                      const Color(0xFFF1F5F9).withValues(alpha: 0.75),
-                      const Color(0xFFCBD5E1).withValues(alpha: 0.90),
-                    ],
-              stops: const [0.0, 0.40, 1.0],
-            ),
-          ),
-        ),
+        Positioned.fill(child: ColoredBox(color: baseColor)),
+        MessagingAmbientBackdrop(isDark: isDark),
       ],
     );
   }

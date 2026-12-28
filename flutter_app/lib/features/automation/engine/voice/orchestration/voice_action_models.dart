@@ -16,6 +16,7 @@ enum VoiceActionState {
   running,
   waitingConfirmation,
   verified,
+  dispatchedUnverified,
   failed,
   cancelled,
 }

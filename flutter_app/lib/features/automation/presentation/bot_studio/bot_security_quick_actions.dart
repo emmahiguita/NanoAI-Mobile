@@ -7,6 +7,37 @@ abstract final class BotSecurityQuickActions {
   /// Prepara herramientas locales y objetivos web a partir del texto de Studio.
   static List<BotQuickAction> forTarget(String url, String host) => [
     const BotQuickAction(
+      label: 'Auditoría Integral',
+      icon: Icons.security_rounded,
+      command: 'auditoria:',
+    ),
+    const BotQuickAction(
+      label: 'Purple AI Lab',
+      icon: Icons.science_outlined,
+      command: 'purple_ai:',
+    ),
+    const BotQuickAction(
+      label: 'Auditar Web/OWASP',
+      icon: Icons.http_rounded,
+      command: '__audit_web_scope__',
+    ),
+    const BotQuickAction(
+      label: 'Evaluar Contraseña',
+      icon: Icons.password_rounded,
+      command: '__audit_password__',
+    ),
+    const BotQuickAction(
+      label: 'Barrido LAN',
+      icon: Icons.lan_outlined,
+      command: 'lan:todo',
+    ),
+    const BotQuickAction(
+      label: 'Consultar DeepSeek',
+      icon: Icons.hub_outlined,
+      command: 'deepseek: ',
+      autoRun: false,
+    ),
+    const BotQuickAction(
       label: 'Consultar OSV',
       icon: Icons.policy_outlined,
       command: '__osv_lookup__',

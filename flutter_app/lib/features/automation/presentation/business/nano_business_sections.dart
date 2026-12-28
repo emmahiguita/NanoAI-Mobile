@@ -71,7 +71,7 @@ class NanoBusinessSection extends StatelessWidget {
 /// Reutiliza el resultado real del guardado para el feedback del módulo.
 void showBusinessNotice(BuildContext context, String message) {
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
 }
 
 /// Abre el editor existente y confirma el cambio solo si se guardó.

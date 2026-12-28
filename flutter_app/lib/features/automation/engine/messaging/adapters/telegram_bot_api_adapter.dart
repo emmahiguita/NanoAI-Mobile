@@ -124,33 +124,23 @@ class TelegramBotApiAdapter implements ChannelAdapter {
       final from = msg['from'] is Map ? msg['from'] as Map : const {};
       final chatId = chat['id']?.toString() ?? '';
       if (chatId.isEmpty) continue;
-      final firstName = from['first_name']?.toString() ?? '';
-      final lastName = from['last_name']?.toString() ?? '';
+      final display = '${from['first_name'] ?? ''} ${from['last_name'] ?? ''}'.trim();
       final username = from['username']?.toString() ?? '';
-      final display = '$firstName $lastName'.trim();
       final tsSec = (msg['date'] as num?)?.toInt();
-      out.add(
-        TelegramIncomingUpdate(
-          updateId: updateId,
-          message: NanoIncomingMessage(
-            id: msg['message_id']?.toString() ?? '$updateId',
-            platform: MessagingPlatform.telegram,
-            accountId: 'telegram_bot',
-            conversationId: chatId,
-            senderId: from['id']?.toString() ?? chatId,
-            senderDisplayName: display.isNotEmpty ? display : username,
-            text: text,
-            timestamp: tsSec != null
-                ? DateTime.fromMillisecondsSinceEpoch(tsSec * 1000)
-                : DateTime.now(),
-            metadata: {
-              'chatType': chat['type']?.toString() ?? 'private',
-              'username': username,
-              'updateId': updateId,
-            },
-          ),
+      out.add(TelegramIncomingUpdate(
+        updateId: updateId,
+        message: NanoIncomingMessage(
+          id: msg['message_id']?.toString() ?? '$updateId',
+          platform: MessagingPlatform.telegram,
+          accountId: 'telegram_bot',
+          conversationId: chatId,
+          senderId: from['id']?.toString() ?? chatId,
+          senderDisplayName: display.isNotEmpty ? display : username,
+          text: text,
+          timestamp: tsSec != null ? DateTime.fromMillisecondsSinceEpoch(tsSec * 1000) : DateTime.now(),
+          metadata: {'chatType': chat['type']?.toString() ?? 'private', 'username': username, 'updateId': updateId},
         ),
-      );
+      ));
     }
     return out;
   }
@@ -159,34 +149,25 @@ class TelegramBotApiAdapter implements ChannelAdapter {
   Future<DeliveryResult> deliver(NanoOutgoingMessage message) async {
     final text = message.text.trim();
     if (_token.isEmpty || message.conversationId.isEmpty || text.isEmpty) {
-      return DeliveryResult.failed(
-        platform: platform,
-        error: 'Token, chat_id o texto vacío para Telegram Bot API',
-      );
+      return DeliveryResult.failed(platform: platform, error: 'Token, chat_id o texto vacío para Telegram Bot API');
     }
     try {
       final payload = <String, dynamic>{
         'chat_id': message.conversationId,
         'text': text.length > 4096 ? '${text.substring(0, 4090)}…' : text,
-        if (message.replyToMessageId != null &&
-            int.tryParse(message.replyToMessageId!) != null)
+        if (message.replyToMessageId != null && int.tryParse(message.replyToMessageId!) != null)
           'reply_to_message_id': int.parse(message.replyToMessageId!),
       };
       final res = await _client
-          .post(
-            _endpoint('sendMessage'),
-            headers: const {'Content-Type': 'application/json'},
-            body: jsonEncode(payload),
-          )
+          .post(_endpoint('sendMessage'), headers: const {'Content-Type': 'application/json'}, body: jsonEncode(payload))
           .timeout(const Duration(seconds: 15));
       final body = _decode(res.body);
       if (res.statusCode == 200 && body['ok'] == true) {
         final result = body['result'];
-        final msgId = result is Map ? result['message_id']?.toString() : null;
         return DeliveryResult.observed(
           state: DeliveryState.delivered,
           platform: platform,
-          messageId: msgId,
+          messageId: result is Map ? result['message_id']?.toString() : null,
         );
       }
       return DeliveryResult.failed(
@@ -195,11 +176,7 @@ class TelegramBotApiAdapter implements ChannelAdapter {
         retryable: res.statusCode >= 500 || res.statusCode == 429,
       );
     } catch (e) {
-      return DeliveryResult.failed(
-        platform: platform,
-        error: 'Error de red enviando por Telegram Bot API: $e',
-        retryable: true,
-      );
+      return DeliveryResult.failed(platform: platform, error: 'Error de red enviando por Telegram Bot API: $e', retryable: true);
     }
   }
 

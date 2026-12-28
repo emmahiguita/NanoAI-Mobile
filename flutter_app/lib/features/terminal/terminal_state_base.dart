@@ -139,6 +139,9 @@ abstract class _TerminalStateBase extends State<NanoTerminal>
 
   bool get _ptyActive => _pty != null && !_pty!.isClosed;
 
+  /// Expone si la sesión actual mantiene un PTY activo para evitar tiras de teclas duplicadas.
+  bool get isPtyActive => _ptyActive;
+
   int _ptyRows = 24, _ptyCols = 80;
 
   /// Tamaño de fuente dinámico para zoom con dos dedos (7.5sp a 18.0sp).

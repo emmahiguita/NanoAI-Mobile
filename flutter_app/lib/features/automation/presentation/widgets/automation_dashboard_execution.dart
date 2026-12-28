@@ -129,7 +129,9 @@ extension _AutomationDashboardExecution on _AutomationDashboardState {
             : AutomationResultStatus.denied;
         final reason = _cancelRequested
             ? 'Ejecución cancelada antes del envío.'
-            : 'Activa la accesibilidad de Nano en Android. No se inició el envío.';
+            : (Theme.of(context).platform == TargetPlatform.iOS
+                  ? 'iOS restringe la accesibilidad entre apps; usa WhatsApp Web o Atajos.'
+                  : 'Activa la accesibilidad de Nano en Android. No se inició el envío.');
         setState(() {
           _running = false;
           _lastStatus = status;

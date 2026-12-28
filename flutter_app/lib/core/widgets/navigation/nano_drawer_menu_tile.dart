@@ -86,6 +86,8 @@ class NanoDrawerMenuTile extends StatelessWidget {
                             const SizedBox(height: 3),
                             Text(
                               subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: textStyle.copyWith(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w400,

@@ -14,15 +14,17 @@ import 'messaging_center_providers.dart';
 /// Modal Side Sheet) desde el borde derecho sin inflar la lista principal.
 class MessagingFilterChips extends ConsumerWidget {
   const MessagingFilterChips({super.key});
+  /// Filtros primarios visibles en la barra superior (unifica Personal y Negocio
+  /// sin requerir el acordeón duplicado "Cuentas y conexiones").
   static const _primary = [
     MessagingCategoryFilter.all,
-    MessagingCategoryFilter.unread,
-    MessagingCategoryFilter.groups,
-  ];
-  static const _secondary = [
-    MessagingCategoryFilter.contacts,
     MessagingCategoryFilter.personal,
     MessagingCategoryFilter.business,
+    MessagingCategoryFilter.unread,
+  ];
+  static const _secondary = [
+    MessagingCategoryFilter.groups,
+    MessagingCategoryFilter.contacts,
     MessagingCategoryFilter.archived,
   ];
 
@@ -59,6 +61,10 @@ class MessagingFilterChips extends ConsumerWidget {
         }
         ContactsSideSheet.show(context);
         return;
+      }
+      // Limpia el filtro heredado de plataforma para evitar cruces invisibles.
+      if (ref.read(selectedPlatformFilterProvider) != null) {
+        ref.read(selectedPlatformFilterProvider.notifier).state = null;
       }
       ref.read(selectedCategoryTabProvider.notifier).state = tab;
     }

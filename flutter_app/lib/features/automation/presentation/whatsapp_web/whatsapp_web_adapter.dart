@@ -23,6 +23,8 @@ import 'scripts/whatsapp_web_scripts.dart';
 
 export 'models/whatsapp_web_types.dart';
 
+part 'whatsapp_web_adapter_nav.part.dart';
+
 class WhatsAppWebAdapter {
   static const String entryUrl = 'https://web.whatsapp.com';
   static const List<String> allowedHosts = [
@@ -85,102 +87,29 @@ class WhatsAppWebAdapter {
   }
 
   /// Restaura la vista web de fábrica (100% nativa en escritorio o rail en móvil).
-  Future<void> restoreOriginalMode({bool isNativeDesktop = false}) async {
+  /// Mantiene [WhatsAppNavEvent] activo para que la barra superior refleje el estado real.
+  Future<void> restoreOriginalMode({
+    bool isNativeDesktop = false,
+    void Function(WhatsAppNavState)? onNavChanged,
+  }) async {
     final ctrl = _controller;
     if (ctrl == null) return;
     await suspendDomObserver();
     _displayMode = WhatsAppDisplayMode.originalFallback;
+    if (onNavChanged != null) {
+      _registerNavEventHandler(ctrl, onNavChanged: onNavChanged);
+    }
     await ctrl.evaluateJavascript(
       source: WhatsAppWebScripts.buildRestoreOriginalScript(
         isNativeDesktop: isNativeDesktop,
       ),
     );
-  }
-
-  /// Sincroniza la clase CSS en el body para alternar entre lista o chat fullscreen.
-  Future<void> syncNavigationState(WhatsAppNavState state) async {
-    _navState = state;
-    final ctrl = _controller;
-    if (ctrl == null || _displayMode == WhatsAppDisplayMode.originalFallback) {
-      return;
-    }
-
-    final isChat = state == WhatsAppNavState.conversation;
-    await ctrl.evaluateJavascript(
-      source: '''
-      document.body.classList.toggle('nano-view-chat', $isChat);
-      document.body.classList.toggle('nano-view-list', ${!isChat});
-      window.__nanoWaForceList = ${!isChat};
-      ''',
+    final hasChat = await ctrl.evaluateJavascript(
+      source: "document.body.classList.contains('nano-web-chat')",
     );
-  }
-
-  /// Intercepta toques en elementos de chat para activar el modo conversación automáticamente.
-  Future<void> setupDomObserver({
-    required void Function(WhatsAppNavState) onNavChanged,
-  }) async {
-    final ctrl = _controller;
-    if (ctrl == null) return;
-
-    ctrl.removeJavaScriptHandler(handlerName: 'WhatsAppNavEvent');
-    ctrl.addJavaScriptHandler(
-      handlerName: 'WhatsAppNavEvent',
-      callback: (args) {
-        if (args.isEmpty || args.first is! Map) return null;
-        final map = Map<String, dynamic>.from(args.first as Map);
-        final isChatOpen = map['isChatOpen'] == true;
-        final nextState = isChatOpen
-            ? WhatsAppNavState.conversation
-            : WhatsAppNavState.chatList;
-        if (nextState != _navState) {
-          _navState = nextState;
-          syncNavigationState(nextState);
-          onNavChanged(nextState);
-        }
-        return null;
-      },
-    );
-
-    await ctrl.evaluateJavascript(
-      source: WhatsAppWebScripts.buildObserverScript(),
-    );
-  }
-
-  /// Detiene solo los observadores de navegación al salir de la ruta para ahorrar batería y CPU.
-  Future<void> suspendDomObserver() async {
-    final ctrl = _controller;
-    if (ctrl == null) return;
-    ctrl.removeJavaScriptHandler(handlerName: 'WhatsAppNavEvent');
-    await ctrl.evaluateJavascript(
-      source: WhatsAppWebScripts.buildSuspendObserverScript(),
-    );
-  }
-
-  /// Cierra la conversación activa en WhatsApp Web simulando el retroceso nativo.
-  Future<bool> handleBackPress() async {
-    final ctrl = _controller;
-    if (ctrl == null) return false;
-
-    if (_displayMode == WhatsAppDisplayMode.originalFallback) {
-      final wasWebChat = await ctrl.evaluateJavascript(
-        source: "document.body.classList.contains('nano-web-chat')",
-      );
-      if (wasWebChat == true) {
-        await ctrl.evaluateJavascript(
-          source: WhatsAppWebScripts.buildBackPressScript(),
-        );
-        return true;
-      }
-      return false;
-    }
-
-    if (_navState == WhatsAppNavState.conversation) {
-      await ctrl.evaluateJavascript(
-        source: WhatsAppWebScripts.buildBackPressScript(),
-      );
-      await syncNavigationState(WhatsAppNavState.chatList);
-      return true; // Consumido: volvió a la lista de chats
-    }
-    return false; // En lista: permite que Nano maneje el retroceso de pantalla
+    _navState = hasChat == true
+        ? WhatsAppNavState.conversation
+        : WhatsAppNavState.chatList;
+    onNavChanged?.call(_navState);
   }
 }

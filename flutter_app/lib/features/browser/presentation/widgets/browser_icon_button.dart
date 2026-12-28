@@ -36,11 +36,11 @@ class BrowserIconButton extends StatelessWidget {
         label: label,
         enabled: enabled,
         child: SizedBox(
-          width: 40,
-          height: 40,
+          width: 24,
+          height: 32,
           child: Material(
             color: isActive
-                ? scheme.primaryContainer.withValues(alpha: 0.78)
+                ? scheme.primaryContainer.withValues(alpha: 0.72)
                 : Colors.transparent,
             shape: const CircleBorder(),
             child: InkWell(
@@ -54,7 +54,7 @@ class BrowserIconButton extends StatelessWidget {
               child: Center(
                 child: Icon(
                   icon,
-                  size: 18,
+                  size: 14.5,
                   color: !enabled
                       ? scheme.onSurfaceVariant.withValues(alpha: 0.42)
                       : (isActive ? scheme.primary : scheme.onSurface),

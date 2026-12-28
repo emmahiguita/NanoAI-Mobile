@@ -56,7 +56,8 @@ abstract final class VoiceUiScreenHelper {
     return matches ? null : header;
   }
 
-  /// Toca cualquier botón u opción visible cuyo `text` o `desc` coincida con [query].
+  /// Toca un botón u opción visible cuyo `text` o `desc` coincida con [query],
+  /// revalidando identidad del nodo con `agentClickTarget` antes de caer a bounds.
   static Future<bool> tapByLabel(String query) async {
     final tokens = query
         .toLowerCase()
@@ -65,8 +66,11 @@ abstract final class VoiceUiScreenHelper {
         .where((t) => t.length >= 2)
         .toList();
     if (tokens.isEmpty) return false;
-    final nodes = (await NanoRuntimeApi.instance.agentDumpSnapshot())?['nodes'];
+    final snap = await NanoRuntimeApi.instance.agentDumpSnapshot();
+    final nodes = snap?['nodes'];
     if (nodes is! List) return false;
+    final fallbackPkg = (snap?['package'] ?? '').toString();
+    Map<dynamic, dynamic>? bestNode;
     List<int>? bestBounds;
     var bestHits = 0;
     for (final raw in nodes) {
@@ -79,9 +83,20 @@ abstract final class VoiceUiScreenHelper {
         if (b != null) {
           bestHits = hits;
           bestBounds = b;
+          bestNode = raw;
         }
       }
     }
-    return bestBounds != null && await VoiceUiInputHelper.tapBounds(bestBounds);
+    if (bestBounds == null || bestNode == null) return false;
+    final clickRes = await NanoRuntimeApi.instance.agentClickTarget(
+      packageName: (bestNode['package'] ?? fallbackPkg).toString(),
+      resourceId: (bestNode['id'] ?? bestNode['resourceId'] ?? '').toString(),
+      className: (bestNode['type'] ?? bestNode['className'] ?? '').toString(),
+      text: (bestNode['text'] ?? '').toString(),
+      description: (bestNode['desc'] ?? bestNode['description'] ?? '').toString(),
+      bounds: bestBounds,
+    );
+    if (clickRes?['ok'] == true) return true;
+    return VoiceUiInputHelper.tapBounds(bestBounds);
   }
 }

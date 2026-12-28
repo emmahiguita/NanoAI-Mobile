@@ -24,8 +24,5 @@ const double kNanoDockGapPortrait = 8.0;
 /// Separación base inferior en modo horizontal.
 const double kNanoDockGapLandscape = 6.0;
 
-/// Altura base del dock en estado de reposo (rowHeight 52 + 2 * verticalPadding 2).
-const double kNanoInitialDockHeight = 56.0;
-
-/// Reposo opcional para paneles secundarios.
-const Duration kNanoDockIdleCollapseDelay = Duration(seconds: 5);
+/// Altura base del dock en estado de reposo (rowHeight 46 + 2 * verticalPadding 2).
+const double kNanoInitialDockHeight = 50.0;

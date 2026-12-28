@@ -10,6 +10,7 @@ import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/theme/nano_transitions.dart';
 import '../../../../core/widgets/nano_glass_window.dart';
 import '../../../../core/widgets/nano_optical_surface.dart';
+import '../../../../core/widgets/nano_snack_bar.dart';
 
 part 'mobile_linux_actions.part.dart';
 part 'mobile_linux_distribution_card.part.dart';

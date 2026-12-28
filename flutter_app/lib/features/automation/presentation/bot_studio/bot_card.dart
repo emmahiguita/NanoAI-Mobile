@@ -5,9 +5,13 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../../../../core/theme/nano_icons.dart';
+import '../../application/bot/bot_execution_history_store.dart';
 import '../../application/bot/bot_skills_catalog.dart';
 import '../../domain/bot/bot_definition.dart';
 import '../../domain/bot/bot_role.dart';
+
+part 'bot_card_actions.part.dart';
 
 /// Tarjeta compacta Material 3 / Liquid Glass para administrar y probar un [BotDefinition].
 class BotCard extends StatelessWidget {
@@ -27,34 +31,57 @@ class BotCard extends StatelessWidget {
   final VoidCallback? onDelete;
 
   IconData _roleIcon(BotRole role) => switch (role) {
-    BotRole.personal => Icons.person_rounded,
-    BotRole.sales => Icons.storefront_rounded,
-    BotRole.support => Icons.support_agent_rounded,
-    BotRole.assistant => Icons.smart_toy_rounded,
-    BotRole.custom => Icons.auto_awesome_rounded,
+    BotRole.personal => NanoIcons.personal,
+    BotRole.sales => NanoIcons.business,
+    BotRole.support => NanoIcons.support,
+    BotRole.assistant => NanoIcons.bot,
+    BotRole.security => NanoIcons.shield,
+    BotRole.custom => NanoIcons.sparkles,
   };
+
+  Widget _badge(ColorScheme scheme, String label, {bool accent = false}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+    decoration: BoxDecoration(
+      color: (accent ? scheme.primary : scheme.surfaceContainerHighest).withValues(alpha: accent ? 0.14 : 0.45),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 11,
+        fontWeight: accent ? FontWeight.w700 : FontWeight.w500,
+        color: accent ? scheme.primary : scheme.onSurface.withValues(alpha: 0.85),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        color: isDark
-            ? (bot.enabled ? scheme.surfaceContainerHigh : scheme.surfaceContainerLow)
-                .withValues(alpha: 0.72)
-            : Colors.white.withValues(alpha: 0.82),
-        border: Border.all(
+    return Material(
+      color: isDark
+          ? (bot.enabled ? scheme.surfaceContainerHigh : scheme.surfaceContainerLow)
+              .withValues(alpha: 0.76)
+          : (bot.enabled ? scheme.surfaceContainerLowest : scheme.surfaceContainerLow)
+              .withValues(alpha: 0.92),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
           color: bot.enabled
               ? scheme.primary.withValues(alpha: 0.35)
-              : scheme.outlineVariant.withValues(alpha: 0.25),
-          width: 0.85,
+              : scheme.outlineVariant.withValues(alpha: 0.28),
+          width: 0.9,
         ),
       ),
-      child: Column(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTest ?? onEdit,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -118,62 +145,18 @@ class BotCard extends StatelessWidget {
               spacing: 5,
               runSpacing: 5,
               children: [
-                for (final id in bot.skillIds)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      BotSkillsCatalog.getSkill(id)?.name ?? id,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: scheme.onSurface.withValues(alpha: 0.85),
-                      ),
-                    ),
-                  ),
+                for (final id in bot.skillIds.take(4))
+                  _badge(scheme, BotSkillsCatalog.getSkill(id)?.name ?? id),
+                if (bot.skillIds.length > 4)
+                  _badge(scheme, '+${bot.skillIds.length - 4} más', accent: true),
               ],
             ),
           ],
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (onDelete != null && bot.role != BotRole.personal)
-                IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  color: scheme.error.withValues(alpha: 0.85),
-                  tooltip: 'Eliminar bot',
-                  onPressed: onDelete,
-                ),
-              if (onTest != null) ...[
-                const SizedBox(width: 4),
-                FilledButton.tonalIcon(
-                  onPressed: onTest,
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  ),
-                  icon: const Icon(Icons.play_arrow_rounded, size: 15),
-                  label: const Text('Probar', style: TextStyle(fontSize: 11.5)),
-                ),
-              ],
-              const SizedBox(width: 6),
-              OutlinedButton.icon(
-                onPressed: onEdit,
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                ),
-                icon: const Icon(Icons.tune_rounded, size: 14),
-                label: const Text('Configurar', style: TextStyle(fontSize: 11.5)),
-              ),
-            ],
-          ),
+          _buildFooter(scheme),
         ],
+      ),
+        ),
       ),
     );
   }

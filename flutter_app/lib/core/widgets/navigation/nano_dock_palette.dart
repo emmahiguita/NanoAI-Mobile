@@ -6,13 +6,6 @@ import '../../theme/design_tokens.dart';
 /// con respaldo neutro si algún árbol aislado carece de extensión temática.
 /// POR QUÉ: Permite que los 11 temas universales tiñan de forma coherente el dock y su lente.
 abstract final class NanoDockPalette {
-  static const darkSurface = Color(0xFF171719);
-  static const lightSurface = Color(0xFFF9F9FA);
-  static const darkForeground = Color(0xFFFAFAFA);
-  static const lightForeground = Color(0xFF202023);
-  static const darkSecondary = Color(0xFFB8B8BE);
-  static const lightSecondary = Color(0xFF626268);
-
   /// Superficie base translúcida del dock integrada con el tema activo.
   static Color surface(BuildContext context, Brightness brightness) {
     final ext = NanoThemeExtension.maybeOf(context)?.colors;

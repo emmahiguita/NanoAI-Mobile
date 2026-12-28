@@ -62,7 +62,10 @@ class _RuleCreatorCard extends StatelessWidget {
                 fontSize: 13,
                 fontFamily: 'Inter',
               ),
+              filled: false,
               border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 4,

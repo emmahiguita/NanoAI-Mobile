@@ -30,8 +30,9 @@ extension ConversationDetailWebSender on _ConversationDetailSheetState {
         text,
         recipientPhone: phoneDigits,
       );
-    }
-    if (!sent && widget.item.displayName.trim().isNotEmpty) {
+    } else if (widget.item.displayName.trim().isNotEmpty) {
+      // Solo recurre a título cuando no existe teléfono verificable (grupos/alias);
+      // evita reintentar por título un envío bloqueado por Kill Switch, Opt-Out o cadencia.
       sent = await whatsAppWebBridgeController.sendTextByTitle(
         text,
         chatTitle: widget.item.displayName,
@@ -40,7 +41,10 @@ extension ConversationDetailWebSender on _ConversationDetailSheetState {
     if (!mounted) return sent;
     if (sent) {
       _inputController.clear();
-      setState(() => _statusText = 'Enviado vía WhatsApp Web integrado');
+      setState(
+        () => _statusText =
+            'Acción de envío despachada en WhatsApp Web (entrega no verificada)',
+      );
     }
     return sent;
   }

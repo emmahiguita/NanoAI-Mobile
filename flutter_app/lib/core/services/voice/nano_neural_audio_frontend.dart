@@ -33,7 +33,7 @@ class NanoNeuralAudioFrontend {
 
   static const int _sampleRate = 16000;
   static const int _vadWindow = 512; // 32 ms @ 16 kHz
-  static const Duration _hangover = Duration(milliseconds: 650);
+  static const Duration _hangover = Duration(milliseconds: 420);
 
   sherpa.OnlineSpeechDenoiser? _denoiser;
   sherpa.VoiceActivityDetector? _vad;
@@ -76,7 +76,7 @@ class NanoNeuralAudioFrontend {
             sileroVad: sherpa.SileroVadModelConfig(
               model: sileroPath,
               threshold: 0.42,
-              minSilenceDuration: 0.55,
+              minSilenceDuration: 0.35,
               minSpeechDuration: 0.12,
               windowSize: _vadWindow,
             ),

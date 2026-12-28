@@ -3,7 +3,6 @@
 // POR QUÉ: evita ofrecer carga conversacional a OCR, voz o embeddings sin motor (< 130 líneas).
 library;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/nano_icons.dart';
 import '../../../../core/theme/nano_motion_expressions.dart';
@@ -68,7 +67,7 @@ class _ModelWindowActionsState extends State<ModelWindowActions> {
         ),
         if (isNeedle)
           TextButton.icon(
-            icon: const Icon(Icons.science_rounded, size: 16),
+            icon: const Icon(NanoIcons.lab, size: 16),
             label: const Text('Abrir Sandbox'),
             onPressed: () => NanoNeedleSandboxSheet.show(context),
             style: TextButton.styleFrom(
@@ -85,11 +84,11 @@ class _ModelWindowActionsState extends State<ModelWindowActions> {
           IconButton(
             tooltip: _favorite ? 'Quitar de favoritos' : 'Guardar en favoritos',
             isSelected: _favorite,
-            color: _favorite ? const Color(0xFFEF4444) : scheme.onSurface,
+            color: _favorite ? scheme.error : scheme.onSurface,
             icon: NanoStateFadeIcon(
               stateId: _favorite,
-              icon: _favorite ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
-              color: _favorite ? const Color(0xFFEF4444) : scheme.onSurface,
+              icon: _favorite ? NanoIcons.favoriteFilled : NanoIcons.favorite,
+              color: _favorite ? scheme.error : scheme.onSurface,
             ),
             onPressed: () {
               widget.onToggleFavorite!();

@@ -9,7 +9,6 @@
 /// POR QUÉ EXISTE: hace fluida la navegación universal por voz (< 115 líneas, SRP).
 library;
 
-import '../../../core/services/nano_runtime_api.dart';
 import '../../../core/services/voice/voice_agent_ui_tools.dart';
 import '../../../core/services/voice/voice_ui_action_approval_gate.dart';
 import '../../automation/engine/voice/orchestration/voice_action_models.dart';
@@ -22,7 +21,10 @@ import 'voice_utterance_parser.dart';
 
 abstract final class ChatVoiceActionInterceptor {
   /// Ejecuta órdenes directas o encadenadas; devuelve `null` si es charla normal.
-  static Future<String?> tryHandle(String transcript) async {
+  static Future<String?> tryHandle(
+    String transcript, {
+    void Function(String status)? onStatus,
+  }) async {
     // Normaliza errores fonéticos ("abre telegran", "abr whatspp", "abre guasap")
     // antes de clasificar y parsear para que funcione igual por voz o texto.
     final clean = VoiceTranscriptAsrAliases.normalize(transcript);
@@ -32,13 +34,19 @@ abstract final class ChatVoiceActionInterceptor {
     final pending = await orchestrator.tryResolvePending(clean);
     if (pending != null) return pending.message;
 
-    // V12: una frase afirmativa ejecuta la acción UI pendiente de aprobación.
+    // V12: una frase negativa cancela la acción UI pendiente; afirmativa la ejecuta.
+    if (VoiceUiActionApprovalGate.consumeCancellation(clean)) {
+      return 'Acción cancelada.';
+    }
     final approved = VoiceUiActionApprovalGate.consumeApproval(clean);
     if (approved != null) {
       final res = await VoiceUiActionApprovalGate.executeApproved(
         approved.$1,
         approved.$2,
       );
+      if (res?['code'] == 'SCREEN_CHANGED_TOCTOU') {
+        return 'La pantalla cambió antes de confirmar; cancelé la acción por seguridad.';
+      }
       return res?['ok'] == true
           ? 'Listo, acción ejecutada.'
           : 'No pude ejecutar la acción.';
@@ -48,6 +56,7 @@ abstract final class ChatVoiceActionInterceptor {
 
     final steps = VoiceUtteranceParser.parse(clean);
     if (steps.isEmpty) return null;
+    onStatus?.call('Ejecutando orden…');
 
     final messages = <String>[];
     for (var i = 0; i < steps.length; i++) {
@@ -58,6 +67,7 @@ abstract final class ChatVoiceActionInterceptor {
           final res = await orchestrator.execute(operation);
           messages.add(res.message);
           if (res.state == VoiceActionState.failed ||
+              res.state == VoiceActionState.dispatchedUnverified ||
               res.state == VoiceActionState.waitingConfirmation) {
             return messages.join(' ');
           }
@@ -70,14 +80,12 @@ abstract final class ChatVoiceActionInterceptor {
   }
 
   static Future<String> _runUiStep(String tool, String value) async {
-    final runtime = NanoRuntimeApi.instance;
     if (!await VoiceUiScreenHelper.isAccessibilityConnected()) {
       return 'Accesibilidad de Nano desconectada para tocar o escribir en pantalla.';
     }
     switch (tool) {
       case 'tap':
-        // ignore: deprecated_member_use_from_same_package
-        final ok = await runtime.agentTapOnText(value);
+        final ok = await VoiceUiScreenHelper.tapByLabel(value);
         return ok ? 'Toqué "$value".' : 'No encontré "$value" en pantalla.';
       case 'type':
         final ok = await VoiceWhatsAppUiFallback.typeInActiveField(value);

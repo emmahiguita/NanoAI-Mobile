@@ -46,8 +46,10 @@ class AgentChannelHandler : MethodChannel.MethodCallHandler {
             "global",          // globalAction back/home/recents
             "launch",          // launchPackage
             "ocr",             // ocrRegion (ML Kit fallback de percepción)
-            "event-wait",      // waitForWindowEvent (espera reactiva por eventos)
-            "flow-scan",       // startFlowScan / stopFlowScan (grabación QA determinista)
+            "event-wait",         // waitForWindowEvent (espera reactiva por eventos)
+            "screen-settle",      // waitForScreenSettle / scrollToText
+            "universal-gestures", // scrollNode / pinchZoom / setSliderProgress / WebView tap
+            "flow-scan",          // startFlowScan / stopFlowScan (grabación QA determinista)
         )
     }
 

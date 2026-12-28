@@ -19,11 +19,29 @@ abstract final class BrowserAdblockScripts {
 (function() {
   if (window.__nanoShieldActive) return;
   window.__nanoShieldActive = true;
-  // Cosmética Trusted-Types-safe: una hoja adoptada, sin innerHTML ni sondeo.
+  // Cosmética universal resiliente: adoptedStyleSheets con respaldo `<style>` y aislamiento por selector.
   try {
-    const sh = new CSSStyleSheet();
-    sh.replaceSync(${jsonEncode('${BrowserAdblockCatalog.cosmeticSelectors}{display:none!important}')});
-    document.adoptedStyleSheets = [...(document.adoptedStyleSheets || []), sh];
+    const css = ${jsonEncode('${BrowserAdblockCatalog.cosmeticSelectors}{display:none!important}')};
+    const injectFallback = () => {
+      try {
+        if (document.getElementById('__nano_cosmetic_base')) return;
+        const st = document.createElement('style');
+        st.id = '__nano_cosmetic_base';
+        st.textContent = css;
+        (document.head || document.documentElement)?.appendChild(st);
+      } catch (_) {}
+    };
+    let applied = false;
+    try {
+      const sh = new CSSStyleSheet();
+      sh.replaceSync(css);
+      document.adoptedStyleSheets = [...(document.adoptedStyleSheets || []), sh];
+      applied = true;
+    } catch (_) {}
+    if (!applied) {
+      if (document.head || document.documentElement) injectFallback();
+      else document.addEventListener('DOMContentLoaded', injectFallback, { once: true });
+    }
   } catch (_) {}
   const blockedHosts = [
     'doubleclick.net','googlesyndication.com','googleadservices.com',
@@ -81,15 +99,32 @@ abstract final class BrowserAdblockScripts {
     }
     return '''
 (function(){
-  if(window.__nanoDomainCosmeticUrl===location.href)return;
-  window.__nanoDomainCosmeticUrl=location.href;
+  var sig=location.href+'|'+${selectors.length};
+  if(window.__nanoDomainCosmeticSig===sig)return;
+  window.__nanoDomainCosmeticSig=sig;
   try{
+    var all=${jsonEncode(selectors)};
     var chunks=${jsonEncode(chunks)};
     var sheets=[];
     for(var i=0;i<chunks.length;i++){
-      try{var s=new CSSStyleSheet();s.replaceSync(chunks[i]);sheets.push(s);}catch(_){}
+      try{
+        var s=new CSSStyleSheet();s.replaceSync(chunks[i]);sheets.push(s);
+      }catch(_){
+        try{
+          var fb=new CSSStyleSheet();
+          var start=i*80, end=Math.min(all.length,start+80);
+          for(var j=start;j<end;j++){try{fb.insertRule(all[j]+'{display:none!important}');}catch(__){}}
+          if(fb.cssRules.length)sheets.push(fb);
+        }catch(__){}
+      }
     }
-    if(sheets.length){document.adoptedStyleSheets=[...(document.adoptedStyleSheets||[]),...sheets];}
+    if(sheets.length){
+      document.adoptedStyleSheets=[...(document.adoptedStyleSheets||[]),...sheets];
+    }else if(chunks.length){
+      var st=document.createElement('style');
+      st.textContent=chunks.join('\\n');
+      (document.head||document.documentElement)?.appendChild(st);
+    }
   }catch(_){}
   ${scriptlet.isNotEmpty ? 'try{\n$scriptlet\n}catch(_){}' : ''}
 })();

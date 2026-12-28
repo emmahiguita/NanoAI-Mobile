@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.PlaybackParams
+import android.net.Uri
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
@@ -44,17 +45,29 @@ internal class NanoVoiceNotePlayer(context: Context) {
         }
     }
 
+    private fun resolvePlayableTarget(rawPath: String): Pair<Uri?, File?> {
+        val trimmed = rawPath.trim()
+        if (trimmed.startsWith("content://", ignoreCase = true)) {
+            return Uri.parse(trimmed) to null
+        }
+        val decodedPath = if (trimmed.startsWith("file://", ignoreCase = true)) {
+            runCatching { Uri.parse(trimmed).path }.getOrNull() ?: trimmed.removePrefix("file://")
+        } else trimmed
+        return null to File(decodedPath)
+    }
+
     /** Inicia o reanuda [path] aplicando [speed] real y posición opcional [positionMs]. */
     fun play(path: String, speed: Float, positionMs: Int, result: MethodChannel.Result) {
-        val file = File(path.trim().removePrefix("file://"))
-        if (!file.exists()) {
+        val (contentUri, file) = resolvePlayableTarget(path)
+        if (contentUri == null && (file == null || !file.exists())) {
             result.error("file_not_found", "Audio no encontrado: $path", null)
             return
         }
+        val key = contentUri?.toString() ?: file!!.absolutePath
         pendingSpeed = speed.coerceIn(0.5f, 2.5f)
         try {
             val existing = mediaPlayer
-            if (existing != null && activePath == file.absolutePath) {
+            if (existing != null && activePath == key) {
                 requestTransientFocus()
                 if (positionMs >= 0) existing.seekTo(positionMs)
                 applySpeedAndStart(existing)
@@ -63,10 +76,10 @@ internal class NanoVoiceNotePlayer(context: Context) {
             }
             releasePlayerOnly()
             requestTransientFocus()
-            activePath = file.absolutePath
+            activePath = key
             mediaPlayer = MediaPlayer().apply {
                 setAudioAttributes(audioAttributes)
-                setDataSource(file.absolutePath)
+                if (contentUri != null) setDataSource(appContext, contentUri) else setDataSource(file!!.absolutePath)
                 prepare()
                 if (positionMs > 0) seekTo(positionMs.coerceAtMost(duration))
                 setOnCompletionListener { abandonFocus() }
@@ -131,11 +144,11 @@ internal class NanoVoiceNotePlayer(context: Context) {
 
     /** Extrae duración real en milisegundos garantizando `release()` de [MediaMetadataRetriever]. */
     fun getDuration(path: String, result: MethodChannel.Result) {
-        val file = File(path.trim().removePrefix("file://"))
-        if (!file.exists()) return result.success(0L)
+        val (contentUri, file) = resolvePlayableTarget(path)
+        if (contentUri == null && (file == null || !file.exists())) return result.success(0L)
         val mmr = MediaMetadataRetriever()
         try {
-            mmr.setDataSource(file.absolutePath)
+            if (contentUri != null) mmr.setDataSource(appContext, contentUri) else mmr.setDataSource(file!!.absolutePath)
             val durStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
             result.success(durStr?.toLongOrNull() ?: 0L)
         } catch (_: Exception) {

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../nano_anchored_popover.dart';
 import 'nano_input_tool_context.dart';
@@ -50,7 +51,7 @@ class NanoInputToolHeader extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Icon(
-                Icons.info_outline_rounded,
+                CupertinoIcons.info,
                 size: 16,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),

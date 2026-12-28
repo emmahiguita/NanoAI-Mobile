@@ -87,20 +87,18 @@ final class BotCapabilityRouter {
     }
   }
 
-  /// Genera un resumen factual de las herramientas activas para el planificador.
-  String buildCapabilitiesPrompt() {
+  /// Genera un resumen factual de las herramientas activas (poda por [onlyTools] para LLMs 1B–3B).
+  String buildCapabilitiesPrompt({Set<String>? onlyTools}) {
     final buffer = StringBuffer();
     buffer.writeln('Capacidades y herramientas autorizadas para ${bot.name}:');
     for (final skillId in bot.skillIds) {
       final skill = BotSkillsCatalog.getSkill(skillId);
       if (skill == null) continue;
       final activeTools = skill.toolNames
-          .where((t) => bot.permissions.canExecute(t))
+          .where((t) => bot.permissions.canExecute(t) && (onlyTools == null || onlyTools.contains(t)))
           .toList();
       if (activeTools.isNotEmpty) {
-        buffer.writeln(
-          '- ${skill.name}: [${activeTools.join(', ')}] — ${skill.description}',
-        );
+        buffer.writeln('- ${skill.name}: [${activeTools.join(', ')}] — ${skill.description}');
       }
     }
     return buffer.toString();

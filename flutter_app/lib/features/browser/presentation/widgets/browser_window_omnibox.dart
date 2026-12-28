@@ -43,12 +43,12 @@ class BrowserWindowOmnibox extends StatelessWidget {
         child: Tooltip(
           message: isLoading ? 'Detener carga' : 'Recargar página',
           child: SizedBox(
-            width: 36,
-            height: 36,
+            width: 24,
+            height: 30,
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(14),
                 onTap: () {
                   HapticFeedback.lightImpact();
                   if (isLoading) {
@@ -60,7 +60,7 @@ class BrowserWindowOmnibox extends StatelessWidget {
                 child: Center(
                   child: Icon(
                     isLoading ? Icons.close_rounded : Icons.refresh_rounded,
-                    size: 17,
+                    size: 14,
                     color: Theme.of(context).colorScheme.primary,
                   ),
                 ),

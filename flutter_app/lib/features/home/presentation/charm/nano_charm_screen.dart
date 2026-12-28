@@ -10,7 +10,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:nanoai/core/widgets/navigation/nano_navigation_owl_face.dart';
 import 'package:nanoai/core/widgets/navigation/nano_owl_living_models.dart';
@@ -48,7 +47,7 @@ class NanoCharmScreen extends ConsumerWidget {
                 style: TextStyle(color: cs.onSurface, fontSize: 10.5, fontWeight: FontWeight.w700),
               ),
               visualDensity: VisualDensity.compact,
-              side: BorderSide(color: accent.withValues(alpha: 0.45)),
+              side: BorderSide.none,
             ),
           ),
         ],
@@ -67,9 +66,7 @@ class NanoCharmScreen extends ConsumerWidget {
                 rainWatchMinutes: bgRunner.cooldown.inMinutes,
                 skills: engine.skills,
                 missions: engine.missions,
-                onOpenVoice: () => _summonVoice(context, engine),
                 onRunWeather: () => unawaited(NanoBackgroundMissionRunner.runLiveWeatherMission(engine)),
-                onRunHealth: () => unawaited(_runHealthMission(engine, budget)),
                 onToggleRainWatch: bgRunner.setRainWatchEnabled,
                 onToggleSkill: (s, v) => unawaited(engine.toggleSkill(s, v)),
               ),
@@ -94,7 +91,6 @@ class NanoCharmScreen extends ConsumerWidget {
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accent.withValues(alpha: 0.45), width: 1.2),
       ),
       child: Column(
         children: [
@@ -128,29 +124,6 @@ class NanoCharmScreen extends ConsumerWidget {
             style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5),
           ),
         ],
-      ),
-    );
-  }
-
-  void _summonVoice(BuildContext context, NanoLifecycleEngine engine) {
-    unawaited(
-      engine.runMission(
-        goal: 'Invocación de voz 1-toque',
-        channel: 'voice',
-        action: (_) async => (ok: true, summary: 'Canal de voz abierto desde Nano Charm'),
-      ),
-    );
-    context.push('/chat?voice=1');
-  }
-
-  /// Verifica el estado de recursos y memoria del ciclo de vida local.
-  Future<void> _runHealthMission(NanoLifecycleEngine engine, NanoResourceBudget budget) async {
-    await engine.runMission(
-      goal: 'Chequeo adaptativo Nano',
-      channel: 'system',
-      action: (skill) async => (
-        ok: true,
-        summary: '${budget.tierLabel} · ${skill != null ? "Skill v${skill.version}" : "Inicial"} · OK',
       ),
     );
   }

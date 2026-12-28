@@ -1,14 +1,14 @@
 part of 'chat_screen.dart';
 
-/// Controles superiores de la cabecera del Chat con botones uniformes de 38 dp:
-/// `[←] [≡] [Modelo ▼]` a izquierda/centro y `[Audio] [Nuevo chat]` a la derecha.
+/// Controles superiores compactos de la cabecera del Chat (34 dp):
+/// `[≡] [Modelo ▼]` a izquierda/centro y `[Audio] [Terminal] [Nuevo chat]` a la derecha.
 extension _ChatScreenActions on _ChatScreenState {
   Widget _headerIconBtn({
     required String tooltip,
     required IconData icon,
     required VoidCallback? onPressed,
     Color? color,
-    double iconSize = 18.5,
+    double iconSize = 16.5,
   }) => Semantics(
     button: true,
     label: tooltip,
@@ -16,10 +16,10 @@ extension _ChatScreenActions on _ChatScreenState {
       tooltip: tooltip,
       style: IconButton.styleFrom(
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        minimumSize: const Size(38, 38),
-        fixedSize: const Size(38, 38),
+        minimumSize: const Size(34, 34),
+        fixedSize: const Size(34, 34),
         padding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
       ),
       icon: Icon(icon, size: iconSize, color: color),
       onPressed: onPressed,
@@ -32,7 +32,7 @@ extension _ChatScreenActions on _ChatScreenState {
     child: ChatModelSelectorPill(),
   );
 
-  /// Agrupa controles rápidos superiores (Audio TTS, Nuevo chat y Terminal en desktop).
+  /// Agrupa controles rápidos superiores (Audio TTS, Terminal integrada y Nuevo chat).
   Widget _chatActions(
     ChatState state,
     ChatNotifier notifier, {
@@ -62,26 +62,21 @@ extension _ChatScreenActions on _ChatScreenState {
           },
         ),
         _headerIconBtn(
+          tooltip: _terminalOpen
+              ? 'Ocultar terminal integrada'
+              : 'Abrir terminal integrada',
+          icon: CupertinoIcons.chevron_left_slash_chevron_right,
+          iconSize: 16,
+          color: _terminalOpen ? scheme.primary : scheme.onSurfaceVariant,
+          onPressed: _toggleTerminal,
+        ),
+        _headerIconBtn(
           tooltip: 'Nueva conversación',
           icon: CupertinoIcons.square_pencil,
           onPressed: state.generating || state.messages.isEmpty
               ? null
               : () => _startNewConversation(notifier),
         ),
-        if (MediaQuery.sizeOf(context).width >= 960)
-          _headerIconBtn(
-            tooltip: _desktopTerminalOpen
-                ? 'Ocultar terminal integrada'
-                : 'Abrir terminal integrada',
-            icon: CupertinoIcons.chevron_left_slash_chevron_right,
-            iconSize: 17.5,
-            color: _desktopTerminalOpen
-                ? scheme.primary
-                : scheme.onSurfaceVariant,
-            onPressed: () => setState(
-              () => _desktopTerminalOpen = !_desktopTerminalOpen,
-            ),
-          ),
       ],
     );
   }

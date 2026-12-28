@@ -11,7 +11,7 @@ import 'guided_fact_dialog_header.dart';
 
 OutlineInputBorder _factInputBorder(Color color, [double width = 1.0]) =>
     OutlineInputBorder(
-      borderRadius: BorderRadius.zero,
+      borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(color: color, width: width),
     );
 

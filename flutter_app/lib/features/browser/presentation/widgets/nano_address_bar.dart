@@ -120,23 +120,23 @@ class _NanoAddressBarState extends State<NanoAddressBar> {
       ),
       child: AnimatedContainer(
         duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
-        constraints: const BoxConstraints(minHeight: 38),
+        constraints: const BoxConstraints(minHeight: 34),
         decoration: BoxDecoration(
           color: background,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: borderColor, width: _isEditing ? 1.0 : 0.75),
+          borderRadius: BorderRadius.circular(18),
+          border: _isEditing ? Border.all(color: borderColor, width: 1.0) : null,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const SizedBox(width: 10),
+            const SizedBox(width: 7),
             BrowserAddressLabel.buildIcon(
               isEditing: _isEditing,
               info: secInfo,
               activeColor: theme.colorScheme.onSurfaceVariant,
               isDark: isDark,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             Expanded(
               child: _isEditing
                   ? TextField(

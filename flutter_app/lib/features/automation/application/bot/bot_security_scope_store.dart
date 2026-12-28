@@ -9,6 +9,7 @@ library;
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../domain/bot/security_lab_models.dart';
 import 'bot_scope_targets.dart';
 
 /// Entrada inmutable de evidencia criptográfica de una auditoría ejecutada.
@@ -59,6 +60,8 @@ final class BotSecurityScopeStore {
   static final BotSecurityScopeStore instance = BotSecurityScopeStore._();
 
   static const _scopeKey = 'nano_sec_scope_allowlist_v1';
+  static const _denyKey = 'nano_sec_scope_denylist_v1';
+  static const _envKey = 'nano_sec_environment_v1';
   static const _ledgerKey = 'nano_sec_evidence_ledger_v1';
   static const _maxEntries = 25;
 
@@ -95,13 +98,48 @@ final class BotSecurityScopeStore {
     return current;
   }
 
-  /// Verifica si el objetivo cumple el Scope Allowlist cuando este está configurado.
-  /// Devuelve `null` si está permitido o el mensaje de bloqueo si está fuera de alcance.
+  Future<SecurityEnvironment> getEnvironment() async {
+    final prefs = await SharedPreferences.getInstance();
+    return SecurityEnvironment.fromCode(prefs.getString(_envKey));
+  }
+
+  Future<SecurityEnvironment> setEnvironment(SecurityEnvironment env) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_envKey, env.code);
+    return env;
+  }
+
+  Future<List<String>> listDenyHosts() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_denyKey) ?? const [];
+  }
+
+  Future<List<String>> addDenyHost(String raw) async {
+    final host = normalizeHost(raw.replaceFirst(RegExp(r'^!+'), ''));
+    if (host.isEmpty) return listDenyHosts();
+    final prefs = await SharedPreferences.getInstance();
+    final sorted = ((prefs.getStringList(_denyKey) ?? <String>[]).toSet()..add(host)).toList()..sort();
+    await prefs.setStringList(_denyKey, sorted);
+    return sorted;
+  }
+
+  Future<List<String>> removeDenyHost(String host) async {
+    final prefs = await SharedPreferences.getInstance();
+    final next = (prefs.getStringList(_denyKey) ?? <String>[]).where((h) => h != host).toList();
+    await prefs.setStringList(_denyKey, next);
+    return next;
+  }
+
+  /// Verifica Deny Rules primero y luego Scope Allowlist (fail-closed).
   Future<String?> checkInputAgainstScope(String input) async {
     final targets = BotScopeTargets.collect(input);
     if (targets.isEmpty) return null;
+    final denied = await listDenyHosts();
     final scope = await listScope();
     for (final host in targets) {
+      if (denied.any((d) => host == d || host.endsWith('.$d'))) {
+        return 'Objetivo "$host" excluido explícitamente por Deny Rule en Bot Studio.';
+      }
       if (scope.isEmpty) {
         return 'Objetivo "$host" bloqueado: configura primero el Scope autorizado en Bot Studio.';
       }

@@ -26,16 +26,11 @@ extension _NanoQaReportIo on _NanoQaReportSheetState {
         await NanoQaSuiteStore.save(suiteName: script.suiteName, steps: script.steps);
         await _refreshLibraryAndHistory();
         if (!mounted) return;
-        _applyState(() {
-          _suiteName = script.suiteName;
-          _allPassed = true;
-          _isPreview = true;
-          _tabIndex = 0;
-          _needsAccessibility = false;
-          _pendingScriptSteps = script.steps;
-          _results = buildPreviewQaSteps(script.steps);
-          _statusMsg = 'Script cargado (${script.steps.length} pasos). Toca "Ejecutar".';
-        });
+        _applyPreviewSuite(
+          script.suiteName,
+          script.steps,
+          'Script cargado (${script.steps.length} pasos). Toca "Ejecutar".',
+        );
         return;
       }
       final parsed = NanoQaReportFormatter.parseImportedJson(raw);
@@ -58,7 +53,7 @@ extension _NanoQaReportIo on _NanoQaReportSheetState {
   /// Ejecuta directamente la suite escaneada en memoria o abre el selector `.json`.
   Future<void> _runScriptAction() async {
     if (_busy) return;
-    if (_pendingScriptSteps.isNotEmpty) {
+    if (_pendingScriptSteps.isNotEmpty || NanoQaBuiltinSuites.isBuiltin(_suiteName)) {
       await _executeSteps(_suiteName, _pendingScriptSteps);
       return;
     }
@@ -74,33 +69,39 @@ extension _NanoQaReportIo on _NanoQaReportSheetState {
 
   Future<void> _executeSteps(String suiteName, List<NanoQaStep> steps) async {
     if (!mounted) return;
-    final driver = NanoAccessibilityQaDriver();
-    if (!await driver.isServiceConnected()) {
+    if (NanoQaBuiltinSuites.isBuiltin(suiteName)) {
+      await NanoInternalQaRunner.run(
+        context,
+        suiteName: suiteName,
+        reopenReport: (ctx, name, passed, res) =>
+            NanoQaReportSheet.show(ctx, suiteName: name, allPassed: passed, results: res),
+      );
+      return;
+    }
+    final status = await NanoQaDriverFactory.probeStatus();
+    if (!status.ready) {
       if (!mounted) return;
       _applyState(() {
-        _needsAccessibility = true;
-        _statusMsg = 'Accesibilidad de NanoAI está inactiva. Actívala para ejecutar.';
+        _needsAccessibility = status.mode == 'android_accessibility';
+        _statusMsg = status.detail;
       });
       return;
     }
+    final driver = NanoQaDriverFactory.create();
     final variables = await _resolveRunVariables(steps);
     if (!mounted || variables == null) return;
     await NanoQaSuiteStore.save(suiteName: suiteName, steps: steps);
     final opensExternalApp = steps.any((s) => s.action == NanoQaAction.openApp);
     final hasOpenUrl = steps.any((s) => s.action == NanoQaAction.openUrl);
-    if (hasOpenUrl && !opensExternalApp) {
+    if (hasOpenUrl && !opensExternalApp && driver is NanoAccessibilityQaDriver) {
       if (!mounted) return;
       await NanoOverlayQaBridge.runOverInternalBrowser(
         context,
         suiteName: suiteName,
         steps: steps,
         driver: driver,
-        reopenReport: (ctx, name, passed, res) => NanoQaReportSheet.show(
-          ctx,
-          suiteName: name,
-          allPassed: passed,
-          results: res,
-        ),
+        reopenReport: (ctx, name, passed, res) =>
+            NanoQaReportSheet.show(ctx, suiteName: name, allPassed: passed, results: res),
       );
       return;
     }
@@ -117,14 +118,13 @@ extension _NanoQaReportIo on _NanoQaReportSheetState {
         variables: variables,
         isCancelled: () => _cancelRequested,
       );
-      final passedCount = outcome.results.where((r) => r.passed).length;
-      final totalMs = outcome.results.fold<int>(0, (acc, r) => acc + r.elapsedMs);
+      final judgment = NanoQaResultJudge.evaluate(outcome.results, requireAssertion: true);
       await NanoQaHistoryStore.record(
         suiteName: suiteName,
         allPassed: outcome.allPassed,
-        passedCount: passedCount,
-        totalCount: outcome.results.length,
-        totalMs: totalMs,
+        passedCount: judgment.passedSteps,
+        totalCount: judgment.totalSteps,
+        totalMs: judgment.totalElapsedMs,
       );
       await _refreshLibraryAndHistory();
       if (!mounted) return;
@@ -135,14 +135,15 @@ extension _NanoQaReportIo on _NanoQaReportSheetState {
         _tabIndex = 0;
         _results = outcome.results;
         _pendingScriptSteps = steps;
-        _statusMsg = outcome.allPassed
-            ? 'Script completado: ${outcome.results.length} pasos PASS.'
-            : 'Script detenido con fallo en paso ${outcome.results.length}.';
+        _statusMsg = judgment.reason;
       });
     } catch (e) {
       if (mounted) _applyState(() => _statusMsg = 'Error al ejecutar script: $e');
     } finally {
-      if (opensExternalApp) await driver.openApp(VoiceAppLifecycleController.nanoPackage);
+      if (opensExternalApp && Platform.isAndroid) {
+        await driver.openApp(VoiceAppLifecycleController.nanoPackage);
+      }
+      if (driver is NanoIosWdaQaDriver) driver.dispose();
       if (mounted) _applyState(() => _busy = false);
     }
   }

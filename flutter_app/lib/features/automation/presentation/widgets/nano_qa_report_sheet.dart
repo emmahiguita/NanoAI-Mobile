@@ -25,8 +25,12 @@ import '../../../../core/services/voice/voice_app_lifecycle_controller.dart';
 import '../../../../core/widgets/nano_glass_window.dart';
 import '../../engine/testing/nano_accessibility_qa_driver.dart';
 import '../../engine/testing/nano_flow_scanner.dart';
+import '../../engine/testing/nano_internal_qa_runner.dart';
+import '../../engine/testing/nano_ios_wda_qa_driver.dart';
 import '../../engine/testing/nano_overlay_qa_bridge.dart';
+import '../../engine/testing/nano_qa_builtin_suites.dart';
 import '../../engine/testing/nano_qa_csv_runner.dart';
+import '../../engine/testing/nano_qa_driver_factory.dart';
 import '../../engine/testing/nano_qa_history_store.dart';
 import '../../engine/testing/nano_qa_recorder_bridge.dart';
 import '../../engine/testing/nano_qa_report_formatter.dart';
@@ -35,6 +39,7 @@ import '../../engine/testing/nano_qa_script_parser.dart';
 import '../../engine/testing/nano_qa_step_runner.dart';
 import '../../engine/testing/nano_qa_suite_store.dart';
 import 'nano_qa_app_picker.dart';
+import 'nano_qa_ios_bridge_bar.dart';
 import 'nano_qa_step_editor_dialog.dart';
 
 part 'nano_qa_report_actions.part.dart';
@@ -136,29 +141,37 @@ class _NanoQaReportSheetState extends State<NanoQaReportSheet> with WidgetsBindi
   Widget build(BuildContext context) {
     final passed = _results.where((r) => r.passed).length;
     final totalMs = _results.fold<int>(0, (acc, r) => acc + r.elapsedMs);
-    final controls = _QaSuiteControlCard(
-      suiteName: _suiteName,
-      isPreview: _isPreview,
-      passedCount: passed,
-      totalCount: _results.length,
-      totalMs: totalMs,
-      busy: _busy,
-      statusMsg: _statusMsg,
-      needsAccessibility: _needsAccessibility,
-      needsOverlay: _needsOverlay,
-      isRecording: _isRecording,
-      onScanApp: _scanAndGenerateScript,
-      onRecordFlow: _recordFlowAction,
-      onStopRecording: _stopRecordingAction,
-      onRunScript: _runScriptAction,
-      onStopRun: () => setState(() {
-        _cancelRequested = true;
-        _statusMsg = 'Deteniendo ejecución…';
-      }),
-      onEditSteps: _editStepsAction,
-      onImportJson: _importJson,
-      onOpenAccessibility: () => NanoRuntimeApi.instance.openAccessibilitySettings(),
-      onOpenOverlay: () => NanoQaRecorderBridge.openOverlaySettings(),
+    final controls = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (NanoQaDriverFactory.isDesktopHost)
+          NanoQaIosBridgeBar(onStatusMessage: (m) => setState(() => _statusMsg = m)),
+        _QaSuiteControlCard(
+          suiteName: _suiteName,
+          isPreview: _isPreview,
+          passedCount: passed,
+          totalCount: _results.length,
+          totalMs: totalMs,
+          busy: _busy,
+          statusMsg: _statusMsg,
+          needsAccessibility: _needsAccessibility,
+          needsOverlay: _needsOverlay,
+          isRecording: _isRecording,
+          onScanApp: _scanAndGenerateScript,
+          onRecordFlow: _recordFlowAction,
+          onStopRecording: _stopRecordingAction,
+          onRunScript: _runScriptAction,
+          onStopRun: () => setState(() {
+            _cancelRequested = true;
+            _statusMsg = 'Deteniendo ejecución…';
+          }),
+          onEditSteps: _editStepsAction,
+          onImportJson: _importJson,
+          onOpenAccessibility: () => NanoRuntimeApi.instance.openAccessibilitySettings(),
+          onOpenOverlay: () => NanoQaRecorderBridge.openOverlaySettings(),
+        ),
+      ],
     );
 
     return Scaffold(
@@ -170,6 +183,7 @@ class _NanoQaReportSheetState extends State<NanoQaReportSheet> with WidgetsBindi
         busy: _busy,
         continueOnFailure: _continueOnFailure,
         onExportAction: _handleExportAction,
+        verdict: NanoQaResultJudge.evaluate(_results, requireAssertion: true).verdict,
       ),
       body: SafeArea(
         child: LayoutBuilder(

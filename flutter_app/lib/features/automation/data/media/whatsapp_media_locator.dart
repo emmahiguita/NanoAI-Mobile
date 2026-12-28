@@ -50,95 +50,57 @@ abstract final class WhatsAppMediaLocator {
   ];
 
   /// Localiza una nota de voz con evaluación de confianza temporal.
-  static Future<IncomingAttachment> locateVoiceNote({
-    int? referenceTimestampMs,
-  }) async {
-    final refTime = referenceTimestampMs ?? DateTime.now().millisecondsSinceEpoch;
-    try {
-      final res = await Isolate.run(
-        () => _scanAndCorrelate(
-          dirs: possibleVoiceDirs,
-          validExtensions: const {'.opus', '.ogg', '.m4a', '.mp3', '.aac'},
-          referenceMs: refTime,
-          recursive: true,
-        ),
-      );
-      return IncomingAttachment(
+  static Future<IncomingAttachment> locateVoiceNote({int? referenceTimestampMs}) => _locate(
         type: AttachmentType.voice,
-        localPath: res.path,
+        dirs: possibleVoiceDirs,
+        validExtensions: const {'.opus', '.ogg', '.m4a', '.mp3', '.aac'},
         mimeType: 'audio/opus',
-        observedAt: refTime,
-        resolutionStatus: res.path != null
-            ? AttachmentResolutionStatus.resolved
-            : (res.confidence == AttachmentConfidence.ambiguous
-                ? AttachmentResolutionStatus.ambiguous
-                : AttachmentResolutionStatus.notFound),
-        confidence: res.confidence,
+        recursive: true,
+        referenceTimestampMs: referenceTimestampMs,
       );
-    } catch (_) {
-      return IncomingAttachment(
-        type: AttachmentType.voice,
-        observedAt: refTime,
-        resolutionStatus: AttachmentResolutionStatus.failed,
-        confidence: AttachmentConfidence.notFound,
-      );
-    }
-  }
 
   /// Localiza una imagen de WhatsApp con evaluación de confianza temporal.
-  static Future<IncomingAttachment> locateImage({
-    int? referenceTimestampMs,
-  }) async {
-    final refTime = referenceTimestampMs ?? DateTime.now().millisecondsSinceEpoch;
-    try {
-      final res = await Isolate.run(
-        () => _scanAndCorrelate(
-          dirs: possibleImageDirs,
-          validExtensions: const {'.jpg', '.jpeg', '.png', '.webp'},
-          referenceMs: refTime,
-          recursive: false,
-        ),
-      );
-      return IncomingAttachment(
+  static Future<IncomingAttachment> locateImage({int? referenceTimestampMs}) => _locate(
         type: AttachmentType.image,
-        localPath: res.path,
+        dirs: possibleImageDirs,
+        validExtensions: const {'.jpg', '.jpeg', '.png', '.webp'},
         mimeType: 'image/jpeg',
-        observedAt: refTime,
-        resolutionStatus: res.path != null
-            ? AttachmentResolutionStatus.resolved
-            : (res.confidence == AttachmentConfidence.ambiguous
-                ? AttachmentResolutionStatus.ambiguous
-                : AttachmentResolutionStatus.notFound),
-        confidence: res.confidence,
+        recursive: false,
+        referenceTimestampMs: referenceTimestampMs,
       );
-    } catch (_) {
-      return IncomingAttachment(
-        type: AttachmentType.image,
-        observedAt: refTime,
-        resolutionStatus: AttachmentResolutionStatus.failed,
-        confidence: AttachmentConfidence.notFound,
-      );
-    }
-  }
 
   /// Localiza un video de WhatsApp con evaluación de confianza temporal.
-  static Future<IncomingAttachment> locateVideo({
+  static Future<IncomingAttachment> locateVideo({int? referenceTimestampMs}) => _locate(
+        type: AttachmentType.video,
+        dirs: possibleVideoDirs,
+        validExtensions: const {'.mp4', '.mov', '.3gp', '.mkv'},
+        mimeType: 'video/mp4',
+        recursive: false,
+        referenceTimestampMs: referenceTimestampMs,
+      );
+
+  static Future<IncomingAttachment> _locate({
+    required AttachmentType type,
+    required List<String> dirs,
+    required Set<String> validExtensions,
+    required String mimeType,
+    required bool recursive,
     int? referenceTimestampMs,
   }) async {
     final refTime = referenceTimestampMs ?? DateTime.now().millisecondsSinceEpoch;
     try {
       final res = await Isolate.run(
         () => _scanAndCorrelate(
-          dirs: possibleVideoDirs,
-          validExtensions: const {'.mp4', '.mov', '.3gp', '.mkv'},
+          dirs: dirs,
+          validExtensions: validExtensions,
           referenceMs: refTime,
-          recursive: false,
+          recursive: recursive,
         ),
       );
       return IncomingAttachment(
-        type: AttachmentType.video,
+        type: type,
         localPath: res.path,
-        mimeType: 'video/mp4',
+        mimeType: mimeType,
         observedAt: refTime,
         resolutionStatus: res.path != null
             ? AttachmentResolutionStatus.resolved
@@ -149,7 +111,7 @@ abstract final class WhatsAppMediaLocator {
       );
     } catch (_) {
       return IncomingAttachment(
-        type: AttachmentType.video,
+        type: type,
         observedAt: refTime,
         resolutionStatus: AttachmentResolutionStatus.failed,
         confidence: AttachmentConfidence.notFound,

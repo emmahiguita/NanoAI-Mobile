@@ -33,6 +33,36 @@ const _catalogEntries3 = <LmCatalogEntry>[
     backendType: ModelBackendType.gguf,
   ),
 
+  // Google Gemma 3 1B oficial (ggml-org): 806058240 bytes; #1 gama baja y voz offline en español.
+  LmCatalogEntry(
+    'Gemma-3-1B-IT (GGUF Q4_K_M)',
+    '1.0B',
+    'Q4_K_M',
+    0.75,
+    1.2,
+    'gemma-3-1b-it-Q4_K_M.gguf',
+    'https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/f9c28bcd85737ffc5aef028638d3341d49869c27/gemma-3-1b-it-Q4_K_M.gguf',
+    '8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135',
+    template: ChatTemplate.gemma,
+    tier: ModelTier.interactive,
+    backendType: ModelBackendType.gguf,
+  ),
+
+  // Qwen3 1.7B (unsloth): 1107409472 bytes; excelente español <2B (usar sin modo thinking en voz).
+  LmCatalogEntry(
+    'Qwen3-1.7B (GGUF Q4_K_M)',
+    '1.7B',
+    'Q4_K_M',
+    1.03,
+    1.6,
+    'Qwen3-1.7B-Q4_K_M.gguf',
+    'https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/Qwen3-1.7B-Q4_K_M.gguf',
+    'b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897',
+    template: ChatTemplate.qwen,
+    tier: ModelTier.interactive,
+    backendType: ModelBackendType.gguf,
+  ),
+
   // Meta Llama, conversión comunitaria de bartowski: 773025920 bytes.
   LmCatalogEntry(
     'Llama-3.2-1B-Instruct (GGUF Q4_0)',

@@ -30,10 +30,9 @@ class _NetworkWaterfallRow extends StatelessWidget {
 
   Color _statusColor(ColorScheme scheme) {
     if (resource.isBlocked || resource.status >= 500) return scheme.error;
-    if (resource.status >= 400 || isTracker) return const Color(0xFFF59E0B);
-    if (resource.isPending) return const Color(0xFF38BDF8);
-    if (resource.status == 101) return const Color(0xFF818CF8);
-    return const Color(0xFF10B981);
+    if (resource.status >= 400 || isTracker) return const Color(0xFFB45309);
+    if (resource.isPending) return scheme.onSurfaceVariant;
+    return scheme.onSurface.withValues(alpha: 0.72);
   }
 
   static String _fmtBytes(int b) {
@@ -47,6 +46,7 @@ class _NetworkWaterfallRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final badgeColor = _statusColor(scheme);
+    final isAlert = resource.isBlocked || resource.status >= 400 || isTracker;
     final maxT = timelineMaxMs <= 0 ? 1000 : timelineMaxMs;
     final startFrac = (resource.startOffsetMs / maxT).clamp(0.0, 0.92);
     final durFrac = (resource.durationMs / maxT).clamp(0.04, 1.0 - startFrac);
@@ -57,24 +57,25 @@ class _NetworkWaterfallRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
           color: isSelected
-              ? scheme.primaryContainer.withValues(alpha: 0.35)
+              ? scheme.onSurface.withValues(alpha: 0.08)
               : null,
           border: Border(
             bottom: BorderSide(
-              color: scheme.outlineVariant.withValues(alpha: 0.35),
-              width: 0.6,
+              color: scheme.outlineVariant.withValues(alpha: 0.22),
+              width: 0.5,
             ),
           ),
         ),
         child: Row(
           children: [
             Container(
-              width: 38,
+              width: 36,
               padding: const EdgeInsets.symmetric(vertical: 2),
               decoration: BoxDecoration(
-                color: badgeColor.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: badgeColor.withValues(alpha: 0.55), width: 0.8),
+                color: isAlert
+                    ? badgeColor.withValues(alpha: 0.12)
+                    : scheme.onSurface.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(4),
               ),
               alignment: Alignment.center,
               child: Text(
@@ -82,7 +83,7 @@ class _NetworkWaterfallRow extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontSize: 10,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: badgeColor,
                 ),
               ),
@@ -99,7 +100,7 @@ class _NetworkWaterfallRow extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: scheme.onSurface,
                     ),
                   ),
@@ -125,7 +126,7 @@ class _NetworkWaterfallRow extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 10,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: scheme.onSurface,
                     ),
                   ),
@@ -143,19 +144,21 @@ class _NetworkWaterfallRow extends StatelessWidget {
             const SizedBox(width: 6),
             SizedBox(
               width: 34,
-              height: 8,
+              height: 5,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(4),
+                  color: scheme.onSurface.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(3),
                 ),
                 child: FractionallySizedBox(
                   alignment: Alignment(-1.0 + (startFrac * 2.0), 0),
                   widthFactor: durFrac,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: badgeColor,
-                      borderRadius: BorderRadius.circular(4),
+                      color: isAlert
+                          ? badgeColor.withValues(alpha: 0.78)
+                          : scheme.onSurface.withValues(alpha: 0.36),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                   ),
                 ),

@@ -18,54 +18,30 @@ extension WhatsAppWebScreenLayout on _WhatsAppWebScreenState {
     });
   }
 
-  /// Registra el puente nativo para ocultar el teclado antes de abrir el menú `+`.
-  void _registerAttachKeyboardHandler(InAppWebViewController controller) {
-    controller.removeJavaScriptHandler(
-      handlerName: 'WhatsAppHideKeyboardAndAttach',
-    );
-    controller.addJavaScriptHandler(
-      handlerName: 'WhatsAppHideKeyboardAndAttach',
-      callback: (_) {
-        _pendingAttachMenuOpen = true;
-        FocusManager.instance.primaryFocus?.unfocus();
-        unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.hide'));
-        // En Android, el IME de un PlatformView WebView requiere ocultación nativa del DecorView.
-        unawaited(
-          const MethodChannel('com.nanoai/browser_compatibility')
-              .invokeMethod<bool>('hideSoftKeyboard')
-              .catchError((_) => false),
-        );
-        return null;
-      },
-    );
-  }
-
-  /// Sincroniza el estado del teclado con JS y dispara `+` solo cuando ya bajó.
-  void _syncKeyboardInset(bool kbOpen) {
-    if (_lastKeyboardOpen == kbOpen) return;
-    _lastKeyboardOpen = kbOpen;
-    final ctrl = _webViewController;
-    if (ctrl == null) return;
-    unawaited(ctrl.evaluateJavascript(source: 'window.__nanoKbOpen = $kbOpen;'));
-    if (!kbOpen && _pendingAttachMenuOpen) {
-      _pendingAttachMenuOpen = false;
-      Future<void>.delayed(const Duration(milliseconds: 120), () {
-        if (!mounted || _webViewController == null) return;
-        unawaited(
-          _webViewController!.evaluateJavascript(
-            source: 'window.__nanoOpenAttachMenu && window.__nanoOpenAttachMenu();',
-          ),
-        );
-      });
-    }
-  }
-
   /// Reserva el espacio del teclado y actualiza la barra sin reconstruir el WebView.
   Widget _buildLayout(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final useTabletLayout = _usesTablet(context);
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-    _syncKeyboardInset(keyboardInset > 0);
+    final kbOpen = keyboardInset > 0;
+    if (_lastKeyboardOpen != kbOpen) {
+      // Sincroniza después del frame para que el WebView ya haya reajustado su altura.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncKeyboardInset(kbOpen);
+      });
+    }
+    if (!_isDesktopHost &&
+        !_isOriginalMode &&
+        _webViewController != null &&
+        _lastTabletLayout != null &&
+        _lastTabletLayout != useTabletLayout) {
+      _lastTabletLayout = useTabletLayout;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_synchronizeAttachedView(useTabletLayout: useTabletLayout));
+        }
+      });
+    }
     final reusingPersistentWebView =
         WhatsAppWebSessionOwnership.effectiveCreated;
 
@@ -100,6 +76,24 @@ extension WhatsAppWebScreenLayout on _WhatsAppWebScreenState {
               onOpenDevTools: _isDesktopHost
                   ? () => unawaited(_webViewController?.openDevTools())
                   : null,
+              zoomPercent: _isDesktopHost ? null : (_mobileZoom * 100).round(),
+              onZoomIn: _isDesktopHost
+                  ? null
+                  : () => unawaited(
+                      _setMobileZoom(WhatsAppWebZoomPrefs.stepUp(_mobileZoom)),
+                    ),
+              onZoomOut: _isDesktopHost
+                  ? null
+                  : () => unawaited(
+                      _setMobileZoom(
+                        WhatsAppWebZoomPrefs.stepDown(_mobileZoom),
+                      ),
+                    ),
+              onZoomReset: _isDesktopHost
+                  ? null
+                  : () => unawaited(
+                      _setMobileZoom(WhatsAppWebZoomPrefs.defaultScale),
+                    ),
               onToggleMode: () =>
                   _toggleDisplayMode(useTabletLayout: useTabletLayout),
               onReload: () {
@@ -134,6 +128,7 @@ extension WhatsAppWebScreenLayout on _WhatsAppWebScreenState {
               Expanded(
                 child: _requestedChatSurface(
                   WhatsAppWebViewContainer(
+                    key: ValueKey('wa-web-${WhatsAppWebSessionOwnership.generation}'),
                     keepAlive: WhatsAppWebSessionOwnership.effectiveKeepAlive,
                     hasCreatedPersistentWebView:
                         WhatsAppWebSessionOwnership.effectiveCreated,
@@ -146,20 +141,14 @@ extension WhatsAppWebScreenLayout on _WhatsAppWebScreenState {
                       _adapter.attachController(controller);
                       whatsAppWebBridgeController.attachController(controller);
                       WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) {
-                          if (reusingPersistentWebView) {
-                            unawaited(
-                              _restorePersistentView(
-                                useTabletLayout: useTabletLayout,
-                              ),
-                            );
-                          } else {
-                            unawaited(
-                              _synchronizeAttachedView(
-                                useTabletLayout: useTabletLayout,
-                              ),
-                            );
-                          }
+                        // Solo restaura si reutiliza un WebView persistente; en arranque
+                        // en frío `onLoadStop` sincroniza una sola vez sin trabajo en `about:blank`.
+                        if (mounted && reusingPersistentWebView) {
+                          unawaited(
+                            _restorePersistentView(
+                              useTabletLayout: useTabletLayout,
+                            ),
+                          );
                         }
                       });
                     },

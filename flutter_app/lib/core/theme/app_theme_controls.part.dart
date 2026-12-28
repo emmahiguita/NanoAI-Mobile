@@ -44,6 +44,7 @@ ThemeData _nanoThemeControls(
     style: FilledButton.styleFrom(
       backgroundColor: c.primary,
       foregroundColor: NanoPaletteBrightness.buttonForeground(c.primary, isDark),
+      disabledForegroundColor: NanoPaletteBrightness.buttonForeground(c.primary, isDark).withValues(alpha: 0.78),
       elevation: 0,
       shadowColor: Colors.transparent,
       side: BorderSide.none,
@@ -101,34 +102,41 @@ ThemeData _nanoThemeControls(
     ),
   ),
   inputDecorationTheme: InputDecorationTheme(
-    // En modo claro usa superficie blanca elevada (#FFFFFF) con borde definido
+    // Estándar Material 3 Text Fields: superficie legible, foco claro y estados de error.
     filled: true,
     fillColor: isDark ? c.surfaceVariant : c.backgroundElevated,
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: BorderSide(color: isDark ? Colors.transparent : c.outline),
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: isDark ? c.outlineVariant : c.outline),
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: BorderSide(color: isDark ? Colors.transparent : c.outline),
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: isDark ? c.outlineVariant : c.outline),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      // Borde neutro sutil al enfocar; evita marcos de color acento en campos.
+      borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide(
         color: isDark
-            ? c.outline.withValues(alpha: 0.65)
-            : c.onSurface.withValues(alpha: 0.42),
-        width: 1.2,
+            ? c.primary.withValues(alpha: 0.85)
+            : c.primary,
+        width: 1.8,
       ),
     ),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-    labelStyle: _nanoTextTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant),
-    floatingLabelStyle: _nanoTextTheme.labelMedium?.copyWith(
-      color: c.onSurfaceVariant,
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: c.error, width: 1.2),
     ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: c.error, width: 2.0),
+    ),
+    prefixIconColor: c.onSurfaceVariant,
+    suffixIconColor: c.onSurfaceVariant,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    labelStyle: _nanoTextTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+    floatingLabelStyle: _nanoTextTheme.labelMedium?.copyWith(color: c.primary),
     hintStyle: _nanoTextTheme.bodyMedium?.copyWith(
-      color: c.onSurfaceVariant.withValues(alpha: 0.7),
+      color: c.onSurfaceVariant.withValues(alpha: 0.72),
     ),
     helperStyle: _nanoTextTheme.bodySmall?.copyWith(color: c.onSurfaceVariant),
     errorStyle: _nanoTextTheme.bodySmall?.copyWith(color: c.error),

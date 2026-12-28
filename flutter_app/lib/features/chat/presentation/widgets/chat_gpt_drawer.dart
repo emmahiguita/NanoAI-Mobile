@@ -38,6 +38,8 @@ class ChatGptDrawer extends ConsumerStatefulWidget {
     required this.onExportMarkdown,
     required this.onClearChat,
     this.onNewChat,
+    this.onToggleTerminal,
+    this.terminalOpen = false,
     this.showModelOptions = true,
   });
 
@@ -48,6 +50,8 @@ class ChatGptDrawer extends ConsumerStatefulWidget {
   final VoidCallback onExportMarkdown;
   final VoidCallback onClearChat;
   final VoidCallback? onNewChat;
+  final VoidCallback? onToggleTerminal;
+  final bool terminalOpen;
   final bool showModelOptions;
 
   @override
@@ -148,32 +152,7 @@ class _ChatGptDrawerState extends ConsumerState<ChatGptDrawer> {
                       isDesktopViewport,
                     ),
                     _sectionDivider(scheme),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        NanoDrawerLayout.indicatorInset + NanoDrawerLayout.rowInset,
-                        8,
-                        NanoDrawerLayout.indicatorInset,
-                        4,
-                      ),
-                      child: Text(
-                        'MENÚ NANO',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.7,
-                          color: scheme.onSurface.withValues(alpha: 0.48),
-                        ),
-                      ),
-                    ),
-                    NanoNavDrawerContent(
-                      selected: null,
-                      location: '/chat',
-                      onDestinationSelected: (dest) {
-                        widget.onCloseDrawer();
-                        navigateFromNanoDrawer(dest);
-                      },
-                      onCloseMenu: widget.onCloseDrawer,
-                    ),
+                    _buildNanoNavSection(scheme),
                   ],
                 ),
               ),

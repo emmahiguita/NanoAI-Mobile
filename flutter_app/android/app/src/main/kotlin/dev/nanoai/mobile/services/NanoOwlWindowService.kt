@@ -66,6 +66,7 @@ open class NanoOwlWindowService : Service() {
             { x, y -> (bubble.background as? NanoOwlGlassDrawable)?.setMotion(x, y) })
         bubble.setOnTouchListener(touch)
         manager.addView(bubble, placement)
+        NanoOverlayTouchPassthrough.register(manager, bubble, placement)
         motion = NanoOwlAnimator(owl)
         lifecycle = NanoOverlayMotionLifecycle(this, ::syncMotion)
         isActive = true
@@ -160,8 +161,7 @@ open class NanoOwlWindowService : Service() {
         if (isActive && !hostVisible && !captureHidden && !executionHidden && panel == null && lifecycle.allowed) motion.start() else motion.stop()
     }
 
-    /** Relee el tema al volver a exponer la esfera; reemplaza solo sus
-     * gradientes cacheados, conservando sprites, vista y reloj de movimiento. */
+    /** Relee el tema al volver a exponer la esfera conservando sprites y reloj. */
     private fun refreshAppearance() {
         NanoOverlayStyle.configure(this)
         if (::bubble.isInitialized) bubble.background = NanoOwlGlassDrawable()
@@ -183,9 +183,9 @@ open class NanoOwlWindowService : Service() {
             startActivity(this)
         }
     }
-    /** Libera ventanas y listeners propios; no cancela tareas de otro dueño. */
     override fun onDestroy() {
         isActive = false
+        NanoOverlayTouchPassthrough.unregister()
         NanoOwlNotificationBadge.detach()
         NanoFlutterPanelHost.action = null
         if (::visibility.isInitialized) visibility.detach()

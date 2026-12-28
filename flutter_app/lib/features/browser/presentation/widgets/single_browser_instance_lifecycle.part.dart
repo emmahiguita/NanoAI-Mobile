@@ -157,7 +157,11 @@ mixin _BrowserInstanceLifecycle
     _recoveringRenderer = true;
     _handler.cancelThumbnail();
     try {
-      await registry.removeTab(tabId);
+      await registry.removeTab(
+        tabId,
+        hasIsolatedProfile: widget.tab.hasIsolatedProfile,
+        profileId: widget.tab.profileId,
+      );
       if (!mounted || widget.tab.id != tabId) return;
       _tabs.updateTabById(tabId, isRendererUnresponsive: false);
       setState(() { _evictedSuspended = false; _hasBeenActivated = true; _webViewGeneration++; });

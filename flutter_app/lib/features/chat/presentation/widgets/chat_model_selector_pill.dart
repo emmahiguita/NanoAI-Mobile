@@ -100,8 +100,8 @@ class ChatModelSelectorPill extends ConsumerWidget {
               : null,
           borderRadius: BorderRadius.circular(999),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 32),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            constraints: const BoxConstraints(minHeight: 28),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: colors.surfaceVariant.withValues(alpha: 0.48),
               borderRadius: BorderRadius.circular(999),
@@ -114,21 +114,21 @@ class ChatModelSelectorPill extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 6.5,
-                  height: 6.5,
+                  width: 5.5,
+                  height: 5.5,
                   decoration: BoxDecoration(
                     color: statusColor,
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 if (showPlus) ...[
                   Icon(
                     CupertinoIcons.plus,
-                    size: 13,
+                    size: 11.5,
                     color: onSurface.withValues(alpha: 0.75),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 3),
                 ],
                 Flexible(
                   child: Text(
@@ -137,16 +137,16 @@ class ChatModelSelectorPill extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       letterSpacing: -0.2,
                       color: onSurface.withValues(alpha: 0.94),
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                   decoration: BoxDecoration(
                     color: colors.accent.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(999),
@@ -155,17 +155,17 @@ class ChatModelSelectorPill extends ConsumerWidget {
                     originTag,
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 9.5,
+                      fontSize: 9,
                       fontWeight: FontWeight.w700,
                       color: colors.accent,
                     ),
                   ),
                 ),
                 if (interactive) ...[
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 3),
                   Icon(
                     CupertinoIcons.chevron_down,
-                    size: 10.5,
+                    size: 9.5,
                     color: colors.accent,
                   ),
                 ],

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Handler
 import androidx.core.content.FileProvider
 import dev.nanoai.mobile.services.AccessibilityEventListener
+import dev.nanoai.mobile.services.AccessibilityScreenSettle
 import dev.nanoai.mobile.services.AgentAccessibilityBridge
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -27,6 +28,8 @@ internal object AgentWindowRequests {
     fun handle(call: MethodCall, result: MethodChannel.Result, main: Handler): Boolean {
         when (call.method) {
             "waitForWindowEvent" -> waitForWindowEvent(call, result, main)
+            "waitForScreenSettle" -> waitForScreenSettle(call, result, main)
+            "scrollToText" -> scrollToText(call, result, main)
             "getLastWindowEvent" -> result.success(lastEventMap())
             "openGoogleLens" -> openGoogleLens(call, result)
             else -> return false
@@ -79,6 +82,34 @@ internal object AgentWindowRequests {
         }
         AgentAccessibilityBridge.addListener(listener)
         main.postDelayed(timeout, timeoutMs)
+    }
+
+    /** Espera silencio real de eventos de accesibilidad para estabilizar la pantalla. */
+    private fun waitForScreenSettle(call: MethodCall, result: MethodChannel.Result, main: Handler) {
+        val quietMs = call.argument<Number>("quietMs")?.toLong() ?: 260L
+        val timeoutMs = call.argument<Number>("timeoutMs")?.toLong() ?: 2200L
+        AccessibilityScreenSettle.waitForSettle(main, quietMs, timeoutMs) { payload ->
+            result.success(payload)
+        }
+    }
+
+    /** Busca [query] desplazando el contenedor scrollable activo hasta [maxSwipes] veces. */
+    private fun scrollToText(call: MethodCall, result: MethodChannel.Result, main: Handler) {
+        val query = call.argument<String>("query")
+        if (query.isNullOrBlank()) {
+            result.error("BAD_ARG", "query requerido", null)
+            return
+        }
+        val service = AgentAccessibilityBridge.service
+        if (service == null) {
+            result.error("SERVICE_OFF", "AgentAccessibilityService no conectado", null)
+            return
+        }
+        val direction = call.argument<String>("direction") ?: "down"
+        val maxSwipes = call.argument<Number>("maxSwipes")?.toInt() ?: 5
+        AccessibilityScreenSettle.scrollToText(service, main, query, direction, maxSwipes) { payload ->
+            result.success(payload)
+        }
     }
 
     /** Último evento de ventana observado, o `null` si aún no hubo ninguno. */

@@ -45,4 +45,5 @@ export 'tool_outcome.dart';
 export 'tool_execution_report.dart';
 export 'tool_registry.dart';
 export 'handlers/browser_ai_tool_adapter.dart';
+export 'handlers/business_memory_tool_handler.dart';
 export 'handlers/document_intelligence_tool_handler.dart';

@@ -39,7 +39,9 @@ class NanoRoutePolicy {
     '/desktop/vnc',
     '/automation/messages',
     '/automation/whatsapp-onboarding',
+    '/automation/bot-studio',
     '/automation/skills-mcp',
+    '/whatsapp-web',
     '/document-studio',
     '/promotions',
     '/business',
@@ -110,6 +112,8 @@ class NanoRoutePolicy {
             when loc.startsWith('/terminal') || loc.startsWith('/database') =>
           NanoDestination.terminal,
         final loc when loc.startsWith('/settings') => NanoDestination.settings,
+        final loc when loc.startsWith('/browser') => NanoDestination.browser,
+        final loc when loc.startsWith('/chat') => NanoDestination.chat,
         _ => null,
       };
 

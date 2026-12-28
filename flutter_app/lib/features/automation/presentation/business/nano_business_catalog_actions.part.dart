@@ -1,7 +1,71 @@
+// nano_business_catalog_actions.part.dart
+//
+// QUÉ HACE:
+// Implementa la fila visual de cada producto y las acciones de crear, editar y eliminar
+// fichas del catálogo en Nano Negocios.
+//
+// CÓMO FUNCIONA:
+// Extiende `_CatalogTabState` compartiendo el mismo archivo padre (`part of`).
+//
+// POR QUÉ EXISTE:
+// Mantiene `nano_business_catalog_tab.dart` limpio y estrictamente < 200 líneas (SRP).
+
 part of 'nano_business_catalog_tab.dart';
 
-/// Acciones del catalogo; conserva callbacks y proveedores existentes.
-extension _NanoBusinessCatalogActions on NanoBusinessCatalogTab {
+/// Acciones y fila de producto del catálogo; conserva callbacks y proveedores existentes.
+extension _NanoBusinessCatalogActions on _CatalogTabState {
+  /// Muestra la disponibilidad en una ficha con acciones en la esquina superior.
+  Widget _productRow(
+    BuildContext context,
+    BusinessFactsNotifier notifier,
+    BusinessProduct product,
+  ) {
+    final stock = switch (product.stock) {
+      _ when !product.isAvailable => 'Pausado',
+      0 => 'Agotado',
+      final count? => 'Existencias: $count',
+      null => 'Disponible',
+    };
+    return SettingsRow(
+      key: ValueKey(product.id),
+      icon: product.isAvailable
+          ? CupertinoIcons.tag
+          : CupertinoIcons.pause_circle,
+      title: product.name,
+      subtitle: [
+        product.priceLabel,
+        stock,
+        if (product.category?.trim().isNotEmpty == true)
+          product.category!.trim(),
+      ].join(' · '),
+      onTap: () => _editCatalogProduct(context, notifier, product),
+      cornerMenu: NanoCornerMenu<_ProductAction>(
+        tooltip: 'Acciones de ${product.name}',
+        onSelected: (action) {
+          switch (action) {
+            case _ProductAction.promote:
+              NanoPromoComposerDialog.show(
+                context,
+                initialTitle: product.name,
+                initialBenefit: '${product.priceLabel} · $stock',
+              );
+            case _ProductAction.remove:
+              _removeCatalogProduct(context, notifier, product);
+          }
+        },
+        itemBuilder: (_) => const [
+          PopupMenuItem(
+            value: _ProductAction.promote,
+            child: Text('Crear promoción'),
+          ),
+          PopupMenuItem(
+            value: _ProductAction.remove,
+            child: Text('Eliminar ficha'),
+          ),
+        ],
+      ),
+    );
+  }
   /// Comparte creación y edición y muestra si el inventario rechazó el cambio.
   Future<void> _editCatalogProduct(
     BuildContext context,
@@ -26,7 +90,7 @@ extension _NanoBusinessCatalogActions on NanoBusinessCatalogTab {
         BusinessProductSaveResult.saved =>
           'No se pudo guardar. Inténtalo de nuevo.',
       };
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      showBusinessNotice(context, msg);
     }
   }
 

@@ -71,18 +71,10 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
   }
 
   void _setMode(BrowserDisplayMode mode) {
-    if (mode == BrowserDisplayMode.carousel3D ||
-        mode == BrowserDisplayMode.verticalStack) {
-      _snapActive();
-    }
-    if (mode == BrowserDisplayMode.splitView &&
-        ref.read(browserTabProvider).tabs.length < 2) {
-      ref.read(browserTabProvider.notifier).addTab();
-    }
+    if (mode == BrowserDisplayMode.carousel3D) _snapActive();
     _mutate(() {
       _displayMode = mode;
-      if (mode == BrowserDisplayMode.focused ||
-          mode == BrowserDisplayMode.splitView) {
+      if (mode == BrowserDisplayMode.focused) {
         final id = ref.read(browserTabProvider).activeTabId;
         _minimizedWindowIds.remove(id);
         ref.read(browserWebViewRegistryProvider).resumeTab(id);
@@ -101,13 +93,6 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
     if (focus) _setMode(BrowserDisplayMode.focused);
   }
 
-  /// Captura la miniatura de una pestaña viva antes de ocultarla o minimizarla.
-  void _snapTab(String id) {
-    final registry = ref.read(browserWebViewRegistryProvider);
-    final ctrl = registry.controllerFor(id);
-    if (ctrl != null) registry.captureThumbnail(id, ctrl);
-  }
-
   /// Captura únicamente la pestaña activa visible (las ocultas en IndexedStack tienen tamaño 0).
   void _snapActive() {
     final tabState = ref.read(browserTabProvider);
@@ -116,49 +101,42 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
     if (curCtrl != null) registry.captureThumbnail(tabState.activeTabId, curCtrl);
   }
 
-  void _toggleMinimize(String id) {
-    if (!_minimizedWindowIds.contains(id)) _snapTab(id);
-    _mutate(() {
-      final registry = ref.read(browserWebViewRegistryProvider);
-      if (_minimizedWindowIds.remove(id)) {
-        registry.resumeTab(id);
-      } else {
-        _minimizedWindowIds.add(id);
-        registry.pauseTab(id);
-        _displayMode = BrowserDisplayMode.verticalStack;
+  void _toggleMinimize(String id) => _setMode(BrowserDisplayMode.carousel3D);
+
+  void _toggleMaximize(String id) => _setMode(BrowserDisplayMode.focused);
+
+  /// Hidrata las preferencias persistentes de Modo Escritorio y Modo Oscuro Web.
+  Future<void> _loadDisplayPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      final savedDesktop = prefs.getBool(_BrowserWindowWidgetState._desktopPrefKey);
+      final savedDark = prefs.getBool(_BrowserWindowWidgetState._darkWebPrefKey);
+      if (savedDesktop != null || savedDark != null) {
+        _mutate(() {
+          if (savedDesktop != null) _isDesktopMode = savedDesktop;
+          if (savedDark != null) _isDarkModeWeb = savedDark;
+        });
       }
-    });
+    } catch (_) {}
   }
 
-  void _toggleMaximize(String id) => _mutate(() {
-    _maximizedWindowId = _maximizedWindowId == id ? null : id;
-    _displayMode = BrowserDisplayMode.verticalStack;
-    if (_maximizedWindowId != null) {
-      ref.read(browserWebViewRegistryProvider).resumeTab(id);
-    }
-  });
+  /// Alterna y persiste Modo Escritorio para conservar la preferencia entre reinicios.
+  void _toggleDesktopModePref() {
+    final next = !_isDesktopMode;
+    _mutate(() => _isDesktopMode = next);
+    unawaited(SharedPreferences.getInstance().then(
+      (p) => p.setBool(_BrowserWindowWidgetState._desktopPrefKey, next),
+    ));
+  }
 
-  void _toggleAll(BrowserTabState state) {
-    final restore = _minimizedWindowIds.length >= state.tabs.length;
-    if (!restore) {
-      for (final tab in state.tabs) {
-        if (!_minimizedWindowIds.contains(tab.id)) _snapTab(tab.id);
-      }
-    }
-    _mutate(() {
-      final registry = ref.read(browserWebViewRegistryProvider);
-      if (restore) {
-        _minimizedWindowIds.clear();
-        for (final tab in state.tabs) {
-          registry.resumeTab(tab.id);
-        }
-      } else {
-        _minimizedWindowIds.addAll(state.tabs.map((tab) => tab.id));
-        for (final tab in state.tabs) {
-          registry.pauseTab(tab.id);
-        }
-      }
-    });
+  /// Alterna y persiste Modo Oscuro Web para conservar la preferencia entre reinicios.
+  void _toggleDarkModeWebPref() {
+    final next = !_isDarkModeWeb;
+    _mutate(() => _isDarkModeWeb = next);
+    unawaited(SharedPreferences.getInstance().then(
+      (p) => p.setBool(_BrowserWindowWidgetState._darkWebPrefKey, next),
+    ));
   }
 
   /// El botón fija la posición del panel y esta vista conserva la pestaña.
@@ -182,10 +160,9 @@ extension _BrowserWindowActions on _BrowserWindowWidgetState {
         ref
             .read(browserTabProvider.notifier)
             .updateTabById(tab.id, zoomLevel: 1.0);
-        _mutate(() => _isDesktopMode = !_isDesktopMode);
+        _toggleDesktopModePref();
       },
-      onToggleDarkModeWeb: () =>
-          _mutate(() => _isDarkModeWeb = !_isDarkModeWeb),
+      onToggleDarkModeWeb: _toggleDarkModeWebPref,
       onFindInPage: () => _mutate(() => _showFindInPage = true),
     );
   }

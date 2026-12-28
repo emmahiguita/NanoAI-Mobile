@@ -1,11 +1,14 @@
-// Orquesta respuestas verificadas y conserva el estado antes de devolverlas.
-// El envío pertenece al dispatcher existente: no crea una segunda cola sin consumidor.
+// nano_business_runtime.dart
+// QUÉ HACE: Orquesta respuestas comerciales verificadas, traspaso humano y pedidos borrador.
+// CÓMO FUNCIONA: Serializa cada turno, aplica políticas anti-inyección y persiste estado durable.
+// POR QUÉ EXISTE: Garantiza atención comercial determinista sin alucinar precios ni cobros.
 library;
 
 import '../actions/commercial_action_parser.dart';
 import '../actions/commercial_structured_action.dart';
 import '../business_conversation_models.dart';
 import '../business_facts.dart';
+import '../checkout/business_order_draft_recorder.dart';
 import '../policy/commercial_action_policy_engine.dart';
 import '../policy/commercial_policy_tier.dart';
 import '../queue/durable_inbox_store.dart';
@@ -62,22 +65,18 @@ class NanoBusinessRuntime {
     String? rawModelStructuredOutput,
     BusinessTurnReply? factualReply,
     String channel = 'generic',
+    String? customerName,
   }) => BusinessTurnSerialQueue.run(
     () => _resolveTurn(
-      eventId,
-      conversationId,
-      incomingText,
-      rawModelStructuredOutput,
-      factualReply,
+      eventId, conversationId, incomingText,
+      rawModelStructuredOutput, factualReply, channel, customerName,
     ),
   );
 
   Future<NanoBusinessTurnResult?> _resolveTurn(
-    String eventId,
-    String conversationId,
-    String incomingText,
-    String? modelOutput,
-    BusinessTurnReply? factualReply,
+    String eventId, String conversationId, String incomingText,
+    String? modelOutput, BusinessTurnReply? factualReply,
+    String channel, String? customerName,
   ) async {
     if (eventId.isEmpty || conversationId.isEmpty) {
       throw ArgumentError(
@@ -127,6 +126,16 @@ class NanoBusinessRuntime {
             suggestions = accepted.suggestions;
           }
           confirmation = policy.tier == CommercialPolicyTier.needsConfirmation;
+          // Registra borrador pendiente de pago sin marcarlo pagado automáticamente.
+          if (policy.allowed && !human) {
+            await BusinessOrderDraftRecorder.recordIfApplicable(
+              action: action,
+              validation: accepted,
+              conversationId: conversationId,
+              channel: channel,
+              customerName: customerName,
+            );
+          }
           // Una propuesta no altera carrito ni estado de compra sin confirmación.
           if (policy.allowed && !confirmation && !human) {
             state = turnResolver.updateStateOnSuccess(state, action, accepted);

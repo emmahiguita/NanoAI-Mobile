@@ -61,7 +61,7 @@ extension ConversationDetailSender on _ConversationDetailSheetState {
           setState(() {
             _inputController.clear();
             _statusText =
-                'Android acept? la acci?n de respuesta. Env?o sin confirmar.';
+                'Android aceptó la acción de respuesta. Envío sin confirmar.';
           });
           notificationReplyAccepted = true;
         } else if (!(replyResult.isNotificationGone ||

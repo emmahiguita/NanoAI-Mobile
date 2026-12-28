@@ -16,7 +16,7 @@ abstract final class BotAuditorPresets {
   static BotDefinition cybersecurity(DateTime now) => BotDefinition(
     id: 'bot_cybersecurity_auditor',
     name: 'Auditor de Ciberseguridad (Alpine + Web)',
-    role: BotRole.assistant,
+    role: BotRole.security,
     description:
         'Auditoría defensiva autorizada de web, Wi-Fi/LAN, PCAP, APK, secretos y privacidad local.',
     goal:
@@ -55,7 +55,7 @@ abstract final class BotAuditorPresets {
     BotDefinition(
       id: 'bot_web_bug_nav_auditor',
       name: 'Auditor Web, Bugs & Navegación (Linux + Browser)',
-      role: BotRole.assistant,
+      role: BotRole.security,
       description:
           'Audita bugs HTML/JS, consola DevTools, enlaces rotos, TTFB/rendimiento y algoritmo de navegación/SEO usando Nano Browser y Alpine Linux.',
       goal:

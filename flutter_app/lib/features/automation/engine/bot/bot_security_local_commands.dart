@@ -19,6 +19,7 @@ import 'bot_security_playbook.dart';
 import 'bot_security_react_tools.dart';
 import 'bot_web_bug_nav_tool.dart';
 import 'bot_wifi_audit_tool.dart';
+import 'purple_ai_security_lab.dart';
 
 /// Aplica la política de acceso de Studio antes de ejecutar o registrar una consulta.
 abstract final class BotSecurityLocalCommands {
@@ -73,6 +74,11 @@ abstract final class BotSecurityLocalCommands {
         lower == 'full_audit') {
       toolName = 'security.full_defensive_audit';
       output = await BotSecurityPlaybook.runDeviceAndNetworkAudit();
+    } else if (lower == 'purple_ai' ||
+        lower.startsWith('purple_ai:') ||
+        lower == 'ai_lab:') {
+      toolName = 'security.purple_ai_eval';
+      output = await PurpleAiSecurityLab.run(bot);
     }
 
     if (toolName == null || output == null) return null;

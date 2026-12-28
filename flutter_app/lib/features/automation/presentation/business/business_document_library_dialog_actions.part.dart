@@ -20,12 +20,13 @@ extension _BusinessDocumentLibraryDialogActions
       _toggleSelection(document);
       return;
     }
-    if (document.isPdf) {
-      await ConversationPdfViewer.show(
+    if (document.isPdf ||
+        document.isEpub ||
+        (document.isBook && document.sizeBytes > 256 * 1024)) {
+      await LibraryBookReaderScreen.show(
         context,
-        pathOrUrl: document.file.path,
-        title: document.name,
-        onRenamed: _refresh,
+        document: document,
+        onBookSaved: _refresh,
       );
       return;
     }

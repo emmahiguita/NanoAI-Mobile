@@ -86,11 +86,21 @@ class ConversationMediaBubble extends StatelessWidget {
           : CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // View Once conserva su tratamiento existente; no se recupera desde carpetas.
+        // View Once conserva su tratamiento existente; usa solo evidencia exacta archivada del mensaje.
         if (parsed.isViewOnce)
           ViewOnceMediaCard(
-            mediaPath: allowLegacyLocalPaths ? parsed.viewOncePath : null,
-            isVideo: parsed.isViewOnceVideo,
+            mediaPath: attachments
+                    .where((a) =>
+                        a.isResolved &&
+                        (a.type == AttachmentType.image ||
+                            a.type == AttachmentType.video))
+                    .firstOrNull
+                    ?.localPath ??
+                (allowLegacyLocalPaths ? parsed.viewOncePath : null),
+            isVideo: parsed.isViewOnceVideo ||
+                attachments.any(
+                  (a) => a.isResolved && a.type == AttachmentType.video,
+                ),
           ),
         for (final (index, image) in images.indexed)
           Padding(
@@ -104,6 +114,7 @@ class ConversationMediaBubble extends StatelessWidget {
           const UnboundWhatsAppMediaCard(
             label: 'Foto',
             icon: Icons.photo_outlined,
+            mediaKind: 'image',
           ),
         for (final id in parsed.youTubeIds)
           ConversationYouTubeCard(videoId: id),
@@ -118,6 +129,7 @@ class ConversationMediaBubble extends StatelessWidget {
           const UnboundWhatsAppMediaCard(
             label: 'Vídeo',
             icon: Icons.video_file_outlined,
+            mediaKind: 'video',
           ),
         for (final pdf in pdfs) ConversationPdfCard(pathOrUrl: pdf),
         for (final audio in audios)
@@ -126,6 +138,7 @@ class ConversationMediaBubble extends StatelessWidget {
           const UnboundWhatsAppMediaCard(
             label: 'Audio',
             icon: Icons.audio_file_outlined,
+            mediaKind: 'audio',
           ),
         for (final link in parsed.links) ConversationLinkCard(url: link),
         for (final file in files) ConversationFileCard(pathOrUrl: file),

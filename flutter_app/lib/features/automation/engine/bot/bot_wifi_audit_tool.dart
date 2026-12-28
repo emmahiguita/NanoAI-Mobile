@@ -11,6 +11,8 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/services/pcap_deep_analyzer.dart';
 import '../../../../core/services/runtime_channels.dart';
+import '../../../../core/services/wifi_channel_analyzer.dart';
+import '../../../../core/services/wifi_evil_twin_detector.dart';
 
 /// Inspector pasivo de seguridad Wi-Fi y analizador de archivos `.pcap` (PCAPdroid/Wireshark).
 abstract final class BotWifiAuditTool {
@@ -49,6 +51,7 @@ abstract final class BotWifiAuditTool {
         ..writeln('Wi-Fi activo: ${active['wifiEnabled'] == true ? 'Sí' : 'No'}')
         ..writeln('Escaneo: ${scanStarted ? "iniciado" : "en caché"} · Antigüedad: ${_scanAgeLabel(scanAgeMs)}')
         ..writeln('Red conectada: ${active['ssid'] ?? 'Desconocida'} (${active['bssid'] ?? ''})')
+        ..writeln('Seguridad activa: ${(active['securityType']?.toString().isNotEmpty == true) ? active['securityType'] : 'N/A'}')
         ..writeln('Señal: ${active['rssiDbm']} dBm · Velocidad: ${active['linkSpeedMbps']} Mbps · Frec: ${active['frequencyMhz']} MHz')
         ..writeln('IPv4 local: ${(active['ipv4'] as List?)?.join(', ') ?? 'N/A'}')
         ..writeln('Gateway (Router): ${(active['gateways'] as List?)?.join(', ') ?? 'N/A'}')
@@ -74,12 +77,28 @@ abstract final class BotWifiAuditTool {
         final isWeak = sec.contains('INSEGURO') || sec.contains('legado');
         if (isWeak) insecureCount++;
         final tag = isWeak ? '[WARN]' : '[OK]';
+        final std = (net['wifiStandard'] ?? '').toString();
+        final width = (net['channelWidth'] ?? '').toString();
+        final wpsTag = net['wpsEnabled'] == true ? ' · [WPS]' : '';
+        final radio = [if (std.isNotEmpty) std, if (width.isNotEmpty) width].join(' ');
+        final radioSuffix = radio.isNotEmpty ? ' · $radio' : '';
         buf.writeln(
-          '- $tag ${net['ssid']} · $sec · ${net['band']} (ch ${net['channel']}) · ${net['rssiDbm']} dBm',
+          '- $tag ${net['ssid']} · $sec$wpsTag · ${net['band']} (ch ${net['channel']})$radioSuffix · ${net['rssiDbm']} dBm',
         );
       }
       if (insecureCount > 0) {
         buf.writeln('\n[WARN] Se detectaron $insecureCount red(es) con cifrado débil o abierto. Asegúrate de que tu router use WPA2-AES o WPA3.');
+      }
+      final channelSummary = WifiChannelAnalyzer.summarize(networks);
+      if (channelSummary.isNotEmpty) {
+        buf.writeln('\n$channelSummary');
+      }
+      final twinAlerts = WifiEvilTwinDetector.detect(networks);
+      if (twinAlerts.isNotEmpty) {
+        buf.writeln('\n=== INDICADORES PASIVOS DE EVIL TWIN / ROGUE AP ===');
+        for (final alert in twinAlerts) {
+          buf.writeln('- [WARN] $alert');
+        }
       }
       return buf.toString().trim();
     } on PlatformException catch (e) {

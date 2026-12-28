@@ -53,14 +53,17 @@ internal final class NanoChannelRegistrar {
   }
 }
 
-/// Canal nativo iOS (`com.nanoai/owl_gyroscope`) para mirada y reflejos 3D del búho Nano.
-/// Usa `CoreMotion` (`CMMotionManager`) a 30 Hz solo cuando hay un suscriptor activo
-/// en Flutter (`onListen`) y detiene el sensor en `onCancel` / `detach` (0 % en reposo).
+/// Canal nativo iOS (`com.nanoai/owl_gyroscope`) de ultra bajo consumo para inclinación 3D.
+/// Usa acelerómetro pasivo a 12 Hz en cola propia (evita fusión 9-ejes/magnetómetro de CLSensorFusionService)
+/// y filtra cambios menores a 0.015 antes de cruzar a Flutter, deteniéndose ante calor `.fair` o superior.
 internal final class NanoGyroscopeHandler: NSObject, NanoChannelHandler, FlutterStreamHandler {
   private static let channelName = "com.nanoai/owl_gyroscope"
   private let motionManager = CMMotionManager()
+  private let sensorQueue = OperationQueue()
   private var eventChannel: FlutterEventChannel?
   private var eventSink: FlutterEventSink?
+  private var lastGx = 0.0
+  private var lastGy = 0.0
 
   func register(with messenger: FlutterBinaryMessenger) {
     let channel = FlutterEventChannel(name: Self.channelName, binaryMessenger: messenger)
@@ -81,24 +84,31 @@ internal final class NanoGyroscopeHandler: NSObject, NanoChannelHandler, Flutter
 
   private var isPowerConstrained: Bool {
     let info = ProcessInfo.processInfo
-    return info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
+    return info.isLowPowerModeEnabled || info.thermalState != .nominal
   }
 
   @objc private func handlePowerOrBg() {
     if UIApplication.shared.applicationState != .active || isPowerConstrained {
-      if motionManager.isDeviceMotionActive { motionManager.stopDeviceMotionUpdates() }
+      if motionManager.isAccelerometerActive { motionManager.stopAccelerometerUpdates() }
     }
   }
 
   func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
     eventSink = events
-    guard motionManager.isDeviceMotionAvailable, !isPowerConstrained else { return nil }
-    motionManager.deviceMotionUpdateInterval = 1.0 / 24.0
-    motionManager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
-      guard let self = self, let sink = self.eventSink, let g = motion?.gravity else { return }
-      let gx = max(-1.0, min(1.0, -g.x))
-      let gy = max(-1.0, min(1.0, -g.y))
-      sink([gx, gy])
+    guard motionManager.isAccelerometerAvailable, !isPowerConstrained else { return nil }
+    sensorQueue.maxConcurrentOperationCount = 1
+    sensorQueue.qualityOfService = .utility
+    motionManager.accelerometerUpdateInterval = 1.0 / 12.0
+    motionManager.startAccelerometerUpdates(to: sensorQueue) { [weak self] data, _ in
+      guard let self = self, let a = data?.acceleration else { return }
+      let gx = max(-1.0, min(1.0, -a.x))
+      let gy = max(-1.0, min(1.0, -a.y))
+      if abs(gx - self.lastGx) < 0.015 && abs(gy - self.lastGy) < 0.015 { return }
+      self.lastGx = gx
+      self.lastGy = gy
+      DispatchQueue.main.async { [weak self] in
+        self?.eventSink?([gx, gy])
+      }
     }
     return nil
   }
@@ -109,8 +119,8 @@ internal final class NanoGyroscopeHandler: NSObject, NanoChannelHandler, Flutter
   }
 
   private func stopMotion() {
-    if motionManager.isDeviceMotionActive {
-      motionManager.stopDeviceMotionUpdates()
+    if motionManager.isAccelerometerActive {
+      motionManager.stopAccelerometerUpdates()
     }
     eventSink = nil
   }

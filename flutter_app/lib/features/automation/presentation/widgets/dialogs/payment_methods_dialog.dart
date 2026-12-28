@@ -83,7 +83,7 @@ class _PaymentMethodsDialogState extends State<PaymentMethodsDialog> {
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.zero,
+      borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(color: visual.outline.withValues(alpha: 0.55)),
     );
     return DialogContainerShell(
@@ -100,8 +100,8 @@ class _PaymentMethodsDialogState extends State<PaymentMethodsDialog> {
           const Divider(height: 1),
           Flexible(
             child: _isRawMode
-                ? Padding(
-                    padding: const EdgeInsets.all(16),
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                     child: TextField(
                       controller: _rawController,
                       minLines: 4,
@@ -115,7 +115,7 @@ class _PaymentMethodsDialogState extends State<PaymentMethodsDialog> {
                       ),
                       decoration: InputDecoration(
                         hintText:
-                            'Describe cómo tus clientes pueden pagarte (Nequi, Daviplata, Bancolombia)...',
+                            'Describe cómo tus clientes pueden pagarte (transferencia, tarjeta, billetera digital, efectivo)...',
                         hintStyle: TextStyle(
                           color: visual.textMuted.withValues(alpha: 0.6),
                           fontSize: 13,
@@ -128,7 +128,7 @@ class _PaymentMethodsDialogState extends State<PaymentMethodsDialog> {
                         border: border,
                         enabledBorder: border,
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.zero,
+                          borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
                             color: visual.accent,
                             width: 1.5,

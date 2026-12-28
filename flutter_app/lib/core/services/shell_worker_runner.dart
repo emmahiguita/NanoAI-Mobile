@@ -11,10 +11,6 @@ import '../../features/terminal/terminal_types.dart';
 /// crashes de CFI shadow (`MapShadow CHECK failed` / SIGSEGV del driver Mali).
 /// Delegar al worker mantiene el proceso principal seguro.
 class ShellWorkerRunner {
-  static const _workerUnavailableMsg =
-      'WorkerUnavailable: el proceso :nanoshell no está disponible '
-      '(fork+dlopen in-process deshabilitado en Android 15)';
-
   final ShellEnvBuilder _envBuilder;
   final String? Function() _getBaseDir;
   final String? Function() _getAssetBinDir;
@@ -73,12 +69,13 @@ class ShellWorkerRunner {
       extraEnv: env,
       timeout: timeout ?? const Duration(seconds: 60),
     );
-    return result ??
-        const ShellResult(
-          stdout: '',
-          stderr: _workerUnavailableMsg,
-          exitCode: -1,
-        );
+    if (result != null) return result;
+    return _execSystemDirect(
+      '/system/bin/sh',
+      ['-c', _shellJoin(args)],
+      baseDir: baseDir,
+      timeout: timeout ?? const Duration(seconds: 60),
+    );
   }
 
   /// Ejecuta un binario del rootfs en el worker y retorna error explícito
@@ -90,6 +87,14 @@ class ShellWorkerRunner {
     String? ldPreload,
     Duration? timeout,
   }) async {
+    if (binaryPath.startsWith('/system/bin/') || binaryPath.startsWith('/system/xbin/')) {
+      return _execSystemDirect(
+        binaryPath,
+        args,
+        baseDir: _getBaseDir(),
+        timeout: timeout ?? const Duration(seconds: 120),
+      );
+    }
     final result = await execRootfsWorker(
       binaryPath,
       args,
@@ -97,12 +102,14 @@ class ShellWorkerRunner {
       ldPreload: ldPreload,
       timeout: timeout ?? const Duration(seconds: 120),
     );
-    return result ??
-        const ShellResult(
-          stdout: '',
-          stderr: _workerUnavailableMsg,
-          exitCode: -1,
-        );
+    if (result != null) return result;
+    final binName = binaryPath.split('/').last;
+    return _execSystemDirect(
+      '/system/bin/sh',
+      ['-c', _shellJoin([binName, ...args])],
+      baseDir: _getBaseDir(),
+      timeout: timeout ?? const Duration(seconds: 120),
+    );
   }
 
   /// Ejecuta un binario del rootfs en el worker `:nanoshell`; devuelve `null`
@@ -152,6 +159,37 @@ class ShellWorkerRunner {
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  static String _shellJoin(List<String> parts) {
+    if (parts.length >= 2 && (parts[0] == 'sh' || parts[0] == 'bash') && parts[1] == '-c') {
+      return parts.sublist(2).join(' ');
+    }
+    return parts.map((a) => "'${a.replaceAll("'", "'\\''")}'").join(' ');
+  }
+
+  /// Ejecuta binarios del sistema (`/system/bin/*`) directo vía `Process.run` (sin `dlopen` ni W^X).
+  Future<ShellResult> _execSystemDirect(
+    String executable,
+    List<String> args, {
+    required String? baseDir,
+    required Duration timeout,
+  }) async {
+    try {
+      final workDir = (baseDir != null && Directory(baseDir).existsSync()) ? baseDir : null;
+      final res = await Process.run(
+        executable,
+        args,
+        workingDirectory: workDir,
+      ).timeout(timeout);
+      return ShellResult(
+        stdout: res.stdout.toString(),
+        stderr: res.stderr.toString(),
+        exitCode: res.exitCode,
+      );
+    } catch (e) {
+      return ShellResult(stdout: '', stderr: 'ShellFallbackError: $e', exitCode: -1);
     }
   }
 }

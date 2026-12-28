@@ -77,4 +77,14 @@ mixin RuntimePermissionsMixin on RuntimeChannelSupport {
 
   Future<bool> openAppPermissionSettings() =>
       invokeBool(_devicePermissions, 'openAppDetails');
+
+  /// Abre la app Atajos en iOS para configurar automatizaciones personales.
+  Future<bool> iosOpenShortcuts() =>
+      invokeBool(_devicePermissions, 'openShortcuts');
+
+  /// Solicita un permiso nativo iOS (`microphone`, `camera`, etc.) por canal único.
+  Future<bool> iosRequestPermission(String permission) =>
+      invokeBool(_devicePermissions, 'requestPermission', {
+        'permission': permission,
+      });
 }

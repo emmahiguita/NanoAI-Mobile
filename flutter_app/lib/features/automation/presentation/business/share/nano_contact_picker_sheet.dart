@@ -40,6 +40,7 @@ class _NanoContactPickerSheetState extends ConsumerState<NanoContactPickerSheet>
   final _searchController = TextEditingController();
   final Set<WhatsAppContact> _selected = {};
   String _searchQuery = '';
+  String? _preferredPackage;
 
   @override
   void dispose() {
@@ -83,6 +84,7 @@ class _NanoContactPickerSheetState extends ConsumerState<NanoContactPickerSheet>
       contacts: _selected.toList(),
       payload: widget.payload,
       ref: ref,
+      preferredPackage: _preferredPackage,
     );
   }
 
@@ -127,7 +129,12 @@ class _NanoContactPickerSheetState extends ConsumerState<NanoContactPickerSheet>
                       selectedContacts: _selected,
                       onContactSelected: _toggleContact,
                     ),
-                    _NanoContactPickerApps(payload: widget.payload),
+                    _NanoContactPickerApps(
+                      payload: widget.payload,
+                      hasSelectedContacts: _selected.isNotEmpty,
+                      preferredPackage: _preferredPackage,
+                      onSelectPackage: (pkg) => setState(() => _preferredPackage = pkg),
+                    ),
                     _NanoContactPickerList(
                       searchQuery: _searchQuery,
                       selectedContacts: _selected,

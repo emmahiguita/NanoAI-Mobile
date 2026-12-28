@@ -15,6 +15,7 @@
 // principal, manteniendo el archivo estrictamente por debajo de 200 líneas.
 
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -62,9 +63,21 @@ class WhatsAppWebViewContainer extends StatelessWidget {
         initialUrlRequest: hasCreatedPersistentWebView
             ? null
             : URLRequest(url: WebUri(WhatsAppWebAdapter.entryUrl)),
+        // Pre-configura el meta viewport al finalizar el parseo del documento para evitar
+        // el salto de escala escritorio -> móvil antes de `onLoadStop`.
+        initialUserScripts: UnmodifiableListView<UserScript>([
+          if (!Platform.isWindows && !Platform.isMacOS && !Platform.isLinux)
+            UserScript(
+              source:
+                  "var vp=document.querySelector('meta[name=\"viewport\"]');"
+                  "if(!vp){vp=document.createElement('meta');vp.name='viewport';document.head&&document.head.appendChild(vp);}"
+                  "if(vp&&!vp.dataset.nanoVariant){vp.setAttribute('content','width=device-width, initial-scale=0.85, minimum-scale=0.5, maximum-scale=5, user-scalable=yes, viewport-fit=cover');}",
+              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+            ),
+        ]),
         initialSettings: InAppWebViewSettings(
           userAgent: WhatsAppWebJsBridge.desktopUserAgent,
-          isInspectable: true,
+          isInspectable: kDebugMode,
           javaScriptEnabled: true,
           domStorageEnabled: true,
           cacheEnabled: true,

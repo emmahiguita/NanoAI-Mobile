@@ -7,12 +7,14 @@ class _DesktopToolEntry {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.iconColor,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
+  final Color? iconColor;
 }
 
 /// Grilla Bento de 2 columnas con tarjetas interactivas Liquid Glass para aprovechar el ancho en PC.
@@ -88,60 +90,51 @@ class _DesktopToolBentoCardState extends State<_DesktopToolBentoCard> {
           child: AnimatedContainer(
             duration: reduced ? Duration.zero : NanoMotionDurations.quick,
             curve: NanoMotionCurves.emphasized,
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             decoration: BoxDecoration(
               color: _hovered
                   ? v.accent.withValues(alpha: v.isDark ? 0.14 : 0.08)
-                  : v.surface.withValues(alpha: v.isDark ? 0.55 : 0.78),
-              borderRadius: BorderRadius.circular(12),
+                  : v.surface.withValues(alpha: v.isDark ? 0.56 : 0.84),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: _hovered
-                    ? v.accent.withValues(alpha: 0.55)
-                    : v.line.withValues(alpha: 0.55),
+                    ? v.accent.withValues(alpha: 0.48)
+                    : v.line.withValues(alpha: 0.34),
                 width: _hovered ? 1.0 : 0.7,
               ),
             ),
-            child: Row(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: v.accent.withValues(alpha: 0.13),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(widget.entry.icon, size: 15, color: v.accent),
+                Icon(
+                  widget.entry.icon,
+                  size: 22,
+                  color: widget.entry.iconColor ??
+                      (v.isDark ? Colors.white.withValues(alpha: 0.90) : v.text),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.entry.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12.2,
-                          fontWeight: FontWeight.w600,
-                          color: v.text,
-                        ),
-                      ),
-                      const SizedBox(height: 1.5),
-                      Text(
-                        widget.entry.subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 10.8,
-                          height: 1.24,
-                          color: v.textMuted,
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 10),
+                Text(
+                  widget.entry.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: v.text,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  widget.entry.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 11.5,
+                    height: 1.25,
+                    color: v.textMuted,
                   ),
                 ),
               ],

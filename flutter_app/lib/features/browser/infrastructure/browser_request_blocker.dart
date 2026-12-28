@@ -50,6 +50,7 @@ abstract final class BrowserRequestBlocker {
     if (_isTrustedMediaAssetHost(uri.host) || _isFastPassYouTubeCore(uri)) {
       return null;
     }
+    if (_isFacebookSdkAsset(uri)) return null;
     // Fast-path en memoria para evitar 4 asignaciones UTF-8 FFI en dominios conocidos.
     if (BrowserPrivacyShieldRules.isBlockedHost(uri.host)) {
       onBlocked();
@@ -126,6 +127,14 @@ abstract final class BrowserRequestBlocker {
     final host = uri.host.toLowerCase();
     return (host == 'googlevideo.com' || host.endsWith('.googlevideo.com')) &&
         uri.path.contains('/videoplayback');
+  }
+
+  /// Permite el SDK de Facebook (login/comentarios); el píxel sigue bloqueado.
+  static bool _isFacebookSdkAsset(Uri uri) {
+    if (uri.host.toLowerCase() != 'connect.facebook.net') return false;
+    final path = uri.path.toLowerCase();
+    return path.endsWith('/sdk.js') || path.endsWith('/all.js') ||
+        path.endsWith('/sdk/debug.js');
   }
 
   /// Lee un header sin asignar un mapa nuevo por cada petición de red.

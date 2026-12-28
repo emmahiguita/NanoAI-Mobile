@@ -22,7 +22,7 @@ import 'package:nanoai/core/widgets/glass_surface.dart';
 import 'package:nanoai/core/widgets/markdown/adaptive_markdown_renderer.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
 import '../../engine/business/business_document_library.dart';
-import '../widgets/conversation_pdf_viewer.dart';
+import '../reader/library_book_reader_screen.dart';
 import 'business_document_actions.dart';
 import 'business_document_code_viewer.dart';
 import 'business_document_csv_viewer.dart';

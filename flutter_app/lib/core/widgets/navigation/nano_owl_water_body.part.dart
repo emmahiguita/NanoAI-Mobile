@@ -78,33 +78,16 @@ class _OwlWaterBody {
   final double energy, lateral, scale, lift, time;
   final bool sleeping, reduced;
 
-  /// Membrana viscoelástica tipo gelatina con conservación exacta de área
-  /// (`length * thickness == scale²`): `energy` viene del resorte subamortiguado,
-  /// así que se estira (hasta 22 %) y al soltar se encoge (valores negativos)
-  /// antes de asentarse. Los ojos y el rostro nunca se deforman.
+  /// Dibuja el halo circular limpio con escala isotrópica (sin deformación elíptica).
+  /// Evita el estiramiento tipo gelatina que distorsionaba el contorno del búho en el dock.
   Widget layer() {
-    final jelly = reduced ? 0.0 : energy.clamp(-0.45, 1.25).toDouble();
-    final activeMotion = jelly.clamp(0.0, 1.0).toDouble();
-    final angle = direction.distanceSquared > .001
-        ? math.atan2(direction.dy, direction.dx)
-        : 0.0;
-    final stretch = 1.0 + 0.22 * jelly;
-    final length = scale * stretch;
-    final thickness = scale / stretch;
-    final pull = direction * (face.size * 0.06 * activeMotion);
-    final matrix = Matrix4.identity()
-      ..translateByDouble(pull.dx, lift + pull.dy, 0, 1)
-      ..rotateZ(angle)
-      ..scaleByDouble(length, thickness, 1, 1)
-      ..rotateZ(-angle);
-    // Reserva margen amplio (1.24x) para que la luz blanca perimetral nunca se corte.
-    final extent = face.size * 1.24;
+    final activeMotion = reduced ? 0.0 : energy.clamp(0.0, 0.35).toDouble();
+    final extent = face.size * 1.18;
     final dark = face.brightness == Brightness.dark;
 
     return IgnorePointer(
-      child: Transform(
-        alignment: Alignment.center,
-        transform: matrix,
+      child: Transform.scale(
+        scale: scale,
         child: OverflowBox(
           minWidth: extent,
           maxWidth: extent,
@@ -116,7 +99,7 @@ class _OwlWaterBody {
               painter: _WhiteLiquidHaloPainter(
                 phase: time,
                 morph: activeMotion,
-                lookVector: direction,
+                lookVector: Offset.zero,
                 dark: dark,
                 active: face.active,
                 pressed: face.pressed,

@@ -1,10 +1,14 @@
 part of 'chat_screen.dart';
 
 extension _ChatScreenLayout on _ChatScreenState {
-  /// Sale del modo lectura o regresa a la ruta previa / Inicio cuando se usa Atrás del sistema.
+  /// Sale de lectura, terminal embebida en móvil o regresa a la ruta previa / Inicio.
   void _handleBack(BuildContext context) {
     if (_isReadingMode) {
       setState(() => _isReadingMode = false);
+      return;
+    }
+    if (_terminalOpen && MediaQuery.sizeOf(context).width < 960) {
+      _closeTerminal();
       return;
     }
     if (Navigator.of(context).canPop()) {
@@ -113,6 +117,8 @@ extension _ChatScreenLayout on _ChatScreenState {
       onOpenReadingMode: () {
         if (mounted) setState(() => _isReadingMode = true);
       },
+      terminalOpen: _terminalOpen,
+      onToggleTerminal: _toggleTerminal,
       onExportPdf: () => _exportFullChatPdf(ref.read(chatProvider)),
       onExportMarkdown: () => _exportFullChatMarkdown(ref.read(chatProvider)),
       onClearChat: () => _showClearDialog(notifier),
@@ -132,6 +138,9 @@ extension _ChatScreenLayout on _ChatScreenState {
     ApiProviderConnection? cloud, {
     required bool voiceEnabled,
   }) {
+    final hideMobileTerminalHeader =
+        _terminalOpen && MediaQuery.sizeOf(context).width < 960;
+    final hideShellHeader = _isReadingMode || hideMobileTerminalHeader;
     return NanoScreenShell(
       title: '',
       // Usa el búho/FAB oficial de Nano en cabecera sin botón atrás ni drawer duplicado.
@@ -139,12 +148,12 @@ extension _ChatScreenLayout on _ChatScreenState {
       alwaysShowDrawer: true,
       showBack: false,
       onBack: () => _handleBack(context),
-      headerPadding: const EdgeInsets.fromLTRB(8, 4, 8, 2),
+      headerPadding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
       backgroundColor: colors.backgroundPrimary,
-      hideHeader: _isReadingMode,
+      hideHeader: hideShellHeader,
       resizeToAvoidBottomInset: true,
-      headerCenter: _isReadingMode ? null : _chatHeaderCenter(),
-      trailing: _isReadingMode
+      headerCenter: hideShellHeader ? null : _chatHeaderCenter(),
+      trailing: hideShellHeader
           ? null
           : _chatActions(state, notifier, voiceEnabled: voiceEnabled),
       body: Stack(

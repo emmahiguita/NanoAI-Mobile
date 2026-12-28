@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:nanoai/core/widgets/nano_snack_bar.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_connection_dialog.dart';
 import 'browser_security_dialogs.dart';
@@ -18,28 +19,13 @@ class BrowserDialogHelper {
     BrowserConnectionDialog.show(context, tab, controller: controller);
   }
 
-  /// Muestra una notificación flotante unificada usando `maybeOf` para no fallar sin Scaffold.
+  /// Muestra un Snackbar Material 3 unificado usando [NanoSnackBar] sin fallar sin Scaffold.
   static void showFeedback(BuildContext context, String message, {bool isError = false}) {
-    if (!context.mounted) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
-    messenger.removeCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          message,
-          style: const TextStyle(
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: isError ? const Color(0xE6B91C1C) : const Color(0xE60F172A),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        duration: const Duration(milliseconds: 1800),
-      ),
-    );
+    if (isError) {
+      NanoSnackBar.showError(context, message);
+    } else {
+      NanoSnackBar.show(context, message);
+    }
   }
 
   /// La apertura externa siempre requiere confirmación del usuario.

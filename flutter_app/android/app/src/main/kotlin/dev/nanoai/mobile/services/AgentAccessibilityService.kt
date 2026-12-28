@@ -20,7 +20,6 @@ import java.io.File
  * - [AccessibilityTreeDumper]: lectura y snapshot del árbol de accesibilidad.
  * - [AccessibilityActionExecutor]: gestos, clicks verificados, IME enter y paquetes.
  * - [AccessibilityScreenshotHelper]: captura de pantalla en API 30+.
- * - [AccessibilityButtonRouter]: botón flotante del sistema (Nano Everywhere).
  */
 class AgentAccessibilityService : AccessibilityService() {
 
@@ -29,7 +28,6 @@ class AgentAccessibilityService : AccessibilityService() {
     }
 
     internal val mainThreadHandler = Handler(Looper.getMainLooper())
-    private val buttonRouter by lazy { AccessibilityButtonRouter(this) }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -46,7 +44,6 @@ class AgentAccessibilityService : AccessibilityService() {
                 Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }
-        buttonRouter.register()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -63,7 +60,6 @@ class AgentAccessibilityService : AccessibilityService() {
         Log.i(TAG, "onUnbind — service se desvincula, bridge null temporal")
         FlowScanStepBuffer.abort()
         FlowScanOverlayHud.dismiss()
-        buttonRouter.unregister()
         AgentAccessibilityBridge.onDisconnected(this)
         return super.onUnbind(intent)
     }
@@ -71,7 +67,6 @@ class AgentAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         FlowScanStepBuffer.abort()
         FlowScanOverlayHud.dismiss()
-        buttonRouter.unregister()
         AgentAccessibilityBridge.onDisconnected(this)
         NanoAtomicSnapshotter.shutdown()
         super.onDestroy()
@@ -112,6 +107,18 @@ class AgentAccessibilityService : AccessibilityService() {
     /** Deslizamiento lineal entre `(x1, y1)` y `(x2, y2)`. */
     fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Int = 300): Boolean =
         AccessibilityActionExecutor.swipe(this, x1, y1, x2, y2, durationMs)
+
+    /** Scroll semántico en el mayor contenedor scrollable con fallback a swipe. */
+    fun scrollNode(direction: String): Boolean =
+        AccessibilityUniversalGestures.scrollNode(this, direction)
+
+    /** Gesto de pellizco (zoom in/out) centrado en `(cx, cy)`. */
+    fun pinchZoom(cx: Int, cy: Int, zoomIn: Boolean, spanPx: Int = 220, durationMs: Int = 320): Boolean =
+        AccessibilityUniversalGestures.pinchZoom(this, cx, cy, zoomIn, spanPx, durationMs)
+
+    /** Ajusta el primer slider visible (`ACTION_SET_PROGRESS`, API 24+). */
+    fun setSliderProgress(progress: Float): Boolean =
+        AccessibilityUniversalGestures.setSliderProgress(this, progress)
 
     /** Escribe texto únicamente si el nodo objetivo sigue enfocado y conserva sus bounds. */
     fun inputText(text: String, targetResourceId: String, targetBounds: IntArray): Boolean =

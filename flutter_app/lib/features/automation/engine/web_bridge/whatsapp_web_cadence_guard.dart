@@ -1,6 +1,12 @@
 /// Guardia anti-ban de cadencia y tope horario para envíos por WhatsApp Web.
+///
+/// QUÉ HACE: Serializa la reserva de turnos de envío imponiendo jitter humano y tope horario.
+/// CÓMO FUNCIONA: Encadena llamadas concurrentes mediante una cola FIFO de Futures (`_queue`)
+/// para evitar carreras que superen [maxDispatchesPerHour] o envíen sin separación.
+/// POR QUÉ EXISTE: Protege la cuenta vinculada frente a ráfagas simultáneas.
 library;
 
+import 'dart:async';
 import 'dart:math';
 
 /// Resultado de reservar un turno de envío en WhatsApp Web.
@@ -22,9 +28,22 @@ abstract final class WhatsAppWebCadenceGuard {
   static final Random _random = Random();
   static final List<DateTime> _timestamps = <DateTime>[];
   static DateTime? _lastDispatchAt;
+  static Future<void> _queue = Future<void>.value();
 
-  /// Espera el jitter orgánico necesario y valida que no se supere el tope por hora.
-  static Future<WebCadenceSlot> acquireSlot() async {
+  /// Espera el jitter orgánico de forma serializada y valida el tope por hora.
+  static Future<WebCadenceSlot> acquireSlot() {
+    final completer = Completer<WebCadenceSlot>();
+    _queue = _queue.then((_) async {
+      try {
+        completer.complete(await _acquireSerialized());
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
+
+  static Future<WebCadenceSlot> _acquireSerialized() async {
     final now = DateTime.now();
     _pruneOld(now);
     if (_timestamps.length >= maxDispatchesPerHour) {

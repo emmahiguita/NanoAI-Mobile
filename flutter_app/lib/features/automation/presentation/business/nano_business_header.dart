@@ -41,7 +41,7 @@ class NanoBusinessHeader extends StatelessWidget {
                 if (name.isNotEmpty)
                   Text(
                     name,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(
                       context,

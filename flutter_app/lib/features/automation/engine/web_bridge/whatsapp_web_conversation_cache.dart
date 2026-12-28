@@ -50,4 +50,14 @@ abstract final class WhatsAppWebConversationCache {
       return null;
     }
   }
+
+  /// Borra las vistas previas almacenadas cuando el usuario desactiva el feed Web.
+  static Future<void> clear() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_conversationCacheKey);
+    } catch (error) {
+      debugPrint('[wa-web-feed] cache clear failed type=${error.runtimeType}');
+    }
+  }
 }

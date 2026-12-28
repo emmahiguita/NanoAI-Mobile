@@ -42,6 +42,23 @@ class _WebBrowserSheetState extends State<WebBrowserSheet> {
   }
 
   @override
+  void dispose() {
+    _controller = null;
+    super.dispose();
+  }
+
+  /// Botón de cabecera con etiqueta accesible y tamaño compacto uniforme.
+  Widget _headerAction(String label, IconData icon, VoidCallback onPressed, {double size = 18}) {
+    return Semantics(
+      label: label,
+      child: IconButton(
+        icon: Icon(icon, color: Colors.white70, size: size),
+        onPressed: onPressed,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
@@ -103,60 +120,22 @@ class _WebBrowserSheetState extends State<WebBrowserSheet> {
                     ],
                   ),
                 ),
-                Semantics(
-                  label: 'Recargar',
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.refresh_rounded,
-                      color: Colors.white70,
-                      size: 18,
+                _headerAction('Recargar', Icons.refresh_rounded, () => _controller?.reload()),
+                _headerAction('Copiar enlace', Icons.copy_rounded, () {
+                  Clipboard.setData(ClipboardData(text: validUrl));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Enlace copiado al portapapeles'),
+                      behavior: SnackBarBehavior.floating,
+                      duration: Duration(seconds: 2),
                     ),
-                    onPressed: () => _controller?.reload(),
-                  ),
-                ),
-                Semantics(
-                  label: 'Copiar enlace',
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.copy_rounded,
-                      color: Colors.white70,
-                      size: 18,
-                    ),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: validUrl));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Enlace copiado al portapapeles'),
-                          behavior: SnackBarBehavior.floating,
-                          duration: Duration(seconds: 2),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                Semantics(
-                  label: 'Abrir en navegador',
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.open_in_new_rounded,
-                      color: Colors.white70,
-                      size: 18,
-                    ),
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      AppRouter.router.push(
-                        '/browser?url=${Uri.encodeComponent(validUrl)}');
-                    },
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: Colors.white70,
-                    size: 20,
-                  ),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
+                  );
+                }),
+                _headerAction('Abrir en navegador', Icons.open_in_new_rounded, () {
+                  Navigator.of(context).pop();
+                  AppRouter.router.push('/browser?url=${Uri.encodeComponent(validUrl)}');
+                }),
+                _headerAction('Cerrar', Icons.close_rounded, () => Navigator.of(context).pop(), size: 20),
               ],
             ),
           ),
@@ -186,9 +165,12 @@ class _WebBrowserSheetState extends State<WebBrowserSheet> {
                 onTitleChanged: (_, t) {
                   if (t != null && t.isNotEmpty && mounted) setState(() => _pageTitle = t);
                 },
-                onProgressChanged: (_, p) => setState(() { _progress = p / 100.0; _isLoading = p < 100; }),
+                onProgressChanged: (_, p) {
+                  if (!mounted) return;
+                  setState(() { _progress = p / 100.0; _isLoading = p < 100; });
+                },
                 onLoadStop: (c, u) {
-                  setState(() => _isLoading = false);
+                  if (mounted) setState(() => _isLoading = false);
                   unawaited(BrowserUniversalShieldAdapter.injectCosmetics(c, u?.toString() ?? validUrl));
                 },
               ),

@@ -20,9 +20,76 @@ extension _BrowserMediaCaptureSheetView on _BrowserMediaCaptureSheetState {
 
   String _kindLabel(BrowserMediaKind kind) => switch (kind) {
     BrowserMediaKind.video => 'Video',
-    BrowserMediaKind.audio => 'Audio',
+    BrowserMediaKind.audio => 'Música / Audio',
     BrowserMediaKind.image => 'Foto',
   };
+
+  /// Filtros planos por categoría (Todo, Música, Video, Fotos) sin bordes pesados.
+  Widget _filterBar(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final opts = <(BrowserMediaKind?, String)>[
+      (null, 'Todo (${_items.length})'),
+      (BrowserMediaKind.audio, 'Música (${_items.where((e) => e.kind == BrowserMediaKind.audio).length})'),
+      (BrowserMediaKind.video, 'Video (${_items.where((e) => e.kind == BrowserMediaKind.video).length})'),
+      (BrowserMediaKind.image, 'Fotos (${_items.where((e) => e.kind == BrowserMediaKind.image).length})'),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final o in opts)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => setState(() => _filter = o.$1),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: _filter == o.$1 ? scheme.onSurface.withValues(alpha: 0.11) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    o.$2,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 11.5,
+                      fontWeight: _filter == o.$1 ? FontWeight.w600 : FontWeight.w400,
+                      color: _filter == o.$1 ? scheme.onSurface : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filteredList(ThemeData theme) {
+    final visible = _filter == null
+        ? _items
+        : _items.where((e) => e.kind == _filter).toList(growable: false);
+    if (visible.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        child: Text(
+          'Sin elementos en esta categoría.',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+      );
+    }
+    return ListView.separated(
+      shrinkWrap: true,
+      itemCount: visible.length,
+      separatorBuilder: (_, __) => Divider(
+        height: 1,
+        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.22),
+      ),
+      itemBuilder: (context, index) => _tile(theme, visible[index]),
+    );
+  }
 
   /// Estado sin candidatos: explica el caso y permite repetir el escaneo.
   Widget _emptyState(ThemeData theme) => Padding(
@@ -71,13 +138,14 @@ extension _BrowserMediaCaptureSheetView on _BrowserMediaCaptureSheetState {
       trailing: IconButton(
         tooltip: 'Descargar',
         onPressed: _busy ? null : () => _download(candidate),
-        icon: _busy
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(CupertinoIcons.arrow_down_circle_fill, size: 20),
+        icon: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          child: _activeUrl == candidate.url
+              ? const SizedBox(key: ValueKey('dl'), width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.3))
+              : _doneUrls.contains(candidate.url)
+                  ? Icon(Icons.check_circle_rounded, key: const ValueKey('ok'), size: 22, color: theme.colorScheme.primary)
+                  : const Icon(CupertinoIcons.arrow_down_circle_fill, key: ValueKey('idle'), size: 21),
+        ),
       ),
     );
   }
@@ -103,10 +171,9 @@ extension _BrowserMediaCaptureSheetView on _BrowserMediaCaptureSheetState {
       }
     });
     if (resolved.isEmpty && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Búho AI no encontró un enlace descargable aquí.'),
-        ),
+      BrowserDialogHelper.showFeedback(
+        context,
+        'Búho AI no encontró un enlace descargable aquí.',
       );
     }
   }
@@ -117,16 +184,9 @@ extension _BrowserMediaCaptureSheetView on _BrowserMediaCaptureSheetState {
         child: TextButton.icon(
           onPressed: _resolving ? null : _resolveWithBuho,
           icon: _resolving
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(CupertinoIcons.sparkles, size: 16),
-          label: Text(
-            _resolving ? 'Resolviendo con Búho AI…' : 'Resolver con Búho AI',
-            style: theme.textTheme.labelLarge,
-          ),
+          label: Text(_resolving ? 'Resolviendo con Búho AI…' : 'Resolver con Búho AI', style: theme.textTheme.labelLarge),
         ),
       );
 }

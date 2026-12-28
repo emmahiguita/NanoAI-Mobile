@@ -101,38 +101,35 @@ class _BusinessProfileEditDialogState extends State<BusinessProfileEditDialog> {
   @override
   Widget build(BuildContext context) {
     final visual = AutomationVisual.of(context);
-    final size = MediaQuery.sizeOf(context);
     return DialogContainerShell(
-      child: SizedBox(
-        width: size.width.clamp(320, 680).toDouble(),
-        height: size.height * (size.width > size.height ? 0.92 : 0.82),
-        child: Column(
-          children: [
-            _buildHeader(visual),
-            const Divider(height: 1),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: _buildFields(visual),
-              ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildHeader(visual),
+          const Divider(height: 1),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: _buildFields(visual),
             ),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancelar'),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(onPressed: _save, child: const Text('Guardar')),
-                ],
-              ),
+          ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Cancelar'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(onPressed: _save, child: const Text('Guardar')),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

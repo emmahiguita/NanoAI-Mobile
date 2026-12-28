@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../application/broadcast_history_provider.dart';
 import '../../application/whatsapp_contacts_service.dart';
 import '../../domain/broadcast_history_record.dart';
 import '../../engine/platform/whatsapp_media_share.dart';
+import '../../engine/platform/whatsapp_recipients_share.dart';
 import '../../engine/scheduling/whatsapp_compliance_stores.dart';
 import '../../engine/scheduling/whatsapp_safety_layer.dart';
 import 'nano_multimedia_composer.dart';
@@ -12,7 +12,6 @@ import 'whatsapp_assisted_queue_sheet.dart';
 
 /// Abre el mismo editor desde Mensajería, una notificación o el búho (< 199 líneas).
 abstract final class WhatsAppMessageComposer {
-  static const _channel = MethodChannel('com.nanoai/share');
   static bool _open = false;
   static bool _sending = false;
 
@@ -117,18 +116,12 @@ abstract final class WhatsAppMessageComposer {
             }
 
             final targetPkg = await _resolveTargetPackage();
-            final result = await _channel.invokeMapMethod<String, dynamic>(
-              path == null ? 'sendToRecipients' : 'sendMediaToRecipients',
-              {
-                'recipients': recipients,
-                'package': targetPkg,
-                if (path == null)
-                  'text': draft.whatsAppText
-                else ...{
-                  'path': path,
-                  'caption': draft.whatsAppText,
-                },
-              },
+            final result = await WhatsAppRecipientsShare.send(
+              recipients: recipients,
+              package: targetPkg,
+              text: draft.whatsAppText,
+              mediaPath: path,
+              throwOnPlatformError: true,
             );
             final rawOutcomes =
                 (result?['outcomes'] as List?)
@@ -169,7 +162,7 @@ abstract final class WhatsAppMessageComposer {
               report('Envío incompleto. Revisa WhatsApp o reintenta.');
             }
             return false;
-          } on PlatformException catch (error) {
+          } on WhatsAppShareChannelException catch (error) {
             if (error.code == 'accessibility_disabled' || error.code == 'unsupported_distribution') {
               report(error.message ?? 'El envío no está disponible.');
             } else {

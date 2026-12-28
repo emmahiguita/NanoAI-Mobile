@@ -106,10 +106,19 @@ class _BusinessSalesMessagesEditorState
     }
   }
 
+  /// Restaura los textos base recomendados en los campos editables.
+  void _restoreDefaults() {
+    for (final field in _fields) {
+      _controllers[field.key]!.text =
+          BusinessResponseTemplates.editorDefaults[field.key] ?? '';
+    }
+    _notice('Textos base restaurados. Pulsa Guardar para aplicar.');
+  }
+
   /// Presenta errores de validación y persistencia sin ocultarlos.
-  void _notice(String message) => ScaffoldMessenger.of(
+  void _notice(String message) => ScaffoldMessenger.maybeOf(
     context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  )?.showSnackBar(SnackBar(content: Text(message)));
 
   /// Organiza las frases como campos multilinea legibles con tema visual coherente.
   @override
@@ -122,6 +131,13 @@ class _BusinessSalesMessagesEditorState
           elevation: 0,
           title: const Text('Mensajes de ventas'),
           actions: [
+            IconButton(
+              tooltip: 'Restaurar textos base',
+              onPressed: _loading || _saving || _loadFailed
+                  ? null
+                  : _restoreDefaults,
+              icon: const Icon(Icons.restart_alt_rounded, size: 20),
+            ),
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: FilledButton.icon(
@@ -163,7 +179,9 @@ class _BusinessSalesMessagesEditorState
                           labelText: field.title,
                           helperText: 'Variables: ${field.help}',
                           helperMaxLines: 4,
-                          border: const OutlineInputBorder(),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                       ),
                     ),

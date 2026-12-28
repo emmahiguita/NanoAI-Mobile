@@ -138,7 +138,13 @@ NanoSkillLiveEntry _resolveSkill({
   required bool linuxAvailable,
   required int connectedMcpCount,
 }) => switch (skill.id) {
-  'skill_whatsapp' => _pluginCheck(skill, pluginManager.isToolEnabled('whatsapp.send'), 'messaging_assistant', 'plugin Mensajería'),
+  'skill_whatsapp' => _pluginCheck(
+      skill,
+      pluginManager.isToolEnabled('whatsapp.send_message') ||
+          pluginManager.isToolEnabled('whatsapp.send'),
+      'messaging_assistant',
+      'plugin Mensajería',
+    ),
   'skill_browser' => _pluginCheck(skill, pluginManager.isToolEnabled('browser.open'), 'web_automation', 'plugin Web'),
   'skill_browser_ai' => _pluginCheck(skill, pluginManager.isToolEnabled('browser.ai.ask'), 'web_automation', 'Automatización Web'),
   'skill_mcp' => !pluginManager.isToolEnabled('mcp.read')

@@ -61,12 +61,12 @@ class BrowserDevToolsTelemetry extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// Agrupa ráfagas de red/consola en ventanas de 80 ms para evitar tormentas de rebuilds UI.
+  /// Agrupa ráfagas de red/consola en ventanas de 350 ms para evitar lag de UI en streaming.
   void _scheduleEmit() {
-    if (_disposed || _coalesceTimer != null) return;
-    _coalesceTimer = Timer(const Duration(milliseconds: 80), () {
+    if (_disposed || !isCaptureActive || _coalesceTimer != null) return;
+    _coalesceTimer = Timer(const Duration(milliseconds: 350), () {
       _coalesceTimer = null;
-      if (!_disposed) notifyListeners();
+      if (!_disposed && isCaptureActive) notifyListeners();
     });
   }
 

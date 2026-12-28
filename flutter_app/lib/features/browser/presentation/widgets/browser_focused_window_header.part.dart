@@ -19,7 +19,13 @@ extension _BrowserFocusedWindowHeader on BrowserFocusedWindow {
         screenSize.width >= 760 &&
         screenSize.width > screenSize.height &&
         screenSize.height < 540;
-    final headerBar = isEmbedded ? topBar : NanoDrawerHeader(child: topBar);
+    final theme = Theme.of(context);
+    final headerBg = theme.brightness == Brightness.dark
+        ? theme.colorScheme.surface.withValues(alpha: 0.96)
+        : theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.96);
+    final headerBar = isEmbedded
+        ? topBar
+        : ColoredBox(color: headerBg, child: NanoDrawerHeader(child: topBar));
     final tabsStrip = BrowserWindowTabsStrip(
       tabs: tabState.tabs,
       activeTabId: tabState.activeTabId,
@@ -42,7 +48,8 @@ extension _BrowserFocusedWindowHeader on BrowserFocusedWindow {
           )
         else ...[
           headerBar,
-          if (!carousel) tabsStrip,
+          // Muestra la tira de pestañas solo con 2+ pestañas abiertas (+40 dp útiles con 1 pestaña).
+          if (!carousel && tabState.tabs.length > 1) tabsStrip,
         ],
         if (showFindInPage)
           BrowserFindInPageWidget(

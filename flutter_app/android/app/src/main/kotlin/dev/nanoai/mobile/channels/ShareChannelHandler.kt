@@ -156,12 +156,13 @@ class ShareChannelHandler(private val activity: Activity) : MethodChannel.Method
             result.error("empty_path", "Sin archivo para compartir", null)
             return
         }
-        if (contact.isNullOrBlank()) {
+        // Permite abrir WhatsApp Normal o Business directo (sin contacto) cuando autoSend está desactivado.
+        if (contact.isNullOrBlank() && autoSend) {
             result.error("empty_contact", "Sin contacto de destino", null)
             return
         }
 
-        val resolvedPhone = if (recipientKind == "group" || recipientVerified) null
+        val resolvedPhone = if (contact.isNullOrBlank() || recipientKind == "group" || recipientVerified) null
             else ExactPhoneContactResolver.resolve(activity, contact)
         val success = WhatsAppShareMediaBackend(activity).shareMedia(
             filePath = path,

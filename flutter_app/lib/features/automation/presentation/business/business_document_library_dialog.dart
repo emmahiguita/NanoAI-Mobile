@@ -19,7 +19,7 @@ import 'business_document_preview_viewer.dart';
 import 'business_folder_actions.dart';
 import 'business_library_section_tabs.dart';
 import 'store/business_store_product_actions.dart';
-import '../widgets/conversation_pdf_viewer.dart';
+import '../reader/library_book_reader_screen.dart';
 import 'business_document_library_view.dart';
 import 'proposals/pdf_product_review_dialog.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';

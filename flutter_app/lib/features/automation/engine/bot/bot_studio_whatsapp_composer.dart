@@ -45,8 +45,11 @@ final class BotStudioWhatsAppComposer implements ConversationReplyComposer {
       notification,
       decisionContext: decisionContext,
     );
+    // Preserva respuestas comerciales verificadas (precio, stock, ficha, pedido borrador)
+    // y derivaciones a humano sin sobrescribirlas con generación libre del LLM.
     if (baseResult == null ||
-        baseResult.decision.disposition == ConversationDisposition.needsHuman) {
+        baseResult.decision.disposition == ConversationDisposition.needsHuman ||
+        baseResult.understanding.intent == 'business_commercial') {
       return baseResult;
     }
 
@@ -120,6 +123,7 @@ final class BotStudioWhatsAppComposer implements ConversationReplyComposer {
     final pkg = packageName.trim().toLowerCase();
     if (pkg == 'com.whatsapp.w4b') return 'whatsapp_business';
     if (pkg == 'com.whatsapp') return 'whatsapp';
+    if (pkg.contains('telegram')) return 'telegram';
     return null;
   }
 

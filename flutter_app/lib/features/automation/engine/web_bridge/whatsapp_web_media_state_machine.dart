@@ -18,11 +18,10 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../domain/whatsapp_media_payload.dart';
 import '../orchestration/commit_guard.dart';
-import 'whatsapp_web_cadence_guard.dart';
+import 'whatsapp_web_media_guard.dart';
 import 'whatsapp_web_media_models.dart';
 import 'whatsapp_web_media_scripts.dart';
 import 'whatsapp_web_observer_access.dart';
@@ -32,19 +31,14 @@ export 'whatsapp_web_media_models.dart';
 
 final class WhatsAppWebMediaStateMachine {
   /// Límite máximo seguro para transferencia Base64 hacia el WebView (12 MB).
-  static const int maxFileBytes = 12 * 1024 * 1024;
-
-  static const Set<String> allowedMimeTypes = {
-    'image/jpeg',
-    'image/png',
-    'image/webp',
-    'video/mp4',
-    'application/pdf',
-  };
+  static const int maxFileBytes = WhatsAppWebMediaGuard.maxFileBytes;
+  static const Set<String> allowedMimeTypes =
+      WhatsAppWebMediaGuard.allowedMimeTypes;
 
   const WhatsAppWebMediaStateMachine();
 
   /// Ejecuta la máquina de estados sobre el [InAppWebViewController] real.
+  /// Aplica Kill Switch, Opt-Out y cadencia antes de tocar el WebView.
   Future<WhatsAppWebMediaMachineResult> dispatch({
     required InAppWebViewController? controller,
     required bool connected,
@@ -58,13 +52,10 @@ final class WhatsAppWebMediaStateMachine {
         'Sesión de WhatsApp Web desconectada o controlador nulo',
       );
     }
-    final slot = await WhatsAppWebCadenceGuard.acquireSlot();
-    if (!slot.allowed) {
-      return WhatsAppWebMediaMachineResult.abort(
-        const [WhatsAppWebMediaState.idle],
-        slot.reason,
-      );
-    }
+    final blocked = await WhatsAppWebMediaGuard.checkSafetyAndCadence(
+      recipientPhone,
+    );
+    if (blocked != null) return blocked;
     return executeWithRunner(
       payload: payload,
       recipientPhone: recipientPhone,
@@ -92,36 +83,16 @@ final class WhatsAppWebMediaStateMachine {
       WhatsAppWebMediaState.idle,
       WhatsAppWebMediaState.validatingPayload,
     ];
-    final phone = recipientPhone.trim().replaceAll(RegExp(r'[\s()+-]'), '');
-    final filePath = payload.filePath?.trim() ?? '';
-    if (expectedAccount.trim().isEmpty ||
-        filePath.isEmpty ||
-        !RegExp(r'^[1-9]\d{7,14}$').hasMatch(phone) ||
-        !allowedMimeTypes.contains(payload.mimeType.toLowerCase())) {
-      return WhatsAppWebMediaMachineResult.abort(
-        visited,
-        'Cuenta, teléfono internacional o MIME inválidos',
-      );
-    }
-
-    final file = File(filePath);
-    if (!await file.exists()) {
-      return WhatsAppWebMediaMachineResult.abort(
-        visited,
-        'El archivo multimedia no existe en disco',
-      );
-    }
-
-    final length = await file.length();
-    if (length <= 0 || length > maxFileBytes) {
-      return WhatsAppWebMediaMachineResult.abort(
-        visited,
-        'Tamaño fuera del rango seguro (1B .. 12MB)',
-      );
-    }
-
-    final base64Data = base64Encode(await file.readAsBytes());
-
+    final phone = WhatsAppWebMediaGuard.normalizePhone(recipientPhone);
+    final check = await WhatsAppWebMediaGuard.validateAndEncode(
+      payload: payload,
+      phone: phone,
+      expectedAccount: expectedAccount,
+      visited: visited,
+    );
+    if (check.abort != null) return check.abort!;
+    final base64Data = check.base64!;
+    var expired = false;
     return WhatsAppWebOperationLock.run(() async {
       visited.add(WhatsAppWebMediaState.preparingContext);
       final prepared = await runner(
@@ -131,14 +102,18 @@ final class WhatsAppWebMediaStateMachine {
           expectedAccount: expectedAccount,
         ),
       );
+      if (expired) {
+        return WhatsAppWebMediaMachineResult.abort(
+          visited,
+          'Operación multimedia expirada antes de adjuntar',
+        );
+      }
       if (prepared['status'] != 'ready') {
         return WhatsAppWebMediaMachineResult.fromWebResponse(visited, prepared);
       }
-
       final account = '${prepared['account'] ?? ''}';
       final chat = '${prepared['chat'] ?? ''}';
       final title = '${prepared['title'] ?? ''}';
-
       visited.add(WhatsAppWebMediaState.stagingBlob);
       final staged = await runner(
         'stage',
@@ -152,15 +127,15 @@ final class WhatsAppWebMediaStateMachine {
           mimeType: payload.mimeType,
         ),
       );
-      if (staged['status'] != 'mediaStaged') {
+      if (expired || staged['status'] != 'mediaStaged') {
         return WhatsAppWebMediaMachineResult.fromWebResponse(visited, staged);
       }
-
       visited.add(WhatsAppWebMediaState.awaitingPreviewModal);
-      for (var attempt = 0; attempt < 6; attempt++) {
+      for (var attempt = 0; attempt < 6 && !expired; attempt++) {
         if (attempt > 0) {
           await Future<void>.delayed(const Duration(milliseconds: 140));
         }
+        if (expired) break;
         visited.add(WhatsAppWebMediaState.committingSend);
         final committed = await runner(
           'commit',
@@ -173,18 +148,24 @@ final class WhatsAppWebMediaStateMachine {
           ),
         );
         if (committed['status'] != 'waiting') {
-          return WhatsAppWebMediaMachineResult.fromWebResponse(
-            visited,
-            committed,
-          );
+          return WhatsAppWebMediaMachineResult.fromWebResponse(visited, committed);
         }
       }
-
       return WhatsAppWebMediaMachineResult.abort(
         visited,
         'El modal de previsualización multimedia no confirmó el botón de envío',
         status: SendEvidenceStatus.incompleteEvidence,
       );
-    });
+    }).timeout(
+      const Duration(seconds: 15),
+      onTimeout: () {
+        expired = true;
+        return WhatsAppWebMediaMachineResult.abort(
+          visited,
+          'WebView pendiente durante envío multimedia; no reintentar',
+          status: SendEvidenceStatus.outcomeUnknown,
+        );
+      },
+    );
   }
 }

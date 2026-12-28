@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../glass_surface.dart';
 import 'nano_destination.dart';
 import 'nano_drawer_layout.dart';
 import 'nano_nav_constants.dart';
@@ -38,36 +37,40 @@ class NanoNavFloatingWindow extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final borderSide = BorderSide(
-      color: colors.outlineVariant.withValues(alpha: 0.24),
+      color: colors.outlineVariant.withValues(alpha: 0.42),
+      width: 0.9,
     );
-    // Desactiva BackdropFilter sobre el drawer completo: un blur móvil encima de
-    // WebView/video (Hybrid Composition) fuerza readback GPU completo por cuadro y
-    // desploma los FPS al arrastrar el menú mientras suena música en cualquier Android.
-    return GlassSurface(
-      radius: 0,
-      borderWidth: 0,
-      depth: 0,
-      padding: EdgeInsets.zero,
-      interactive: false,
-      hasBackdropBlur: false,
-      opacity: .94,
-      intensity: .36,
-      blur: 0,
-      tint: colors.surfaceContainerLow,
-      child: Semantics(
-        scopesRoute: true,
-        namesRoute: true,
-        explicitChildNodes: true,
-        label: 'Menú de navegación $kNanoDisplayName',
-        child: Material(
-          type: MaterialType.transparency,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(
-                left: onRight ? borderSide : BorderSide.none,
-                right: onRight ? BorderSide.none : borderSide,
-              ),
-            ),
+    const corner = Radius.circular(24);
+    final radius = onRight
+        ? const BorderRadius.horizontal(left: corner)
+        : const BorderRadius.horizontal(right: corner);
+    // Superficie M3 limpia casi opaca (0.985) sin BackdropFilter: evita sangrado
+    // de texto de páginas oscuras sobre el menú y conserva 90/120 Hz al arrastrar.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow.withValues(alpha: 0.985),
+        borderRadius: radius,
+        border: Border(
+          left: onRight ? borderSide : BorderSide.none,
+          right: onRight ? BorderSide.none : borderSide,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadow.withValues(alpha: 0.18),
+            blurRadius: 24,
+            offset: Offset(onRight ? -6 : 6, 0),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Semantics(
+          scopesRoute: true,
+          namesRoute: true,
+          explicitChildNodes: true,
+          label: 'Menú de navegación $kNanoDisplayName',
+          child: Material(
+            type: MaterialType.transparency,
             child: SafeArea(
               left: !onRight,
               right: onRight,

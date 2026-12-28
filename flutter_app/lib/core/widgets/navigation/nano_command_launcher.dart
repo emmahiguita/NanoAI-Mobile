@@ -9,7 +9,7 @@ library;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import '../../../features/chat/nano_everywhere/nano_floating_wrapper.dart';
 import '../../providers/settings_provider.dart';
 import 'nano_universal_input.dart';
 
@@ -23,6 +23,8 @@ class NanoCommandLauncher extends ConsumerWidget {
     this.tool,
     this.hint,
     this.onAttach,
+    this.onVoice,
+    this.onStop,
     this.onVoiceConversation,
     this.isListening = false,
     this.isVoiceConversationActive = false,
@@ -33,6 +35,8 @@ class NanoCommandLauncher extends ConsumerWidget {
   final NanoInputToolContext? tool;
   final String? hint;
   final VoidCallback? onAttach;
+  final VoidCallback? onVoice;
+  final VoidCallback? onStop;
   final VoidCallback? onVoiceConversation;
   final bool isListening;
   final bool isVoiceConversationActive;
@@ -40,20 +44,32 @@ class NanoCommandLauncher extends ConsumerWidget {
   final double maxWidth;
   final Brightness? brightness;
 
-  /// Expande el editor en 1 toque y solicita iniciar el dictado por voz.
+  /// Detiene escucha activa, delega al motor de voz del scope o abre dictado+comando en 1 toque.
   void _triggerQuickMic(WidgetRef ref) {
+    if (isListening && onStop != null) {
+      onStop!();
+      return;
+    }
+    if (onVoice != null) {
+      onVoice!();
+      return;
+    }
     ref.read(nanoVoiceDictationRequestProvider.notifier).state = true;
     onWrite();
   }
 
-  /// Activa o detiene la conversación por voz en el ámbito actual o abre Chat en modo voz.
+  /// Activa la conversación por voz en el ámbito actual o abre el asistente flotante sin salir a Chat.
   void _triggerVoiceMode(BuildContext context, WidgetRef ref) {
     if (onVoiceConversation != null) {
       onVoiceConversation!();
       return;
     }
     ref.read(settingsProvider.notifier).setVoiceEnabled(true);
-    GoRouter.of(context).push('/chat?voice=1');
+    if (NanoFloatingWrapper.expand()) {
+      NanoFloatingWrapper.externalSession?.voice.startConversation();
+      return;
+    }
+    _triggerQuickMic(ref);
   }
 
   @override
@@ -66,7 +82,7 @@ class NanoCommandLauncher extends ConsumerWidget {
     final iconTone = scheme.onSurface.withValues(alpha: isDark ? 0.88 : 0.80);
 
     return SizedBox(
-      height: 30,
+      height: 28,
       child: Row(
         children: [
           if (activeControls != null)
@@ -75,33 +91,30 @@ class NanoCommandLauncher extends ConsumerWidget {
                 tooltip: 'Adjuntos y complementos',
                 onPressed: () =>
                     (activeControls.onAdd ?? activeControls.onOptions)(anchor),
-                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 padding: EdgeInsets.zero,
                 icon: Icon(
                   CupertinoIcons.plus,
-                  size: 16,
+                  size: 15.5,
                   color: iconTone,
                 ),
               ),
             )
-          else if (onAttach != null)
+          else
             IconButton(
-              tooltip: 'Adjuntos y complementos',
-              onPressed: onAttach,
-              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              tooltip: 'Adjuntos y herramientas',
+              onPressed:
+                  onAttach ??
+                  () {
+                    ref.read(nanoAttachSheetRequestProvider.notifier).state =
+                        true;
+                    onWrite();
+                  },
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
               padding: EdgeInsets.zero,
               icon: Icon(
                 CupertinoIcons.plus,
-                size: 16,
-                color: iconTone,
-              ),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(left: 8, right: 2),
-              child: Icon(
-                CupertinoIcons.sparkles,
-                size: 14.5,
+                size: 15.5,
                 color: iconTone,
               ),
             ),
@@ -118,7 +131,7 @@ class NanoCommandLauncher extends ConsumerWidget {
               onTap: onWrite,
               borderRadius: BorderRadius.circular(10),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -127,7 +140,7 @@ class NanoCommandLauncher extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 12.0,
+                      fontSize: 11.8,
                       fontWeight: FontWeight.w500,
                       color: scheme.onSurfaceVariant.withValues(
                         alpha: isDark ? 0.85 : 0.75,
@@ -139,41 +152,28 @@ class NanoCommandLauncher extends ConsumerWidget {
             ),
           ),
 
+          // Un solo botón de voz unificado (elimina dictado duplicado y lupa redundante).
           IconButton(
-            tooltip: isListening ? 'Detener dictado' : 'Dictar por voz',
-            onPressed: () => _triggerQuickMic(ref),
-            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            tooltip: (isVoiceConversationActive || isListening)
+                ? 'Detener voz'
+                : 'Hablar con Nano',
+            onPressed: () {
+              if (isListening && onStop != null) {
+                onStop!();
+                return;
+              }
+              _triggerVoiceMode(context, ref);
+            },
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 36),
             padding: EdgeInsets.zero,
             icon: Icon(
-              isListening ? Icons.stop_rounded : CupertinoIcons.mic,
-              size: 15.5,
-              color: isListening ? scheme.error : iconTone,
-            ),
-          ),
-
-          IconButton(
-            tooltip: isVoiceConversationActive ? 'Detener modo voz' : 'Modo voz',
-            onPressed: () => _triggerVoiceMode(context, ref),
-            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-            padding: EdgeInsets.zero,
-            icon: Icon(
-              isVoiceConversationActive
-                  ? Icons.stop_rounded
-                  : Icons.graphic_eq_rounded,
+              (isVoiceConversationActive || isListening)
+                  ? CupertinoIcons.stop_fill
+                  : CupertinoIcons.waveform,
               size: 16,
-              color: isVoiceConversationActive ? scheme.error : iconTone,
-            ),
-          ),
-
-          IconButton(
-            tooltip: 'Escribir o buscar',
-            onPressed: onWrite,
-            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-            padding: EdgeInsets.zero,
-            icon: Icon(
-              CupertinoIcons.search,
-              size: 15.5,
-              color: iconTone,
+              color: (isVoiceConversationActive || isListening)
+                  ? scheme.error
+                  : iconTone,
             ),
           ),
         ],

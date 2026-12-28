@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/media/media_library.dart';
+import 'package:nanoai/core/services/desktop_file_launcher.dart';
 import 'package:nanoai/core/widgets/nano_screen_shell.dart';
 
 import '../application/video_output_directory.dart';
@@ -144,17 +145,11 @@ class _VideoStudioScreenState extends State<VideoStudioScreen> {
     });
   }
 
-  /// Abre la carpeta del archivo resultante en el explorador del sistema.
+  /// Abre la carpeta del archivo resultante usando el servicio de plataforma.
   void _openFolder() {
     final output = _output;
     if (output == null) return;
-    if (Platform.isWindows) {
-      Process.run('explorer.exe', [output.parent.path]);
-    } else if (Platform.isMacOS) {
-      Process.run('open', [output.parent.path]);
-    } else {
-      Process.run('xdg-open', [output.parent.path]);
-    }
+    DesktopFileLauncher.openDirectory(output.parent.path);
   }
 
   Duration? _seconds(String raw) {

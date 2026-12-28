@@ -91,7 +91,13 @@ extension _TerminalLayout on _TerminalTabScreenState {
                 skillContextSource: (query) =>
                     ref.read(promptSkillStoreProvider).contextFor(query),
                 onTitleChanged: _renameSession,
+                onActivePtyChanged: (ptyOn) {
+                  if (mounted && _activePty != ptyOn) {
+                    _update(() => _activePty = ptyOn);
+                  }
+                },
               );
+              final activeHasPty = _activeTerminalState?.isPtyActive ?? _activePty;
               return Column(
                 children: [
                   if (!hideTabs)
@@ -100,8 +106,15 @@ extension _TerminalLayout on _TerminalTabScreenState {
                       activeIndex: _active,
                       compact: compact || widget.embedded,
                       embedded: widget.embedded,
+                      onEmbeddedBack: widget.onEmbeddedBack,
                       extraTrailing: widget.embeddedTrailing,
-                      onSelectTab: (index) => _update(() => _active = index),
+                      onSelectTab: (index) => _update(() {
+                        _active = index;
+                        _activePty =
+                            (_sessions[index].key.currentState as NanoTerminalState?)
+                                ?.isPtyActive ??
+                            false;
+                      }),
                       onCloseTab: _closeTab,
                       onAddTab: _addNewTab,
                       onOpenAgyControl: () =>
@@ -134,6 +147,7 @@ extension _TerminalLayout on _TerminalTabScreenState {
                           controller: _commandController,
                           focusNode: _commandFocusNode,
                           compact: compact,
+                          hideAccessories: activeHasPty,
                           onSubmit: _submitTerminalCommand,
                           onHistoryPrev: _navigateHistoryPrev,
                           onHistoryNext: _navigateHistoryNext,

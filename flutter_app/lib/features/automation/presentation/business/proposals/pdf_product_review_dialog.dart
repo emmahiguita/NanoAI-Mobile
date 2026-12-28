@@ -15,6 +15,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:nanoai/core/widgets/nano_glass_window.dart';
+import 'package:nanoai/core/widgets/nano_snack_bar.dart';
 import '../../../engine/business/business_facts.dart';
 import '../../../engine/business/proposals/pdf_product_proposal.dart';
 import 'pdf_product_review_item_tile.dart';
@@ -83,13 +84,9 @@ class _PdfProductReviewDialogState extends State<PdfProductReviewDialog> {
     await widget.onCommit(approved);
     if (mounted) {
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${approved.length} productos agregados a la Tienda oficial.',
-          ),
-          backgroundColor: const Color(0xFF10B981),
-        ),
+      NanoSnackBar.show(
+        context,
+        '${approved.length} productos agregados a la Tienda oficial.',
       );
     }
   }

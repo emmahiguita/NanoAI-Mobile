@@ -15,8 +15,9 @@ abstract final class VoiceNoteTranscriber {
 
   static String? getCached(String key) {
     final cached = _display[key];
-    if (cached == null ||
-        DateTime.now().difference(cached.$1) > const Duration(minutes: 20)) {
+    if (cached == null) return null;
+    if (DateTime.now().difference(cached.$1) > const Duration(minutes: 20)) {
+      _display.remove(key);
       return null;
     }
     return cached.$2;
@@ -56,12 +57,15 @@ abstract final class VoiceNoteTranscriber {
               .firstOrNull
               ?.facts['allowCloudMedia'] ==
           'true';
-      final mime = local.endsWith('.wav')
+      final lower = local.toLowerCase();
+      final mime = lower.endsWith('.wav')
           ? 'audio/wav'
-          : local.endsWith('.m4a')
+          : lower.endsWith('.m4a')
           ? 'audio/mp4'
-          : local.endsWith('.mp3')
+          : lower.endsWith('.mp3')
           ? 'audio/mpeg'
+          : lower.endsWith('.aac')
+          ? 'audio/aac'
           : 'audio/ogg';
       final file = IncomingAttachment(
         type: AttachmentType.voice,

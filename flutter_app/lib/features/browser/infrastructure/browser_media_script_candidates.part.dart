@@ -15,22 +15,29 @@ const String _mediaCandidatesScript = r'''
       'official','oficial','video','audio','music','musica','lyrics','letra','prod','by',
       'free','gratis','para','con','del','las','los','una','uno','the','and','feat','ft',
       'hd','4k','hq','new','nuevo','2024','2025','2026','2027','youtube','song','cancion','full',
-      'remaster','remastered','visualizer','videoclip','version'
+      'remaster','remastered','visualizer','videoclip','version',
+      'type','beat','beats','bpm','instrumental','pista','base','uso','libre','copyright','download','descarga'
     ]);
-    const formatRe = /\b(instrumental|karaoke|acoustic|acustico|unplugged|remix|cover|live|en\s*vivo|session|mix|type\s*beat|pista|orchestra|symphony|piano|guitar)\b/gi;
-    const beatRe = /\b(type\s*beat|instrumental|freestyle\s*beat|base\s*de\s*rap|base\s*rap|pista\s*de|free\s*beat|beat\s*20\d\d|karaoke)\b/i;
+    const formatRe = /\b(instrumental|karaoke|acoustic|acustico|unplugged|remix|cover|live|en\s*vivo|session|mix|type\s*beat|pista|orchestra|symphony|piano|guitar|riddim)\b/gi;
+    // Beats/instrumentales (rap, trap, drill, detroit, tropical, caribe, mambo, improvisación); karaoke NO es beat.
+    const beatRe = /\b(type\s*beat|instrumental|freestyle\s*beat|base\s*de\s*(?:rap|trap|dembow|reggaeton|salsa|bachata|mambo|merengue|cumbia|dancehall|champeta)|base\s*(?:rap|tropical|caribe\w*|para\s*(?:rapear|improvisar|freestyle))|pista\s*(?:de|instrumental|para\s*(?:rapear|improvisar))|para\s*(?:rapear|improvisar)|improvisaci[oó]n|batalla\s*de\s*gallos|minuto\s*libre|free\s*beat|beat\s*(?:de\b|20\d\d|tropical|caribe\w*|dembow|reggaeton|afro|mambo|merengue|bachata|alegre|feliz|para\s*(?:rapear|improvisar))|(?:drill|detroit|ditroit|flint|trap|rap|hip\s*hop|boom\s*bap|boombap|lofi|lo-fi|rnb|r&b|salsa|cumbia|dancehall|mambo|merengue|bachata|dembow|reggaeton|phonk|plugg\w*|rage|jersey|garage|baile\s*funk|corrido\w*|afro\s*trap|flow|free)\s+(?:\w+\s+){0,2}beats?|riddim|\d{2,3}\s*bpm|uso\s*libre|backing\s*track)\b/i;
+    const beatChannelRe = /\b(type\s*beats?|beats?\s*(?:prod|studio|channel|music|official)|instrumentales?)\b/i;
+    const karaokeRe = /\b(karaoke|sing\s*along|sin\s*voz)\b/i;
+    const lyricsOnlyRe = /\b(con\s*letra|lyrics)\b/i;
+    // Familia tropical/caribeña/alegre sobre texto normalizado (sin tildes: "caribeno").
+    const tropicalRe = /\b(dembow|reggaeton|perreo|dancehall|riddim|reggae|dub|soca|calypso|bouyon|zouk|kompa|konpa|bomba|plena|boricua|mambo|mabo|tambora|guira|moombahton|guaracha|champeta|salsa|timba|bachata|merengue|cumbia|vallenato|afrobeats?|afro\s*trap|amapiano|baile\s*funk|funk\s*carioca|tropical|caribe\w*|caribbean|verano|summer|alegre\w*|alegria|feliz|upbeat|feel\s*good|bailable|fiesta|sabroso)\b/i;
     const noiseRe = /\b(reacci[oó]n|reaccionando|reaction|gameplay|tutorial|review|resumen|podcast|entrevista|trailer|tr[aá]iler|unboxing|noticias|news|vlog|shorts|compilation\s*fail|infravalorad[ao]s|top\s*\d+|mejores\s+canciones|canciones\s+para\s+escuchar|historia\s+de|an[aá]lisis|ranking|tier\s*list|iceberg|curiosidades|documental|explicado)\b/i;
 
     function normText(s) {
       return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     }
 
-    // Extrae solo el nombre limpio del canal/artista descartando vistas, antigüedad, VEVO y "- Topic".
+    // Extrae solo el nombre limpio del canal/artista preservando escrituras internacionales (Unicode).
     function cleanAuthorName(raw) {
       return normText(String(raw || '').split(/[•·|\n]/)[0])
         .replace(/(?:\s*-\s*topic|vevo)\b/g, ' ')
         .replace(/\b(oficial|official|music|canal|channel)\b/g, ' ')
-        .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
+        .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
         .replace(/\s+/g, ' ').trim();
     }
 
@@ -39,7 +46,7 @@ const String _mediaCandidatesScript = r'''
       const set = new Set();
       const addPart = s => {
         const c = cleanAuthorName(s);
-        if (c && c.length >= 3 && !stopWords.has(c)) set.add(c);
+        if (c && c.length >= 2 && !stopWords.has(c)) set.add(c);
       };
       addPart(author);
       const t = normText(title || '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ');
@@ -47,7 +54,7 @@ const String _mediaCandidatesScript = r'''
       if (dash.length >= 2) {
         for (const p of dash[0].split(/,|\s+(?:x|ft\.?|feat\.?|&|y)\s+/)) addPart(p);
       }
-      const ftMatch = t.match(/\b(?:ft\.?|feat\.?)\s+([a-z0-9\s,&]+)/);
+      const ftMatch = t.match(/\b(?:ft\.?|feat\.?)\s+([\p{L}\p{N}\s,&]+)/u);
       if (ftMatch) {
         for (const p of ftMatch[1].split(/,|\s+(?:x|&|y)\s+/)) addPart(p);
       }
@@ -55,10 +62,10 @@ const String _mediaCandidatesScript = r'''
     }
 
     function extractMusicTokens(text) {
-      const words = normText(text).replace(/[^a-z0-9&\s-]/g, ' ').split(/\s+/);
+      const words = normText(text).replace(/[^\p{L}\p{N}&\s-]/gu, ' ').split(/\s+/);
       const out = new Set();
       for (const w of words) {
-        if (w.length >= 3 && w.length <= 22 && !stopWords.has(w)) out.add(w);
+        if (w.length >= 2 && w.length <= 24 && !stopWords.has(w)) out.add(w);
       }
       return out;
     }
@@ -67,10 +74,10 @@ const String _mediaCandidatesScript = r'''
     function songSignature(title, author) {
       let clean = normText(title || '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ');
       const auth = cleanAuthorName(author);
-      if (auth && auth.length >= 3) clean = clean.split(auth).join(' ');
+      if (auth && auth.length >= 2) clean = clean.split(auth).join(' ');
       const toks = Array.from(extractMusicTokens(clean)).slice(0, 4);
       if (toks.length) return toks.join(' ');
-      const fallback = clean.replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      const fallback = clean.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
       return (fallback || normText(title)).slice(0, 24).trim();
     }
 
@@ -115,7 +122,7 @@ const String _mediaCandidatesScript = r'''
         const card = a.closest('ytm-video-with-context-renderer,ytm-compact-video-renderer,ytm-playlist-panel-video-renderer,ytm-media-item,ytm-rich-item-renderer,ytd-compact-video-renderer,ytd-rich-item-renderer,ytd-video-renderer,yt-lockup-view-model,ytmusic-responsive-list-item-renderer,ytmusic-two-row-item-renderer,ytmusic-player-queue-item') || a.parentElement;
         const inMixPanel = !!a.closest('ytm-playlist-panel-renderer,ytd-playlist-panel-renderer');
         const rawText = (card?.textContent || a.getAttribute('aria-label') || a.title || a.textContent || '').replace(/\s+/g, ' ').trim();
-        if (/\b(LIVE|EN VIVO|DIRECTO)\b/i.test(rawText)) continue;
+        if (/\b(LIVE|EN VIVO|DIRECTO|AO VIVO|EN DIRECT)\b/i.test(rawText)) continue;
         const candTitle = (card?.querySelector('h3,h4,#video-title,.media-item-headline,.compact-media-item-headline,.yt-lockup-metadata-view-model__title,.title')?.textContent || a.getAttribute('aria-label') || a.title || '').trim();
         const rawAuthor = (card?.querySelector('.ytm-badge-and-byline-item-byline,ytm-badge-and-byline-renderer,#channel-name,.ytd-channel-name,.yt-content-metadata-view-model__metadata-row,.secondary-flex-columns')?.textContent || '').trim();
         const candAuthor = cleanAuthorName(rawAuthor);
@@ -141,8 +148,27 @@ const String _mediaCandidatesScript = r'''
 
     const hasWatchCandidates = () => !!(freshPool?.length || document.querySelector('a[href*="watch?v="]'));
 
+    // Valida si un candidato (DOM o Innertube) respeta la intención activa ('beats' | 'tropical' | 'songs').
+    function matchesIntentCandidate(title, author, intent) {
+      const nt = normText(title || ''), na = normText(author || '');
+      if (karaokeRe.test(nt)) return false;
+      const isBeat = beatRe.test(nt) || beatChannelRe.test(na);
+      if (intent === 'songs') {
+        if (/\b(orchestra|symphony|soundtrack|ost|philharmonic|concerto)\b/i.test(nt) && !beatChannelRe.test(na)) return true;
+        return !isBeat;
+      }
+      if (intent === 'beats' || intent === 'tropical') {
+        if (lyricsOnlyRe.test(nt)) return false;
+        const meta = nt + ' ' + na;
+        const okBeat = isBeat || /\b(beats?|bpm|freestyle|riddim|instrumental|pista|dub|loop|rapear|improvisar|fms)\b/i.test(meta);
+        if (!okBeat) return false;
+        return intent === 'tropical' ? tropicalRe.test(meta) : true;
+      }
+      return true;
+    }
+
     function activateDiscoveryChip() {
-      const chipRe = /\b(novedades|new to you|descubrir|discover|unwatched|no vistos|fresco)\b/i;
+      const chipRe = /\b(novedades|new to you|descubrir|discover|unwatched|no vistos|fresco|nouveaut[eé]s|novidades|neu)\b/i;
       const chips = document.querySelectorAll('chip-view-model,yt-chip-cloud-chip-renderer,ytm-chip-cloud-chip-renderer,ytmusic-chip-cloud-chip-renderer,button[role="tab"],[role="chip"]');
       for (const chip of chips) {
         const txt = (chip.textContent || chip.getAttribute('aria-label') || '').trim();

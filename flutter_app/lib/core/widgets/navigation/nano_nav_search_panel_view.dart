@@ -12,7 +12,51 @@ extension _NanoNavSearchPanelView on _NanoNavSearchPanelState {
       );
   }
 
-  /// Activa o detiene la conversación por voz del ámbito actual o abre Chat en modo voz.
+  /// Despacha la orden hablada a YouTube/Navegador/rutas de Nano o al slot activo.
+  void _dispatchRecognizedVoice(String text) {
+    final hasCustomSubmit =
+        widget.inputConfig?.onSubmit != null || widget.onSearch != null;
+    if (NanoNavVoiceDispatcher.tryDispatchCommand(
+      context,
+      text,
+      ref: ref,
+      requireNavVerbForRoutes: hasCustomSubmit,
+    )) {
+      if (widget.inputConfig?.clearOnSubmit ?? true) _controller.clear();
+      if (!(widget.inputConfig?.keepFocusOnSubmit ?? false)) {
+        _focusNode.unfocus();
+      }
+      return;
+    }
+    _submit(text);
+  }
+
+  /// Fallback universal del botón +: abre NanoAttachSheet e inyecta el comando elegido.
+  Future<void> _defaultAttachAction() async {
+    final selection = await NanoAttachSheet.show(context);
+    if (selection == null || !mounted) return;
+    if (selection.type == NanoAttachSelectionType.command &&
+        selection.command != null) {
+      final cmd = selection.command!;
+      if (cmd == '@mapa') {
+        await NanoSiataRadarSheet.show(context);
+        return;
+      }
+      final current = _controller.text.trimRight();
+      final next = current.isEmpty ? cmd : '$current $cmd';
+      _controller.text = next;
+      _controller.selection = TextSelection.collapsed(offset: next.length);
+      if (!_focusNode.hasFocus) _focusNode.requestFocus();
+      return;
+    }
+    if (selection.attachment case final picked?) {
+      _showDictationNotice(
+        'Adjunto "${picked.name}" listo; abre Chat para enviarlo.',
+      );
+    }
+  }
+
+  /// Activa la conversación por voz del ámbito actual o el asistente flotante sin ir a Chat.
   void _voiceConversationAction() {
     final handler = widget.inputConfig?.onVoiceConversation;
     if (handler != null) {
@@ -20,7 +64,11 @@ extension _NanoNavSearchPanelView on _NanoNavSearchPanelState {
       return;
     }
     ref.read(settingsProvider.notifier).setVoiceEnabled(true);
-    GoRouter.of(context).push('/chat?voice=1');
+    if (NanoFloatingWrapper.expand()) {
+      NanoFloatingWrapper.externalSession?.voice.startConversation();
+      return;
+    }
+    _voiceAction();
   }
 
   Widget buildEditor(BuildContext context) => AnimatedSize(
@@ -47,7 +95,7 @@ extension _NanoNavSearchPanelView on _NanoNavSearchPanelState {
               ? '🎙️ Escuchando… habla ahora'
               : (widget.inputConfig?.hint ?? widget.searchHint),
           hasText: _hasText,
-          onAttach: widget.inputConfig?.onAttach,
+          onAttach: widget.inputConfig?.onAttach ?? _defaultAttachAction,
           onSubmitted: _submit,
           onClear: _controller.clear,
           onVoice: _voiceAction,

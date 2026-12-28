@@ -41,20 +41,18 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
         final h = box.maxHeight.isFinite ? box.maxHeight : window.height;
         final isLandscape = w > h;
         final orbSize = isLandscape ? 58.0 : 76.0;
-        // En horizontal amplía el ancho útil para alojar el diseño profesional de 2 columnas.
-        final double width = expanded
-            ? (isLandscape
-                      ? (w * 0.88).clamp(320.0, 720.0)
-                      : (w - 24).clamp(0.0, 396.0))
-                  .toDouble()
-            : orbSize;
+        final double panelWidth =
+            (isLandscape
+                    ? (w * 0.84).clamp(320.0, 640.0)
+                    : (w - 24).clamp(0.0, 368.0))
+                .toDouble();
         final keyboardInset =
             View.of(context).viewInsets.bottom / media.devicePixelRatio;
         // NanoDockViewport ya descuenta el teclado de box.maxHeight; evita doble resta.
         final viewportAlreadyInset =
             keyboardInset > 0 && (window.height - h) >= (keyboardInset * 0.5);
         final safeTop = expanded
-            ? media.padding.top + (isLandscape ? 8.0 : 12.0)
+            ? media.padding.top + (isLandscape ? 8.0 : 10.0)
             : media.padding.top + (isLandscape ? 16.0 : kToolbarHeight + 48.0);
         final dockConsumed = NanoShellBarScope.isConsumed(context);
         final safeBottom = expanded
@@ -62,32 +60,31 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
                   ? (viewportAlreadyInset ? 8.0 : keyboardInset + 8.0)
                   : (dockConsumed ? 16.0 : media.padding.bottom + 16.0))
             : (dockConsumed ? 16.0 : media.padding.bottom + 16.0);
-        final double height = expanded
-            ? (h - safeTop - safeBottom)
-                  .clamp(isLandscape ? 170.0 : 180.0, isLandscape ? 380.0 : 540.0)
-                  .toDouble()
-            : orbSize;
+        final double maxPanelHeight = (h - safeTop - safeBottom)
+            .clamp(isLandscape ? 150.0 : 160.0, isLandscape ? 320.0 : 420.0)
+            .toDouble();
 
-        final maxX = (w - width - 12).clamp(0.0, w).toDouble();
-        final maxY = (h - height - 12).clamp(0.0, h).toDouble();
-        final minY = safeTop.clamp(0.0, maxY);
-        final effectiveMaxY = (h - height - safeBottom).clamp(minY, maxY);
+        final maxOrbX = (w - orbSize - 12).clamp(0.0, w).toDouble();
+        final maxOrbY = (h - orbSize - 12).clamp(0.0, h).toDouble();
+        final minY = safeTop.clamp(0.0, maxOrbY);
+        final effectiveMaxOrbY = (h - orbSize - safeBottom).clamp(minY, maxOrbY);
 
         // Antes del primer arrastre del usuario, ancla el orbe al borde derecho seguro
         // para que nunca flote en medio de tarjetas ni sobre el dock inferior.
-        final x = expanded
-            ? ((w - width) / 2).clamp(12.0, maxX).toDouble()
-            : (_hasUserPositioned
-                  ? position.dx.clamp(maxX < 12 ? maxX : 12.0, maxX).toDouble()
-                  : maxX);
-        // Ancla superior fija al expandirse: evita que el campo de texto salte
-        // al abrirse el teclado y provoque toques accidentales en el fondo.
-        final y = expanded
-            ? minY.toDouble()
-            : (_hasUserPositioned
-                  ? position.dy.clamp(minY, effectiveMaxY).toDouble()
-                  : (effectiveMaxY - 12.0).clamp(minY, effectiveMaxY).toDouble());
+        final orbX = _hasUserPositioned
+            ? position.dx.clamp(maxOrbX < 12 ? maxOrbX : 12.0, maxOrbX).toDouble()
+            : maxOrbX;
+        final orbY = _hasUserPositioned
+            ? position.dy.clamp(minY, effectiveMaxOrbY).toDouble()
+            : (effectiveMaxOrbY - 12.0).clamp(minY, effectiveMaxOrbY).toDouble();
+        final panelX = ((w - panelWidth) / 2)
+            .clamp(12.0, (w - panelWidth - 12).clamp(12.0, w))
+            .toDouble();
+        final panelTop = (media.padding.top + (isLandscape ? 8.0 : 10.0))
+            .clamp(0.0, h)
+            .toDouble();
 
+        final orbFade = reduce ? Duration.zero : const Duration(milliseconds: 140);
         return Stack(
           children: [
             if (expanded)
@@ -98,9 +95,7 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {
-                      final hasKeyboard =
-                          View.of(context).viewInsets.bottom > 0;
-                      if (hasKeyboard) {
+                      if (View.of(context).viewInsets.bottom > 0) {
                         FocusManager.instance.primaryFocus?.unfocus();
                       } else {
                         _collapsePanel();
@@ -110,77 +105,75 @@ extension _NanoFloatingAssistantView on _NanoFloatingAssistantState {
                   ),
                 ),
               ),
-            // Sin ValueKey(motionEnabled): evita desmontar el panel y perder la
-            // selección de herramienta cuando un popover pausa TickerMode.
+            // Orbe independiente: conserva su posición exacta y se atenúa al abrir el panel
+            // sin estirar el panel desde 76 dp (evita overflows transitorios en filas).
             AnimatedPositioned(
               duration: reduce || _dragging || _snapAnimation != null
                   ? Duration.zero
                   : const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
-              left: x,
-              top: y,
-              width: width,
-              height: height,
-              child: AnimatedOpacity(
-                duration: reduce
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
-                opacity: expanded ? 1.0 : _opacity,
-                child: Nano3dFlipTransition(
-                  expanded: expanded,
-                  duration: const Duration(milliseconds: 220),
-                  orbChild: Center(
-                    child: SizedBox(
-                      width: orbSize,
-                      height: orbSize,
-                      child: NanoFloatingOrb(
-                        size: orbSize,
-                        activity: widget.controller.activity,
-                        onTap: () {
-                          _wakeUp();
-                          setState(() => expanded = true);
-                        },
-                        onDismiss: _dismissAssistant,
-                        onPanStart: (_) {
-                          _snapController.stop();
-                          _wakeUp();
-                          setState(() {
-                            if (!_hasUserPositioned) position = Offset(x, y);
-                            _hasUserPositioned = true;
-                            _dragging = true;
-                          });
-                        },
-                        onPanCancel: () => setState(() => _dragging = false),
-                        onPanUpdate: (d) => setState(() {
-                          position = Offset(
-                            (position.dx + d.delta.dx).clamp(0.0, maxX),
-                            (position.dy + d.delta.dy).clamp(
-                              minY,
-                              effectiveMaxY,
-                            ),
-                          );
-                        }),
-                        onPanEnd: (_) => _handlePanEnd(
-                          w,
-                          maxX,
-                          maxY,
-                          orbSize,
-                          minY,
-                          effectiveMaxY,
-                        ),
+              left: orbX,
+              top: orbY,
+              width: orbSize,
+              height: orbSize,
+              child: IgnorePointer(
+                ignoring: expanded,
+                child: AnimatedOpacity(
+                  duration: orbFade,
+                  opacity: expanded ? 0.0 : _opacity,
+                  child: AnimatedScale(
+                    scale: expanded ? 0.85 : 1.0,
+                    duration: orbFade,
+                    curve: Curves.easeOutCubic,
+                    child: NanoFloatingOrb(
+                      size: orbSize,
+                      activity: widget.controller.activity,
+                      onTap: () {
+                        _wakeUp();
+                        setState(() => expanded = true);
+                      },
+                      onDismiss: _dismissAssistant,
+                      onPanStart: (_) {
+                        _snapController.stop();
+                        _wakeUp();
+                        setState(() {
+                          if (!_hasUserPositioned) position = Offset(orbX, orbY);
+                          _hasUserPositioned = true;
+                          _dragging = true;
+                        });
+                      },
+                      onPanCancel: () => setState(() => _dragging = false),
+                      onPanUpdate: (d) => setState(() {
+                        position = Offset(
+                          (position.dx + d.delta.dx).clamp(0.0, maxOrbX),
+                          (position.dy + d.delta.dy).clamp(minY, effectiveMaxOrbY),
+                        );
+                      }),
+                      onPanEnd: (_) => _handlePanEnd(
+                        w, maxOrbX, maxOrbY, orbSize, minY, effectiveMaxOrbY,
                       ),
                     ),
                   ),
-                  panelChild: NanoAssistantPanel(
-                    onDismiss: _dismissAssistant,
-                    controller: widget.controller,
-                    input: input,
-                    audioLevel: widget.audioLevel,
-                    onVoice: widget.onVoice,
-                    voice: widget.voice,
-                    onSpeak: widget.onSpeak,
-                    onCollapse: _collapsePanel,
-                  ),
+                ),
+              ),
+            ),
+            // Panel siempre a su ancho final y altura autoajustable (sin caja muerta inferior).
+            Positioned(
+              left: panelX,
+              top: panelTop,
+              width: panelWidth,
+              child: NanoAssistantPanelTransition(
+                expanded: expanded,
+                maxHeight: maxPanelHeight,
+                panelChild: NanoAssistantPanel(
+                  onDismiss: _dismissAssistant,
+                  controller: widget.controller,
+                  input: input,
+                  audioLevel: widget.audioLevel,
+                  onVoice: widget.onVoice,
+                  voice: widget.voice,
+                  onSpeak: widget.onSpeak,
+                  onCollapse: _collapsePanel,
                 ),
               ),
             ),

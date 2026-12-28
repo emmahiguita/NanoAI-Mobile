@@ -25,14 +25,27 @@ final class DeviceLocationFix {
   Duration get age => DateTime.now().difference(capturedAt);
 }
 
-/// Obtiene una sola posición foreground por una petición explícita del Chat.
-/// No observa movimientos y no persiste coordenadas.
+/// Obtiene una sola posición foreground con caché breve (90s) y deduplicación concurrente.
+/// Evita múltiples despertares de `locationd`/`gpsd` y no persiste coordenadas.
 final class DeviceLocationService {
   DeviceLocationService._();
 
   static final instance = DeviceLocationService._();
+  static const Duration _freshWindow = Duration(seconds: 90);
 
-  Future<DeviceLocationFix?> locateOnce() async {
+  DeviceLocationFix? _lastFix;
+  Future<DeviceLocationFix?>? _inFlight;
+
+  Future<DeviceLocationFix?> locateOnce({bool highAccuracy = false}) {
+    final cached = _lastFix;
+    if (cached != null && !cached.age.isNegative && cached.age < _freshWindow) {
+      return Future<DeviceLocationFix?>.value(cached);
+    }
+    return _inFlight ??= _locateOnceInternal(highAccuracy: highAccuracy)
+        .whenComplete(() => _inFlight = null);
+  }
+
+  Future<DeviceLocationFix?> _locateOnceInternal({bool highAccuracy = false}) async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) return null;
       var permission = await Geolocator.checkPermission();
@@ -44,13 +57,29 @@ final class DeviceLocationService {
         return null;
       }
 
+      if (!highAccuracy) {
+        final known = await Geolocator.getLastKnownPosition();
+        if (known != null) {
+          final age = DateTime.now().difference(known.timestamp);
+          if (!age.isNegative && age < _freshWindow) {
+            return _lastFix = DeviceLocationFix(
+              latitude: known.latitude,
+              longitude: known.longitude,
+              accuracyMeters: known.accuracy,
+              capturedAt: known.timestamp,
+              isLastKnown: true,
+            );
+          }
+        }
+      }
+
       Position? position;
       var fromCache = false;
       try {
         position = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-            timeLimit: Duration(seconds: 6),
+          locationSettings: LocationSettings(
+            accuracy: highAccuracy ? LocationAccuracy.high : LocationAccuracy.medium,
+            timeLimit: const Duration(seconds: 6),
           ),
         );
       } on Object {
@@ -59,7 +88,7 @@ final class DeviceLocationService {
         fromCache = position != null;
       }
       if (position == null) return null;
-      return DeviceLocationFix(
+      return _lastFix = DeviceLocationFix(
         latitude: position.latitude,
         longitude: position.longitude,
         accuracyMeters: position.accuracy,

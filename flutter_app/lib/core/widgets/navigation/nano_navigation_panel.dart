@@ -37,7 +37,7 @@ part 'nano_floating_navigation_frame.dart';
 part 'nano_navigation_panel_gestures.part.dart';
 part 'nano_navigation_frame_layout.part.dart';
 
-enum _NanoPanelMode { minimized, navigation, search }
+enum _NanoPanelMode { navigation, search }
 
 class _NanoFloatingNavigationFrameState
     extends ConsumerState<NanoFloatingNavigationFrame> {
@@ -94,6 +94,23 @@ class _NanoFloatingNavigationFrameState
 
   void _onModalStateChanged() {
     if (mounted) setState(() {});
+  }
+
+  /// Sincroniza transiciones del modo del panel fuera de `build()` para evitar mutaciones durante el render.
+  void _schedulePanelModeSync({
+    required _NanoPanelMode targetMode,
+    required bool toolRunning,
+  }) {
+    if (_panelMode == targetMode && _toolWasRunning == toolRunning) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_panelMode == targetMode && _toolWasRunning == toolRunning) return;
+      if (targetMode == _NanoPanelMode.search) _idleTimer?.cancel();
+      setState(() {
+        _panelMode = targetMode;
+        _toolWasRunning = toolRunning;
+      });
+    });
   }
 
   /// Delega la composición visual sin mover la propiedad del estado del dock.

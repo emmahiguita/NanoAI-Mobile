@@ -11,6 +11,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'bot_web_security_headers.dart';
 
 /// Motor determinista de auditoría de bugs web, SEO/navegación y comandos Alpine Linux.
 abstract final class BotWebBugNavTool {
@@ -59,6 +60,7 @@ abstract final class BotWebBugNavTool {
       final kb = (bytes.length / 1024).toStringAsFixed(1);
 
       final findings = _analyzeHtml(html, current);
+      final headersAudit = BotWebSecurityHeaders.assess(finalRes, current);
       final robotsStatus = await _headStatus(client, current.replace(path: '/robots.txt', query: ''));
       final sitemapStatus = await _headStatus(client, current.replace(path: '/sitemap.xml', query: ''));
       final brokenLinks = await _sampleBrokenLinks(client, current, html, limit: 6);
@@ -72,8 +74,8 @@ abstract final class BotWebBugNavTool {
         ..writeln()
         ..writeln('=== ESTRUCTURA SEMÁNTICA Y ALGORITMO DE NAVEGACIÓN ===')
         ..writeln(findings.structureSummary)
-        ..writeln()
-        ..writeln('=== BUGS Y ALERTAS DETECTADAS (${findings.bugs.length + brokenLinks.length}) ===');
+        ..writeln('\n$headersAudit')
+        ..writeln('\n=== BUGS Y ALERTAS DETECTADAS (${findings.bugs.length + brokenLinks.length}) ===');
 
       if (findings.bugs.isEmpty && brokenLinks.isEmpty) {
         buf.writeln('[OK] Sin bugs críticos de HTML, redirecciones ni enlaces rotos en la muestra.');

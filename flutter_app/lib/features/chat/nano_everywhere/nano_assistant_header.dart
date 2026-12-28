@@ -72,9 +72,10 @@ class NanoAssistantHeader extends StatelessWidget {
                   children: [
                     Text(
                       'Búho AI',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         color: colors.onSurface,
                         fontWeight: FontWeight.w600,
+                        fontSize: compact ? 14 : 15,
                       ),
                     ),
                     Row(
@@ -98,6 +99,7 @@ class NanoAssistantHeader extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
+                                  fontSize: 11,
                                   color: dotColor ?? colors.onSurfaceVariant,
                                 ),
                           ),
@@ -112,24 +114,30 @@ class NanoAssistantHeader extends StatelessWidget {
         ),
         if (onHistory != null)
           IconButton(
+            constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+            padding: EdgeInsets.zero,
             visualDensity: VisualDensity.compact,
             tooltip: 'Historial de acciones',
             onPressed: onHistory,
-            icon: const Icon(Icons.history_rounded, size: 20),
+            icon: const Icon(Icons.history_rounded, size: 18),
             color: colors.onSurfaceVariant,
           ),
         IconButton(
+          constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+          padding: EdgeInsets.zero,
           visualDensity: VisualDensity.compact,
           tooltip: 'Minimizar panel',
           onPressed: onMinimize,
-          icon: const Icon(Icons.remove_rounded, size: 20),
+          icon: const Icon(Icons.remove_rounded, size: 18),
           color: colors.onSurfaceVariant,
         ),
         IconButton(
+          constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+          padding: EdgeInsets.zero,
           visualDensity: VisualDensity.compact,
           tooltip: 'Cerrar asistente',
           onPressed: onClose,
-          icon: const Icon(Icons.close_rounded, size: 20),
+          icon: const Icon(Icons.close_rounded, size: 18),
           color: colors.onSurfaceVariant,
         ),
       ],

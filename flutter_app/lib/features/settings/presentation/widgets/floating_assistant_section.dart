@@ -97,14 +97,14 @@ class _FloatingAssistantSectionState extends State<FloatingAssistantSection>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AutomationSectionLabel('Asistente superpuesto'),
+        const AutomationSectionLabel('Burbuja flotante en pantalla'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Icon(
-                CupertinoIcons.sparkles,
+                CupertinoIcons.circle_grid_hex,
                 color: _isActive ? colors.primary : colors.onSurfaceVariant,
                 size: 20,
               ),
@@ -114,7 +114,7 @@ class _FloatingAssistantSectionState extends State<FloatingAssistantSection>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Asistente flotante',
+                      'Búho flotante sobre otras apps',
                       style: textTheme.titleSmall?.copyWith(
                         color: colors.onSurface,
                         fontWeight: FontWeight.w600,
@@ -123,8 +123,8 @@ class _FloatingAssistantSectionState extends State<FloatingAssistantSection>
                     const SizedBox(height: 2),
                     Text(
                       _isActive
-                          ? 'Activo: Orbe en pantalla para consultar desde cualquier app.'
-                          : 'Accede a Nano AI fuera de la app con el orbe interactivo.',
+                          ? 'Activo: burbuja del búho visible sobre cualquier app.'
+                          : 'Activa la burbuja flotante para usar Nano desde cualquier app.',
                       style: textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),

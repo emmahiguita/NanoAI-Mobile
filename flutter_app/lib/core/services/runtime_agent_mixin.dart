@@ -134,6 +134,14 @@ mixin RuntimeAgentMixin on RuntimeChannelSupport {
   Future<List<dynamic>> visionLabel(Uint8List pngBytes) =>
       invokeListOrEmpty(_agent, 'visionLabel', {'png': pngBytes});
 
+  /// Decodifica códigos QR desde una captura PNG usando ML Kit nativo.
+  Future<List<dynamic>> agentScanQr(Uint8List pngBytes) =>
+      invokeListOrEmpty(_agent, 'scanQr', {'png': pngBytes});
+
+  /// Abre una captura local en Google Lens para escaneo externo asistido.
+  Future<bool> agentOpenGoogleLens(String filePath) =>
+      invokeBool(_agent, 'openGoogleLens', {'filePath': filePath});
+
   /// Inicia el Modo Escaneo QA abriendo [targetPackage] con HUD flotante opcional.
   Future<Map<dynamic, dynamic>?> agentStartFlowScan(
     String targetPackage, {
@@ -155,4 +163,28 @@ mixin RuntimeAgentMixin on RuntimeChannelSupport {
   /// Detiene y consume la sesión grabada devolviendo los pasos capturados.
   Future<Map<dynamic, dynamic>?> agentStopFlowScan() =>
       invokeMapNullable(_agent, 'stopFlowScan');
+
+  /// Scroll semántico en el mayor contenedor scrollable con fallback a swipe.
+  Future<bool> agentScrollNode(String direction) =>
+      invokeBool(_agent, 'scrollNode', {'direction': direction});
+
+  /// Gesto pinch zoom centrado en `(cx, cy)`.
+  Future<bool> agentPinchZoom(int cx, int cy, {bool zoomIn = true, int spanPx = 220}) =>
+      invokeBool(_agent, 'pinchZoom', {'cx': cx, 'cy': cy, 'zoomIn': zoomIn, 'spanPx': spanPx});
+
+  /// Ajusta el primer slider visible (`ACTION_SET_PROGRESS`, API 24+).
+  Future<bool> agentSetSliderProgress(double progress) =>
+      invokeBool(_agent, 'setSliderProgress', {'progress': progress});
+
+  /// Espera silencio de eventos de accesibilidad (sincronización reactiva sin `sleep`).
+  Future<Map<dynamic, dynamic>?> agentWaitForScreenSettle({int quietMs = 260, int timeoutMs = 2200}) =>
+      _isDesktop
+          ? Future.value(const {'settled': true, 'elapsedMs': 0})
+          : invokeMapNullable(_agent, 'waitForScreenSettle', {'quietMs': quietMs, 'timeoutMs': timeoutMs});
+
+  /// Busca [query] desplazando la pantalla hasta [maxSwipes] veces.
+  Future<Map<dynamic, dynamic>?> agentScrollToText(String query, {String direction = 'down', int maxSwipes = 5}) =>
+      _isDesktop
+          ? Future.value(const {'found': false, 'swipes': 0})
+          : invokeMapNullable(_agent, 'scrollToText', {'query': query, 'direction': direction, 'maxSwipes': maxSwipes});
 }

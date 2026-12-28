@@ -58,6 +58,10 @@ final class ScheduledWhatsAppMessageService {
       );
     }
     try {
+      final installed = await _contacts.getInstalledWhatsAppPackages();
+      final targetPkg = (installed['business'] == true && installed['personal'] != true)
+          ? 'com.whatsapp.w4b'
+          : 'com.whatsapp';
       final raw = await _channel.invokeMapMethod<String, dynamic>(
         'scheduleWhatsAppMessage',
         {
@@ -68,7 +72,7 @@ final class ScheduledWhatsAppMessageService {
           'timeZoneId': trigger.timeZoneId,
           'recurring': trigger.recurring,
           'message': rule.message,
-          'packageName': 'com.whatsapp',
+          'packageName': targetPkg,
           'recipients': [
             for (final recipient in rule.recipients) recipient.toJson(),
           ],

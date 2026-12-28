@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../../application/automation_coordinator_provider.dart';
 import '../../engine/messaging/conversation_agent.dart';
 import '../../engine/messaging/conversation_hub_providers.dart';
 import '../../personal_agent/application/conversation_ownership_policy.dart';
 import '../../personal_agent/domain/conversation_owner.dart';
+import '../business/nano_business_new_order_dialog.dart';
 import '../widgets/nano_glass_dialog.dart';
 import 'conversation_hub_action_controller.dart';
 import 'messaging_chat_agent_icon.dart';
@@ -14,6 +16,7 @@ import 'package:nanoai/core/widgets/nano_glass_window.dart';
 part 'messaging_conversation_actions_view.part.dart';
 
 enum _ConversationAction {
+  createOrder,
   toggleBot,
   archive,
   unarchive,
@@ -78,6 +81,24 @@ Future<void> showMessagingConversationActions(
       ),
     );
     if (action == null || !context.mounted) return;
+    if (action == _ConversationAction.createOrder) {
+      final order = await NanoBusinessNewOrderDialog.show(
+        context,
+        initialCustomerName: item.displayName,
+      );
+      if (order != null && context.mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text('Pedido ${order.orderReference} creado para ${order.customerName}.'),
+            action: SnackBarAction(
+              label: 'Ver Pedidos',
+              onPressed: () => GoRouter.maybeOf(context)?.push('/business?tab=2'),
+            ),
+          ),
+        );
+      }
+      return;
+    }
     if (action == _ConversationAction.clearMemory ||
         action == _ConversationAction.remove) {
       if (!await _confirmDestructive(context, action) || !context.mounted) {
@@ -117,6 +138,7 @@ Future<void> showMessagingConversationActions(
         await controller
             .transferAgent(item, target)
             .then((_) => 'Agente cambiado a ${target.displayName}.'),
+      _ConversationAction.createOrder => '',
     };
     if (context.mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(

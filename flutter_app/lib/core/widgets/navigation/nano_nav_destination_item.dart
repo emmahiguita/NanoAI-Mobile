@@ -101,9 +101,9 @@ class _NanoNavDestinationItemState extends State<NanoNavDestinationItem> {
             curve: NanoMotionCurves.press,
           child: ConstrainedBox(
             // Evita alturas rígidas que recortan texto al ampliar la escala tipográfica.
-            constraints: const BoxConstraints(minHeight: 46.0),
+            constraints: const BoxConstraints(minHeight: 42.0),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -117,11 +117,11 @@ class _NanoNavDestinationItemState extends State<NanoNavDestinationItem> {
                     child: NanoDestinationIcon(
                       destination: widget.destination,
                       isSelected: widget.isSelected,
-                      size: 20,
+                      size: 19,
                       color: iconColor,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1.5),
                   Text(
                     label,
                     maxLines: 1,
@@ -133,7 +133,7 @@ class _NanoNavDestinationItemState extends State<NanoNavDestinationItem> {
                     ).clamp(minScaleFactor: 0.85, maxScaleFactor: 1.15),
                     style: TextStyle(
                       fontFamily: 'Inter',
-                      fontSize: 10.5,
+                      fontSize: 10.0,
                       height: 1.1,
                       fontWeight: widget.isSelected
                           ? FontWeight.w600

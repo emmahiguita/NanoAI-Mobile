@@ -1,15 +1,18 @@
-// pcap_deep_analyzer.dart — Análisis profundo de pcaps clásicos, 100% Dart.
-// QUÉ HACE: Resume paquetes, protocolos, top talkers, DNS, SNI TLS, Host HTTP y ARP.
-// CÓMO FUNCIONA: Recorre registros libpcap, decodifica IPv4/IPv6/TCP/UDP y delega
-//   los payloads en pcap_payload_parsers.dart.
+// pcap_deep_analyzer.dart — Análisis profundo de PCAP clásico y PCAPNG, 100% Dart.
+// QUÉ HACE: Resume paquetes, protocolos, top talkers, DNS, SNI TLS, Host HTTP, ARP y
+//   comentarios/atribución PCAPNG (p. ej. PCAPdroid dump_extensions).
+// CÓMO FUNCIONA: Recorre registros libpcap o bloques PCAPNG (vía PcapngReader), decodifica
+//   IPv4/IPv6/TCP/UDP y delega los payloads en pcap_payload_parsers.dart.
 // POR QUÉ EXISTE: Da análisis forense portable (Android/escritorio) sin tshark (< 199L).
 library;
 
 import 'dart:typed_data';
 
 import 'arp_identity_detector.dart';
+import 'pcap_cleartext_detector.dart';
 import 'pcap_deep_report.dart';
 import 'pcap_payload_parsers.dart';
+import 'pcapng_reader.dart';
 
 export 'pcap_deep_report.dart';
 
@@ -20,14 +23,31 @@ class _Stats {
   final dns = <String, int>{};
   final sni = <String, int>{};
   final http = <String, int>{};
+  final comments = <String, int>{};
+  final cleartext = <String>{};
   final arpTracker = ArpIdentityTracker();
 }
 
-/// Analizador de pcaps clásicos (microsegundos o nanosegundos).
+/// Analizador de capturas libpcap clásico (us/ns) y PCAPNG en Dart puro.
 abstract final class PcapDeepAnalyzer {
   /// Analiza [bytes] y devuelve el resumen; nunca lanza por datos truncados.
   static PcapDeepReport analyzeBytes(Uint8List bytes) {
     if (bytes.length < 24) return _error('archivo demasiado pequeño');
+    final stats = _Stats();
+    var packets = 0;
+    var total = 0;
+
+    if (PcapngReader.isPcapng(bytes)) {
+      final err = PcapngReader.forEachPacket(bytes, (packet, linkType, comment) {
+        packets++;
+        total += packet.length;
+        if (comment != null) _bump(stats.comments, comment);
+        _parsePacket(packet, linkType, stats);
+      });
+      if (err != null) return _error(err);
+      return _buildReport(packets, total, stats);
+    }
+
     final bd = ByteData.sublistView(bytes);
     final le = bd.getUint32(0, Endian.little);
     final Endian endian;
@@ -37,13 +57,10 @@ abstract final class PcapDeepAnalyzer {
         bd.getUint32(0, Endian.big) == 0xa1b23c4d) {
       endian = Endian.big;
     } else {
-      return _error('solo libpcap clásico; pcapng no soportado');
+      return _error('formato no reconocido (se requiere libpcap clásico o PCAPNG)');
     }
     final linkType = bd.getUint32(20, endian);
-    final stats = _Stats();
     var offset = 24;
-    var packets = 0;
-    var total = 0;
     while (offset + 16 <= bytes.length) {
       final incl = bd.getUint32(offset + 8, endian);
       offset += 16;
@@ -54,21 +71,26 @@ abstract final class PcapDeepAnalyzer {
       _parsePacket(packet, linkType, stats);
       offset += incl;
     }
-    return PcapDeepReport(
-      packets: packets,
-      bytes: total,
-      arp: stats.arp,
-      tcp: stats.tcp,
-      udp: stats.udp,
-      icmp: stats.icmp,
-      ipv6: stats.ipv6,
-      talkers: _top(stats.talkers),
-      dns: _top(stats.dns),
-      sni: _top(stats.sni),
-      http: _top(stats.http),
-      arpAlerts: stats.arpTracker.alerts.map((a) => a.toString()).toList(),
-    );
+    return _buildReport(packets, total, stats);
   }
+
+  static PcapDeepReport _buildReport(int packets, int total, _Stats stats) =>
+      PcapDeepReport(
+        packets: packets,
+        bytes: total,
+        arp: stats.arp,
+        tcp: stats.tcp,
+        udp: stats.udp,
+        icmp: stats.icmp,
+        ipv6: stats.ipv6,
+        talkers: _top(stats.talkers),
+        dns: _top(stats.dns),
+        sni: _top(stats.sni),
+        http: _top(stats.http),
+        arpAlerts: stats.arpTracker.alerts.map((a) => a.toString()).toList(),
+        cleartextAlerts: stats.cleartext.take(10).toList(),
+        appComments: _top(stats.comments),
+      );
 
   static PcapDeepReport _error(String message) => PcapDeepReport(
         packets: 0,
@@ -152,6 +174,10 @@ abstract final class PcapDeepAnalyzer {
     } else if (proto == 6 && dstPort == 80) {
       final host = httpHost(body);
       if (host != null) _bump(s.http, host);
+    }
+    if (proto == 6 && s.cleartext.length < 10) {
+      final leak = PcapCleartextDetector.inspectTcpPayload(body, dstPort);
+      if (leak != null) s.cleartext.add(leak);
     }
   }
 

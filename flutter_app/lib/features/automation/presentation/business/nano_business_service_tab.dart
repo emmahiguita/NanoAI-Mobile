@@ -147,7 +147,7 @@ class _ServiceState extends ConsumerState<NanoBusinessServiceTab> {
             SwitchListTile.adaptive(
               secondary: const Icon(CupertinoIcons.smiley, size: 20),
               title: const Text('Usar emojis'),
-              subtitle: const Text('Aplica a saludos y datos destacados.'),
+              subtitle: const Text('En saludos y datos clave.'),
               value: tone.emojis,
               onChanged: _saving
                   ? null
@@ -163,8 +163,7 @@ class _ServiceState extends ConsumerState<NanoBusinessServiceTab> {
             SettingsRow(
               icon: CupertinoIcons.pencil_outline,
               title: 'Mensajes de ventas',
-              subtitle:
-                  'Personaliza el saludo, el cierre y la derivación a un asesor.',
+              subtitle: 'Saludo, cierre y derivación a asesor.',
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => const BusinessSalesMessagesEditor(),
@@ -174,16 +173,16 @@ class _ServiceState extends ConsumerState<NanoBusinessServiceTab> {
             SettingsRow(
               icon: CupertinoIcons.square_grid_2x2,
               title: 'Plantilla por rubro',
-              subtitle: 'Configura la atención según tu actividad comercial.',
+              subtitle: 'Ajusta el perfil según tu actividad.',
               onTap: () => BusinessPresetsSheet.show(context),
             ),
             if (profile.isConfigured)
               SettingsRow(
                 icon: CupertinoIcons.slider_horizontal_3,
-                title: 'Editar perfil comercial',
+                title: 'Perfil comercial',
                 subtitle: profile.autoReply
-                    ? 'Respuestas automáticas, preguntas frecuentes y reglas.'
-                    : 'Revisión humana, preguntas frecuentes y reglas.',
+                    ? 'Auto-respuesta, FAQs y reglas.'
+                    : 'Revisión humana, FAQs y reglas.',
                 onTap: () => editBusinessValue<BusinessProfile>(
                   context,
                   editor: (_) => BusinessProfileEditDialog(initial: profile),

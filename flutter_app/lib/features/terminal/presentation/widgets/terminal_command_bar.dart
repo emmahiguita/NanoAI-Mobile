@@ -20,6 +20,8 @@ class TerminalCommandBar extends StatelessWidget {
   final ValueChanged<String>? onInsertSnippet;
   /// En modo horizontal/compacto oculta la fila accesoria duplicada y limita líneas.
   final bool compact;
+  /// Oculta accesorios cuando PTY ya muestra su fila única `TerminalKeysRow`.
+  final bool hideAccessories;
 
   const TerminalCommandBar({
     super.key,
@@ -33,6 +35,7 @@ class TerminalCommandBar extends StatelessWidget {
     this.onInterrupt,
     this.onInsertSnippet,
     this.compact = false,
+    this.hideAccessories = false,
   });
 
   @override
@@ -52,8 +55,8 @@ class TerminalCommandBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // En escritorio el teclado físico cubre flechas, Tab, Backspace y Ctrl+C.
-          if (!compact && !isDesktop) ...[
+          // En escritorio el teclado físico cubre flechas/Ctrl+C; en PTY ya existe TerminalKeysRow.
+          if (!compact && !isDesktop && !hideAccessories) ...[
             TerminalCommandAccessoryBar(
               controller: controller,
               onHistoryPrev: onHistoryPrev,

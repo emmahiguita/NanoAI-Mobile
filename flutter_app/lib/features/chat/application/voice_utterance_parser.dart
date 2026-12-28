@@ -142,16 +142,30 @@ abstract final class VoiceUtteranceParser {
     }
 
     // "escríbele hola" / "escribe que ya voy" / "mándale hola" / "dile que ya voy"
+    // Si incluye destinatario explícito ("mándale un mensaje a Juan diciendo hola",
+    // "envíale hola a María por WhatsApp", "dile a Pedro que..."), NO lo secuestramos:
+    // lo dejamos pasar a ChatMessagingTurnRouter (WhatsAppIntentParser / MessageIntentParser).
     final msgPronounMatch = RegExp(
       r'^(?:escr[ií]be(?:le)?|m[aá]nda(?:le)?|env[ií]a(?:le)?|dile)\s+(?:que\s+)?(.+)$',
       caseSensitive: false,
     ).firstMatch(lower);
     final isBareWrite = lower.startsWith('escribe ') && !lower.startsWith('escribe que ');
-    if (msgPronounMatch != null && !lower.startsWith('escribe en ') && !isBareWrite) {
+    final msgBody = msgPronounMatch?.group(1)?.trim() ?? '';
+    final hasExplicitRecipient = RegExp(
+      r'^(?:a|para)\s+\S+'
+      r'|^(?:un\s+)?(?:mensaje|audio|nota|correo|email|sms|texto|foto|archivo)\s+(?:a|para)\s+\S+'
+      r'|\s+(?:diciendo|que\s+diga)\s+'
+      r'|\s+(?:por|en)\s+(?:whatsapp|wpp|telegram|telegran|messenger|facebook|instagram|ig)\b',
+      caseSensitive: false,
+    ).hasMatch(msgBody);
+    if (msgPronounMatch != null &&
+        !lower.startsWith('escribe en ') &&
+        !isBareWrite &&
+        !hasExplicitRecipient) {
       return OrchestratedVoiceStep(
         VoiceActionOperation(
           kind: VoiceActionKind.composeMessage,
-          message: msgPronounMatch.group(1)?.trim(),
+          message: msgBody,
           targetApp: inferredApp,
         ),
       );

@@ -37,7 +37,7 @@ class _NanoFabMenuItemState extends State<NanoFabMenuItem> {
         },
         borderRadius: BorderRadius.circular(12),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 46),
+          constraints: const BoxConstraints(minHeight: 48),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -58,19 +58,22 @@ class _NanoFabMenuItemState extends State<NanoFabMenuItem> {
                 ),
               ),
               const SizedBox(width: 12),
-              SizedBox.square(
-                dimension: 28,
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.48),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    width: 0.75,
+                  ),
+                ),
                 child: Center(
                   child: Icon(
                     widget.icon,
-                    size: 21,
+                    size: 20,
                     color: Colors.white,
-                    shadows: [
-                      Shadow(
-                        color: Colors.black.withValues(alpha: 0.68),
-                        blurRadius: 10,
-                      ),
-                    ],
                   ),
                 ),
               ),

@@ -6,10 +6,12 @@ import '../business/whatsapp_media_library.dart';
 class UnboundWhatsAppMediaCard extends StatelessWidget {
   final String label;
   final IconData icon;
+  final String? mediaKind;
   const UnboundWhatsAppMediaCard({
     super.key,
     required this.label,
     required this.icon,
+    this.mediaKind,
   });
 
   @override
@@ -18,7 +20,7 @@ class UnboundWhatsAppMediaCard extends StatelessWidget {
     final accent = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
 
     return InkWell(
-      onTap: () => WhatsAppMediaLibrary.show(context),
+      onTap: () => WhatsAppMediaLibrary.show(context, initialKind: mediaKind),
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),

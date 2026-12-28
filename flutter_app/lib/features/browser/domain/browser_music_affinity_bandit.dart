@@ -67,14 +67,14 @@ class BrowserMusicAffinityBandit {
     }
   }
 
-  /// Registra el tiempo real escuchado de la pista anterior (ignora arranques en frío < 4 s).
+  /// Registra el tiempo real escuchado de la pista anterior (ignora arranques en frío < 2 s).
   void recordPlaybackFeedback({
     required int playedSec,
     required int durationSec,
     String? overrideTag,
   }) {
     final tag = overrideTag ?? _lastTag;
-    if (tag == null || tag.isEmpty || durationSec < 25 || playedSec < 4) return;
+    if (tag == null || tag.isEmpty || durationSec < 25 || playedSec < 2) return;
     final ratio = (playedSec / durationSec).clamp(0.0, 1.0);
     final slotKey = '${currentTimeBucket()}:$tag';
 

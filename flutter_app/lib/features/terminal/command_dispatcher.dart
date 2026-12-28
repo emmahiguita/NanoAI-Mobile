@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'i_bin_executor.dart';
 import '../../core/services/terminal_audit_logger.dart';
+import 'local_cli_registry.dart';
 import 'terminal_types.dart';
 
 part 'command_dispatcher_device.part.dart';
@@ -68,10 +69,29 @@ class CommandDispatcher {
     _registerDeviceCommands();
     _registerShareCommand();
     _registerSshdCommand();
+    LocalCliRegistry.registerTerminalCommands(registerCommand, runProcessSync);
     registerCommand('code', (a, c, o, af) {
-      o('=== VS Code Server ===', Ln.header);
-      o('  pkg install code-server', Ln.info);
-      o('  code-server --bind-addr 0.0.0.0:8080', Ln.info);
+      final bin = Platform.isWindows ? 'code.cmd' : 'code-server';
+      final probe = Platform.isWindows
+          ? runProcessSync('where.exe', [bin])
+          : runProcessSync('sh', ['-c', 'command -v code-server || command -v code']);
+      final found = probe.exitCode == 0 ? (probe.stdout as String).trim() : '';
+      if (found.isEmpty) {
+        o('code: no instalado en este entorno ($bin).', Ln.warn);
+        o('  Instala VS Code / code-server y reintenta.', Ln.info);
+        return;
+      }
+      o('VS Code detectado: $found', Ln.success);
+      if (a.isNotEmpty) {
+        final target = a.join(' ');
+        final res = runProcessSync(
+          Platform.isWindows ? 'cmd.exe' : found.split('\n').first.trim(),
+          Platform.isWindows ? ['/c', bin, ...a] : a,
+        );
+        if (res.exitCode != 0) {
+          o('code: fallo al abrir $target (${res.stderr})', Ln.stderr);
+        }
+      }
     });
   }
 

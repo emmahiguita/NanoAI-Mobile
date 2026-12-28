@@ -17,6 +17,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/widgets/navigation/nano_drawer_header.dart';
 import '../../../domain/whatsapp_media_payload.dart';
+import 'whatsapp_web_status_pill.dart';
+import 'whatsapp_web_zoom_menu.dart';
 
 class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool isDark;
@@ -27,6 +29,10 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onToggleMode;
   final VoidCallback onReload;
   final VoidCallback? onOpenDevTools;
+  final int? zoomPercent;
+  final VoidCallback? onZoomIn;
+  final VoidCallback? onZoomOut;
+  final VoidCallback? onZoomReset;
   final bool isCompactDesktop;
 
   const WhatsAppWebAppBar({
@@ -39,6 +45,10 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onToggleMode,
     required this.onReload,
     this.onOpenDevTools,
+    this.zoomPercent,
+    this.onZoomIn,
+    this.onZoomOut,
+    this.onZoomReset,
     this.isCompactDesktop = false,
   });
 
@@ -47,29 +57,6 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (statusLabel, statusColor) = switch (sessionStatus) {
-      WhatsAppWebSessionStatus.connected => (
-        'Sesión conectada',
-        const Color(0xFF22C55E),
-      ),
-      WhatsAppWebSessionStatus.syncing => (
-        'Sincronizando mensajes',
-        const Color(0xFFF59E0B),
-      ),
-      WhatsAppWebSessionStatus.waitingForQr => (
-        'Esperando vinculación',
-        const Color(0xFF3B82F6),
-      ),
-      WhatsAppWebSessionStatus.error => (
-        'Error de conexión',
-        const Color(0xFFEF4444),
-      ),
-      WhatsAppWebSessionStatus.disconnected => (
-        'Sesión desconectada',
-        const Color(0xFF94A3B8),
-      ),
-    };
-
     final colors = Theme.of(context).colorScheme;
     return Container(
       padding: EdgeInsets.only(
@@ -116,27 +103,9 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 1),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6.5,
-                      height: 6.5,
-                      decoration: BoxDecoration(
-                        color: statusColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      statusLabel,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                WhatsAppWebStatusPill(
+                  status: sessionStatus,
+                  textColor: colors.onSurfaceVariant,
                 ),
               ],
             ),
@@ -150,6 +119,14 @@ class WhatsAppWebAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
               tooltip: 'WebView2 DevTools nativo',
               onPressed: onOpenDevTools,
+            ),
+          if (zoomPercent != null && onZoomIn != null && onZoomOut != null)
+            WhatsAppWebZoomMenu(
+              zoomPercent: zoomPercent!,
+              iconColor: colors.onSurfaceVariant,
+              onZoomIn: onZoomIn!,
+              onZoomOut: onZoomOut!,
+              onZoomReset: onZoomReset,
             ),
           IconButton(
             icon: Icon(

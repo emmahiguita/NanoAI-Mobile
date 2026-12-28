@@ -21,7 +21,6 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
     final screen = MediaQuery.sizeOf(context);
     final isLandscape = screen.width > screen.height;
     final compact = isLandscape || screen.height < 460;
-    final colors = Theme.of(context).colorScheme;
     final tool = NanoAssistantTool.fromKey(_activeTool);
 
     // Cabecera reutilizada en vertical y horizontal.
@@ -53,85 +52,74 @@ extension _NanoAssistantPanelView on _NanoAssistantPanelState {
     );
 
     final feedItems = _buildFeedChildren(context, controller, compact);
+    final voice = widget.voice;
+    final voiceLive = voice?.conversation.isActive == true;
     final composerSection = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.voice case final voice? when _activeTool == 'Chat')
+        if (voice != null && _activeTool == 'Chat')
           NanoAssistantConversationControls(voice: voice, busy: _busy),
-        _attachmentView(),
-        NanoAssistantComposer(
-          input: widget.input,
-          isListening: controller.activity == NanoActivity.listening,
-          audioLevel: widget.audioLevel,
-          onVoice: _busy ? null : widget.onVoice,
-          onSend: _send,
-          onAdd: _pickAttachment,
-          onCancel: _cancelAction,
-          hintText: _getHint(),
-          compact: compact,
-          busy: _busy,
-          screenReaderMode: _activeTool == 'Pantalla',
-          actionLabel: switch (_activeTool) {
-            'Chat' => 'Consultar',
-            'Pantalla' => 'Leer pantalla',
-            'Media' => 'Buscar archivos',
-            _ => 'Ejecutar',
-          },
-        ),
+        if (!voiceLive) ...[
+          _attachmentView(),
+          NanoAssistantComposer(
+            input: widget.input,
+            isListening: controller.activity == NanoActivity.listening,
+            audioLevel: widget.audioLevel,
+            onVoice: _busy ? null : widget.onVoice,
+            onSend: _send,
+            onAdd: _pickAttachment,
+            onCancel: _cancelAction,
+            hintText: _getHint(),
+            compact: compact,
+            busy: _busy,
+            screenReaderMode: _activeTool == 'Pantalla',
+            actionLabel: switch (_activeTool) {
+              'Chat' => 'Consultar',
+              'Pantalla' => 'Leer pantalla',
+              'Media' => 'Buscar archivos',
+              _ => 'Ejecutar',
+            },
+          ),
+        ],
       ],
     );
 
+    final glass = NanoGlass(
+      radius: compact ? 20 : 24,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: isLandscape
+            ? NanoAssistantLandscapeBody(
+                header: header,
+                toolSelector: selector,
+                toolDescription: tool.description,
+                composerSection: composerSection,
+                rightFeedChildren: feedItems,
+              )
+            : SingleChildScrollView(
+                padding: EdgeInsets.all(compact ? 8 : 10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header,
+                    const SizedBox(height: 6),
+                    selector,
+                    const SizedBox(height: 6),
+                    ...feedItems,
+                    composerSection,
+                  ],
+                ),
+              ),
+      ),
+    );
     return Align(
       heightFactor: 1,
       alignment: Alignment.topCenter,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Overlay.wrap(
-          child: NanoGlass(
-            radius: compact ? 22 : 28,
-            child: AnimatedSize(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child: isLandscape
-                  ? NanoAssistantLandscapeBody(
-                      header: header,
-                      toolSelector: selector,
-                      toolDescription: tool.description,
-                      composerSection: composerSection,
-                      rightFeedChildren: feedItems,
-                    )
-                  : SingleChildScrollView(
-                      padding: EdgeInsets.all(compact ? 10 : 13),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          header,
-                          const SizedBox(height: 8),
-                          selector,
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
-                            child: Text(
-                              tool.description,
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                color: colors.onSurfaceVariant,
-                                fontSize: 12,
-                                height: 1.35,
-                              ),
-                            ),
-                          ),
-                          ...feedItems,
-                          composerSection,
-                        ],
-                      ),
-                    ),
-            ),
-          ),
-        ),
-      ),
+      child: Material(type: MaterialType.transparency, child: glass),
     );
   }
 

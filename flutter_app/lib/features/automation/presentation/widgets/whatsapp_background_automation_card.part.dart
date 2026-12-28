@@ -1,10 +1,13 @@
 part of 'whatsapp_integration_cards.dart';
 
-/// WA-PROD-01 — estado del runtime en segundo plano: puerta de usuario,
-/// accesos reales (listener de notificaciones, notificaciones propias de Nano
-/// y exención de batería) y mensajes pendientes en la cola durable.
+/// WA-PROD-01 — estado del runtime en segundo plano.
+/// Cuando [diagnosticsOnly] es `false` muestra solo controles de usuario
+/// (modelo, segundo plano, borradores); cuando es `true` muestra el diagnóstico
+/// técnico y permisos de sistema dentro de Ajustes -> Avanzado.
 class BackgroundAutomationCard extends ConsumerStatefulWidget {
-  const BackgroundAutomationCard({super.key});
+  const BackgroundAutomationCard({super.key, this.diagnosticsOnly = false});
+
+  final bool diagnosticsOnly;
 
   @override
   ConsumerState<BackgroundAutomationCard> createState() =>
@@ -100,6 +103,7 @@ class _BackgroundAutomationCardState
       status: status,
       sawWhatsAppNotification: _sawWhatsAppNotification,
       remoteInputReady: _remoteInputReady,
+      diagnosticsOnly: widget.diagnosticsOnly,
       onRefresh: _refresh,
       onSetEnabled: _setEnabled,
       onOpenListenerSettings: _openListenerSettings,

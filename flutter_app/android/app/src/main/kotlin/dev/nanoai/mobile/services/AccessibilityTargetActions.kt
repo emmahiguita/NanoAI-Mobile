@@ -68,13 +68,20 @@ internal object AccessibilityTargetActions {
             return mapOf("ok" to false, "code" to "NOT_ACTIONABLE")
         }
         val bounds = Rect().also(node::getBoundsInScreen)
-        val nativeClicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        // Dentro de WebView, ACTION_CLICK suele devolver true sin disparar el DOM;
+        // forzamos un gesto táctil real sobre el centro visible.
+        val inWebView = AccessibilityUniversalGestures.isInsideWebView(node)
+        val nativeClicked = if (inWebView) false else node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         node.recycle()
         if (nativeClicked) return mapOf("ok" to true, "method" to "node")
         val gestured = AccessibilityActionExecutor.gestureTap(service, bounds.centerX(), bounds.centerY())
         return mapOf(
             "ok" to gestured,
-            "method" to if (gestured) "verifiedGesture" else "none",
+            "method" to when {
+                !gestured -> "none"
+                inWebView -> "webViewGesture"
+                else -> "verifiedGesture"
+            },
             "code" to if (gestured) "OK" else "GESTURE_REJECTED",
         )
     }

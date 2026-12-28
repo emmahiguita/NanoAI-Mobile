@@ -1,5 +1,5 @@
-// QUÉ: identifica las cuatro vistas reales disponibles en el navegador.
-// CÓMO: se comparte entre el coordinador, la barra y el selector visual.
-// POR QUÉ: evita valores de texto duplicados y acciones de vista ambiguas.
+// QUÉ: identifica las dos vistas reales del navegador (Página activa y Carrusel de pestañas).
+// CÓMO: se comparte entre el coordinador, la barra superior y el botón de pestañas.
+// POR QUÉ: simplifica la navegación al estándar móvil (Safari/Chrome) sin modos redundantes.
 
-enum BrowserDisplayMode { focused, verticalStack, splitView, carousel3D }
+enum BrowserDisplayMode { focused, carousel3D }

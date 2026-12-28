@@ -2,11 +2,9 @@
 // CÓMO: Coordina lista desplazable de BrowserWindowTabPill y botón de creación de pestañas.
 // POR QUÉ: Permite alternar y cerrar pestañas con ergonomía y adaptación compacta en apaisado.
 
-import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../../core/performance/nano_device_performance_tier.dart';
 import '../../domain/browser_tab_model.dart';
 import 'browser_tab_drag_reorder.dart';
 import 'browser_window_tab_pill.dart';
@@ -92,12 +90,10 @@ class _BrowserWindowTabsStripState extends State<BrowserWindowTabsStrip> {
     final visualHeight = isCompactLandscape ? 26.0 : 32.0;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    final useBlur = NanoDevicePerformanceTier.instance.allowDockBackdropBlur;
+    // Evita BackdropFilter(sigma=24) sobre la superficie WebView para reducir carga GPU/térmica.
     final bg = isDark
-        ? theme.colorScheme.surface.withValues(alpha: useBlur ? 0.62 : 0.96)
-        : theme.colorScheme.surfaceContainerHigh.withValues(
-            alpha: useBlur ? 0.72 : 0.96,
-          );
+        ? theme.colorScheme.surface.withValues(alpha: 0.96)
+        : theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.96);
     final border = isDark
         ? Colors.white.withValues(alpha: 0.10)
         : theme.colorScheme.outlineVariant.withValues(alpha: 0.22);
@@ -118,7 +114,7 @@ class _BrowserWindowTabsStripState extends State<BrowserWindowTabsStrip> {
                 final maxCap = isCompactLandscape
                     ? 140.0
                     : (width >= 760 ? 210.0 : 170.0);
-                final minCap = isCompactLandscape ? 104.0 : 116.0;
+                final minCap = isCompactLandscape ? 112.0 : 128.0;
                 final ideal = widget.tabs.isEmpty
                     ? maxCap
                     : (width / widget.tabs.length) - 6.0;
@@ -172,13 +168,6 @@ class _BrowserWindowTabsStripState extends State<BrowserWindowTabsStrip> {
       ),
     );
 
-    return ClipRect(
-      child: useBlur
-          ? BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-              child: stripBody,
-            )
-          : stripBody,
-    );
+    return ClipRect(child: stripBody);
   }
 }

@@ -38,11 +38,22 @@ class NanoNoticeContent extends StatelessWidget {
         label: message == null ? title : '$title. $message',
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
-          child: GlassSurface(
-            radius: 18,
-            interactive: false,
-            tint: colors.surface.withValues(alpha: 0.78),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.12),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: GlassSurface(
+              radius: 18,
+              interactive: false,
+              tint: colors.surface.withValues(alpha: 0.96),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -109,6 +120,7 @@ class NanoNoticeContent extends StatelessWidget {
                 ),
               ],
             ),
+          ),
           ),
         ),
       ),

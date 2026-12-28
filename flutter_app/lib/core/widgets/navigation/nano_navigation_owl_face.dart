@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../performance/nano_device_performance_tier.dart';
 import '../../theme/nano_motion.dart';
 import 'nano_living_pose_catalog.dart';
-import 'nano_owl_gyroscope.dart';
 import 'nano_owl_living_controller.dart';
 
 part 'nano_owl_pose_frames.part.dart';
@@ -18,7 +17,6 @@ part 'nano_owl_liquid_shell.part.dart';
 part 'nano_owl_water_body.part.dart';
 part 'nano_owl_pose_image.part.dart';
 part 'nano_white_liquid_halo_painter.part.dart';
-part 'nano_owl_jelly_rim.part.dart';
 
 /// Proyecta el mismo personaje en la barra, el drawer y el overlay de vuelo.
 class NanoNavigationOwlFace extends ConsumerStatefulWidget {
@@ -57,7 +55,6 @@ class _NanoNavigationOwlFaceState extends ConsumerState<NanoNavigationOwlFace>
   final _previewClock = Stopwatch();
   Timer? _idleTimer;
   Timer? _settleTimer;
-  final _jelly = _OwlJellySpring();
   bool _allowed = false;
   bool _foreground = true;
   bool _inTickerMode = false;
@@ -95,7 +92,7 @@ class _NanoNavigationOwlFaceState extends ConsumerState<NanoNavigationOwlFace>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _inTickerMode = TickerMode.of(context);
+    _inTickerMode = TickerMode.valuesOf(context).enabled;
     _reduceMotion = NanoMotion.reduceMotion(context);
     _maybePrecacheNormalPack(context, _owlCacheWidth(context, widget.size));
     _syncVisibility();
@@ -125,26 +122,20 @@ class _NanoNavigationOwlFaceState extends ConsumerState<NanoNavigationOwlFace>
     _allowed = allowed;
     if (allowed) {
       _settleTimer?.cancel();
-      NanoOwlGyroscope.instance.acquire();
       _previewClock.start();
       _repaint.repeat();
     } else {
-      NanoOwlGyroscope.instance.release();
       _previewClock.stop();
-      // Deja 650 ms para que la gelatina rebote y se asiente antes de dormir el GPU.
       _settleTimer?.cancel();
-      _settleTimer = Timer(const Duration(milliseconds: 650), () {
-        if (!_allowed) _repaint.stop();
-      });
+      _repaint.stop();
       _idleTimer?.cancel();
       _idleTimer = null;
     }
   }
 
-  /// Libera reloj, giroscopio y listeners al desmontar la cara.
+  /// Libera reloj y listeners al desmontar la cara.
   @override
   void dispose() {
-    if (_allowed) NanoOwlGyroscope.instance.release();
     _idleTimer?.cancel();
     _settleTimer?.cancel();
     _previewClock.stop();
@@ -181,9 +172,7 @@ class _NanoNavigationOwlFaceState extends ConsumerState<NanoNavigationOwlFace>
       repaint: _repaint,
       reduced: NanoMotion.reduceMotion(context),
       elapsed: () => living?.visualTime ?? _previewClock.elapsed,
-      pulse: () => living?.pulse ?? (Duration.zero, 0.0),
       forcedPose: forcedPose,
-      jelly: _jelly,
       resolveDirection: (look) => _lastDirection = NanoOwlDirection.fromOffset(
         look,
         previous: _lastDirection,

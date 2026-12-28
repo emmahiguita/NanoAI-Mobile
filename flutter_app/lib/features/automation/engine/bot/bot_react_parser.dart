@@ -18,12 +18,15 @@ import 'bot_react_protocol_builder.dart';
 final class BotReactDecision {
   final ToolCall? toolCall;
   final String? finalAnswer;
+  final String? parseError;
 
-  const BotReactDecision._({this.toolCall, this.finalAnswer});
+  const BotReactDecision._({this.toolCall, this.finalAnswer, this.parseError});
 
   const BotReactDecision.call(ToolCall call) : this._(toolCall: call);
 
   const BotReactDecision.answer(String text) : this._(finalAnswer: text);
+
+  const BotReactDecision.parseError(String err) : this._(parseError: err);
 }
 
 /// Utilidades puras de construcción de prompt y extracción de acciones ReAct.
@@ -38,6 +41,8 @@ abstract final class BotReactParser {
     String skillContext = '',
     List<String> observations = const [],
     bool forceFinal = false,
+    int remainingSteps = 4,
+    bool allowDelegate = false,
   }) {
     final base = BotConversationalPromptBuilder.build(
       bot: bot,
@@ -47,11 +52,18 @@ abstract final class BotReactParser {
       skillContext: skillContext,
     );
     final tools = router.authorizedTools;
-    if (tools.isEmpty && !forceFinal) return base;
+    if (tools.isEmpty && !forceFinal && !allowDelegate) return base;
     final protocol = forceFinal
         ? 'Ya tienes todas las observaciones necesarias. Responde al usuario en lenguaje natural claro, '
               'resumiendo solo hechos verificados (sin JSON ni bloques de acción).'
-        : BotReactProtocolBuilder.build(bot, router, tools);
+        : BotReactProtocolBuilder.build(
+            bot,
+            router,
+            tools,
+            userQuery: userText,
+            remainingSteps: remainingSteps,
+            allowDelegate: allowDelegate,
+          );
 
     final buf = StringBuffer(base)
       ..writeln()
@@ -64,7 +76,11 @@ abstract final class BotReactParser {
         ..writeln()
         ..writeln('<OBSERVACIONES_VERIFICADAS>');
       for (var i = 0; i < observations.length; i++) {
-        buf.writeln('Paso ${i + 1}: ${observations[i]}');
+        final rawObs = observations[i];
+        // Poda determinista (patrón OpenClaw): compacta observaciones antiguas para ahorrar contexto en LLMs 1B–3B.
+        final isOld = i < observations.length - 1;
+        final text = isOld && rawObs.length > 180 ? '${rawObs.substring(0, 177)}…' : rawObs;
+        buf.writeln('Paso ${i + 1}: $text');
       }
       buf.writeln('</OBSERVACIONES_VERIFICADAS>');
     }
@@ -100,7 +116,11 @@ abstract final class BotReactParser {
           }
         }
       } catch (_) {
-        // Si el JSON está malformado, se trata como texto final sin romper el turno.
+        if (jsonText.contains('"action"') || jsonText.contains('"tool"') || jsonText.contains('action')) {
+          return const BotReactDecision.parseError(
+            'JSON de acción malformado. Responde SOLO JSON válido {"action":"<tool>","args":{}} o texto natural sin llaves.',
+          );
+        }
       }
     }
     return BotReactDecision.answer(clean);
@@ -112,8 +132,9 @@ abstract final class BotReactParser {
     final args = <String, Object?>{};
     for (final entry in rawArgs.entries) {
       final k = entry.key.toString();
-      if (k == 'action' || k == 'tool' || k == 'thought' || k == 'reason')
+      if (k == 'action' || k == 'tool' || k == 'thought' || k == 'reason') {
         continue;
+      }
       args[k] = entry.value;
     }
     final text =

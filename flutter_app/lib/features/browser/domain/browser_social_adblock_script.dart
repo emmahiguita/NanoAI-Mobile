@@ -25,7 +25,8 @@ abstract final class BrowserSocialAdblockScript {
   }) {
     final boostJson = jsonEncode(boostTopics.where((t) => t.trim().isNotEmpty).take(24).toList());
     final muteJson = jsonEncode(muteTopics.where((t) => t.trim().isNotEmpty).take(24).toList());
-    return 'const __NANO_BOOST = $boostJson, __NANO_MUTE = $muteJson;\n' + r'''
+    return 'const __NANO_BOOST = $boostJson, __NANO_MUTE = $muteJson;\n'
+        r'''
 (function() {
   if (window.top !== window || window.__nanoSocialAdblockInstalled) return;
   const BOOST = __NANO_BOOST.map(s => s.toLowerCase());

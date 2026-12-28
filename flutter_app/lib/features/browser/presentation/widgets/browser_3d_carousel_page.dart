@@ -2,6 +2,7 @@
 // CÓMO: Aplica escala y opacidad suave mediante Matrix4 sin oscurecer las vistas con velos negros.
 // POR QUÉ: Permite previsualizar pestañas contiguas con sus colores y contenido web real (< 120 líneas).
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class Browser3DCarouselPage extends StatelessWidget {
@@ -12,6 +13,8 @@ class Browser3DCarouselPage extends StatelessWidget {
     required this.currentPage,
     required this.onActivate,
     required this.child,
+    this.dismissKey,
+    this.onDismiss,
   });
 
   final PageController controller;
@@ -19,6 +22,8 @@ class Browser3DCarouselPage extends StatelessWidget {
   final int currentPage;
   final VoidCallback onActivate;
   final Widget child;
+  final Key? dismissKey;
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -47,6 +52,13 @@ class Browser3DCarouselPage extends StatelessWidget {
           onTap: onActivate,
           child: card,
         );
+      } else if (dismissKey != null && onDismiss != null) {
+        card = Dismissible(
+          key: dismissKey!,
+          direction: DismissDirection.up,
+          onDismissed: (_) => onDismiss!(),
+          child: card,
+        );
       }
 
       return Transform(
@@ -62,12 +74,14 @@ class Browser3DCarouselPage extends StatelessWidget {
   );
 }
 
-/// Indicador inferior de pestañas en cápsula esmerilada para el carrusel 3D.
+/// Barra inferior del carrusel 3D: `+ Nueva`, indicador de puntos y `Listo` (estilo Safari/M3).
 class Browser3DCarouselDots extends StatelessWidget {
   final int count;
   final int currentPage;
   final bool isDark;
   final bool isLandscape;
+  final VoidCallback? onAddTab;
+  final VoidCallback? onDone;
 
   const Browser3DCarouselDots({
     super.key,
@@ -75,41 +89,79 @@ class Browser3DCarouselDots extends StatelessWidget {
     required this.currentPage,
     required this.isDark,
     required this.isLandscape,
+    this.onAddTab,
+    this.onDone,
   });
+
+  Widget _pill(ColorScheme scheme, {required IconData icon, required String label, required VoidCallback onTap}) =>
+      Material(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 15, color: scheme.primary),
+                const SizedBox(width: 5),
+                Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onSurface)),
+              ],
+            ),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsets.only(
-        top: isLandscape ? 2 : 4,
-        bottom: isLandscape ? 4 : 10,
-      ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: List.generate(count, (idx) {
-              final isSel = idx == currentPage;
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                width: isSel ? 18 : 6,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isSel ? scheme.primary : scheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
+      padding: EdgeInsets.fromLTRB(16, isLandscape ? 2 : 4, 16, isLandscape ? 4 : 10),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          if (onAddTab != null)
+            _pill(scheme, icon: CupertinoIcons.add, label: 'Nueva', onTap: onAddTab!)
+          else
+            const SizedBox(width: 72),
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(count, (idx) {
+                    final isSel = idx == currentPage;
+                    final dur = MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200);
+                    return AnimatedContainer(
+                      duration: dur,
+                      margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                      width: isSel ? 18 : 6,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: isSel ? scheme.primary : scheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    );
+                  }),
                 ),
-              );
-            }),
+              ),
+            ),
           ),
-        ),
+          if (onDone != null)
+            _pill(scheme, icon: CupertinoIcons.checkmark, label: 'Listo', onTap: onDone!)
+          else
+            const SizedBox(width: 72),
+        ],
       ),
     );
   }

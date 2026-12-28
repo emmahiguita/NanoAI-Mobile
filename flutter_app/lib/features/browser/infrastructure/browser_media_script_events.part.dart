@@ -105,7 +105,7 @@ const String _mediaEventsScript = r'''
     window.__nanoMediaBridge = {
       command, report, markBackground,
       ensureBackgroundPlay, nextRandom, prevTrack, autoAdvanceIfEnded,
-      getTasteSnapshot, activateDiscoveryChip, fetchFreshMusicBatch, setFreshFilterMode,
+      getTasteSnapshot, activateDiscoveryChip, fetchFreshMusicBatch, setFreshFilterMode, setBeatGenre, setSongGenre,
       setRadioMode, getRadioMode, blockCurrentTrack, blockCurrentArtist
     };
 
@@ -116,18 +116,21 @@ const String _mediaEventsScript = r'''
       if (media.tagName === 'VIDEO') media.playsInline = true;
       if (isAdPlaying()) return;
 
-      if (event === 'playing') {
-        userPaused = false; bgRetries = 0; clearAutoNext();
-        if (media.currentTime > 0.12) clearAutoPlay();
-        if (!userMuted && media.muted) attemptUnmuteAndPlay(media);
+      const isWatchPage = location.pathname === '/watch';
+      if (!isWatchPage && media.muted && !isAutoPlayActive()) return;
+      const allowPlay = userAllowedPlay || isAutoPlayActive() || (Date.now() - lastUserInputAt) <= 4500;
+      if (event === 'playing' || event === 'play') {
+        if (!allowPlay) { userPaused = true; try { media.pause(); } catch (_) {} report(); return; }
+        userAllowedPlay = true; userPaused = false; bgRetries = 0; clearAutoNext();
         current = media; rememberCurrent();
-        scheduleFreshDiscovery(900);
-      } else if (event === 'play') {
-        userPaused = false; bgRetries = 0; clearAutoNext();
-        current = media; rememberCurrent();
-      } else if ((event === 'loadedmetadata' || event === 'canplay') && !userPaused && (isAutoPlayActive() || Date.now() <= bgTransitionUntil)) {
-        if (media.paused || (!userMuted && media.muted)) attemptUnmuteAndPlay(media);
-      } else if (event === 'ended' && !userPaused) {
+        if (event === 'playing') {
+          if (media.currentTime > 0.12) clearAutoPlay();
+          if (isWatchPage && !userMuted && media.muted && isAutoPlayActive()) attemptUnmuteAndPlay(media);
+          scheduleFreshDiscovery(900);
+        }
+      } else if ((event === 'loadedmetadata' || event === 'canplay') && !userPaused && isAutoPlayActive()) {
+        if (media.paused || (isWatchPage && !userMuted && media.muted)) attemptUnmuteAndPlay(media);
+      } else if (event === 'ended' && !userPaused && isWatchPage) {
         const endedHref = location.href;
         clearAutoNext();
         if (!isUserPlaylistUrl()) {
@@ -141,47 +144,47 @@ const String _mediaEventsScript = r'''
           }, 950);
         }
       } else if (event === 'pause') {
-        const navTransition = location.href !== lastKnownHref || (Date.now() - lastNavAt) <= 3200;
         lastKnownHref = location.href;
         const inBgTransition = Date.now() <= bgTransitionUntil || (Date.now() - lastBgEventAt) <= 3500;
-        const userInitiated = !navTransition && !inBgTransition && (Date.now() - lastUserInputAt) <= 950;
-        const involuntaryYtPause = !userInitiated && !userPaused && !media.ended &&
-          media.currentTime > 0.5 && /(^|\.)youtube\.com$/i.test(location.hostname);
+        const navTransition = (Date.now() - lastNavAt) <= 4500;
+        const userInitiated = (Date.now() - lastUserInputAt) <= 2000;
+        const confirmBtn = document.querySelector('yt-confirm-dialog-renderer #confirm-button button, yt-confirm-dialog-renderer #confirm-button');
+        const confirmVisible = !!(confirmBtn && confirmBtn.getClientRects().length);
         if (userInitiated) {
-          userPaused = true; clearAutoNext(); clearAutoPlay(); clearBgTimers();
-        } else if (!userPaused && !media.ended && (inBgTransition || isAutoPlayActive() || navTransition || involuntaryYtPause)) {
-          if (involuntaryYtPause) {
-            const confirmBtn = document.querySelector('yt-confirm-dialog-renderer #confirm-button button, yt-confirm-dialog-renderer #confirm-button');
-            if (confirmBtn && confirmBtn.getClientRects().length) { try { confirmBtn.click(); } catch (_) {} }
-          }
-          if (navTransition || involuntaryYtPause) bgRetries = 0;
+          userPaused = true; wasPlayingBeforeBg = false; clearAutoNext(); clearAutoPlay(); clearBgTimers();
+        } else if (!userPaused && !media.ended && (confirmVisible || isAutoPlayActive() || navTransition || (inBgTransition && wasPlayingBeforeBg))) {
+          if (confirmVisible) { try { confirmBtn.click(); } catch (_) {} bgRetries = 0; }
           ensureBackgroundPlay();
           return;
         } else {
-          clearBgTimers();
+          userPaused = true; wasPlayingBeforeBg = false; clearBgTimers();
         }
       }
       report();
     }, true);
 
-    let learnedVideoId = '', preEndHandoffId = '';
-    document.addEventListener('timeupdate', () => {
-      const m = selected();
-      const vid = extractVideoId(location.href);
-      if (m && vid && !userPaused && !m.paused && !isAdPlaying() && !isUserPlaylistUrl()) {
-        const dur = Number.isFinite(m.duration) ? m.duration : 0;
-        const pos = Number.isFinite(m.currentTime) ? m.currentTime : 0;
-        if (dur > 25 && (dur - pos) <= 1.2 && preEndHandoffId !== vid) {
-          preEndHandoffId = vid; nextRandom(false); return;
-        }
-        if (vid !== learnedVideoId && (pos >= 35 || (dur > 25 && pos / dur >= 0.45))) {
-          learnedVideoId = vid; rememberTrackPlay(vid);
+    // En `timeupdate` (~4 Hz) reutiliza `e.target === current` para evitar `querySelectorAll`
+    // y cachea `cachedVid` mientras no cambie `location.href`, evaluando anuncios solo al actuar.
+    let learnedVideoId = '', preEndHandoffId = '', cachedHref = '', cachedVid = '';
+    document.addEventListener('timeupdate', e => {
+      if (!(e.target instanceof HTMLMediaElement)) return;
+      const now = Date.now(), shouldReport = (now - lastUpdate) >= 5000;
+      const m = (current?.isConnected && e.target === current) ? current : selected();
+      if (location.href !== cachedHref) { cachedHref = location.href; cachedVid = extractVideoId(cachedHref); }
+      if (m && cachedVid && !userPaused && !m.paused) {
+        const dur = Number.isFinite(m.duration) ? m.duration : 0, pos = Number.isFinite(m.currentTime) ? m.currentTime : 0;
+        notePlaybackProgress(cachedVid, pos, dur);
+        const nearEnd = dur > 25 && (dur - pos) <= 1.2 && preEndHandoffId !== cachedVid;
+        const shouldLearn = cachedVid !== learnedVideoId && (pos >= 35 || (dur > 25 && pos / dur >= 0.45));
+        if ((nearEnd || shouldLearn) && !isAdPlaying() && !isUserPlaylistUrl()) {
+          if (nearEnd) { preEndHandoffId = cachedVid; nextRandom(false); return; }
+          learnedVideoId = cachedVid; rememberTrackPlay(cachedVid);
           const meta = resolveTrackMeta(ytPlayer(), navigator.mediaSession?.metadata);
           rememberAuthor(meta.artist); recordTrackFeedback(meta, pos, dur, false);
         }
       }
-      if (Date.now() - lastUpdate < 5000) return;
-      lastUpdate = Date.now(); report();
+      if (!shouldReport) return;
+      lastUpdate = now; report();
     }, true);
 
     window.addEventListener('flutterInAppWebViewPlatformReady', () => { report(); scheduleFreshDiscovery(500); });

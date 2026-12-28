@@ -11,6 +11,10 @@ extension WhatsAppWebRequestedChat on _WhatsAppWebScreenState {
       return;
     }
     _openingRequestedChat = true;
+    if (_requestedChatError != null && mounted) {
+      // ignore: invalid_use_of_protected_member
+      setState(() => _requestedChatError = null);
+    }
     try {
       await WhatsAppWebChatRequest.open(
         controller,

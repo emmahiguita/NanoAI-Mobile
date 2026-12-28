@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path_provider/path_provider.dart';
 
+import 'nano_qa_builtin_suites.dart';
 import 'nano_qa_script_generator.dart';
 import 'nano_qa_script_parser.dart';
 import 'nano_qa_step_runner.dart';
@@ -96,24 +97,26 @@ final class NanoQaSuiteStore {
     }
   }
 
-  /// Devuelve todos los scripts guardados en la biblioteca (más reciente primero).
+  /// Devuelve todos los scripts guardados más las pruebas integradas de Nano.
   static Future<List<NanoQaSavedSuite>> listAll() async {
     if (_cachedLibrary != null) return _cachedLibrary!;
     try {
       final file = await _resolveFile('nano_qa_library.json');
       if (!await file.exists()) {
         final last = await loadLast();
-        if (last == null) return _cachedLibrary = const [];
-        return _cachedLibrary = [
-          NanoQaSavedSuite(
-            suiteName: last.suiteName,
-            steps: last.steps,
-            updatedAtIso: DateTime.now().toIso8601String(),
-          ),
-        ];
+        final seed = last == null
+            ? const <NanoQaSavedSuite>[]
+            : [
+                NanoQaSavedSuite(
+                  suiteName: last.suiteName,
+                  steps: last.steps,
+                  updatedAtIso: DateTime.now().toIso8601String(),
+                ),
+              ];
+        return _cachedLibrary = NanoQaBuiltinSuites.mergeWithSaved(seed);
       }
       final raw = jsonDecode(await file.readAsString());
-      if (raw is! List) return _cachedLibrary = const [];
+      if (raw is! List) return _cachedLibrary = NanoQaBuiltinSuites.all;
       final out = <NanoQaSavedSuite>[];
       for (final item in raw.whereType<Map>()) {
         try {
@@ -129,18 +132,18 @@ final class NanoQaSuiteStore {
           debugPrint('[NanoQaSuiteStore] Entrada omitida por formato inválido: $e');
         }
       }
-      return _cachedLibrary = List<NanoQaSavedSuite>.unmodifiable(out);
+      return _cachedLibrary = NanoQaBuiltinSuites.mergeWithSaved(out);
     } catch (e) {
       debugPrint('[NanoQaSuiteStore] Error leyendo biblioteca: $e');
-      return const [];
+      return NanoQaBuiltinSuites.all;
     }
   }
 
   /// Elimina un script por nombre y limpia `last_suite` si correspondía al eliminado.
   static Future<void> deleteByName(String suiteName) => _serializedWrite(() async {
     final lib = List<NanoQaSavedSuite>.from(await listAll())
-      ..removeWhere((s) => s.suiteName == suiteName);
-    _cachedLibrary = List<NanoQaSavedSuite>.unmodifiable(lib);
+      ..removeWhere((s) => s.suiteName == suiteName && !NanoQaBuiltinSuites.isBuiltin(suiteName));
+    _cachedLibrary = NanoQaBuiltinSuites.mergeWithSaved(lib);
     await _persistLibrary(lib);
     if (_cachedLast?.suiteName == suiteName) {
       _cachedLast = null;

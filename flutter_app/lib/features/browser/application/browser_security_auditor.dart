@@ -17,6 +17,7 @@ import '../domain/browser_security_audit_model.dart';
 import '../domain/browser_security_header_analyzer.dart';
 import '../domain/browser_service_snapshot.dart';
 import '../infrastructure/browser_security_firewall.dart';
+import 'browser_dns_security_probe.dart';
 
 /// Ejecutor de auditorías reales de red, TLS, cabeceras y DOM para Nano Browser.
 class BrowserSecurityAuditor {
@@ -60,17 +61,20 @@ class BrowserSecurityAuditor {
 
     // Ejecutamos sondas reales independientes en paralelo para evitar cuellos de botella.
     final dnsFuture = _lookupDns(host);
+    final dnsSecFuture = BrowserDnsSecurityProbe.probe(host);
     final httpFuture = _probeHttp(uri);
     final tlsFuture = uri.scheme == 'https' ? _probeTls(host, port) : Future.value(null);
     final portsFuture = NetworkCapabilityManager.scanTcpPorts(
       host,
       ports: _webAuditPorts,
       timeout: const Duration(milliseconds: 650),
+      grabBanner: true,
     );
     final cookiesFuture = _resolveCookies(pageUrl, knownCookies);
     final domFuture = controller != null ? _probeDom(controller) : Future.value(null);
 
     final ips = await dnsFuture;
+    final dnsSecFindings = await dnsSecFuture;
     final (statusCode, headers) = await httpFuture;
     final tls = await tlsFuture;
     final ports = await portsFuture;
@@ -84,7 +88,10 @@ class BrowserSecurityAuditor {
       auditedAt: DateTime.now(),
       statusCode: statusCode,
       resolvedIps: ips,
-      headerFindings: BrowserSecurityHeaderAnalyzer.analyzeHeaders(headers, scheme: uri.scheme),
+      headerFindings: [
+        ...BrowserSecurityHeaderAnalyzer.analyzeHeaders(headers, scheme: uri.scheme),
+        ...dnsSecFindings,
+      ],
       tlsInfo: tls,
       tcpPorts: ports,
       cookieWarnings: BrowserSecurityHeaderAnalyzer.auditCookies(cookies, scheme: uri.scheme),

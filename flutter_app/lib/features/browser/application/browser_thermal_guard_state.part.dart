@@ -29,9 +29,9 @@ enum BrowserThermalTier {
     required BrowserThermalTier current,
   }) {
     if (tempC == null || tempC <= 0) return current;
-    if (tempC >= 54.0) return BrowserThermalTier.critical;
-    if (tempC >= 46.0) return BrowserThermalTier.elevated;
-    if (tempC <= 43.0) return BrowserThermalTier.normal;
+    if (tempC >= 47.0) return BrowserThermalTier.critical;
+    if (tempC >= 41.0) return BrowserThermalTier.elevated;
+    if (tempC <= 38.5) return BrowserThermalTier.normal;
     return current;
   }
 }
@@ -110,8 +110,8 @@ _resolveBrowserPowerBudget({
   final activeId = requestedActiveId;
   return (
     maxKeepAlives: maxKeepAlives,
-    // Solo se suspende por calor real; en uso normal no se pausa nada.
-    pauseInactive: guardOn && effectiveHot,
+    // Pausa pestañas inactivas sin audio ni mensajería en vivo para cortar CPU/calor en segundo plano.
+    pauseInactive: guardOn,
     activeId: activeId,
   );
 }

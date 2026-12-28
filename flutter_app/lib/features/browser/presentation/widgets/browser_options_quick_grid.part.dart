@@ -18,10 +18,12 @@ part of 'browser_options_content.dart';
 class _BrowserOptionsQuickGrid extends StatelessWidget {
   const _BrowserOptionsQuickGrid({
     required this.isBookmarked,
+    required this.isShieldActive,
     required this.onSelect,
   });
 
   final bool isBookmarked;
+  final bool isShieldActive;
   final ValueChanged<String> onSelect;
 
   /// Abreviatura legible en 1 línea para cada acceso rápido de la cuadrícula.
@@ -33,47 +35,45 @@ class _BrowserOptionsQuickGrid extends StatelessWidget {
     'reopen_closed_tab' => 'Reabrir',
     'show_privacy_shield' => 'Escudos',
     'new_private_tab' => 'Privada',
+    'show_history' => 'Historial',
+    'show_downloads' => 'Descargas',
     'new_agent_tab' => 'Sandbox',
     'capture_page_media' => 'Media',
     _ => item.title,
   };
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final scheme = Theme.of(context).colorScheme;
-      final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
-      const gap = 6.0;
-      final columns = constraints.maxWidth >= 260 * scale ? 4 : 2;
-      final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-      final items = BrowserOptionsCatalog.pageItems(isBookmarked: isBookmarked);
-
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final item in items)
-              _QuickActionTile(
-                width: width,
-                icon: item.icon,
-                label: _shortLabel(item),
-                tooltip: item.title,
-                highlighted: item.isHighlighted,
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final items = BrowserOptionsCatalog.pageItems(
+      isBookmarked: isBookmarked,
+      isShieldActive: isShieldActive,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(width: 5),
+            Expanded(
+              child: _QuickActionTile(
+                icon: items[i].icon,
+                label: _shortLabel(items[i]),
+                tooltip: items[i].title,
+                highlighted: items[i].isHighlighted,
                 scheme: scheme,
-                onTap: () => onSelect(item.action),
+                onTap: () => onSelect(items[i].action),
               ),
+            ),
           ],
-        ),
-      );
-    },
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _QuickActionTile extends StatelessWidget {
   const _QuickActionTile({
-    required this.width,
     required this.icon,
     required this.label,
     required this.tooltip,
@@ -82,7 +82,6 @@ class _QuickActionTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final double width;
   final IconData icon;
   final String label;
   final String tooltip;
@@ -93,46 +92,39 @@ class _QuickActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = highlighted
-        ? scheme.primaryContainer
+        ? scheme.primaryContainer.withValues(alpha: 0.72)
         : scheme.surfaceContainerLow;
     final fg = highlighted ? scheme.onPrimaryContainer : scheme.onSurface;
-    final border = highlighted
-        ? scheme.primary.withValues(alpha: 0.32)
-        : scheme.outlineVariant.withValues(alpha: 0.35);
 
     return Tooltip(
       message: tooltip,
-      child: SizedBox(
-        width: width,
-        child: Material(
-          color: bg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: border, width: 0.8),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 19, color: fg),
-                  const SizedBox(height: 5),
-                  Text(
+      child: Material(
+        color: bg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 17, color: fg),
+                const SizedBox(height: 3),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
                     label,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: highlighted ? FontWeight.w700 : FontWeight.w600,
+                      fontSize: 10.5,
+                      fontWeight: highlighted ? FontWeight.w700 : FontWeight.w500,
                       color: fg,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

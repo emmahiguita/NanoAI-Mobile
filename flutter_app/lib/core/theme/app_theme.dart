@@ -21,6 +21,9 @@ class AppTheme {
     final isDark = NanoPaletteBrightness.isDark(c);
     final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     final textTheme = _buildNanoTextTheme(c);
+    final invSurface = NanoPaletteBrightness.inverseSurface(c, isDark);
+    final onInvSurface = NanoPaletteBrightness.onInverseSurface(c, isDark);
+    final invPrimary = NanoPaletteBrightness.inversePrimary(c, isDark);
     final base = ThemeData(
       useMaterial3: true,
       fontFamily: isIos ? null : 'Inter',
@@ -52,6 +55,9 @@ class AppTheme {
               onError: NanoPaletteBrightness.foreground(c.error),
               tertiary: c.tertiary,
               onTertiary: NanoPaletteBrightness.foreground(c.tertiary),
+              inverseSurface: invSurface,
+              onInverseSurface: onInvSurface,
+              inversePrimary: invPrimary,
             )
           : ColorScheme.light(
               primary: c.primary,
@@ -74,6 +80,9 @@ class AppTheme {
               tertiary: c.tertiary,
               error: c.error,
               onError: NanoPaletteBrightness.foreground(c.error),
+              inverseSurface: invSurface,
+              onInverseSurface: onInvSurface,
+              inversePrimary: invPrimary,
             ),
       // Fondo real de la paleta activa en cualquier tema (claro u oscuro);
       // las pantallas con fondo decorativo propio declaran Colors.transparent.

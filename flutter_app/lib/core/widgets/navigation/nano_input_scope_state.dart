@@ -4,6 +4,7 @@ class _NanoInputScopeState extends ConsumerState<NanoInputScope> {
   /// Config que este scope aplicó por última vez. Sirve para no pisar en
   /// dispose una config que otro scope más reciente dejó activa.
   NanoUniversalInputConfig? _applied;
+  final Object _ownerToken = Object();
 
   /// Notifier capturado en initState: `ref` NO es usable dentro de dispose()
   /// con Flutter 3.24+ (el elemento se marca defunct ANTES de state.dispose();
@@ -56,6 +57,8 @@ class _NanoInputScopeState extends ConsumerState<NanoInputScope> {
         oldWidget.clearOnSubmit != widget.clearOnSubmit ||
         oldWidget.keepFocusOnSubmit != widget.keepFocusOnSubmit ||
         oldWidget.keepDockVisible != widget.keepDockVisible ||
+        (oldWidget.onSubmit == null) != (widget.onSubmit == null) ||
+        (oldWidget.onVoice == null) != (widget.onVoice == null) ||
         oldWidget.focusNode != widget.focusNode ||
         oldWidget.controller != widget.controller) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _applyConfig());
@@ -88,7 +91,7 @@ class _NanoInputScopeState extends ConsumerState<NanoInputScope> {
     _applied = config;
     ref
         .read(nanoUniversalInputProvider.notifier)
-        .setConfig(config, scopeId: widget.scopeId);
+        .setConfig(config, scopeId: widget.scopeId, owner: _ownerToken);
   }
 
   @override
@@ -105,7 +108,7 @@ class _NanoInputScopeState extends ConsumerState<NanoInputScope> {
     final notifier = _notifier;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (scopeId != null) {
-        notifier.removeScope(scopeId, expected: applied);
+        notifier.removeScope(scopeId, expected: applied, owner: _ownerToken);
       } else if (applied == null || notifier.isActive(applied)) {
         notifier.reset();
       }

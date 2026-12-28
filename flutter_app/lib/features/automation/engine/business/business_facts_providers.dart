@@ -99,8 +99,34 @@ final class BusinessFactsNotifier extends _BusinessFactsState
     );
   });
 
+  /// Restaura la configuración y catálogo completos desde un respaldo validado.
+  Future<bool> restoreFacts(BusinessFacts next) => _persist((_) => next);
+
   Future<bool> setLocation(String location) {
     return _persist((current) => current.copyWith(location: location.trim()));
+  }
+
+  /// Descuenta existencias numéricas en productos físicos vendidos sin bajar de 0.
+  Future<bool> decrementStockForItems(Map<String, int> soldQuantities) {
+    if (soldQuantities.isEmpty) return Future<bool>.value(true);
+    return _persist((current) {
+      var changed = false;
+      final updated = [
+        for (final p in current.products)
+          if (!p.treatsAsService &&
+              p.stock != null &&
+              p.stock! > 0 &&
+              (soldQuantities[p.id] ?? 0) > 0)
+            () {
+              changed = true;
+              final next = (p.stock! - soldQuantities[p.id]!).clamp(0, p.stock!);
+              return p.copyWith(stock: next);
+            }()
+          else
+            p,
+      ];
+      return changed ? current.copyWith(products: updated) : current;
+    });
   }
 }
 
