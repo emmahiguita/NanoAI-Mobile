@@ -10,6 +10,15 @@ on:
           - artifact
           - draft-release
         default: artifact
+      runner:
+        description: Runner macOS de GitHub Actions
+        type: choice
+        options:
+          - macos-26-intel
+          - macos-26
+          - macos-15-intel
+          - macos-15
+        default: macos-26-intel
   push:
     branches: [ main, master, 'codex/ios-parity-20261207' ]
 
@@ -17,10 +26,8 @@ jobs:
   build-ios:
     permissions:
       contents: write
-    # macOS 14 se retiró de GitHub Actions. macOS 15 ofrece el SDK iOS de Xcode 26.
-    runs-on: macos-15
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    # Usa macos-26-intel por defecto para evitar la saturación de runners macOS arm64.
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     defaults:
       run:
         working-directory: flutter_app
@@ -28,6 +35,17 @@ jobs:
     steps:
       - name: Checkout del repositorio
         uses: actions/checkout@v4
+
+      - name: Seleccionar Xcode 26 disponible
+        run: |
+          XCODE_APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$XCODE_APP" ]; then
+            echo "Usando $XCODE_APP"
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          else
+            echo "Usando Xcode por defecto del runner"
+          fi
+          xcodebuild -version
 
       - name: Configurar Flutter
         uses: subosito/flutter-action@v2
