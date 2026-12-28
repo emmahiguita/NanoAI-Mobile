@@ -4,11 +4,21 @@
   :root { --nano-wa-height: 100dvh; }
 }
 
-html.nano-wa-mobile-shell,
+html.nano-wa-mobile-shell {
+  width: 100% !important;
+  height: var(--nano-wa-height) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  touch-action: pan-x pan-y pinch-zoom !important;
+  -webkit-text-size-adjust: 100% !important;
+}
+
 html.nano-wa-mobile-shell body,
 html.nano-wa-mobile-shell #app {
   width: 100% !important;
-  height: var(--nano-wa-height) !important;
+  height: 100% !important;
   min-width: 0 !important;
   min-height: 0 !important;
   margin: 0 !important;

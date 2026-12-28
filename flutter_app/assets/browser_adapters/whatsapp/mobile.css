@@ -38,11 +38,11 @@ html.nano-wa-mobile-shell header:has([data-icon="community"]),
 html.nano-wa-mobile-shell header:has([data-icon="newsletter"]),
 html.nano-wa-mobile-shell header:has([data-icon="chats-filled"]),
 html.nano-wa-mobile-shell [role="navigation"],
-html.nano-wa-mobile-shell .two > div:not(:has(#side)):not(:has(#main)):not([data-testid="drawer-fullscreen"]):not(#wds-toast-container):not(:has([role="menu"])):not(:has([role="dialog"])),
+html.nano-wa-mobile-shell .two > div:not(:has(#side)):not(:has(#main)):not([data-testid="drawer-fullscreen"]):not(:has([data-testid="media-editor"])):not(:has([data-animate-modal-body="true"])):not(#wds-toast-container):not(:has([role="menu"])):not(:has([role="dialog"])),
 html.nano-wa-mobile-shell [data-testid="drawer-right"]:not(:has(header)),
 html.nano-wa-mobile-shell [data-testid="drawer-right"]:empty,
 html.nano-wa-mobile-shell [data-testid="drawer-right"]:has(> span:only-child),
-html.nano-wa-mobile-shell .two > div:not(.nano-wa-list-host):not(.nano-wa-conversation-host):not(:has(#side)):not(:has(#main)):not(#wds-toast-container):not(:has([role="menu"])):not(:has([role="dialog"])),
+html.nano-wa-mobile-shell .two > div:not(.nano-wa-list-host):not(.nano-wa-conversation-host):not(:has(#side)):not(:has(#main)):not([data-testid="drawer-fullscreen"]):not(:has([data-testid="media-editor"])):not(:has([data-animate-modal-body="true"])):not(#wds-toast-container):not(:has([role="menu"])):not(:has([role="dialog"])),
 html.nano-wa-mobile-shell [data-testid="chatlist-header"],
 html.nano-wa-mobile-shell [data-testid="drawer-left"],
 html.nano-wa-mobile-shell [data-testid="drawer-middle"],
@@ -185,12 +185,12 @@ html.nano-wa-mobile-shell [data-testid="chat-list"] {
   overflow-y: auto !important;
   overscroll-behavior-y: contain !important;
   -webkit-overflow-scrolling: touch !important;
-  touch-action: pan-y !important;
+  touch-action: pan-y pinch-zoom !important;
 }
 
 html.nano-wa-mobile-shell #pane-side *,
 html.nano-wa-mobile-shell [data-testid="chat-list"] * {
-  touch-action: pan-y !important;
+  touch-action: pan-y pinch-zoom !important;
 }
 
 html.nano-wa-mobile-shell #pane-side [role="listitem"],
@@ -269,6 +269,7 @@ html.nano-wa-mobile-shell #main [data-testid="conversation-panel-messages"] {
   overflow-y: auto !important;
   overscroll-behavior-y: contain !important;
   -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y pinch-zoom !important;
 }
 
 /* Burbujas y tarjetas de mensajes adaptadas ergonómicamente al ancho móvil */
@@ -284,13 +285,13 @@ html.nano-wa-mobile-shell #main .focusable-list-item {
 }
 
 html.nano-wa-mobile-shell #main .focusable-list-item > div {
-  max-width: calc(100vw - 24px) !important;
+  max-width: calc(100% - 4px) !important;
   box-sizing: border-box !important;
 }
 
 html.nano-wa-mobile-shell #main .focusable-list-item div.x121pien {
   width: 276px !important;
-  max-width: calc(100vw - 44px) !important;
+  max-width: calc(100% - 20px) !important;
   box-sizing: border-box !important;
 }
 
