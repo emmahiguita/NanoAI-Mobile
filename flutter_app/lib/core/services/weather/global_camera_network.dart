@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 
 import 'colombia_camera_network.dart';
 import 'geonet_camera_network.dart';
+import 'global_camera_extra_fetchers.dart';
 import 'global_camera_fetchers.dart';
 import 'hong_kong_camera_network.dart';
 import 'ideam_socrata_client.dart';
@@ -31,6 +32,13 @@ abstract final class GlobalCameraNetwork {
     if (lat >= -5.5 && lat <= 2.0 && lon >= -82.0 && lon <= -74.5) return 'igepn';
     if (lat >= -48.0 && lat <= -33.0 && lon >= 165.0 && lon <= 180.0) return 'geonet';
     if (lat >= 22.0 && lat <= 22.7 && lon >= 113.7 && lon <= 114.6) return 'hko';
+    if (lat >= 48.2 && lat <= 60.2 && lon >= -139.2 && lon <= -114.0) return 'drivebc';
+    if (lat >= 63.0 && lat <= 66.8 && lon >= -25.0 && lon <= -13.0) return 'iceland';
+    if ((lat >= 18.5 && lat <= 22.5 && lon >= -160.5 && lon <= -154.0) ||
+        (lat >= 68.0 && lat <= 73.0 && lon >= -162.0 && lon <= -150.0) ||
+        lat <= -85.0) {
+      return 'noaa_gml';
+    }
     return null;
   }
 
@@ -60,7 +68,9 @@ abstract final class GlobalCameraNetwork {
     }
     final region = _regionFor(lat, lon);
     if (region == null) return const [];
-    final maxKm = (region == 'geonet' || region == 'igepn') ? 700.0 : 180.0;
+    final maxKm = (region == 'geonet' || region == 'igepn' || region == 'iceland' || region == 'noaa_gml')
+        ? 700.0
+        : 180.0;
 
     final cached = _cache[region];
     List<RawGlobalCam> list;
@@ -126,6 +136,9 @@ abstract final class GlobalCameraNetwork {
         'finland' => GlobalCameraFetchers.fetchFinland(client),
         'geonet' => Future.value(_fromMaps(GeoNetCameraNetwork.all())),
         'hko' => Future.value(_fromMaps(HongKongCameraNetwork.all())),
+        'drivebc' => GlobalCameraExtraFetchers.fetchDriveBc(client),
+        'iceland' => GlobalCameraExtraFetchers.fetchIceland(client),
+        'noaa_gml' => Future.value(GlobalCameraExtraFetchers.noaaObservatories()),
         _ => Future.value(<RawGlobalCam>[]),
       });
     } on Object {
