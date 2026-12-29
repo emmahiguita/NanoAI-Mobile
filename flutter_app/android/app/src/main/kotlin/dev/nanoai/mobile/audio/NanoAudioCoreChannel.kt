@@ -98,7 +98,7 @@ internal class NanoAudioCoreChannel(
                 result.success(true)
             }
             "setWifiOnly" -> {
-                val wifiOnly = call.argument<Boolean>("wifiOnly") ?: true
+                val wifiOnly = call.argument<Boolean>("wifiOnly") ?: false
                 NanoAudioCacheStore.downloadManager(context).requirements = Requirements(if (wifiOnly) Requirements.NETWORK_UNMETERED else Requirements.NETWORK)
                 result.success(wifiOnly)
             }

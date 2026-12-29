@@ -33,9 +33,6 @@ part of 'browser_webview_surface.dart';
       (t) => (eco: t.isThermalEco, guard: t.autoBatteryThermalGuardEnabled),
     ),
   );
-  final isMetered = ref.watch(
-    browserNetworkPolicyProvider.select((n) => n.isMetered),
-  );
   final desktop = identity.usesDesktop(tab.url);
   final forceMobile = identity.requiresMobile(tab.url);
   final adaptiveDesktop = identity.usesAdaptiveDesktop(tab.url);
@@ -79,8 +76,7 @@ part of 'browser_webview_surface.dart';
       dataSaver:
           shieldState.dataSaver ||
           shieldState.audioOnlyMusic ||
-          thermal.eco ||
-          isMetered,
+          thermal.eco,
       blockImages: shieldState.blockImages,
     )
       // Android usa zoom nativo Chromium en Escritorio y zoom CSS en Móvil (miniatura/mosaico).
@@ -98,7 +94,7 @@ part of 'browser_webview_surface.dart';
     initialScripts: BrowserWebViewInitialScripts.build(
       shield: shieldState.effective,
       fingerprint: shieldState.antiFp,
-      dataSaver: shieldState.dataSaver || isMetered,
+      dataSaver: shieldState.dataSaver,
       audioOnlyMusic: shieldState.audioOnlyMusic,
       thermalEco: thermal.eco,
       batteryGuard: thermal.guard,

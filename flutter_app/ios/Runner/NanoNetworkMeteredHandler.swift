@@ -15,9 +15,10 @@ internal final class NanoNetworkMeteredHandler: NSObject, NanoChannelHandler, Fl
   private var sink: FlutterEventSink?
   private var monitor: NWPathMonitor?
   private var started = false
+  private var networkEpoch = 0
   private let queue = DispatchQueue(label: "dev.nanoai.network.metered")
   private var snapshot: [String: Any] = [
-    "isMetered": false, "isCellular": false, "isWifi": false, "online": false
+    "isMetered": false, "isCellular": false, "isWifi": false, "online": true, "epoch": 0
   ]
 
   func register(with messenger: FlutterBinaryMessenger) {
@@ -43,6 +44,7 @@ internal final class NanoNetworkMeteredHandler: NSObject, NanoChannelHandler, Fl
       name: "com.nanoai/network_metered_events", binaryMessenger: messenger
     )
     eventChannel?.setStreamHandler(self)
+    startIfNeeded()
   }
 
   func detach() {
@@ -75,13 +77,24 @@ internal final class NanoNetworkMeteredHandler: NSObject, NanoChannelHandler, Fl
     self.monitor = monitor
     monitor.pathUpdateHandler = { [weak self] path in
       guard let self else { return }
-      let payload: [String: Any] = [
-        "isMetered": path.isExpensive || path.usesInterfaceType(.cellular),
-        "isCellular": path.usesInterfaceType(.cellular),
-        "isWifi": path.usesInterfaceType(.wifi),
-        "online": path.status == .satisfied
-      ]
+      let isCellular = path.usesInterfaceType(.cellular)
+      let isWifi = path.usesInterfaceType(.wifi)
+      let online = path.status == .satisfied
+      let isMetered = path.isExpensive || isCellular
       self.queue.async {
+        let prevOnline = (self.snapshot["online"] as? Bool) ?? false
+        let prevCellular = (self.snapshot["isCellular"] as? Bool) ?? false
+        let prevWifi = (self.snapshot["isWifi"] as? Bool) ?? false
+        if online && (!prevOnline || isCellular != prevCellular || isWifi != prevWifi) {
+          self.networkEpoch += 1
+        }
+        let payload: [String: Any] = [
+          "isMetered": isMetered,
+          "isCellular": isCellular,
+          "isWifi": isWifi,
+          "online": online,
+          "epoch": self.networkEpoch
+        ]
         self.snapshot = payload
         DispatchQueue.main.async { self.sink?(payload) }
       }

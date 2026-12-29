@@ -81,7 +81,7 @@ internal object NanoAudioCacheStore {
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
 
-    /** Singleton `DownloadManager` de Media3 con política Wi-Fi-only por defecto y reintentos. */
+    /** Singleton `DownloadManager` de Media3: permite Wi-Fi y datos móviles por defecto (`setWifiOnly` opcional). */
     fun downloadManager(context: Context): DownloadManager =
         downloadManagerInst ?: synchronized(this) {
             downloadManagerInst ?: run {
@@ -95,7 +95,7 @@ internal object NanoAudioCacheStore {
                 ).apply {
                     maxParallelDownloads = 2
                     minRetryCount = 5
-                    requirements = Requirements(Requirements.NETWORK_UNMETERED)
+                    requirements = Requirements(Requirements.NETWORK)
                 }.also { downloadManagerInst = it }
             }
         }

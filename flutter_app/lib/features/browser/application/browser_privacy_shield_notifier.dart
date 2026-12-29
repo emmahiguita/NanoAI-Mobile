@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/browser_privacy_shield_state.dart';
 import '../infrastructure/browser_webview_settings_factory.dart';
-import 'browser_network_policy_guard.dart';
 import 'browser_thermal_guard.dart';
 
 export '../domain/browser_privacy_shield_state.dart';

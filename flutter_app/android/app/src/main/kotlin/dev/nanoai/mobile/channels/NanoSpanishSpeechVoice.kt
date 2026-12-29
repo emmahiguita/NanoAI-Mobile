@@ -66,11 +66,12 @@ internal class NanoSpanishSpeechVoice(private val context: Context) {
                 low.contains("-x-"))
     }
 
-    /** Evita probar una voz de red si Android ya detectó falta de internet. */
+    /** Evita probar una voz de red si no hay transporte con acceso a internet (incluye datos móviles). */
     private fun hasInternet(): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val active = manager.activeNetwork ?: return false
-        return manager.getNetworkCapabilities(active)
-            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        val caps = manager.getNetworkCapabilities(active) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 }

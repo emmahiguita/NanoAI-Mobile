@@ -13,7 +13,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../browser_ai/application/browser_oauth_helper.dart';
 import '../../application/browser_adblock_provider.dart';
 import '../../application/browser_fullscreen_coordinator.dart';
-import '../../application/browser_network_policy_guard.dart';
 import '../../application/browser_privacy_shield_notifier.dart';
 import '../../application/browser_thermal_guard.dart';
 import '../../application/browser_webview_registry.dart';

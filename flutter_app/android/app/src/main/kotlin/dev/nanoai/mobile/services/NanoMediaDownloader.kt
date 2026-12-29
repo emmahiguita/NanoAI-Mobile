@@ -98,6 +98,7 @@ internal class NanoMediaDownloader(private val ctx: Context) {
                 setDescription("Descargando con Búho AI…")
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, relative)
+                setAllowedOverMetered(true)
                 setAllowedOverRoaming(false)
                 addRequestHeader("User-Agent", MOBILE_UA)
                 refererForHost(uri.host.orEmpty())?.let { addRequestHeader("Referer", it) }

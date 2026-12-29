@@ -15,7 +15,6 @@ library;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../application/browser_devtools_telemetry.dart';
-import '../../application/browser_network_policy_guard.dart';
 import '../../application/browser_privacy_shield_notifier.dart';
 import '../../application/browser_thermal_guard.dart';
 import '../../infrastructure/browser_request_blocker.dart';
@@ -62,8 +61,7 @@ abstract final class BrowserWebViewRequestHandler {
       pageUrl: pageUrl,
       enabled: state.isEffectiveForUrl(pageUrl),
       dataSaver: state.dataSaverEnabled ||
-          BrowserThermalGuardNotifier.currentThermalEco ||
-          BrowserNetworkPolicyGuard.currentMetered,
+          BrowserThermalGuardNotifier.currentThermalEco,
       audioOnlyMusic: state.audioOnlyMusicEnabled,
       onBlocked: () {
         blockedReason = 'Escudo Nano';
