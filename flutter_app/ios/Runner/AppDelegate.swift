@@ -109,8 +109,9 @@ import UserNotifications
   }
 
   override func applicationDidReceiveMemoryWarning(_ application: UIApplication) {
+    // No invocar super: FlutterAppDelegate no implementa este selector opcional y lanza
+    // NSInvalidArgumentException (SIGABRT confirmado en Runner-2026-12-07-210415.ips).
     URLCache.shared.removeAllCachedResponses()
-    super.applicationDidReceiveMemoryWarning(application)
   }
 
   private func configureBoundedCaches() {
