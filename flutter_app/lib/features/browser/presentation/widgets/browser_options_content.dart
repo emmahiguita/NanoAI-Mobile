@@ -17,6 +17,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../domain/browser_tab_model.dart';
+import '../../infrastructure/browser_system_web_session.dart';
 import 'browser_options_items.dart';
 
 part 'browser_options_quick_grid.part.dart';
@@ -43,7 +44,6 @@ class BrowserOptionsContent extends StatelessWidget {
 
   static const Set<String> _statefulToggleActions = {
     'toggle_music_mode',
-    'toggle_grid_view',
     'toggle_desktop_mode',
     'toggle_dark_web',
     'toggle_data_saver',
@@ -52,8 +52,7 @@ class BrowserOptionsContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uri = Uri.tryParse(tab.url);
-    final isYt = uri != null &&
-        (uri.host.endsWith('youtube.com') || uri.host == 'youtu.be');
+    final isYt = uri != null && BrowserSystemWebSession.isYouTube(uri);
     final display = _buildSectionCard(
       context,
       'Vista y ahorro',
