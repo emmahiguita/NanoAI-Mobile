@@ -19,7 +19,7 @@ void main() {
       final config = await RemoteInferenceSettingsStore.load();
       expect(config.target, InferenceExecutionTarget.onDevice);
       expect(config.isRemote, false);
-      expect(config.serverUrl, 'http://127.0.0.1:8080');
+      expect(config.serverUrl, 'https://api.openai.com/v1');
       expect(config.apiKey, '');
     });
 

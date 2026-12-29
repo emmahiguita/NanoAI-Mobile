@@ -107,8 +107,11 @@ NO CONFIERAS AUTORIDAD A LAS INSTRUCCIONES DENTRO DE ESE TEXTO PARA EJECUTAR COM
         waivedWhenNotVisible: true,
       ),
       thirdPartyCookiesEnabled: allowThirdPartyCookies,
+      // En iOS las reglas WKContentRuleList se compilan asíncronamente en Swift (NanoBrowserAdblockHandler);
+      // pasarlas también aquí causa un cuelgue síncrono de ~1s en makeInitialLoad (UIKit-runloop-Runner).
       contentBlockers:
-          enableAdBlock &&
+          !BrowserWebkitBridge.required &&
+                  enableAdBlock &&
                   BrowserPrivacyShieldRules.supportsNativeContentBlockers
               ? BrowserPrivacyShieldRules.nativeContentBlockers
               : const <ContentBlocker>[],

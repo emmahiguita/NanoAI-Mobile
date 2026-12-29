@@ -124,7 +124,8 @@ extension _BrowserMediaCaptureSheetView on _BrowserMediaCaptureSheetState {
     final title = (candidate.label?.trim().isNotEmpty ?? false)
         ? candidate.label!.trim()
         : '${_kindLabel(candidate.kind)} de $host';
-    final scheme = candidate.isInlineScheme ? ' · streaming' : '';
+    final fmt = candidate.mimeType?.split('/').last.split(';').first.trim().toUpperCase() ?? '';
+    final scheme = '${fmt.isEmpty ? '' : ' · $fmt'}${candidate.isInlineScheme ? ' · streaming' : ''}';
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(_iconFor(candidate.kind),
@@ -154,7 +155,7 @@ extension _BrowserMediaCaptureSheetView on _BrowserMediaCaptureSheetState {
   Future<void> _resolveWithBuho() async {
     if (_resolving) return;
     setState(() => _resolving = true);
-    final page = Uri.tryParse(widget.tab.url);
+    final page = Uri.tryParse((await widget.controller.getUrl())?.toString() ?? widget.tab.url);
     var resolved = const <BrowserMediaCandidate>[];
     if (page != null) {
       resolved = Platform.isIOS

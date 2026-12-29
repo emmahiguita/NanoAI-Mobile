@@ -89,8 +89,8 @@ void main() {
         audioPathOrUrl: audioFile.path,
       );
 
-      expect(result, contains('Whisper-Tiny'));
-      expect(result, contains('MIT'));
+      expect(result, contains('sin transcripción disponible'));
+      expect(result, contains('No se ha comprendido'));
 
       await tempDir.delete(recursive: true);
     });
