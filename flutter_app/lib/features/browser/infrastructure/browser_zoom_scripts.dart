@@ -78,7 +78,7 @@ class BrowserZoomScripts {
         syncSheetScrollFix(false, 1);
         window.__nanoSyncMusicGrid?.(false, 1);
         window.__nanoSyncMiniatureHitGuard?.(false);
-        const dz = Math.max(0.5, Math.min(2.0, scale));
+        const dz = Math.max(0.25, Math.min(4.0, scale));
         root.style.removeProperty('zoom');
         if (Math.abs(dz - 1) >= 0.005) body.style.setProperty('zoom', dz.toFixed(3));
         else body.style.removeProperty('zoom');

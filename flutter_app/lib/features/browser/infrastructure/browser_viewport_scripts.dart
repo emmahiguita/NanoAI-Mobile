@@ -75,7 +75,7 @@ abstract final class BrowserViewportScripts {
       });
       if (!kept.some(p => /^width\\s*=/i.test(p))) kept.unshift('width=device-width');
       if (!kept.some(p => /^initial-scale\\s*=/i.test(p))) kept.push('initial-scale=1');
-      kept.push('minimum-scale=0.5', 'maximum-scale=5.0', 'user-scalable=yes');
+      kept.push('minimum-scale=0.25', 'maximum-scale=5.0', 'user-scalable=yes');
       const next = kept.join(', ');
       if (raw !== next) vp.setAttribute('content', next);
       for (let i = 1; i < viewports.length; i++) viewports[i].remove();
@@ -146,20 +146,21 @@ abstract final class BrowserViewportScripts {
   /// Mide el ancho natural del documento sin disparar eventos `resize` ni parpadeos.
   static const String fitToScreenOverview = """
   (function() {
-    const vp = document.querySelector('meta[name="viewport"]');
-    if (vp && /\\bwidth\\s*=\\s*\\d+/i.test(vp.content || '')) return 1;
     const root = document.documentElement, body = document.body;
     const rTf = root.style.getPropertyValue('transform'), rPr = root.style.getPropertyPriority('transform');
     const bTf = body ? body.style.getPropertyValue('transform') : '';
     const bPr = body ? body.style.getPropertyPriority('transform') : '';
     root.style.setProperty('transform', 'none', 'important');
     if (body) body.style.setProperty('transform', 'none', 'important');
-    const width = Math.max(root.scrollWidth, body?.scrollWidth || 0);
-    const viewport = root.clientWidth || window.innerWidth;
+    const vp = document.querySelector('meta[name="viewport"]');
+    const declaredMatch = vp ? (vp.content || '').match(/\\bwidth\\s*=\\s*(\\d+)/i) : null;
+    const declaredW = declaredMatch ? Number(declaredMatch[1]) : 0;
+    const width = Math.max(root.scrollWidth, body?.scrollWidth || 0, declaredW);
+    const viewport = Math.min(root.clientWidth || window.innerWidth, window.screen?.width || window.innerWidth);
     if (rTf) root.style.setProperty('transform', rTf, rPr); else root.style.removeProperty('transform');
     if (body) { if (bTf) body.style.setProperty('transform', bTf, bPr); else body.style.removeProperty('transform'); }
     const ratio = width > 0 ? Math.min(viewport / width, 1) : 1;
-    return Math.max(${BrowserZoomRange.minimum}, ratio);
+    return ratio >= 0.99 ? 1 : Math.max(${BrowserZoomRange.minimum}, ratio);
   })();
   """;
 

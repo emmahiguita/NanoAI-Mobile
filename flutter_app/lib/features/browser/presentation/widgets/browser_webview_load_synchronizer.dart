@@ -185,8 +185,8 @@ class BrowserWebViewLoadSynchronizer {
           BrowserYouTubeMusicModeScript.setEnabledScript(true),
         if (isDarkModeWeb) BrowserScripts.setDarkModeWebScript(true),
       ];
-      if (isIos && (zoom - 1.0).abs() > 0.0001) {
-        unawaited(BrowserWebkitBridge.applyPageZoom(controller, zoom));
+      if (isIos) {
+        unawaited(BrowserWebkitBridge.syncZoomAndGrid(controller, zoom: zoom, isGrid: isGrid));
       }
       await controller.evaluateJavascript(
         source: batch.map((s) => 'try {\n$s\n} catch (_) {}').join('\n'),

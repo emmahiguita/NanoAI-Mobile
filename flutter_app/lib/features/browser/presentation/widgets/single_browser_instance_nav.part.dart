@@ -103,10 +103,20 @@ extension _BrowserInstanceNavigation on _BrowserInstanceLifecycle {
         controller?.loadUrl(urlRequest: URLRequest(url: WebUri(target)));
       }
     }
-    if (widget.tab.isGridView != oldWidget.tab.isGridView) {
-      controller?.evaluateJavascript(
-        source: BrowserZoomScripts.setGridModeScript(widget.tab.isGridView),
-      );
+    if (widget.tab.isGridView != oldWidget.tab.isGridView && controller != null) {
+      if (BrowserWebkitBridge.required) {
+        unawaited(
+          BrowserWebkitBridge.applyGridMode(
+            controller,
+            enabled: widget.tab.isGridView,
+            scale: widget.currentZoom,
+          ),
+        );
+      } else {
+        controller.evaluateJavascript(
+          source: BrowserZoomScripts.setGridModeScript(widget.tab.isGridView),
+        );
+      }
     }
     if (widget.currentZoom != oldWidget.currentZoom && controller != null) {
       if (BrowserWebkitBridge.required) {

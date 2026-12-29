@@ -137,7 +137,8 @@ class _BrowserZoomSheetState extends State<BrowserZoomSheet> {
           onChanged: (value) {
             final normalized = BrowserZoomRange.normalize(value);
             setState(() { ++_zoomRevision; _zoom = normalized; });
-            if ((normalized - _lastEmittedZoom).abs() >= 0.02) {
+            final step = Theme.of(context).platform == TargetPlatform.iOS ? 0.08 : 0.02;
+            if ((normalized - _lastEmittedZoom).abs() >= step) {
               _lastEmittedZoom = normalized;
               widget.onZoomChanged(normalized);
             }
