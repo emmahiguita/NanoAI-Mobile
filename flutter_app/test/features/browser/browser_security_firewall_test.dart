@@ -178,8 +178,8 @@ void main() {
       expect(sso.thirdPartyCookiesEnabled, isTrue);
     });
 
-    test('evaluatePopupUri solo permite hosts OAuth federados', () {
-      // Google Identity Services (flujo popup de TikTok login)
+    test('evaluatePopupUri permite destinos http/https públicos y bloquea redes privadas/esquemas', () {
+      // Google Identity Services / Apple OAuth
       expect(
         BrowserSecurityFirewall.evaluatePopupUri(
           Uri.parse('https://accounts.google.com/o/oauth2/v2/auth'),
@@ -194,28 +194,20 @@ void main() {
         ).isAllowed,
         isTrue,
       );
-      // Web normal: permitida como navegación pero NUNCA como popup
+      // Web pública válida que ya pasó el firewall (login, pagos, visores)
       expect(
         BrowserSecurityFirewall.evaluatePopupUri(
           Uri.parse('https://www.tiktok.com'),
           hasUserGesture: true,
         ).isAllowed,
-        isFalse,
+        isTrue,
       );
       expect(
         BrowserSecurityFirewall.evaluatePopupUri(
           Uri.parse('https://example.com'),
           hasUserGesture: true,
         ).isAllowed,
-        isFalse,
-      );
-      // Falsificación de host
-      expect(
-        BrowserSecurityFirewall.evaluatePopupUri(
-          Uri.parse('https://accounts.google.com.evil.com'),
-          hasUserGesture: true,
-        ).isAllowed,
-        isFalse,
+        isTrue,
       );
       // Redes privadas y esquemas bloqueados siguen bloqueados como popup
       expect(

@@ -66,6 +66,10 @@ class _FallbackPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final cleanTitle = tab.title.trim();
+    final host = tab.displayHost.trim();
+    final hasDistinctSubtitle =
+        cleanTitle.isNotEmpty && cleanTitle.toLowerCase() != host.toLowerCase();
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -83,7 +87,7 @@ class _FallbackPreview extends StatelessWidget {
               BrowserSiteTheme.buildFavicon(tab.url, size: 38),
               const SizedBox(height: 10),
               Text(
-                tab.title.isNotEmpty ? tab.title : tab.displayHost,
+                cleanTitle.isNotEmpty ? cleanTitle : host,
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
@@ -93,16 +97,18 @@ class _FallbackPreview extends StatelessWidget {
                   color: scheme.onSurface,
                 ),
               ),
-              const SizedBox(height: 3),
-              Text(
-                tab.displayHost,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: scheme.onSurfaceVariant,
+              if (hasDistinctSubtitle) ...[
+                const SizedBox(height: 3),
+                Text(
+                  host,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

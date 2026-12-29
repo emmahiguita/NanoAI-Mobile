@@ -9,11 +9,15 @@ void main() {
       final registry = BrowserAiProviderRegistry();
       final all = registry.allProviders;
 
-      expect(all.length, equals(5));
+      expect(all.length, equals(9));
       expect(registry.getProvider('chatgpt'), isNotNull);
-      expect(registry.getProvider('gemini'), isNotNull);
-      expect(registry.getProvider('claude'), isNotNull);
       expect(registry.getProvider('deepseek'), isNotNull);
+      expect(registry.getProvider('gemini'), isNotNull);
+      expect(registry.getProvider('kimi'), isNotNull);
+      expect(registry.getProvider('qwen'), isNotNull);
+      expect(registry.getProvider('claude'), isNotNull);
+      expect(registry.getProvider('perplexity'), isNotNull);
+      expect(registry.getProvider('copilot'), isNotNull);
       expect(registry.getProvider('mistral'), isNotNull);
     });
 

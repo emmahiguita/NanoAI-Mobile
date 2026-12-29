@@ -101,22 +101,32 @@ class BrowserCarouselCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      InkWell(
-                        onTap: () {
-                          HapticFeedback.lightImpact();
-                          onClose();
-                        },
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            CupertinoIcons.xmark,
-                            size: 12,
-                            color: scheme.onSurfaceVariant,
+                      Semantics(
+                        button: true,
+                        label: 'Cerrar pestaña ${tab.displayHost}',
+                        child: InkWell(
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            onClose();
+                          },
+                          borderRadius: BorderRadius.circular(16),
+                          child: SizedBox(
+                            width: 32,
+                            height: 32,
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  CupertinoIcons.xmark,
+                                  size: 12,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),

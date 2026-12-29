@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nanoai/features/browser/application/browser_surface_notifier.dart';
 import 'package:nanoai/features/browser/application/browser_webview_registry.dart';
@@ -11,8 +12,15 @@ void main() {
       final second = registry.keepAliveFor('tab-a');
       final other = registry.keepAliveFor('tab-b');
 
-      expect(identical(first, second), isTrue);
-      expect(identical(first, other), isFalse);
+      if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+        // En escritorio se retorna null intencionalmente (evita crash WebMessageChannel en WebView2).
+        expect(first, isNull);
+        expect(second, isNull);
+        expect(other, isNull);
+      } else {
+        expect(identical(first, second), isTrue);
+        expect(identical(first, other), isFalse);
+      }
     });
 
     test('allows only one presentation host at a time', () {

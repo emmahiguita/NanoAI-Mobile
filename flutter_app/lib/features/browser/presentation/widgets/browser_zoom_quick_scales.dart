@@ -72,46 +72,68 @@ class BrowserZoomQuickScales extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          alignment: WrapAlignment.center,
-          children: supportedScales.map((scale) {
-            final percent = (scale * 100).round();
-            final isSelected = (currentZoom - scale).abs() < 0.03;
-            final isUltraZoomOut = scale <= 0.30;
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const cols = 4;
+            const gap = 6.0;
+            final chipWidth =
+                (constraints.maxWidth - gap * (cols - 1)) / cols;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: supportedScales.map((scale) {
+                final percent = (scale * 100).round();
+                final isSelected = (currentZoom - scale).abs() < 0.03;
+                final isUltraZoomOut = scale <= 0.30;
 
-            return InkWell(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onSelectScale(scale);
-              },
-              borderRadius: BorderRadius.circular(14),
-              child: AnimatedContainer(
-                duration: reduceMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? scheme.primary
-                      : (isUltraZoomOut
-                            ? scheme.primary.withValues(alpha: 0.12)
-                            : scheme.surfaceContainerHighest.withValues(alpha: 0.55)),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Text(
-                  '$percent%',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                    color: isSelected ? scheme.onPrimary : scheme.onSurface,
+                return SizedBox(
+                  width: chipWidth,
+                  child: InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onSelectScale(scale);
+                    },
+                    borderRadius: BorderRadius.circular(14),
+                    child: AnimatedContainer(
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.center,
+                      constraints: const BoxConstraints(minHeight: 34),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? scheme.primary
+                            : (isUltraZoomOut
+                                  ? scheme.primary.withValues(alpha: 0.12)
+                                  : scheme.surfaceContainerHighest.withValues(
+                                      alpha: 0.55,
+                                    )),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        '$percent%',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.w600,
+                          color: isSelected
+                              ? scheme.onPrimary
+                              : scheme.onSurface,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
+                );
+              }).toList(),
             );
-          }).toList(),
+          },
         ),
         const SizedBox(height: 12),
         // Acciones adaptativas Material 3 Expressive: ajuste panorámico y modo móvil real.

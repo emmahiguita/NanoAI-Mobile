@@ -9,11 +9,25 @@ void main() {
   group('BrowserCredentialVault', () {
     late SharedPreferences prefs;
     late BrowserCredentialVault vault;
+    final testKeystoreSecret = List<int>.generate(32, (i) => i + 1);
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       prefs = await SharedPreferences.getInstance();
-      vault = BrowserCredentialVault(prefs);
+      vault = BrowserCredentialVault(prefs, keystoreSecret: testKeystoreSecret);
+    });
+
+    test('rechaza guardar credenciales si Keystore no está disponible', () async {
+      final lockedVault = BrowserCredentialVault(prefs);
+      final cred = BrowserCredential(
+        id: 'cred_locked',
+        domain: 'example.com',
+        username: 'user@example.com',
+        password: 'secret',
+        createdAt: DateTime.now(),
+        lastUsedAt: DateTime.now(),
+      );
+      await expectLater(lockedVault.saveCredential(cred), throwsStateError);
     });
 
     test('cifra y descifra contraseñas manteniendo integridad HMAC', () {
@@ -48,7 +62,7 @@ void main() {
       expect(all.first.password, equals('passGoogle123'));
     });
 
-    test('busca credenciales por dominio exacto y subdominios', () async {
+    test('busca credenciales por coincidencia exacta de host normalizado', () async {
       await vault.saveCredential(
         BrowserCredential(
           id: 'c1',
@@ -70,11 +84,15 @@ void main() {
         ),
       );
 
-      final googleCreds = await vault.getCredentialsForDomain('google.com');
-      expect(googleCreds.length, equals(1));
-      expect(googleCreds.first.username, equals('admin@google.com'));
+      // Evita fuga de credenciales entre subdominios no confiables
+      final rootGoogleCreds = await vault.getCredentialsForDomain('google.com');
+      expect(rootGoogleCreds, isEmpty);
 
-      final githubCreds = await vault.getCredentialsForDomain('https://github.com/login');
+      final exactGoogleCreds = await vault.getCredentialsForDomain('https://accounts.google.com/login');
+      expect(exactGoogleCreds.length, equals(1));
+      expect(exactGoogleCreds.first.username, equals('admin@google.com'));
+
+      final githubCreds = await vault.getCredentialsForDomain('https://www.github.com/login');
       expect(githubCreds.length, equals(1));
       expect(githubCreds.first.username, equals('dev_octocat'));
 

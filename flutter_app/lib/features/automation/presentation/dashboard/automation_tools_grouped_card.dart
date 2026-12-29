@@ -115,7 +115,6 @@ class AutomationToolsGroupedCard extends StatelessWidget {
               if (i > 0) buildDivider(),
               AutomationRowItem(
                 icon: entries[i].icon,
-                iconColor: entries[i].iconColor,
                 title: entries[i].title,
                 subtitle: entries[i].subtitle,
                 onTap: entries[i].onTap,
