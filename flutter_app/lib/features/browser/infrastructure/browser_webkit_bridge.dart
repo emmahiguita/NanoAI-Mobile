@@ -59,6 +59,10 @@ abstract final class BrowserWebkitBridge {
         .timeout(const Duration(seconds: 10));
     if (ok != true) throw StateError('No se pudo proteger el WebView.');
     _bound[controller] = true;
+    try {
+      await const MethodChannel('com.nanoai/browser_compatibility')
+          .invokeMethod<bool>('ensurePinchZoom');
+    } catch (_) {}
   }
 
   /// Aplica zoom nativo `WKWebView.pageZoom` en iOS sin romper layouts con CSS transform.

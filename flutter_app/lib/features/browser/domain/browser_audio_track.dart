@@ -86,6 +86,8 @@ final class BrowserAudioTrack {
     final ext = _extensionOf(r.filename).toUpperCase();
     final folder = r.savedPath.startsWith('content://media/external/audio')
         ? 'Music/NanoAI'
+        : r.savedPath.contains('NanoAI/Music')
+        ? 'NanoAI/Music'
         : r.sourceUrl.isEmpty
         ? 'Importadas'
         : 'Descargas';

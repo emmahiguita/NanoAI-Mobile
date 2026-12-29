@@ -12,6 +12,8 @@
 // Mantiene `browser_media_capture_sheet.dart` bajo `< 200` líneas (SRP).
 library;
 
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -66,7 +68,9 @@ class BrowserMediaDownloadBanner extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Descargando ${activeTitle ?? "archivo"} en Music/NanoAI…',
+                          Platform.isIOS
+                              ? 'Descargando ${activeTitle ?? "archivo"} en NanoAI/Music…'
+                              : 'Descargando ${activeTitle ?? "archivo"} en Music/NanoAI…',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
@@ -118,8 +122,8 @@ class BrowserMediaDownloadBanner extends StatelessWidget {
                             FilledButton.tonalIcon(
                               style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
                               onPressed: () => BrowserMediaResolver.openMediaFile(savedUri!, savedMime ?? 'audio/mp4'),
-                              icon: const Icon(CupertinoIcons.play_fill, size: 13),
-                              label: const Text('Reproducir', style: TextStyle(fontSize: 12)),
+                              icon: Icon(Platform.isIOS ? CupertinoIcons.share : CupertinoIcons.play_fill, size: 13),
+                              label: Text(Platform.isIOS ? 'Abrir / Compartir' : 'Reproducir', style: const TextStyle(fontSize: 12)),
                             ),
                           const SizedBox(width: 8),
                           TextButton.icon(

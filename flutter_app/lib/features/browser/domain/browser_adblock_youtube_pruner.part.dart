@@ -26,7 +26,10 @@ const String _youtubePayloadPrunerScript = r'''
     'serviceTrackingParams','commandMetadata','frameworkUpdates'
   ]);
   const nativeParse = JSON.parse;
+  const isAppleMobile = /iP(hone|ad|od)/i.test(navigator.userAgent || '') ||
+    (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
   const canWebmAudio = (() => {
+    if (isAppleMobile) return false;
     try {
       const a = document.createElement('audio');
       return !!(a.canPlayType('audio/webm; codecs="opus"') || a.canPlayType('audio/webm'));
@@ -59,8 +62,11 @@ const String _youtubePayloadPrunerScript = r'''
     }
     if (!audios.length || videos.length <= 1) return false;
     videos.sort((a, b) => (a.averageBitrate || a.bitrate || 9e9) - (b.averageBitrate || b.bitrate || 9e9));
+    let keptVideos = videos;
     let keptAudios = audios;
     if (!canWebmAudio) {
+      const mp4Videos = videos.filter(v => String(v?.mimeType || '').startsWith('video/mp4'));
+      if (mp4Videos.length) keptVideos = mp4Videos;
       const mp4Audios = audios.filter(a => String(a?.mimeType || '').startsWith('audio/mp4'));
       if (mp4Audios.length) keptAudios = mp4Audios;
     }
@@ -71,7 +77,7 @@ const String _youtubePayloadPrunerScript = r'''
       });
       if (lite.length) keptAudios = lite;
     }
-    sd.adaptiveFormats = [videos[0], ...keptAudios, ...others];
+    sd.adaptiveFormats = [keptVideos[0], ...keptAudios, ...others];
     return true;
   }
 

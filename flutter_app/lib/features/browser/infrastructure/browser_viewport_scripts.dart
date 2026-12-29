@@ -52,11 +52,11 @@ abstract final class BrowserViewportScripts {
   })();
   """;
 
-  /// Viewport móvil iOS: permite pinch-to-zoom nativo en WKWebView/UIScrollView.
+  /// Viewport móvil iOS: desbloquea pinch-to-zoom nativo en WKWebView/UIScrollView
+  /// sin sobrescribir anchos numéricos de escritorio ni duplicar etiquetas `<meta>`.
   static const String mobileIos = """
   (function() {
-    const content = 'width=device-width, initial-scale=1, minimum-scale=0.5, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover, interactive-widget=resizes-content';
-    const applyViewport = function() {
+    const unlock = function() {
       const head = document.head;
       if (!head) return false;
       const viewports = document.querySelectorAll('meta[name="viewport"]');
@@ -64,20 +64,36 @@ abstract final class BrowserViewportScripts {
       if (!vp) {
         vp = document.createElement('meta');
         vp.name = 'viewport';
+        vp.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=0.5, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover');
         head.prepend(vp);
+        return true;
       }
-      if (vp.getAttribute('content') !== content) vp.setAttribute('content', content);
+      const raw = vp.getAttribute('content') || '';
+      const kept = raw.split(',').map(s => s.trim()).filter(Boolean).filter(part => {
+        const k = part.split('=')[0].trim().toLowerCase();
+        return k && !['user-scalable', 'minimum-scale', 'maximum-scale'].includes(k);
+      });
+      if (!kept.some(p => /^width\\s*=/i.test(p))) kept.unshift('width=device-width');
+      if (!kept.some(p => /^initial-scale\\s*=/i.test(p))) kept.push('initial-scale=1');
+      kept.push('minimum-scale=0.5', 'maximum-scale=5.0', 'user-scalable=yes');
+      const next = kept.join(', ');
+      if (raw !== next) vp.setAttribute('content', next);
       for (let i = 1; i < viewports.length; i++) viewports[i].remove();
       return true;
     };
-    applyViewport();
-    document.addEventListener('DOMContentLoaded', applyViewport, { once: true });
-    window.addEventListener('pageshow', applyViewport, { once: true });
+    const unlockTouch = function() {
+      if (document.documentElement) {
+        document.documentElement.style.setProperty('touch-action', 'manipulation');
+      }
+    };
+    unlock();
+    unlockTouch();
+    document.addEventListener('DOMContentLoaded', function() { unlock(); unlockTouch(); }, { once: true });
+    window.addEventListener('pageshow', function() { unlock(); unlockTouch(); }, { passive: true });
+    window.addEventListener('yt-navigate-finish', unlock, { passive: true });
     if (window.visualViewport && !window.__nanoVvKeyboardGuard) {
       window.__nanoVvKeyboardGuard = true;
       window.visualViewport.addEventListener('resize', function() {
-        const s = window.__nanoZoomLevel || 1;
-        if (s < 1) window.__nanoZoomHeightSync?.syncHeight?.(s, true);
         const ae = document.activeElement;
         if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) {
           try { ae.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) {}

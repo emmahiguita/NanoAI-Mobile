@@ -1,6 +1,7 @@
 import CoreMotion
 import Flutter
 import UIKit
+import WebKit
 
 /// Protocolo base para cada manejador de canal nativo iOS.
 /// Permite modularizar la responsabilidad de cada Platform Channel bajo SOLID.
@@ -36,6 +37,7 @@ internal final class NanoChannelRegistrar {
       NanoDataStudioHandler(),
       NanoLanguageHandler(),
       NanoGyroscopeHandler(),
+      NanoAudioCoreHandler(),
       NanoBrowserCompatibilityHandler(controller: controller)
     ]
 
@@ -155,10 +157,29 @@ internal final class NanoBrowserCompatibilityHandler: NanoChannelHandler {
           )
           result(true)
         }
+      } else if call.method == "ensurePinchZoom" {
+        DispatchQueue.main.async {
+          if let root = self.controller?.view { Self.enablePinchZoom(in: root) }
+          result(true)
+        }
       } else {
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  /// Garantiza zoom táctil de 2 dedos en todo `WKWebView` activo de iOS.
+  private static func enablePinchZoom(in view: UIView) {
+    if let web = view as? WKWebView {
+      web.configuration.ignoresViewportScaleLimits = true
+      let sv = web.scrollView
+      sv.isMultipleTouchEnabled = true
+      sv.bouncesZoom = true
+      sv.minimumZoomScale = 0.25
+      sv.maximumZoomScale = 5.0
+      sv.pinchGestureRecognizer?.isEnabled = true
+    }
+    for sub in view.subviews { enablePinchZoom(in: sub) }
   }
 
   func detach() {

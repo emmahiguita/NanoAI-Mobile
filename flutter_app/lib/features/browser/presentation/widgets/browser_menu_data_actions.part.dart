@@ -23,9 +23,10 @@ extension _BrowserMenuDataActions on BrowserMenuActionHandler {
       enabled: next,
     );
     if (context.mounted) {
+      final codec = BrowserWebkitBridge.required ? 'AAC' : 'Opus';
       _showFeedback(
         next
-            ? 'Modo música activado (audio Opus 240p y vista limpia)'
+            ? 'Modo música activado (audio $codec 240p y vista limpia)'
             : 'Modo música desactivado',
       );
     }

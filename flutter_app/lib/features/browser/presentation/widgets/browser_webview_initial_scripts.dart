@@ -5,6 +5,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../domain/browser_shield_user_scripts.dart';
 import '../../infrastructure/browser_scripts.dart';
+import '../../infrastructure/browser_webkit_bridge.dart';
 import 'browser_web_identity_coordinator.dart';
 
 /// Prepara scripts iniciales sin alterar el orden de identidad, escudos, ahorro y audio.
@@ -46,7 +47,9 @@ abstract final class BrowserWebViewInitialScripts {
       BrowserWebIdentityCoordinator.viewportScript,
     if (adaptiveDesktop)
       BrowserWebIdentityCoordinator.adaptiveDesktopViewportScript,
-    if (forceMobile) BrowserWebIdentityCoordinator.mobileViewportScript,
+    if (forceMobile ||
+        (BrowserWebkitBridge.required && !desktop && !adaptiveDesktop))
+      BrowserWebIdentityCoordinator.mobileViewportScript,
     UserScript(
       source: BrowserScripts.pinchZoomEngineScript,
       injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,

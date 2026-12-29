@@ -21,6 +21,8 @@
 		A4DB10C22026111600000003 /* NanoLanguageHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C22026111600000013 /* NanoLanguageHandler.swift */; };
 		A4DB10C22026111600000002 /* NanoLiveAudioSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C22026111600000012 /* NanoLiveAudioSupport.swift */; };
 		A4DB10C02026111000000001 /* NanoBrowserAdblockHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C02026111000000002 /* NanoBrowserAdblockHandler.swift */; };
+		A4DB10C42026122800000001 /* NanoAudioCoreHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C42026122800000002 /* NanoAudioCoreHandler.swift */; };
+		A4DB10C42026122800000003 /* NanoAudioLibraryScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C42026122800000004 /* NanoAudioLibraryScanner.swift */; };
 		74858F202026102700000008 /* NanoNotificationsHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000008 /* NanoNotificationsHandler.swift */; };
 		74858F202026102700000000 /* NanoChannelRegistrar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858F102026102700000000 /* NanoChannelRegistrar.swift */; };
 		A4DB10C32026112100000001 /* NanoDeepLinkBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4DB10C32026112100000011 /* NanoDeepLinkBridge.swift */; };
@@ -85,6 +87,8 @@
 		A4DB10C22026111600000013 /* NanoLanguageHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoLanguageHandler.swift; sourceTree = "<group>"; };
 		A4DB10C22026111600000012 /* NanoLiveAudioSupport.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoLiveAudioSupport.swift; sourceTree = "<group>"; };
 		A4DB10C02026111000000002 /* NanoBrowserAdblockHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoBrowserAdblockHandler.swift; sourceTree = "<group>"; };
+		A4DB10C42026122800000002 /* NanoAudioCoreHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoAudioCoreHandler.swift; sourceTree = "<group>"; };
+		A4DB10C42026122800000004 /* NanoAudioLibraryScanner.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoAudioLibraryScanner.swift; sourceTree = "<group>"; };
 		74858F102026102700000008 /* NanoNotificationsHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoNotificationsHandler.swift; sourceTree = "<group>"; };
 		74858F102026102700000000 /* NanoChannelRegistrar.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoChannelRegistrar.swift; sourceTree = "<group>"; };
 		A4DB10C32026112100000011 /* NanoDeepLinkBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NanoDeepLinkBridge.swift; sourceTree = "<group>"; };
@@ -184,6 +188,8 @@
 				A4DB10C22026111600000013 /* NanoLanguageHandler.swift */,
 				A4DB10C22026111600000012 /* NanoLiveAudioSupport.swift */,
 				A4DB10C02026111000000002 /* NanoBrowserAdblockHandler.swift */,
+				A4DB10C42026122800000002 /* NanoAudioCoreHandler.swift */,
+				A4DB10C42026122800000004 /* NanoAudioLibraryScanner.swift */,
 				74858F102026102700000008 /* NanoNotificationsHandler.swift */,
 				74858F102026102700000000 /* NanoChannelRegistrar.swift */,
 				A4DB10C32026112100000011 /* NanoDeepLinkBridge.swift */,
@@ -366,6 +372,8 @@
 				A4DB10C22026111600000003 /* NanoLanguageHandler.swift in Sources */,
 				A4DB10C22026111600000002 /* NanoLiveAudioSupport.swift in Sources */,
 				A4DB10C02026111000000001 /* NanoBrowserAdblockHandler.swift in Sources */,
+				A4DB10C42026122800000001 /* NanoAudioCoreHandler.swift in Sources */,
+				A4DB10C42026122800000003 /* NanoAudioLibraryScanner.swift in Sources */,
 				74858F202026102700000008 /* NanoNotificationsHandler.swift in Sources */,
 				74858F202026102700000000 /* NanoChannelRegistrar.swift in Sources */,
 				A4DB10C32026112100000001 /* NanoDeepLinkBridge.swift in Sources */,

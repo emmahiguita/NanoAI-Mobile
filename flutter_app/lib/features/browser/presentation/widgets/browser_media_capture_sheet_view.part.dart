@@ -157,7 +157,9 @@ extension _BrowserMediaCaptureSheetView on _BrowserMediaCaptureSheetState {
     final page = Uri.tryParse(widget.tab.url);
     var resolved = const <BrowserMediaCandidate>[];
     if (page != null) {
-      resolved = await BrowserMediaResolver.resolve(page);
+      resolved = Platform.isIOS
+          ? await BrowserMediaCapture.scan(widget.controller)
+          : await BrowserMediaResolver.resolve(page);
     }
     if (!mounted) return;
     setState(() {

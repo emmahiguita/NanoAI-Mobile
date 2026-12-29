@@ -25,11 +25,14 @@ const String _ytAudioResolverScript = r'''
     const ITAGS_OPUS_ULTRA = [249, 250, 139, 251, 140];
     const ITAGS_AAC_ONLY = [140, 139];
     const ITAGS_AAC_ULTRA = [139, 140];
+    const isAppleMobile = /iP(hone|ad|od)/i.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
     const isUltraSave = () => !!(window.__nanoMusicUltraSave || window.__nanoDataPolicyCfg?.ds);
     let preferredClientIdx = 0, supportsOpusCache = null;
     const cache = new Map();
 
     function supportsWebmOpus(v) {
+      if (isAppleMobile) return false;
       if (supportsOpusCache !== null) return supportsOpusCache;
       try {
         supportsOpusCache = !!(v && (v.canPlayType('audio/webm; codecs="opus"') || v.canPlayType('audio/webm')));
@@ -76,17 +79,19 @@ const String _ytAudioResolverScript = r'''
         cache.delete(cacheKey);
       }
       const apiKey = window.ytcfg?.get?.('INNERTUBE_API_KEY') || '';
-      if (!apiKey) return null;
+      const endpoint = apiKey
+        ? '/youtubei/v1/player?key=' + encodeURIComponent(apiKey)
+        : '/youtubei/v1/player?prettyPrint=false';
       const visitor = window.ytcfg?.get?.('VISITOR_DATA') || '';
       for (let step = 0; step < CLIENTS.length; step++) {
         const idx = (preferredClientIdx + step) % CLIENTS.length;
         try {
           const headers = { 'Content-Type': 'application/json' };
           if (visitor) headers['X-Goog-Visitor-Id'] = visitor;
-          const res = await fetch('/youtubei/v1/player?key=' + encodeURIComponent(apiKey), {
+          const res = await fetch(endpoint, {
             method: 'POST',
             headers,
-            credentials: 'omit',
+            credentials: isAppleMobile ? 'same-origin' : 'omit',
             body: JSON.stringify({
               videoId: vid,
               context: { client: Object.assign({ hl: 'es', gl: 'US' }, CLIENTS[idx]) },

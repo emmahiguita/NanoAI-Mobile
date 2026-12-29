@@ -101,7 +101,7 @@ class _BrowserZoomSheetState extends State<BrowserZoomSheet> {
     try {
       final result = await controller.evaluateJavascript(
         source: mobile
-            ? BrowserScripts.mobileViewportAdapterScript
+            ? BrowserScripts.platformMobileViewportAdapterScript
             : BrowserScripts.fitToScreenOverviewScript,
       );
       if (!mounted || revision != _zoomRevision) return;

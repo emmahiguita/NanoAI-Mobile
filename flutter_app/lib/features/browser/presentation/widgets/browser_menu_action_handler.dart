@@ -20,6 +20,7 @@ import '../../application/nano_plugin_manager.dart';
 import '../../domain/browser_tab_model.dart';
 import '../../domain/browser_url_sanitizer.dart';
 import '../../infrastructure/browser_scripts.dart';
+import '../../infrastructure/browser_webkit_bridge.dart';
 import 'browser_credentials_sheet.dart';
 import 'browser_data_mode_actions.dart';
 import 'browser_dialog_helper.dart';

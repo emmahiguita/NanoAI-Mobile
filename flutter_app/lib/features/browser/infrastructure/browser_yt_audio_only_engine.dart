@@ -28,6 +28,7 @@ abstract final class BrowserYtAudioOnlyEngine {
     if (window.__nanoSyncAudioOnly) return;
     let active = false, lastVid = '', inFlight = '', reasserts = 0, timer = null;
     let engageSeq = 0, hijacked = false, restoreTimer = null;
+    const failedVids = new Set();
 
     const isEligibleHost = () => {
       const h = (location.hostname || '').toLowerCase();
@@ -58,7 +59,7 @@ abstract final class BrowserYtAudioOnlyEngine {
     }
 
     async function engage(vid) {
-      if (!active || !vid || !isEligibleHost() || inFlight === vid) return;
+      if (!active || !vid || !isEligibleHost() || inFlight === vid || failedVids.has(vid)) return;
       const p = document.querySelector('#movie_player, .html5-video-player');
       if (p && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting'))) return;
       const v = p?.querySelector('video') || document.querySelector('video');
@@ -87,8 +88,9 @@ abstract final class BrowserYtAudioOnlyEngine {
       };
       const onErr = () => {
         cache.delete(vid + (allowOpus ? ':opus' : ':aac') + (isUltraSave() ? ':ultra' : ':std'));
+        failedVids.add(vid);
         hijacked = false;
-        applyPoster(v, '');
+        restoreVideoPlayback(v, true);
       };
       v.addEventListener('loadedmetadata', onMeta, { once: true });
       v.addEventListener('error', onErr, { once: true });

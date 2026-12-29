@@ -36,7 +36,9 @@ Future<void> _downloadTrackToCache(String id, String url, String ext) async {
     final target = File('${dir.path}/$id.$ext');
     partFile = File('${target.path}.part');
     final req = http.Request('GET', Uri.parse(url))
-      ..headers['User-Agent'] = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36';
+      ..headers['User-Agent'] = Platform.isIOS
+          ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1'
+          : 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36';
     final resp = await client.send(req).timeout(const Duration(seconds: 20));
     if (resp.statusCode < 200 || resp.statusCode >= 300) return;
     final sink = partFile.openWrite();

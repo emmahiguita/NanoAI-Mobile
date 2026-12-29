@@ -14,9 +14,11 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../infrastructure/browser_direct_media_downloader.dart';
 import 'browser_media_capture.dart';
 
 /// Puente ligero al resolver multimedia y descargador Range compartido con Búho AI.
@@ -24,12 +26,14 @@ abstract final class BrowserMediaResolver {
   const BrowserMediaResolver._();
 
   static const MethodChannel _channel = MethodChannel('dev.nanoai/floating');
+  static const MethodChannel _iosMediaChannel = MethodChannel('com.nanoai/media_capture');
 
   /// Resuelve la página en variantes descargables; vacío si no hay nada o el canal no responde.
   static Future<List<BrowserMediaCandidate>> resolve(
     Uri page, {
     bool audioOnly = false,
   }) async {
+    if (Platform.isIOS) return const [];
     if (page.scheme != 'http' && page.scheme != 'https') return const [];
     try {
       final raw = await _channel
@@ -84,13 +88,21 @@ abstract final class BrowserMediaResolver {
     }
   }
 
-  /// Descarga música/vídeo por bloques HTTP Range de 1 MiB directo a `Music/NanoAI` (MediaStore).
+  /// Descarga música/vídeo por bloques HTTP Range de 1 MiB (`Music/NanoAI` en Android, `Documents/NanoAI/Music` en iOS).
   static Future<({bool ok, String? path, String? contentUri, int sizeBytes, String? error})> downloadDirect({
     required String url,
     required String filename,
     required String mimeType,
     required bool isAudio,
   }) async {
+    if (Platform.isIOS) {
+      return BrowserDirectMediaDownloader.download(
+        url: url,
+        filename: filename,
+        mimeType: mimeType,
+        isAudio: isAudio,
+      );
+    }
     try {
       final raw = await _channel
           .invokeMapMethod<String, dynamic>('downloadMusicDirect', {
@@ -114,6 +126,18 @@ abstract final class BrowserMediaResolver {
 
   /// Abre o reproduce un archivo descargado (`content://` o ruta local) en el reproductor nativo.
   static Future<bool> openMediaFile(String path, String mimeType) async {
+    if (Platform.isIOS) {
+      try {
+        final filePath = path.startsWith('file://') ? Uri.parse(path).toFilePath() : path;
+        return await _iosMediaChannel.invokeMethod<bool>('openMediaFile', {
+              'path': filePath,
+              'mimeType': mimeType,
+            }) ??
+            false;
+      } catch (_) {
+        return false;
+      }
+    }
     try {
       return await _channel.invokeMethod<bool>('openMediaFile', {
             'path': path,

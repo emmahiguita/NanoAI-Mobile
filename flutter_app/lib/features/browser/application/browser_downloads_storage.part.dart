@@ -87,9 +87,15 @@ abstract final class _BrowserDownloadsStorage {
   }
 
   static Future<void> safeDeleteFile(String path) async {
-    if (!path.contains('nano_downloads')) return;
+    final normalized = path.startsWith('file://')
+        ? (Uri.tryParse(path)?.toFilePath() ?? path)
+        : path;
+    final allowed = normalized.contains('nano_downloads') ||
+        normalized.contains('NanoAI/Music') ||
+        normalized.contains('NanoAI/Videos');
+    if (!allowed) return;
     try {
-      final file = File(path);
+      final file = File(normalized);
       if (await file.exists()) await file.delete();
     } on FileSystemException {
       // Ignora si el archivo ya fue movido o limpiado por el usuario.

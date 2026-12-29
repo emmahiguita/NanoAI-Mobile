@@ -15,6 +15,7 @@ library;
 
 import 'package:flutter/cupertino.dart';
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -132,7 +133,8 @@ class _BrowserMediaCaptureSheetState
             sha256: '', isApk: false, mimeMismatch: false, riskLevel: DownloadRiskLevel.low, warnings: const [],
           ));
           unawaited(cacheDownloadThumbnailIfYoutube(page?.toString() ?? candidate.url));
-          if (mounted) setState(() { _doneUrls.add(candidate.url); _savedPath = res.path ?? 'Music/NanoAI/$suggested'; _savedUri = res.contentUri ?? res.path; _savedMime = resolvedMime; });
+          final folder = Platform.isIOS ? (isAudio ? 'NanoAI/Music' : 'NanoAI/Videos') : 'Music/NanoAI';
+          if (mounted) setState(() { _doneUrls.add(candidate.url); _savedPath = Platform.isIOS ? '$folder/$suggested' : (res.path ?? '$folder/$suggested'); _savedUri = res.contentUri ?? res.path; _savedMime = resolvedMime; });
         } else {
           dl.failDownload(dlId, res.error ?? 'Error al descargar');
           if (mounted) setState(() => _dlError = res.error ?? 'No se pudo descargar el audio');
@@ -162,16 +164,14 @@ class _BrowserMediaCaptureSheetState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Icon(CupertinoIcons.arrow_down_circle, size: 20, color: colors.primary),
-                const SizedBox(width: 8),
-                Expanded(child: Text('Descargar media de esta página', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-                IconButton(tooltip: 'Cerrar', onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(CupertinoIcons.xmark, size: 19)),
-              ],
-            ),
+            Row(children: [
+              Icon(CupertinoIcons.arrow_down_circle, size: 20, color: colors.primary),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Descargar media de esta página', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+              IconButton(tooltip: 'Cerrar', onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(CupertinoIcons.xmark, size: 19)),
+            ]),
             const SizedBox(height: 2),
-            Text('Música y vídeo se guardan en Music/NanoAI y aparecen en Descargas.', style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+            Text(Platform.isIOS ? 'Se guarda en Archivos → Nanoai → NanoAI/Music y en Descargas.' : 'Música y vídeo se guardan en Music/NanoAI y en Descargas.', style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
             const SizedBox(height: 10),
             if (_loading)
               const Padding(padding: EdgeInsets.symmetric(vertical: 26), child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))))
