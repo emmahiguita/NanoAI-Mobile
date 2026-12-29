@@ -82,7 +82,7 @@ class _NetworkWaterfallRow extends StatelessWidget {
                 resource.statusBadge,
                 style: TextStyle(
                   fontFamily: 'JetBrainsMono',
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: badgeColor,
                 ),
@@ -110,7 +110,7 @@ class _NetworkWaterfallRow extends StatelessWidget {
                     '${isTracker && !resource.isBlocked ? ' · Tracker' : ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: 'Inter', fontSize: 10, color: scheme.onSurfaceVariant),
+                    style: TextStyle(fontFamily: 'Inter', fontSize: 11, color: scheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -125,7 +125,7 @@ class _NetworkWaterfallRow extends StatelessWidget {
                     _fmtBytes(resource.transferBytes),
                     style: TextStyle(
                       fontFamily: 'JetBrainsMono',
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.w500,
                       color: scheme.onSurface,
                     ),
@@ -134,7 +134,7 @@ class _NetworkWaterfallRow extends StatelessWidget {
                     resource.isPending ? '...' : '${resource.durationMs}ms',
                     style: TextStyle(
                       fontFamily: 'JetBrainsMono',
-                      fontSize: 9.5,
+                      fontSize: 11,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),

@@ -110,13 +110,18 @@ class _ConnectionInfoDialogState extends ConsumerState<_ConnectionInfoDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final schemeColors = Theme.of(context).colorScheme;
-    final shield = ref.watch(browserPrivacyShieldProvider);
-    final shieldActive = shield.isEffectiveForUrl(widget.tab.url);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final schemeColors = theme.colorScheme;
+    final shieldInfo = ref.watch(
+      browserPrivacyShieldProvider.select(
+        (s) => (active: s.isEffectiveForUrl(widget.tab.url), level: s.shieldLevel.name, c3p: s.blockThirdPartyCookies, httpsUp: s.httpsUpgradeEnabled),
+      ),
+    );
     final isHttps = _scheme == 'https';
     final statusColor = isHttps
-        ? const Color(0xFF10B981)
-        : (_scheme == 'http' ? const Color(0xFFF59E0B) : schemeColors.primary);
+        ? (isDark ? const Color(0xFF34D399) : const Color(0xFF047857))
+        : (_scheme == 'http' ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309)) : schemeColors.primary);
 
     return AlertDialog(
       scrollable: true,
@@ -155,22 +160,10 @@ class _ConnectionInfoDialogState extends ConsumerState<_ConnectionInfoDialog> {
               style: TextStyle(fontSize: 13),
             ),
           const SizedBox(height: 10),
-          _connInfoRow(
-            'Escudo Nano',
-            shieldActive ? 'Activo (${shield.shieldLevel.name})' : 'Pausado en este sitio',
-          ),
-          _connInfoRow(
-            'Cookies 3P',
-            shield.blockThirdPartyCookies ? 'Bloqueadas' : 'Permitidas',
-          ),
-          _connInfoRow(
-            'HTTPS-First',
-            shield.httpsUpgradeEnabled ? 'Activado' : 'Desactivado',
-          ),
-          _connInfoRow(
-            'Sesión',
-            widget.tab.hasIsolatedProfile ? 'Aislada / Privada' : 'Perfil estándar',
-          ),
+          _connInfoRow('Escudo Nano', shieldInfo.active ? 'Activo (${shieldInfo.level})' : 'Pausado en este sitio'),
+          _connInfoRow('Cookies 3P', shieldInfo.c3p ? 'Bloqueadas' : 'Permitidas'),
+          _connInfoRow('HTTPS-First', shieldInfo.httpsUp ? 'Activado' : 'Desactivado'),
+          _connInfoRow('Sesión', widget.tab.hasIsolatedProfile ? 'Aislada / Privada' : 'Perfil estándar'),
           if (widget.tab.hasError) ...[
             const SizedBox(height: 10),
             Text(

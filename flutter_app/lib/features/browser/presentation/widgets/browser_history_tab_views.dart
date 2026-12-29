@@ -53,7 +53,10 @@ class BrowserBookmarksView extends StatelessWidget {
             item.url,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 10.5, color: Colors.grey),
+            style: TextStyle(
+              fontSize: 11,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           trailing: IconButton(
             icon: const Icon(Icons.delete_outline_rounded, size: 16),
@@ -129,7 +132,10 @@ class BrowserHistoryView extends StatelessWidget {
             item.url,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 10.5, color: Colors.grey),
+            style: TextStyle(
+              fontSize: 11,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           onTap: () {
             HapticFeedback.selectionClick();

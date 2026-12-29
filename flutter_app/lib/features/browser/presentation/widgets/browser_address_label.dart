@@ -47,12 +47,12 @@ class BrowserAddressLabel extends StatelessWidget {
                 width: 0.7,
               ),
             ),
-            child: const Text(
+            child: Text(
               'http://',
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFFD97706),
+                color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
               ),
             ),
           ),
