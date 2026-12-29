@@ -113,7 +113,7 @@ void main() {
       expect(find.text('Búho AI'), findsOneWidget);
       // Minimizar conserva el orbe; la X oculta ambas superficies. No son
       // dos cierres equivalentes ni requieren una pulsación larga oculta.
-      await tester.tap(find.byTooltip('Contraer a burbuja'));
+      await tester.tap(find.byTooltip('Minimizar panel'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(NanoFloatingWrapper.activeController!.isVisible, isTrue);

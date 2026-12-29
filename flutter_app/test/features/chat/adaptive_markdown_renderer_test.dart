@@ -68,10 +68,12 @@ void _expectNoBrokenWords(WidgetTester tester, List<String> targetWords) {
 void main() {
   test('MarkdownBlockParser separa texto, tablas GFM y preserva bloques de código', () {
     final blocks = MarkdownBlockParser.parse(_sampleDiagnosticMarkdown);
-    expect(blocks.length, 3);
+    expect(blocks.length, 4);
     expect(blocks[0], isA<MarkdownTextBlock>());
     expect(blocks[1], isA<MarkdownTableBlock>());
     expect(blocks[2], isA<MarkdownTextBlock>());
+    expect(blocks[3], isA<MarkdownCodeBlock>());
+    expect((blocks[3] as MarkdownCodeBlock).language, 'bash');
 
     final table = blocks[1] as MarkdownTableBlock;
     expect(table.headers, ['Componente', 'Diagnóstico', 'Recomendación']);
@@ -159,7 +161,6 @@ void main() {
           size: const Size(840, 390),
           child: const StreamingBubble(
             text: _sampleDiagnosticMarkdown,
-            model: 'Groq',
           ),
         ),
       );

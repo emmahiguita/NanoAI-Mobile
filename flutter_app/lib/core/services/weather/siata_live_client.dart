@@ -12,6 +12,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'atmospheric/atmosphere_radar_runner.dart';
 import 'camera_barrio_resolver.dart';
 import 'ideam_socrata_client.dart';
 import 'multi_db_rain_consensus.dart';
@@ -152,6 +153,8 @@ class SiataLiveClient {
       final simmCams = results[11] as List<Map<String, dynamic>>? ?? const [];
       // Capas lentas del SIMM: se usan desde caché y se refrescan en segundo plano.
       final simmPoints = SimmMedellinCameraPoints.cached(lat, lon);
+      final radarStatus = results[5] as SiataRadarStatus?;
+      final radarMotion = await AtmosphereRadarRunner.analyzeStatus(radarStatus);
       return SiataSnapshot(
         pluvios: parsed.pluvios,
         niveles: parsed.niveles,
@@ -165,7 +168,8 @@ class SiataLiveClient {
         nearestWindKmh: parsed.nearWind,
         nearestPm25: parsed.nearPm25,
         wrf: wrf,
-        radarStatus: results[5] as SiataRadarStatus?,
+        radarStatus: radarStatus,
+        radarMotion: radarMotion,
         rainEta: eta,
         consensus: consensus,
         analysis: analysis,

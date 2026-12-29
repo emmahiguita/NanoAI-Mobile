@@ -70,7 +70,7 @@ void main() {
 
       expect(description, contains('Cat (91%)'));
       expect(description, isNot(contains('Noise')));
-      expect(description, contains('no son OCR'));
+      expect(description, contains('no equivalen a comprensión visual completa'));
     });
 
     test('rechaza imágenes grandes antes de cargarlas', () async {

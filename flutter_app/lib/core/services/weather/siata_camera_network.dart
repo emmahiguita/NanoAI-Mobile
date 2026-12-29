@@ -33,8 +33,13 @@ abstract final class SiataCameraNetwork {
   static List<SiataSkyCamera> _cachedStream = const [];
   static Map<String, int> _cachedAges = const {};
 
+  static String _cleanLabel(String raw) => raw
+      .trim()
+      .replaceAllMapped(RegExp(r'^(SIATA)([A-ZÁÉÍÓÚÑ])'), (m) => '${m[1]} ${m[2]}')
+      .replaceAll(RegExp(r'\s+'), ' ');
+
   static String _prettyName(Map<String, dynamic> props, String url, String kind) {
-    final short = '${props['short_name'] ?? ''}'.trim();
+    final short = _cleanLabel('${props['short_name'] ?? ''}');
     if (short.isNotEmpty && !short.toLowerCase().contains('_camara_')) return short;
     final file = url.split('/').last.replaceAll('.jpg', '').replaceFirst('ultimacam_', '');
     if (file.isNotEmpty && (file.contains('nivel_') || file.contains('deprimido') || file.contains('puente_') || file.contains('inundacion_') || file.contains('drenaje_'))) {
@@ -42,7 +47,7 @@ abstract final class SiataCameraNetwork {
       final words = clean.split('_').where((w) => w.isNotEmpty).map((w) => '${w[0].toUpperCase()}${w.substring(1)}').join(' ');
       return kind == 'deprimido' ? 'Deprimido $words' : (words.startsWith('Quebrada') ? words : 'Nivel $words');
     }
-    return '${props['nombre'] ?? 'SIATA'}'.trim();
+    return _cleanLabel('${props['nombre'] ?? 'SIATA'}');
   }
 
   static Future<CameraDiscoveryResult> discoverFresh(
@@ -84,7 +89,7 @@ abstract final class SiataCameraNetwork {
           final cLon = (coords[0] as num?)?.toDouble(), cLat = (coords[1] as num?)?.toDouble();
           if (cLat == null || cLon == null) continue;
           if (_skyKinds.contains(kind)) {
-            final lbl = '${props['short_name'] ?? props['nombre'] ?? 'SIATA'}'.trim();
+            final lbl = _cleanLabel('${props['short_name'] ?? props['nombre'] ?? 'SIATA'}');
             skyByUrl.putIfAbsent(url, () => SiataSkyCamera(name: lbl, url: url, lat: cLat, lon: cLon, kind: kind));
           } else if (_streamKinds.contains(kind)) {
             final lbl = _prettyName(props, url, kind);

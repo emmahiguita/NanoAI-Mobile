@@ -21,14 +21,17 @@ extension _NanoFloatingWrapperEntry on _NanoFloatingWrapperState {
     if (!mounted || !_canPresentEntry) return;
     try {
       final entry = await const NanoFloatingSystem().takePendingEntry();
-      if (!mounted || revision != _entryRevision || !_canPresentEntry) return;
-      if (entry == null) return;
+      if (!mounted || entry == null) return;
       final prompt = entry['prompt']?.toString() ?? '';
       controller.selectMode(switch (entry['mode']) {
         'action' => NanoMode.action,
         'media' => NanoMode.media,
         _ => NanoMode.quick,
       });
+      if (revision != _entryRevision || !_canPresentEntry) {
+        controller.queuePrompt(prompt, reveal: false);
+        return;
+      }
       if (entry['open'] == true) {
         controller.expand(prompt);
       } else {

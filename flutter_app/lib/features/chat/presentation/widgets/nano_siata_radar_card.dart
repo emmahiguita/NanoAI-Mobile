@@ -116,7 +116,7 @@ class _NanoSiataRadarCardState extends State<NanoSiataRadarCard> {
         (_ambient?.providerArea.isNotEmpty == true ? _ambient!.providerArea : (_ambient?.location ?? 'Ubicación actual'));
     final coords = _requestedTarget != null
         ? '${_requestedTarget!.latitude!.toStringAsFixed(4)}, ${_requestedTarget!.longitude!.toStringAsFixed(4)} · Sector consultado'
-        : (_fix == null ? 'GPS pendiente de permiso' : '${_fix!.latitude.toStringAsFixed(4)}, ${_fix!.longitude.toStringAsFixed(4)} · ±${_fix!.accuracyMeters.round()} m');
+        : (_fix == null ? (_loading ? 'Obteniendo ubicación…' : 'GPS pendiente de permiso') : '${_fix!.latitude.toStringAsFixed(4)}, ${_fix!.longitude.toStringAsFixed(4)} · ±${_fix!.accuracyMeters.round()} m');
     final weatherLine = _ambient?.weather.isNotEmpty == true ? _ambient!.weather : (_loading ? 'Consultando clima real…' : 'Sin datos meteorológicos');
     final neutralStyle = NanoSiataLiveCameraPreview.neutralButtonStyle(colors);
 

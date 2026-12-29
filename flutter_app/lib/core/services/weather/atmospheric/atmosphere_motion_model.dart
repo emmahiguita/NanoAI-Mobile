@@ -44,4 +44,24 @@ class AtmosphereMotion {
     }
     return u.isEmpty ? 0 : total / u.length;
   }
+
+  /// Componente horizontal media del movimiento (píxeles por cuadro, +x = Este).
+  double get meanU {
+    if (u.isEmpty) return 0;
+    var total = 0.0;
+    for (final value in u) {
+      total += value;
+    }
+    return total / u.length;
+  }
+
+  /// Componente vertical media del movimiento (píxeles por cuadro, +y = Sur).
+  double get meanV {
+    if (v.isEmpty) return 0;
+    var total = 0.0;
+    for (final value in v) {
+      total += value;
+    }
+    return total / v.length;
+  }
 }

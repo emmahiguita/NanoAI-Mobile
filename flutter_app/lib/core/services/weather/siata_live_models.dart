@@ -6,6 +6,7 @@
 // POR QUÉ EXISTE: Desacopla el contrato de datos locales SIATA del cliente HTTP (< 200 líneas).
 library;
 
+import 'atmospheric/atmosphere_radar_runner.dart';
 import 'multi_db_rain_consensus.dart';
 import 'rain_eta_calculator.dart';
 import 'rain_probability_engine.dart';
@@ -108,6 +109,7 @@ class SiataSnapshot {
     this.analysis,
     this.nearestStreamCamera,
     this.ideamSummary,
+    this.radarMotion,
   });
 
   final Map<String, dynamic> pluvios;
@@ -128,6 +130,7 @@ class SiataSnapshot {
   final RainForecastAnalysis? analysis;
   final LiveSkyCameraMatch? nearestStreamCamera;
   final String? ideamSummary;
+  final RadarMotionSummary? radarMotion;
   final List<Map<String, dynamic>> liveCameras;
   final DateTime fetchedAt;
 
@@ -152,6 +155,7 @@ class SiataSnapshot {
     'analysis': analysis?.toJson(),
     'streamCamera': nearestStreamCamera?.toJson(),
     'ideam': ideamSummary,
+    'radarMotion': radarMotion?.toJson(),
     'cameras': liveCameras,
   };
 }

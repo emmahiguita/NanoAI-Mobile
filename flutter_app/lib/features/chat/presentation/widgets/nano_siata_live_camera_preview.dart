@@ -1,9 +1,9 @@
 // nano_siata_live_camera_preview.dart — Vista M3 Expressive de ETA, consenso y cámara real SIATA.
-// QUÉ HACE: Renderiza la píldora semántica de probabilidad/ETA, el sistema nuboso, viento dual,
-//           consenso multi-base y fotografía instantánea (`Image.memory`) de la cámara cercana.
+// QUÉ HACE: Renderiza la píldora semántica de probabilidad/ETA, sistema nuboso, viento dual,
+// consenso multi-base y fotografía instantánea (`Image.memory`) de la cámara cercana.
 // CÓMO FUNCIONA: Reutiliza `NanoMotionDurations`/`NanoMotionCurves`, botones cápsula M3 Expressive
-//                (`StadiumBorder`) y respeta `MediaQuery.disableAnimationsOf(context)`.
-// POR QUÉ EXISTE: Aplica Material 3 Expressive sin blur extra manteniendo tarjetas < 200 líneas.
+// (`StadiumBorder`) y tipografía `>= 11 pt` respetando `MediaQuery.disableAnimationsOf(context)`.
+// POR QUÉ EXISTE: Aplica Material 3 Expressive y Apple HIG sin blur extra (`< 180` líneas).
 library;
 
 import 'package:flutter/material.dart';
@@ -31,16 +31,16 @@ class NanoSiataLiveCameraPreview extends StatelessWidget {
   final String? windCloudLine;
 
   static ButtonStyle neutralButtonStyle(ColorScheme colors) => OutlinedButton.styleFrom(
-    foregroundColor: colors.onSurface,
-    backgroundColor: colors.onSurface.withValues(alpha: 0.06),
-    side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.38)),
-    shape: const StadiumBorder(),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-    minimumSize: const Size(0, 36),
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    visualDensity: VisualDensity.compact,
-    textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 11.5, fontWeight: FontWeight.w600),
-  );
+        foregroundColor: colors.onSurface,
+        backgroundColor: colors.onSurface.withValues(alpha: 0.06),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.38)),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        minimumSize: const Size(0, 36),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+        textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 11.5, fontWeight: FontWeight.w600),
+      );
 
   static Color _toneFor(String? probLine, ColorScheme colors) {
     final up = (probLine ?? '').toUpperCase();
@@ -57,7 +57,6 @@ class NanoSiataLiveCameraPreview extends StatelessWidget {
     final cam = eta.liveCamera;
     final disableAnim = MediaQuery.disableAnimationsOf(context);
     final tone = _toneFor(probabilityLine, colors);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -98,104 +97,101 @@ class NanoSiataLiveCameraPreview extends StatelessWidget {
         ],
         if (cam != null) ...[
           const SizedBox(height: 9),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: Stack(
-              children: [
-                ColoredBox(
-                  color: Colors.black,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 230, minHeight: 130),
-                    child: InteractiveViewer(
-                      minScale: 1.0,
-                      maxScale: 16.0,
-                      child: switch (SkyPhotoAnalyzer.cachedBytesFor(cam.url)) {
-                        final bytes? => Image.memory(bytes, fit: BoxFit.contain, width: double.infinity, gaplessPlayback: true),
-                        null => Image.network(
-                          '${cam.url}?t=$cacheNonce',
-                          fit: BoxFit.contain,
-                          width: double.infinity,
-                          gaplessPlayback: true,
-                          loadingBuilder: (_, child, p) => p == null
-                              ? child
-                              : ColoredBox(color: colors.surfaceContainerHighest, child: const Center(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)))),
-                          errorBuilder: (_, __, ___) => ColoredBox(
-                            color: colors.surfaceContainerHighest,
-                            child: Center(child: Text('Cámara SIATA temporalmente no disponible', style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant))),
-                          ),
+          _buildCameraFrame(context, colors, cam),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildCameraFrame(BuildContext context, ColorScheme colors, LiveSkyCameraMatch cam) {
+    final cached = SkyPhotoAnalyzer.cachedBytesFor(cam.url);
+    final title = '${cam.name}${cam.barrio != null ? ' · ${cam.barrio}' : ''}';
+    final dist = cam.distanceKm != null
+        ? 'a ${cam.distanceKm!.toStringAsFixed(1)} km${cam.bearingCardinal != null ? ' al ${cam.bearingCardinal}' : ''} · '
+        : '';
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Stack(
+        children: [
+          ColoredBox(
+            color: Colors.black,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 230, minHeight: 130),
+              child: InteractiveViewer(
+                minScale: 1.0,
+                maxScale: 16.0,
+                child: cached != null
+                    ? Image.memory(cached, fit: BoxFit.contain, width: double.infinity, gaplessPlayback: true)
+                    : Image.network(
+                        '${cam.url}?t=$cacheNonce',
+                        fit: BoxFit.contain,
+                        width: double.infinity,
+                        gaplessPlayback: true,
+                        loadingBuilder: (_, child, p) => p == null
+                            ? child
+                            : ColoredBox(
+                                color: colors.surfaceContainerHighest,
+                                child: const Center(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+                              ),
+                        errorBuilder: (_, __, ___) => ColoredBox(
+                          color: colors.surfaceContainerHighest,
+                          child: Center(child: Text('Cámara SIATA no disponible', style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant))),
                         ),
-                      },
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 7, right: 7,
-                  child: Material(
-                    color: Colors.black.withValues(alpha: 0.62),
-                    borderRadius: BorderRadius.circular(999),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () => NanoSiataCameraZoomDialog.show(
-                        context,
-                        title: '${cam.name}${cam.barrio != null ? ' · ${cam.barrio}' : ''}',
-                        subtitle: '${cam.lensLabel} · hace ${cam.ageMinutes} min',
-                        imageUrl: cam.url,
-                        cacheNonce: cacheNonce,
                       ),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.zoom_in_rounded, size: 14, color: Colors.white),
-                          SizedBox(width: 3),
-                          Text('16×', style: TextStyle(fontFamily: 'Inter', fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white)),
-                        ]),
-                      ),
-                    ),
-                  ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 7,
+            right: 7,
+            child: Material(
+              color: Colors.black.withValues(alpha: 0.62),
+              borderRadius: BorderRadius.circular(999),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: () => NanoSiataCameraZoomDialog.show(
+                  context,
+                  title: title,
+                  subtitle: '${cam.lensLabel} · hace ${cam.ageMinutes} min',
+                  imageUrl: cam.url,
+                  cacheNonce: cacheNonce,
                 ),
-                Positioned(
-                  left: 8,
-                  right: 8,
-                  bottom: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.74),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${cam.name}${cam.barrio != null ? ' · ${cam.barrio}' : ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontFamily: 'Inter', fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white),
-                        ),
-                        Text(
-                          '${cam.distanceKm != null ? 'a ${cam.distanceKm!.toStringAsFixed(1)} km${cam.bearingCardinal != null ? ' al ${cam.bearingCardinal}' : ''} · ' : ''}${cam.lensLabel} · hace ${cam.ageMinutes} min (foto 60 s SIATA)',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontFamily: 'Inter', fontSize: 9.8, color: Color(0xFFE5E7EB)),
-                        ),
-                        if (cam.visualAnalysis != null)
-                          Text(
-                            cam.visualAnalysis!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontFamily: 'Inter', fontSize: 10, color: Color(0xFF7DD3FC)),
-                          ),
-                      ],
-                    ),
-                  ),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.zoom_in_rounded, size: 14, color: Colors.white),
+                    SizedBox(width: 3),
+                    Text('16×', style: TextStyle(fontFamily: 'Inter', fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+                  ]),
                 ),
-              ],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 8,
+            right: 8,
+            bottom: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.74),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Inter', fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+                  Text('$dist${cam.lensLabel} · hace ${cam.ageMinutes} min (SIATA)', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Inter', fontSize: 11, color: Color(0xFFE5E7EB))),
+                  if (cam.visualAnalysis != null)
+                    Text(cam.visualAnalysis!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Inter', fontSize: 11, color: Color(0xFF7DD3FC))),
+                ],
+              ),
             ),
           ),
         ],
-      ],
+      ),
     );
   }
 }
