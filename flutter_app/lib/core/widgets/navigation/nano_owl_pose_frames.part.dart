@@ -1,18 +1,5 @@
 part of 'nano_navigation_owl_face.dart';
 
-const _nanoIdleGazePattern = [
-  Offset(0.0, 0.0),
-  Offset(0.0, 0.0),
-  Offset(-0.34, -0.08),
-  Offset(0.0, 0.0),
-  Offset(0.0, 0.0),
-  Offset(0.32, -0.10),
-  Offset(0.0, 0.0),
-  Offset(0.0, 0.0),
-  Offset(-0.26, 0.14),
-  Offset(0.0, 0.0),
-];
-
 ui.Image? _sharedFeatherTexture;
 Future<ui.Image?>? _featherTextureLoader;
 ui.FragmentProgram? _sharedLiquidWaterProgram;
@@ -59,19 +46,6 @@ Future<ui.FragmentProgram?> _loadSharedLiquidWaterProgram() =>
 int _owlCacheWidth(BuildContext context, double size) {
   final px = size * MediaQuery.devicePixelRatioOf(context) * 2;
   return (px / 64).ceil().clamp(2, 12) * 64;
-}
-
-/// Interpola micro-miradas serenas cada 4.2 s con mayoría de tiempo en el centro.
-Offset _idleOwlLook(double seconds) {
-  final step = seconds / 4.2;
-  final index = step.floor() % _nanoIdleGazePattern.length;
-  final next = (index + 1) % _nanoIdleGazePattern.length;
-  final t = Curves.easeInOutCubic.transform(((step % 1) * 3.2).clamp(0.0, 1.0));
-  return Offset.lerp(
-    _nanoIdleGazePattern[index],
-    _nanoIdleGazePattern[next],
-    t,
-  )!;
 }
 
 /// Parpadeo orgánico con cadencia variable (3.1 s / 4.7 s / 2.6 s / 5.2 s)

@@ -53,7 +53,7 @@ class BrowserOfflineMusicBar extends StatelessWidget {
                     active.playing ? 'Reproduciendo Offline · 0 datos' : 'Pausado Offline',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant),
+                    style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                   ),
                 ],
               ),

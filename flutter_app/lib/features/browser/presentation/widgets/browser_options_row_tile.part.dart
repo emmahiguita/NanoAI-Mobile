@@ -68,7 +68,7 @@ class _BrowserOptionRowTile extends StatelessWidget {
                 child: Text(
                   'Activo',
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: scheme.onPrimaryContainer,
                   ),

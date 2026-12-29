@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 /// Botón de acción circular compacto estilo iOS para la barra de navegación web.
 ///
 /// CÓMO FUNCIONA:
-/// Usa un área táctil de 34x34 con icono centrado de 17px, bordes redondeados y feedback háptico.
+/// Usa un área táctil de 30x40 (sobre el mínimo de 28 pt) con icono de 15px y háptica.
 ///
 /// POR QUÉ:
 /// Entrega una respuesta táctil nativa y limpia sin recortes ni desbordamientos (< 50 líneas).
@@ -36,8 +36,8 @@ class BrowserIconButton extends StatelessWidget {
         label: label,
         enabled: enabled,
         child: SizedBox(
-          width: 24,
-          height: 32,
+          width: 30,
+          height: 40,
           child: Material(
             color: isActive
                 ? scheme.primaryContainer.withValues(alpha: 0.72)

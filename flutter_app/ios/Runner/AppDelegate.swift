@@ -17,7 +17,6 @@ import UserNotifications
   ) -> Bool {
     configurePlaybackAudioSession()
     configureBoundedCaches()
-    application.beginReceivingRemoteControlEvents()
     UNUserNotificationCenter.current().delegate = self
     GeneratedPluginRegistrant.register(with: self)
 

@@ -58,9 +58,12 @@ const String _browserMediaScanScript = r'''
       const muxed = Array.isArray(sd.formats) ? sd.formats : [];
       const audios = adaptive.filter(f => typeof f?.url === 'string' && f.url.startsWith('http') && String(f.mimeType || '').startsWith('audio/'))
         .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+      const isAppleMobile = /iP(hone|ad|od)/i.test(navigator.userAgent || '') ||
+        (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
       const m4a = audios.filter(f => String(f.mimeType || '').startsWith('audio/mp4')).slice(0, 2);
-      const webm = audios.filter(f => String(f.mimeType || '').startsWith('audio/webm')).slice(0, 1);
-      for (const a of (m4a.length ? [...m4a, ...webm] : audios.slice(0, 2))) {
+      const webm = isAppleMobile ? [] : audios.filter(f => String(f.mimeType || '').startsWith('audio/webm')).slice(0, 1);
+      const picked = m4a.length ? [...m4a, ...webm] : (isAppleMobile ? [] : audios.slice(0, 2));
+      for (const a of picked) {
         const kbps = Math.max(48, Math.round((a.bitrate || 128000) / 1000));
         const isMp4 = String(a.mimeType || '').startsWith('audio/mp4');
         const ext = isMp4 ? 'm4a' : 'webm';

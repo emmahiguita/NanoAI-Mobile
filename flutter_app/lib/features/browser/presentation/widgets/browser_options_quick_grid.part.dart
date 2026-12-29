@@ -118,7 +118,7 @@ class _QuickActionTile extends StatelessWidget {
                     maxLines: 1,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: 11,
                       fontWeight: highlighted ? FontWeight.w700 : FontWeight.w500,
                       color: fg,
                     ),

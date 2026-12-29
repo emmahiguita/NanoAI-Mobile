@@ -43,8 +43,8 @@ class BrowserWindowOmnibox extends StatelessWidget {
         child: Tooltip(
           message: isLoading ? 'Detener carga' : 'Recargar página',
           child: SizedBox(
-            width: 24,
-            height: 30,
+            width: 32,
+            height: 36,
             child: Material(
               color: Colors.transparent,
               child: InkWell(

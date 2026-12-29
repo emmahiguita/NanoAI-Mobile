@@ -33,7 +33,7 @@ class BrowserOptionsButton extends ConsumerWidget {
           : 'Opciones del navegador',
       padding: EdgeInsets.zero,
       visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints.tightFor(width: 26, height: 32),
+      constraints: const BoxConstraints.tightFor(width: 32, height: 40),
       onPressed: () {
         HapticFeedback.selectionClick();
         onOpen(context);
@@ -61,8 +61,10 @@ class BrowserOptionsButton extends ConsumerWidget {
                   child: Container(
                     width: 6,
                     height: 6,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF34D399),
+                    decoration: BoxDecoration(
+                      color: theme.brightness == Brightness.dark
+                          ? const Color(0xFF34D399)
+                          : const Color(0xFF15803D),
                       shape: BoxShape.circle,
                     ),
                   ),

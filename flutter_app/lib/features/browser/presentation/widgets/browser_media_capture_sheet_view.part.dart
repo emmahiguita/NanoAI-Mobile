@@ -180,15 +180,18 @@ extension _BrowserMediaCaptureSheetView on _BrowserMediaCaptureSheetState {
     }
   }
 
-  /// Botón único que activa el resolver nativo sin salir de la hoja.
-  Widget _resolveButton(ThemeData theme) => Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: TextButton.icon(
-          onPressed: _resolving ? null : _resolveWithBuho,
-          icon: _resolving
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(CupertinoIcons.sparkles, size: 16),
-          label: Text(_resolving ? 'Resolviendo con Búho AI…' : 'Resolver con Búho AI', style: theme.textTheme.labelLarge),
-        ),
-      );
+  Widget _resolveButton(ThemeData theme) {
+    final isIos = Platform.isIOS;
+    final label = _resolving
+        ? (isIos ? 'Reescaneando página…' : 'Resolviendo con Búho AI…')
+        : (isIos ? 'Reescanear página' : 'Resolver con Búho AI');
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: TextButton.icon(
+        onPressed: _resolving ? null : _resolveWithBuho,
+        icon: _resolving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(isIos ? CupertinoIcons.refresh : CupertinoIcons.sparkles, size: 16),
+        label: Text(label, style: theme.textTheme.labelLarge),
+      ),
+    );
+  }
 }

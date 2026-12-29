@@ -51,6 +51,8 @@ class BrowserDownloadsPlaylistTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final offlineFg = isDark ? const Color(0xFF4ADE80) : const Color(0xFF166534);
     final isDesktop = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
     final durLabel = track.formattedDuration;
 
@@ -134,9 +136,9 @@ class BrowserDownloadsPlaylistTile extends StatelessWidget {
                             child: Text(
                               track.formatBadge,
                               style: TextStyle(
-                                fontSize: 9.5,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: track.isOfflineCache ? const Color(0xFF22C55E) : cs.onSecondaryContainer,
+                                color: track.isOfflineCache ? offlineFg : cs.onSecondaryContainer,
                               ),
                             ),
                           ),

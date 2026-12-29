@@ -83,7 +83,7 @@ class _BrowserDownloadsFullPlayerSheetState extends State<BrowserDownloadsFullPl
                   Expanded(
                     child: Column(
                       children: [
-                        Text('REPRODUCIENDO AHORA', style: TextStyle(fontSize: 10.5, letterSpacing: 1.1, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+                        Text('REPRODUCIENDO AHORA', style: TextStyle(fontSize: 11, letterSpacing: 1.0, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
                         Text(track.isOfflineCache ? 'Caché Offline · 0 datos' : 'Biblioteca Descargas · ${track.formatBadge}', style: TextStyle(fontSize: 11.5, color: cs.primary, fontWeight: FontWeight.w600)),
                       ],
                     ),

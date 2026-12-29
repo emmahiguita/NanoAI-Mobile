@@ -7,14 +7,12 @@ class _DesktopToolEntry {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.iconColor,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
-  final Color? iconColor;
 }
 
 /// Grilla Bento de 2 columnas con tarjetas interactivas Liquid Glass para aprovechar el ancho en PC.
@@ -110,8 +108,7 @@ class _DesktopToolBentoCardState extends State<_DesktopToolBentoCard> {
                 Icon(
                   widget.entry.icon,
                   size: 22,
-                  color: widget.entry.iconColor ??
-                      (v.isDark ? Colors.white.withValues(alpha: 0.90) : v.text),
+                  color: v.isDark ? Colors.white.withValues(alpha: 0.90) : v.text,
                 ),
                 const SizedBox(height: 10),
                 Text(

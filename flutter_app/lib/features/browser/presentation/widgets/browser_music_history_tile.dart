@@ -39,6 +39,8 @@ class BrowserMusicHistoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final offlineColor = isDark ? const Color(0xFF4ADE80) : const Color(0xFF166534);
     final localThumb = BrowserOfflineMusicCache.cachedThumbFileSync(track.videoId);
     final fallbackThumb = Container(
       width: 64,
@@ -104,7 +106,7 @@ class BrowserMusicHistoryTile extends StatelessWidget {
               : (track.artist.isNotEmpty ? track.artist : 'Solo-Audio · YouTube'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 10.5, color: isOffline ? const Color(0xFF4ADE80) : cs.onSurfaceVariant),
+          style: TextStyle(fontSize: 11, color: isOffline ? offlineColor : cs.onSurfaceVariant),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -112,7 +114,7 @@ class BrowserMusicHistoryTile extends StatelessWidget {
             Icon(
               isOffline ? Icons.offline_pin_rounded : Icons.play_arrow_rounded,
               size: 18,
-              color: isOffline ? const Color(0xFF4ADE80) : cs.primary,
+              color: isOffline ? offlineColor : cs.primary,
             ),
             IconButton(
               visualDensity: VisualDensity.compact,

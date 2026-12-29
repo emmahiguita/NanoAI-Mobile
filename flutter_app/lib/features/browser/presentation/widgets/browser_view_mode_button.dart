@@ -28,7 +28,7 @@ class BrowserViewModeButton extends StatelessWidget {
       tooltip: inCarousel ? 'Volver a la página activa' : 'Pestañas ($tabCount)',
       padding: EdgeInsets.zero,
       visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints.tightFor(width: 28, height: 32),
+      constraints: const BoxConstraints.tightFor(width: 32, height: 40),
       onPressed: () => onSelected(
         inCarousel ? BrowserDisplayMode.focused : BrowserDisplayMode.carousel3D,
       ),
@@ -52,7 +52,7 @@ class BrowserViewModeButton extends StatelessWidget {
           '$tabCount',
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
             color: inCarousel ? scheme.primary : scheme.onSurface,
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: FontWeight.w700,
             height: 1.0,
           ),

@@ -48,7 +48,7 @@ extension _ExampleEditDialogFields on _ExampleEditDialogState {
                     onPressed: () =>
                         setState(() => _inVarCtrls.removeAt(i).dispose()),
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 18, height: 18),
+                    constraints: const BoxConstraints.tightFor(width: 28, height: 28),
                   ),
               ],
             ),

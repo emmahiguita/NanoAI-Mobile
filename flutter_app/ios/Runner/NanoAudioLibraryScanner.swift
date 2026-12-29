@@ -15,7 +15,8 @@ import Foundation
 /// POR QUÉ EXISTE:
 /// Separa la E/S de archivos y metadatos de la máquina de estados `AVPlayer` (< 90 líneas, SRP).
 internal enum NanoAudioLibraryScanner {
-  static let audioExts: Set<String> = ["m4a", "mp3", "aac", "wav", "ogg", "opus", "flac", "webm"]
+  /// Formatos nativamente compatibles con `AVPlayer` en iOS 15+ (excluye WebM/OGG/Opus).
+  static let audioExts: Set<String> = ["m4a", "mp3", "aac", "wav", "flac"]
   private static let forbiddenHosts = ["youtube.com", "youtu.be", "googlevideo.com", "youtube-nocookie.com"]
 
   static func isAuthorized(_ url: URL) -> Bool {
@@ -61,7 +62,7 @@ internal enum NanoAudioLibraryScanner {
         let title = meta.first(where: { $0.commonKey == .commonKeyTitle })?.stringValue ?? ""
         let artist = meta.first(where: { $0.commonKey == .commonKeyArtist })?.stringValue ?? ""
         let album = meta.first(where: { $0.commonKey == .commonKeyAlbumName })?.stringValue ?? ""
-        let mime = ext == "mp3" ? "audio/mpeg" : (ext == "webm" ? "audio/webm" : "audio/mp4")
+        let mime = ext == "mp3" ? "audio/mpeg" : (ext == "flac" ? "audio/flac" : (ext == "wav" ? "audio/wav" : "audio/mp4"))
         out.append([
           "id": url.path, "uri": url.absoluteString, "filename": url.lastPathComponent,
           "title": title, "artist": artist, "album": album, "folder": folder,

@@ -21,11 +21,12 @@ class _BrowserDownloadTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isDownloading = record.status == BrowserDownloadStatus.downloading;
     final isFailed = record.status == BrowserDownloadStatus.failed;
     final isDesktop =
         Platform.isWindows || Platform.isMacOS || Platform.isLinux;
-    final badge = _riskBadge(record);
+    final badge = _riskBadge(record, isDark: isDark);
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -50,7 +51,7 @@ class _BrowserDownloadTile extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(color: badge.color.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
-                child: Text(badge.label, style: TextStyle(color: badge.color, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                child: Text(badge.label, style: TextStyle(color: badge.color, fontSize: 11, fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -157,18 +158,18 @@ class _BrowserDownloadTile extends ConsumerWidget {
     BrowserDownloadStatus.completed => CupertinoIcons.checkmark_seal_fill,
   };
 
-  static ({String label, Color color}) _riskBadge(BrowserDownloadRecord r) {
+  static ({String label, Color color}) _riskBadge(BrowserDownloadRecord r, {required bool isDark}) {
     if (r.status == BrowserDownloadStatus.downloading) {
-      return (label: 'EN CURSO', color: const Color(0xFF38BDF8));
+      return (label: 'EN CURSO', color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1));
     }
     if (r.status == BrowserDownloadStatus.failed) {
-      return (label: 'FALLIDA', color: const Color(0xFFF87171));
+      return (label: 'FALLIDA', color: isDark ? const Color(0xFFF87171) : const Color(0xFFB91C1C));
     }
     return switch (r.riskLevel) {
       DownloadRiskLevel.critical || DownloadRiskLevel.high =>
-        (label: 'RIESGO ALTO', color: const Color(0xFFF87171)),
-      DownloadRiskLevel.medium => (label: 'REVISADO', color: const Color(0xFFFBBF24)),
-      DownloadRiskLevel.low => (label: 'VERIFICADO', color: const Color(0xFF34D399)),
+        (label: 'RIESGO ALTO', color: isDark ? const Color(0xFFF87171) : const Color(0xFFB91C1C)),
+      DownloadRiskLevel.medium => (label: 'REVISADO', color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309)),
+      DownloadRiskLevel.low => (label: 'VERIFICADO', color: isDark ? const Color(0xFF34D399) : const Color(0xFF047857)),
     };
   }
 
