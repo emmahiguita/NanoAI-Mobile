@@ -73,15 +73,21 @@ abstract final class SiataAtmosphereAdapter {
     }
   }
 
-  /// Luminancia ITU-R BT.601 normalizada; cada píxel RGBA ocupa 4 bytes.
+  /// Luminancia ITU-R BT.601 normalizada premultiplicada por alpha (`a/255`).
+  /// Píxeles transparentes de cielo despejado en WebP de SIATA deben valer `0.0`.
   static AtmosphereGrid _luminanceGrid(Uint8List rgba, int width, int height) {
     final values = Float64List(width * height);
     for (var i = 0; i < values.length; i++) {
       final offset = i * 4;
+      final a = rgba[offset + 3];
+      if (a == 0) {
+        values[i] = 0.0;
+        continue;
+      }
       final r = rgba[offset];
       final g = rgba[offset + 1];
       final b = rgba[offset + 2];
-      values[i] = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      values[i] = ((0.299 * r + 0.587 * g + 0.114 * b) / 255) * (a / 255);
     }
     return AtmosphereGrid(width: width, height: height, values: values);
   }
